@@ -18,12 +18,13 @@ public enum ExportFormat: String, CaseIterable, Codable, Sendable {
     }
 
     /// The Uniform Type Identifier of the main file. USDZ, OBJ, STL and PLY are system-declared
-    /// types; GLB and 3MF are not (as of iOS 26), so the app declares them as imported types
-    /// with these identifiers (UTImportedTypeDeclarations).
+    /// types (checked by TypeIdentifierTests on Apple platforms). GLB and 3MF are not, so the app
+    /// declares them as imported types (UTImportedTypeDeclarations) with these identifiers; GLB's
+    /// is the one already found on macOS.
     public var typeIdentifier: String {
         switch self {
         case .usdz: "com.pixar.universal-scene-description-mobile"
-        case .glb: "org.khronos.gltf-binary"
+        case .glb: "org.khronos.glb"
         case .obj: "public.geometry-definition-format"
         case .stl: "public.standard-tesselated-geometry-format"
         case .threeMF: "org.3mf.3mf"
