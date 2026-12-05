@@ -1,0 +1,101 @@
+# Релізи й версії
+
+Lidarka версіонується за [semver](https://semver.org/). Версія живе в одному файлі, `VERSION`. Реліз робить `scripts/release/release.sh`: рахує наступну версію з conventional commits, дописує `CHANGELOG.md`, комітить і ставить тег `vX.Y.Z`. Кожен TestFlight-білд, який App Store Connect прийняв (VALID), отримує тег `build/<N>` на своєму коміті. Руками версію ніхто не міняє.
+
+| Що | Де | Хто пише |
+|---|---|---|
+| Версія (`CFBundleShortVersionString`) | `VERSION`: один рядок `MAJOR.MINOR.PATCH`, лише цифри | тільки `release.sh` |
+| Номер білда (`CFBundleVersion`) | резервує диспетчер, останній — у `~/.lk-build/testflight-last-build` | `remote-xcode.sh run testflight` ([віддалені збірки](remote-builds.md)) |
+| Історія змін | `CHANGELOG.md`, секція на версію | `release.sh` |
+| Реліз | annotated-тег `vX.Y.Z` на коміті `chore(release): vX.Y.Z` | `release.sh` |
+| TestFlight-білд | annotated-тег `build/<N>`, повідомлення `TestFlight <версія> (<N>)` | `remote-xcode.sh` після VALID |
+
+Усі теги локальні. Публікує їх лише власник (`git push`), скрипти нічого не пушать.
+
+## Політика semver
+
+Рівень релізу — найвищий серед комітів від останнього тегу `v*`. Merge-коміти не рахуються, коміти зі змердженої гілки — рахуються.
+
+| Коміт | До 1.0 (0.x) | Від 1.0 |
+|---|---|---|
+| `feat` | minor | minor |
+| `fix`, `perf` | patch | patch |
+| breaking: `type!:` або рядок `BREAKING CHANGE:` (`BREAKING-CHANGE:`) у тілі | minor | major |
+| `docs`, `test`, `chore`, `ci`, `refactor`, `build`, `style`, `revert`, не-conventional | без релізу | без релізу |
+
+- **0.x** — доки немає публічного релізу в App Store. До 1.0 API й формати ще ламаються, тому breaking піднімає лише minor.
+- **1.0.0** робиться свідомо, разом із публічним релізом: `release.sh major`.
+- **Примусовий рівень** (`major`, `minor`, `patch`) застосовується, хоч би що казали коміти. Приклад: реліз лише з `refactor` чи `docs`. Якщо від останнього тегу немає жодного коміту, релізу немає й так.
+- Сам релізний коміт — `chore(release)`, тож у наступний реліз він не входить.
+
+## Обмеження App Store
+
+- **Лише три числа.** `CFBundleShortVersionString` — це до трьох чисел через крапку, без `-beta` чи `-rc`. Тому у `VERSION` суфіксів немає. Наш pre-release канал — TestFlight.
+- **Версія росте після кожного релізу в App Store.** Щойно версію випущено, App Store Connect не приймає нових білдів із нею: наступний білд мусить мати вищу версію. Отже, перед поданням на рев'ю — реліз (`release.sh`), і далі вже нова версія.
+- **Номери білдів монотонні.** Диспетчер видає номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий. Номер не залежить від версії й ніколи не повторюється, навіть після невдалого запуску.
+- **TestFlight-білди можуть ділити версію:** `0.2.0 (202612061010)`, `0.2.0 (202612061130)`. Між релізами TestFlight-білдів може бути скільки завгодно. Нова версія потрібна тоді, коли є що назвати, і обов'язково — перед App Store.
+
+## Як версія потрапляє в білд
+
+1. `scripts/ci/common.sh` читає `VERSION` і перевіряє формат. Значення експортується як `LK_VERSION`, у лозі задачі з'являється рядок `<job>: version X.Y.Z (VERSION)`.
+2. `project.yml` копії версії не має: `MARKETING_VERSION: "${LK_VERSION}"`. Після `xcodegen generate` задача перевіряє, що в `Lidarka.xcodeproj` стоїть саме ця версія. Якщо там інше значення (наприклад, хтось вписав число в `project.yml`), задача падає.
+3. Кожен `xcodebuild` (build, test, testflight) додатково отримує `MARKETING_VERSION="$LK_VERSION"`.
+4. Перевірка результату. `build` і `test` читають `CFBundleShortVersionString` зібраного `Lidarka.app`, у лозі: `Lidarka.app is version X.Y.Z (CFBundleShortVersionString = VERSION)`. `testflight` перевіряє архів **до** upload: якщо версія не збігається з `VERSION`, нічого не завантажується.
+
+Якщо генеруєте проєкт руками для Xcode, передайте версію: `LK_VERSION="$(cat VERSION)" xcodegen generate`. Без неї версія в Xcode буде порожня.
+
+## Команди
+
+```sh
+bash scripts/release/release.sh --dry-run          # план: версії, рівень, секція CHANGELOG; нічого не змінює
+bash scripts/release/release.sh                    # auto: реліз, якщо є feat / fix / perf / breaking
+bash scripts/release/release.sh --testflight       # реліз, потім TestFlight-білд релізного коміту
+bash scripts/release/release.sh minor              # примусовий рівень: major | minor | patch
+git push origin main v0.2.0                        # публікація релізу — вручну
+git push origin 'refs/tags/build/*'                # build-теги — за бажанням
+node --test scripts/release/release.test.cjs       # тести логіки версій і changelog
+```
+
+`release.sh` **відмовляє** (exit 1, нічого не змінено), якщо:
+- дерево брудне (змінені або невідстежувані файли);
+- HEAD відʼєднаний або гілка не `main`;
+- з HEAD не досяжний жоден тег `vMAJOR.MINOR.PATCH`;
+- `VERSION` не дорівнює останньому тегу;
+- новий тег уже існує.
+
+`LK_RELEASE_ALLOW_BRANCH=1` знімає перевірку гілки. Це **лише для тестування самого скрипта**, наприклад `LK_RELEASE_ALLOW_BRANCH=1 bash scripts/release/release.sh --dry-run` на feature-гілці. Справжній реліз — тільки з `main`.
+
+Коди виходу: 0 — реліз зроблено або релізувати нічого; 1 — відмова чи помилка; 2 — неправильні аргументи. З `--testflight` код виходу — це код диспетчера (див. [коди виходу](remote-builds.md#коди-виходу)). Якщо TestFlight-запуск не вдався, реліз (коміт і тег) лишається: білд можна повторити через `bash scripts/remote-xcode/remote-xcode.sh run testflight`.
+
+## Потік
+
+```mermaid
+flowchart LR
+  C["коміти на main<br/>feat · fix · perf · breaking · …"] --> R["release.sh<br/>останній тег v*, коміти від нього,<br/>рівень за політикою"]
+  R -->|нічого релізувати| X["exit 0, без змін"]
+  R --> W["VERSION + CHANGELOG.md<br/>коміт chore(release): vX.Y.Z"]
+  W --> T["тег vX.Y.Z<br/>(annotated, секція changelog)"]
+  T -->|--testflight| D["remote-xcode.sh run testflight<br/>резервує номер N"]
+  D --> M["Mac: archive<br/>MARKETING_VERSION = VERSION, build N<br/>перевірка Info.plist → upload"]
+  M -->|VALID| B["тег build/N на коміті<br/>TestFlight X.Y.Z (N)"]
+  D2["remote-xcode.sh run testflight<br/>між релізами"] --> M
+```
+
+TestFlight-білд між релізами (`remote-xcode.sh run testflight` напряму) несе поточну `VERSION` і так само отримує тег `build/<N>`.
+
+## Як читати `CHANGELOG.md`
+
+- **Секція на версію**, новіші зверху: `## [X.Y.Z] - YYYY-MM-DD` (дата релізу, UTC). Формат — [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+- **Групи:**
+  - **Added** — `feat`;
+  - **Changed** — breaking-зміни (першими, з позначкою **Breaking:** і текстом з `BREAKING CHANGE:`, якщо він є), потім `refactor`;
+  - **Fixed** — `fix`;
+  - **Performance** — `perf`.
+  Інші типи в changelog не потрапляють.
+- **Рядок** має вигляд `- **scope:** subject (hash)`. Subject береться з коміту як є, англійською. Хеш короткий: `git show <hash>` покаже зміну.
+- **«Maintenance release: no user-facing changes.»** — примусовий реліз без таких змін.
+- **Секції «Unreleased» немає:** секції генеруються під час релізу. Що піде в наступний реліз, показує `release.sh --dry-run`.
+- **Білди версії:** `git tag -n1 -l 'build/*'` виведе рядки `build/<N>  TestFlight <версія> (<N>)`. Коміт білда: `git rev-list -n1 build/<N>`.
+- Текст секції можна поправити звичайним комітом. Заголовок версії й дату не змінюйте.
+
+**Бекфіл 0.1.0.** Тег `v0.1.0` стоїть на `79097ff` — коміті TestFlight-білда `202612051437`. Тег `build/202612051332` стоїть на `edf3f16`, `build/202612051437` — на `79097ff`. Відповідність sha ↔ номер узято з логів `build/remote/*-testflight.log`, бо `~/.lk-build/history.tsv` sha не зберігає. Коміти після `79097ff` (scan bundle, ключі налаштувань тощо) увійдуть у наступний реліз.

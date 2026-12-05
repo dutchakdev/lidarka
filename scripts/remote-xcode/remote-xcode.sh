@@ -49,7 +49,10 @@
 #      its runner died, or its job would not stop; 255: ssh failed or the connection was lost, and
 #      then, with the run's id known, it asks the Mac once to stop the run). On success it appends
 #      `host\tjob\tseconds` to ${LK_BUILD_HOME:-~/.lk-build}/history.tsv (a row that cannot be written
-#      is a warning).
+#      is a warning). A testflight job that ends 0 with `testflight: OK: build <N>` (VALID) gets a
+#      local annotated tag `build/<N>` on the shipped commit, "TestFlight <version> (<N>)", the version
+#      from the job's `testflight: archived` line (docs/dev/releasing.md). Never pushed; a tag that
+#      cannot be made is a warning.
 #   Interrupted (INT, TERM, HUP; exit 130, 143, 129): while probing, it stops the probes; while
 #   pushing, the push; while running, it sends `stop <run-id>` (the id this run's own entry printed
 #   first), so the Mac kills the job, runs its cleanup and frees its lock, and waits for the run's end
@@ -422,6 +425,28 @@ lk_testflight_summary() {
   lk_say_file "$LK_REMOTE_TMP/testflight"
 }
 
+# lk_tf_tag <repo> <sha>: a VALID TestFlight build's tag, build/<N> on <sha> (header, run 6). It
+# never fails the run.
+lk_tf_tag() {
+  local repo="$1" sha="$2" tag="build/$LK_TF_BUILD" version
+  if ! grep -qx "testflight: OK: build $LK_TF_BUILD" "$LK_RUN_STREAM" 7>&- 8>&-; then
+    lk_say "remote-xcode: warning: the run did not report build $LK_TF_BUILD VALID: no tag $tag"
+    return 0
+  fi
+  version="$(sed -n "s/^testflight: archived [^ ]* \([0-9][0-9.]*\) ($LK_TF_BUILD), .*/\1/p" "$LK_RUN_STREAM" 7>&- 8>&- | sed -n 1p)"
+  if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    lk_say "remote-xcode: warning: no archived version for build $LK_TF_BUILD in the run's output: no tag $tag"
+    return 0
+  fi
+  if git -C "$repo" tag -a -m "TestFlight $version ($LK_TF_BUILD)" "$tag" "$sha" >"$LK_REMOTE_TMP/tag.out" 2>&1 7>&- 8>&-; then
+    lk_say "remote-xcode: tagged $sha as $tag: TestFlight $version ($LK_TF_BUILD) (local; not pushed)"
+  else
+    lk_say_file "$LK_REMOTE_TMP/tag.out"
+    lk_say "remote-xcode: warning: the tag $tag could not be made"
+  fi
+  return 0
+}
+
 # lk_remote_run <job> [--sha <sha>] [--host <host>]: see the header.
 lk_remote_run() {
   local job="" sha="" host="" with_host="" repo resolved dirty pin rc=0 started seconds re_hex='^[0-9a-fA-F]{4,40}$'
@@ -587,6 +612,7 @@ lk_remote_run() {
   esac
   if [ "$job" = testflight ]; then lk_testflight_summary || lk_say "remote-xcode: warning: the TestFlight summary could not be read"; fi
   if [ "$rc" = 0 ]; then lk_history_add "$LK_RUN_HOST" "$job" "$seconds" || true; fi
+  if [ "$job" = testflight ] && [ "$rc" = 0 ]; then lk_tf_tag "$repo" "$sha" || true; fi
   return "$rc"
 }
 
