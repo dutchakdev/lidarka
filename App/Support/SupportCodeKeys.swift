@@ -7,13 +7,13 @@ import ScanCore
 /// the private keys never leave the owner's machine. To rotate, add a new id and keep the old ones:
 /// codes never expire. docs/dev/support-purchase.md, «Ранбук власника».
 enum SupportCodeKeys {
-    /// TODO(owner): run `keygen --key-id 1` once and paste the printed public key here. Until then the
-    /// table is empty and every code is rejected (fail closed).
-    static let key1: String? = nil
+    /// Key 1, the owner's first signing key (2026-12-05). A code whose key id is not here is rejected
+    /// (fail closed).
+    static let key1 = "mYGQPEuLXMwzs1oOwU5696qMXQxouLT/QgzmT7m/bSk="
 
     static var production: [UInt8: Data] {
-        let entries: [UInt8: String?] = [1: key1]
-        return entries.compactMapValues { $0.flatMap { Data(base64Encoded: $0) } }
+        let entries: [UInt8: String] = [1: key1]
+        return entries.compactMapValues { Data(base64Encoded: $0) }
     }
 }
 

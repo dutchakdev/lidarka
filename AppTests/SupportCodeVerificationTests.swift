@@ -59,10 +59,10 @@ struct SupportCodeVerificationTests {
 
     @Test func productionFailsClosedAndNeverHoldsTheTestKey() {
         #expect(SupportCodeKeys.production[Self.testKeyID] == nil)
+        #expect(SupportCodeKeys.production[1]?.count == 32)
         #expect(SupportCodeKeys.production.values.allSatisfy { $0.count == 32 })
-        if SupportCodeKeys.production.isEmpty {
-            #expect(throws: SupportCodeError.unknownKey) { try SupportCodeVerifier.app.verify(Self.vector) }
-        }
+        // The test vector is signed by key 200, which no production build knows.
+        #expect(throws: SupportCodeError.unknownKey) { try SupportCodeVerifier.app.verify(Self.vector) }
     }
 
     // MARK: Status
