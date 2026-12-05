@@ -1,6 +1,7 @@
 import Foundation
 import StoreKit
 import StoreKitTest
+import Synchronization
 import Testing
 @testable import Lidarka
 
@@ -24,10 +25,59 @@ struct SupportProductTests {
     }
 }
 
-/// The store against a local StoreKit Test session (`App/Lidarka.storekit`): purchase, cancel, Ask to
-/// Buy, refund, restore, an unavailable product. Serialized: the session is process-wide.
+
+/// A StoreKit call that didn't return in time: the StoreKit Test environment is probably not active
+/// (a purchase then falls through to the real App Store and waits for a sign-in that never comes).
+struct StoreKitTimedOut: Error, CustomStringConvertible {
+    let what: String
+    var description: String { "\(what) didn't finish in time: is the StoreKit Test session active?" }
+}
+
+/// Resumes its continuation once, whichever of the operation and the deadline comes first.
+private final class FirstResult<T: Sendable>: Sendable {
+    private let continuation: Mutex<CheckedContinuation<T, any Error>?>
+
+    init(_ continuation: CheckedContinuation<T, any Error>) {
+        self.continuation = Mutex(continuation)
+    }
+
+    func resume(_ result: Result<T, any Error>) {
+        continuation.withLock { pending in
+            pending?.resume(with: result)
+            pending = nil
+        }
+    }
+}
+
+/// Runs a StoreKit call with a hard deadline. A call that never returns is left behind (it can't be
+/// cancelled from here); the test fails with `StoreKitTimedOut` instead of hanging the run.
 @MainActor
-@Suite("Supporter purchase with StoreKit Test", .serialized)
+func bounded<T: Sendable>(
+    _ what: String, seconds: Double = 20, _ operation: @escaping @MainActor @Sendable () async throws -> T
+) async throws -> T {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, any Error>) in
+        let first = FirstResult(continuation)
+        Task { @MainActor in
+            do {
+                first.resume(.success(try await operation()))
+            } catch {
+                first.resume(.failure(error))
+            }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            first.resume(.failure(StoreKitTimedOut(what: what)))
+        }
+    }
+}
+
+/// The store against a local StoreKit Test session (`App/Lidarka.storekit`): purchase, cancel, Ask to
+/// Buy, refund, restore, an unavailable product. Serialized: the session is process-wide. Every
+/// StoreKit call is `bounded` and every wait for `Transaction.updates` is a bounded poll, so no test
+/// can hang the run; the suite also has a time limit. `AppStore.sync()` itself is never called here
+/// (it may ask to sign in): restore runs with a stand-in sync, the real one is checked in TestFlight.
+@MainActor
+@Suite("Supporter purchase with StoreKit Test", .serialized, .timeLimit(.minutes(1)))
 struct SupportStoreTests {
     nonisolated static let configuration = CaptureStringsTests.Sources.repository.appending(path: "App/Lidarka.storekit")
 
@@ -42,9 +92,11 @@ struct SupportStoreTests {
 
     /// A store that read the entitlements and loaded the product, without the launch listener. Its
     /// own UserDefaults, so a test's supporter code never leaks into another.
-    func preparedStore(defaults: UserDefaults = SupportCodeVerificationTests.isolatedDefaults()) async -> SupportStore {
-        let store = SupportStore(codeVerifier: SupportCodeVerificationTests.testVerifier, defaults: defaults)
-        await store.prepare()
+    func preparedStore(
+        productID: String = SupportProduct.id, defaults: UserDefaults = SupportCodeVerificationTests.isolatedDefaults()
+    ) async throws -> SupportStore {
+        let store = SupportStore(productID: productID, codeVerifier: SupportCodeVerificationTests.testVerifier, defaults: defaults)
+        try await bounded("prepare()") { await store.prepare() }
         return store
     }
 
@@ -57,13 +109,22 @@ struct SupportStoreTests {
         return condition()
     }
 
-    static func buy(_ product: Product) async throws -> Product.PurchaseResult {
-        try await product.purchase()
+    func purchase(_ store: SupportStore) async throws {
+        try await bounded("purchase") {
+            await store.purchase { product in try await product.purchase() }
+        }
+    }
+
+    func buyOutsideTheApp() async throws -> Transaction {
+        nonisolated(unsafe) let session = session
+        return try await bounded("SKTestSession.buyProduct") {
+            try await session.buyProduct(identifier: SupportProduct.id)
+        }
     }
 
     @Test func loadsTheProductWithItsPrice() async throws {
-        let store = await preparedStore()
-        let product = try #require(store.product)
+        let store = try await preparedStore()
+        let product = try #require(store.product, "no product: the StoreKit Test session is not active")
         #expect(product.id == SupportProduct.id)
         #expect(product.type == .nonConsumable)
         #expect(product.displayPrice.contains("4.99") || product.displayPrice.contains("4,99"))
@@ -73,18 +134,20 @@ struct SupportStoreTests {
     }
 
     @Test func aPurchaseMakesASupporter() async throws {
-        let store = await preparedStore()
-        await store.purchase(using: Self.buy)
+        let store = try await preparedStore()
+        try #require(store.product != nil)
+        try await purchase(store)
         #expect(store.activity == .idle)
         #expect(store.isSupporter)
         #expect(!store.canOffer)
         // A new launch sees it in the entitlements.
-        let relaunched = await preparedStore()
+        let relaunched = try await preparedStore()
         #expect(relaunched.isSupporter)
     }
 
     @Test func cancellingChangesNothing() async throws {
-        let store = await preparedStore()
+        let store = try await preparedStore()
+        try #require(store.product != nil)
         await store.purchase { _ in .userCancelled }
         #expect(store.activity == .idle)
         #expect(!store.isSupporter)
@@ -94,20 +157,22 @@ struct SupportStoreTests {
     }
 
     @Test func aFailedPurchaseCanBeRetried() async throws {
-        let store = await preparedStore()
+        let store = try await preparedStore()
+        try #require(store.product != nil)
         await store.purchase { _ in throw StoreKitError.networkError(URLError(.notConnectedToInternet)) }
         #expect(store.activity == .failed(.purchase))
         #expect(!store.isSupporter)
-        await store.purchase(using: Self.buy)
+        try await purchase(store)
         #expect(store.activity == .idle)
         #expect(store.isSupporter)
     }
 
     @Test func askToBuyWaitsForApprovalThenThanks() async throws {
         session.askToBuyEnabled = true
-        let store = await preparedStore()
+        let store = try await preparedStore()
+        try #require(store.product != nil)
         store.start()
-        await store.purchase(using: Self.buy)
+        try await purchase(store)
         #expect(store.activity == .pending)
         #expect(!store.isSupporter)
 
@@ -119,30 +184,32 @@ struct SupportStoreTests {
 
     @Test func aDeclinedAskToBuyStaysPending() async throws {
         session.askToBuyEnabled = true
-        let store = await preparedStore()
-        await store.purchase(using: Self.buy)
+        let store = try await preparedStore()
+        try #require(store.product != nil)
+        try await purchase(store)
+        #expect(store.activity == .pending)
         let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id })
         try session.declineAskToBuyTransaction(identifier: .init(pending.identifier))
-        await store.refreshEntitlements()
+        try await bounded("refreshEntitlements()") { await store.refreshEntitlements() }
         #expect(!store.isSupporter)
     }
 
     @Test func aRefundEndsTheSupport() async throws {
-        let store = await preparedStore()
+        let store = try await preparedStore()
         store.start()
-        let transaction = try await session.buyProduct(identifier: SupportProduct.id)
+        let transaction = try await buyOutsideTheApp()
         #expect(await eventually { store.isSupporter })
 
         try session.refundTransaction(identifier: .init(transaction.id))
         #expect(await eventually { !store.isSupporter })
-        let relaunched = await preparedStore()
+        let relaunched = try await preparedStore()
         #expect(!relaunched.isSupporter)
     }
 
     @Test func aCodeKeepsTheSupportThroughARefund() async throws {
-        let store = await preparedStore()
+        let store = try await preparedStore()
         store.start()
-        let transaction = try await session.buyProduct(identifier: SupportProduct.id)
+        let transaction = try await buyOutsideTheApp()
         #expect(await eventually { store.hasPurchase })
         store.redeem(SupportCodeVerificationTests.vector)
         try session.refundTransaction(identifier: .init(transaction.id))
@@ -151,26 +218,26 @@ struct SupportStoreTests {
     }
 
     @Test func restoreFindsAPurchaseFromElsewhere() async throws {
-        let store = await preparedStore()
+        let store = try await preparedStore()
         #expect(!store.isSupporter)
         // Bought on another device: this store has not looked since.
-        try await session.buyProduct(identifier: SupportProduct.id)
-        await store.restore()
+        _ = try await buyOutsideTheApp()
+        try await bounded("restore") { await store.restore { } }
         #expect(store.activity == .idle)
         #expect(store.isSupporter)
         #expect(!store.restoreFoundNothing)
     }
 
     @Test func restoreSaysWhenThereIsNothing() async throws {
-        let store = await preparedStore()
-        await store.restore()
+        let store = try await preparedStore()
+        try await bounded("restore") { await store.restore { } }
         #expect(store.activity == .idle)
         #expect(!store.isSupporter)
         #expect(store.restoreFoundNothing)
     }
 
     @Test func aFailedOrCancelledRestore() async throws {
-        let store = await preparedStore()
+        let store = try await preparedStore()
         await store.restore { throw StoreKitError.networkError(URLError(.timedOut)) }
         #expect(store.activity == .failed(.restore))
         store.dismissFailure()
@@ -181,19 +248,21 @@ struct SupportStoreTests {
     }
 
     @Test func aMissingProductIsUnavailableAndNeverOffered() async throws {
-        let store = SupportStore(productID: "com.dutchakdev.lidarka.missing", defaults: SupportCodeVerificationTests.isolatedDefaults())
-        await store.prepare()
+        let store = try await preparedStore(productID: "com.dutchakdev.lidarka.missing")
         #expect(store.offer == .unavailable)
         #expect(!store.canOffer)
     }
 
     @Test func noNetworkIsUnavailableThenLoadsOnRetry() async throws {
-        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
-        let store = await preparedStore()
+        nonisolated(unsafe) let session = session
+        try await bounded("setSimulatedError") {
+            try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
+        }
+        let store = try await preparedStore()
         #expect(store.offer == .unavailable)
         #expect(!store.canOffer)
-        try await session.setSimulatedError(nil, forAPI: .loadProducts)
-        await store.loadProduct()
+        try await bounded("setSimulatedError(nil)") { try await session.setSimulatedError(nil, forAPI: .loadProducts) }
+        try await bounded("loadProduct()") { await store.loadProduct() }
         #expect(store.product != nil)
         #expect(store.canOffer)
     }

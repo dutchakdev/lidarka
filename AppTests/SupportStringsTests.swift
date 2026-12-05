@@ -101,6 +101,7 @@ struct SupportStringsTests {
     }
 }
 
+@MainActor
 @Suite("Lidarka's licence")
 struct LidarkaLicenseTests {
     @Test func theBundledTextIsPolyFormPerimeter() {
