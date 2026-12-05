@@ -33,6 +33,17 @@ public struct ProcessingProgress: Equatable, Sendable {
 
     /// 0...99 while running.
     public var percent: Int { Int((fraction * 100).rounded(.down)) }
+
+    /// The stage when the session reports no stage of its own (`ProgressInfo.processingStage` is
+    /// optional): the frames until the input is read, then by the overall fraction.
+    public static func fallbackStage(fraction: Double, inputComplete: Bool) -> ReconstructionStage {
+        guard inputComplete else { return .frames }
+        switch fraction {
+        case ..<0.8: return .reconstruction
+        case ..<0.95: return .textures
+        default: return .saving
+        }
+    }
 }
 
 /// Time left for a run, from the session's own estimate when it gives one, else from the pace so

@@ -25,6 +25,13 @@ struct ProcessingProgressTests {
         #expect(progress.stage == .textures)
     }
 
+    @Test func withoutTheSessionsStageTheFractionDecides() {
+        #expect(ProcessingProgress.fallbackStage(fraction: 0.5, inputComplete: false) == .frames)
+        #expect(ProcessingProgress.fallbackStage(fraction: 0, inputComplete: true) == .reconstruction)
+        #expect(ProcessingProgress.fallbackStage(fraction: 0.8, inputComplete: true) == .textures)
+        #expect(ProcessingProgress.fallbackStage(fraction: 0.95, inputComplete: true) == .saving)
+    }
+
     @Test func theSessionsEstimateComesFirstThenThePace() {
         var eta = ETAEstimator(startedAt: Self.start)
         // Too early and too little progress for the pace.
