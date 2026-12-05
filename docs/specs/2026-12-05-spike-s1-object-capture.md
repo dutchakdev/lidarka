@@ -58,3 +58,17 @@
 ## План
 
 Заповнює виконавець перед реалізацією. API RealityKit / Object Capture перевіряє за актуальною документацією (Context7 / Apple), а не з пам'яті.
+
+**Заповнено 2026-12-05.** API звірені за JSON-документацією Apple (`developer.apple.com/tutorials/data/documentation/realitykit/…`, `…/backgroundtasks/…`) і Context7 (`/websites/developer_apple_realitykit`, `/websites/developer_apple_realitykit_photogrammetrysession`). Деталі — у [документі спайку](../spikes/s1-object-capture.md#нотатки-щодо-api).
+
+- **Чисте ядро лабораторії** (`App/Lab/Model/`, без RealityKit, тести в `AppTests` на симуляторі):
+  - `LabReport` — схема `report.json`. Часова шкала зберігається як секунди від старту запуску, тож тривалості після decode не змінюються. Є компактна версія для чату (без шкали й семплів ресурсів) і позначка `interrupted` для запусків, які обірвав креш чи вбивство процесу;
+  - метрики: тривалості станів, підсумок ресурсів (пік `phys_footprint`, мінімум `os_proc_available_memory`, час у кожному `thermalState`, батарея), похибка масштабу відносно рулетки;
+  - `USDZInspector` читає zip-каталог USDZ і заголовки PNG/JPEG. Так виходять кількість, роздільність і розмір текстур без RealityKit.
+- **Пристрій** (`#if !targetEnvironment(simulator)`, файли імпортують і RealityKit, і SwiftUI):
+  - зйомка: `ObjectCaptureSession` + `ObjectCaptureView`; журнал із `stateUpdates`, `feedbackUpdates`, `cameraTrackingUpdates`, `numberOfShotsTakenUpdates`, `userCompletedScanPassUpdates`;
+  - area: `startCapturing()` прямо зі стану `.ready` (freeform-зйомка, документована) і `hideObjectReticle(true)`; реконструкція з `isObjectMaskingEnabled = false`;
+  - Q2: `Request.Detail` є `RawRepresentable`. В iOS SDK доступні лише `.reduced` і `.raw`, а `.preview`, `.medium`, `.full` і `.custom` позначені лише для macOS. Тому лабораторія перебирає всі значення, які рантайм будує через `init(rawValue:)`, і пробує кожне. Звіт пишеться до старту спроби: якщо спроба крешне застосунок, у журналі вона лишиться як `interrupted`;
+  - кожна спроба — окремий `PhotogrammetrySession` у неізольованій задачі (тип не `Sendable`). Назовні йдуть лише `Sendable`-події. Метрики моделі дають `Entity(contentsOf:)` (трикутники, габарити) і `USDZInspector`.
+- **Q7** — лише спостереження: фази сцени й прогрес під час реконструкції пишуться в журнал. `BGContinuedProcessingTask` потребує ключа `BGTaskSchedulerPermittedIdentifiers`, а GPU у фоні — entitlement `com.apple.developer.background-tasks.continued-processing.gpu`. У спайку цього не вмикаємо, питання лишається відкритим.
+- **Info.plist:** `NSCameraUsageDescription` (en + uk у `App/InfoPlist.xcstrings`), `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`. Нових entitlements і залежностей немає.
