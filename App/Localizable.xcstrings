@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "#%lld in queue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld-й у черзі"
+          }
+        }
+      }
+    },
     "%@ free": {
       "localizations": {
         "uk": {
@@ -83,6 +93,58 @@
         }
       }
     },
+    "%lld scans": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scan"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scans"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld скан"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld скани"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld сканів"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld скана"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld scans couldn't be read": {
       "localizations": {
         "en": {
@@ -145,6 +207,16 @@
         }
       }
     },
+    "<1 min": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<1 хв"
+          }
+        }
+      }
+    },
     "A matte table with some texture that contrasts with the object. Clear everything else away.": {
       "localizations": {
         "uk": {
@@ -191,6 +263,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Точність"
+          }
+        }
+      }
+    },
+    "Add more shots": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доснімати"
           }
         }
       }
@@ -375,6 +457,26 @@
         }
       }
     },
+    "Continue anyway": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Однаково продовжити"
+          }
+        }
+      }
+    },
+    "Continues when Lidarka is open": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжиться, коли Lidarka відкрита"
+          }
+        }
+      }
+    },
     "Contributors": {
       "localizations": {
         "uk": {
@@ -405,6 +507,16 @@
         }
       }
     },
+    "Couldn't build a model from these frames.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З цих кадрів не вдалося зібрати модель."
+          }
+        }
+      }
+    },
     "Couldn't change the scan": {
       "localizations": {
         "uk": {
@@ -421,6 +533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не вдалося відкрити бібліотеку"
+          }
+        }
+      }
+    },
+    "Couldn't process “%@”": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося обробити «%@»"
           }
         }
       }
@@ -711,6 +833,16 @@
         }
       }
     },
+    "Error": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помилка"
+          }
+        }
+      }
+    },
     "Even light": {
       "localizations": {
         "uk": {
@@ -881,6 +1013,16 @@
         }
       }
     },
+    "Keep Lidarka open for the fastest result. If you leave, processing may pause and picks up where it stopped.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай Lidarka відкритою — так найшвидше. Якщо вийдеш, обробка може стати на паузу й продовжиться з того ж місця."
+          }
+        }
+      }
+    },
     "Language": {
       "localizations": {
         "uk": {
@@ -1041,6 +1183,16 @@
         }
       }
     },
+    "Model ready": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель готова"
+          }
+        }
+      }
+    },
     "Models": {
       "localizations": {
         "uk": {
@@ -1111,12 +1263,42 @@
         }
       }
     },
+    "Not enough free space to build the model.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замало вільного місця, щоб зібрати модель."
+          }
+        }
+      }
+    },
+    "Not enough overlapping shots. Add more?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замало кадрів з перекриттям. Доснімемо?"
+          }
+        }
+      }
+    },
     "Nothing found": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Нічого не знайдено"
+          }
+        }
+      }
+    },
+    "Nothing is processing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нічого не обробляється"
           }
         }
       }
@@ -1271,6 +1453,26 @@
         }
       }
     },
+    "Paused: Low Power Mode": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза: режим енергозбереження"
+          }
+        }
+      }
+    },
+    "Paused: the device is hot": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза: пристрій нагрівся"
+          }
+        }
+      }
+    },
     "Pipeline": {
       "localizations": {
         "uk": {
@@ -1321,6 +1523,16 @@
         }
       }
     },
+    "Processing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка"
+          }
+        }
+      }
+    },
     "Processing and export": {
       "localizations": {
         "uk": {
@@ -1331,12 +1543,112 @@
         }
       }
     },
+    "Processing continues in the background — progress on the Dynamic Island and the Lock Screen.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка триває у фоні — прогрес на Dynamic Island і екрані блокування."
+          }
+        }
+      }
+    },
+    "Processing continues in the background — progress on the Lock Screen.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка триває у фоні — прогрес на екрані блокування."
+          }
+        }
+      }
+    },
     "Processing failed": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Обробка не вдалася"
+          }
+        }
+      }
+    },
+    "Processing kept stopping before it finished.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка кілька разів переривалася й не завершилася."
+          }
+        }
+      }
+    },
+    "Processing of “%@” cancelled": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробку «%@» скасовано"
+          }
+        }
+      }
+    },
+    "Processing picks up where it stopped.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка продовжиться з того ж місця."
+          }
+        }
+      }
+    },
+    "Processing queue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Черга обробки"
+          }
+        }
+      }
+    },
+    "Processing runs while Lidarka is open. If you leave, it picks up where it stopped.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка йде, поки Lidarka відкрита. Якщо вийдеш, вона продовжиться з того ж місця."
+          }
+        }
+      }
+    },
+    "Processing scans": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка сканів"
+          }
+        }
+      }
+    },
+    "Processing takes a lot of power.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка споживає багато енергії."
+          }
+        }
+      }
+    },
+    "Processing “%@”": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка «%@»"
           }
         }
       }
@@ -1421,6 +1733,26 @@
         }
       }
     },
+    "Raw data is saved — nothing is lost.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані збережено — нічого не втрачено."
+          }
+        }
+      }
+    },
+    "Raw data stays; you can process the scan later.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані залишаться — обробиш скан пізніше."
+          }
+        }
+      }
+    },
     "Raw data takes %@": {
       "localizations": {
         "uk": {
@@ -1437,6 +1769,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Відновили незавершену зйомку"
+          }
+        }
+      }
+    },
+    "Remove from queue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрати з черги"
           }
         }
       }
@@ -1477,6 +1819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переобробити"
+          }
+        }
+      }
+    },
+    "Resumed from %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжено з %@"
           }
         }
       }
@@ -1621,6 +1973,16 @@
         }
       }
     },
+    "Scans you send to processing show up here.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут з’являться скани, які ти надішлеш на обробку."
+          }
+        }
+      }
+    },
     "Search": {
       "localizations": {
         "uk": {
@@ -1707,6 +2069,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Почати"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск…"
           }
         }
       }
@@ -1861,6 +2233,16 @@
         }
       }
     },
+    "This device can't build models.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій не збирає моделі."
+          }
+        }
+      }
+    },
     "This device doesn't support RoomPlan.": {
       "localizations": {
         "uk": {
@@ -1907,6 +2289,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Цього скану вже немає в бібліотеці."
+          }
+        }
+      }
+    },
+    "This scan needs more memory than the device could give.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цьому скану забракло пам’яті пристрою."
           }
         }
       }
@@ -2007,6 +2399,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ми не збираємо жодних даних. Нічого не залишає твій пристрій."
+          }
+        }
+      }
+    },
+    "We'll continue once it cools down.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжимо, щойно він охолоне."
           }
         }
       }
@@ -2141,12 +2543,42 @@
         }
       }
     },
+    "~%lld min": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "~%lld хв"
+          }
+        }
+      }
+    },
     "“%@” and all its files (%@) will be deleted. This can't be undone.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "«%@» і всі його файли (%@) буде видалено. Цю дію не скасувати."
+          }
+        }
+      }
+    },
+    "“%@” is ready": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель «%@» готова"
+          }
+        }
+      }
+    },
+    "“%@” is ready to view.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель «%@» готова до перегляду."
           }
         }
       }

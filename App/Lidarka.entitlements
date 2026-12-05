@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Background GPU for on-device processing (BGContinuedProcessingTask). Kept alone in this file so it
+  can be dropped with one line: remove CODE_SIGN_ENTITLEMENTS from project.yml. See docs/dev/processing.md.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.background-tasks.continued-processing.gpu</key>
+	<true/>
+</dict>
+</plist>

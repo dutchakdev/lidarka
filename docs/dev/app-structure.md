@@ -1,13 +1,13 @@
 # Структура застосунку: модулі, екрани, дані
 
-Як влаштований застосунок Lidarka після кроку 2 MVP (каркас). Спека: [2026-12-05-app-shell](../specs/2026-12-05-app-shell.md). Екрани збираються з токенів і компонентів [дизайн-системи](design-system.md).
+Як влаштований застосунок Lidarka після кроків 2 (каркас) і 4 (обробка на пристрої) MVP. Спеки: [2026-12-05-app-shell](../specs/2026-12-05-app-shell.md), [2026-12-05-processing](../specs/2026-12-05-processing.md). Екрани збираються з токенів і компонентів [дизайн-системи](design-system.md).
 
 ## Модулі
 
 ```mermaid
 flowchart LR
   subgraph Core["Packages/LidarkaCore (Linux + iOS)"]
-    SC["ScanCore<br/>ScanBundle · ScanManifest · ScanLibrary · DeviceCapabilities"]
+    SC["ScanCore<br/>ScanBundle · ScanManifest · ScanLibrary · DeviceCapabilities<br/>ProcessingJournal · ProcessingPolicy"]
     MC["MeshCore"]
     DT["DesignTokens"]
   end
@@ -20,6 +20,7 @@ flowchart LR
     S["Settings/"]
     SH["Shared/"]
     C["Capture/ (агент зйомки)"]
+    P["Processing/ (черга, S15)"]
     I["Internal/ · Lab/ (лише internal-збірки)"]
   end
   DT --> UI
@@ -30,7 +31,8 @@ flowchart LR
 | Тека | Що там |
 |---|---|
 | `Packages/LidarkaCore/Sources/ScanCore` | формат скану на диску (`ScanBundle`, `ScanManifest`) і `ScanLibrary`: список, фільтр, пошук, перейменування, видалення, переобробка, очищення сирих даних, відновлення зйомки. Без Apple-фреймворків, тести на Linux |
-| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel` і `DeviceProbe` в environment |
+| `Packages/LidarkaCore/Sources/ScanCore/Processing*.swift`, `USDZArchive.swift` | логіка черги обробки: журнал FIFO, паузи, коди помилок, ETA, переходи маніфесту, вміст USDZ ([processing](processing.md)) |
+| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
 | `App/Library/` | S04/S27: `LibraryScreen`, `LibraryModel`, мініатюри, промпти перейменування й видалення |
 | `App/Details/` | S05: `ScanDetailsSheet` (і тимчасовий переглядач — Quick Look) |
 | `App/Onboarding/` | S02: три картки, рядки можливостей пристрою |
@@ -39,6 +41,7 @@ flowchart LR
 | `App/Shared/` | `AppSettings` (ключі), значення налаштувань, форматування, місця на диску, оголошення VoiceOver |
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
 | `App/Capture/` | флоу зйомки (окремий агент); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
+| `App/Processing/` | черга обробки на пристрої (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, сповіщення, S15 і кільце в тулбарі ([processing](processing.md)) |
 
 ## Екрани й навігація
 
@@ -51,6 +54,8 @@ flowchart TD
   LIB -->|tap: інший · long-press › Деталі| DET["S05 Деталі (sheet)"]
   LIB -->|Сканувати| CAP["CaptureFlowView<br/>(full screen)"]
   LIB -->|шестерня| SET["S23 Налаштування"]
+  LIB -->|кільце черги| PRC["S15 Обробка"]
+  PRC -->|Доснімати| CAP
   LIB -->|банер «Звільнити»| STO
   SET --> STO["S24 Сховище"]
   SET --> CAPS["Можливості пристрою"]
@@ -89,7 +94,8 @@ sequenceDiagram
 
 - **Зміни** (перейменування, видалення, переобробка, видалення сирих даних, «OK» на банері відновлення) йдуть у `ScanLibrary`, після чого модель перечитує бібліотеку.
 - **Статус → бейдж:** `capturing` / `captured` → «Тільки сирі дані», `processing` → «У черзі», `failed` → «Помилка», `ready` з моделлю `max` → «Максимум · Mac», інакше без бейджа.
-- **Переобробити** ставить `status = .processing` і знімає `failure`. Обробку підхопить черга (крок 4). Без кадрів дія недоступна.
+- **Переобробити** ставить `status = .processing` і знімає `failure`. Обробку підхоплює черга ([processing](processing.md)). Без кадрів дія недоступна.
+- **Черга обробки** (`ProcessingRunner`) отримує список сканів після кожного перечитування бібліотеки, а після кожної своєї зміни маніфестів перечитує бібліотеку. Картка скану в обробці показує живий %, тулбар — кільце з кількістю сканів у черзі.
 - **Сирі дані** можна видалити, лише коли файл моделі лишається, а скан не зайнятий. «Старші за 30 днів» (S24) спершу рахує dry run: кількість і байти йдуть у текст підтвердження. Під час видалення кожен скан перевіряється ще раз.
 - **Мало місця:** банер з'являється, коли вільно < 2 ГБ (`volumeAvailableCapacityForImportantUsage`).
 - **Нечитабельний маніфест** (битий JSON, новіша схема, чужий id) не валить список: скан лишається на диску, бібліотека показує банер із кількістю.
@@ -124,11 +130,12 @@ sequenceDiagram
 | `ScanLibrary`: список, фільтр, пошук, лічильники, сховище, перейменування, видалення, переобробка, очищення, відновлення | `Packages/LidarkaCore/Tests/ScanCoreTests/ScanLibraryTests.swift` | `scripts/swift-linux.sh test` |
 | `LibraryModel`, `StorageModel` на зразковій бібліотеці | `AppTests/LibraryModelTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 | Форматування, значення налаштувань, рядки `en` / `uk` | `AppTests/AppShellTests.swift` | те саме |
+| Черга обробки: журнал, паузи, коди, ETA, переходи (Linux) і `ProcessingRunner` з фейковим рушієм (Simulator) | `ScanCoreTests/Processing*Tests.swift`, `AppTests/ProcessingRunnerTests.swift` | обидві команди вище |
 
 ## Ще не зроблено
 
 - **Переглядач, експорт, імпорт** (крок 5). До того готовий скан відкривається в Quick Look, а в обмеженому режимі немає кнопки імпорту.
-- **Черга обробки** (крок 4) — індикатора в тулбарі ще немає. Скани зі статусом «У черзі» чекають на неї.
+- **Обробка:** дозйомка в той самий скан (зараз «Доснімати» відкриває нову зйомку), власна Live Activity, deep link зі сповіщення. Див. [processing](processing.md).
 - **Mac-компаньйон** — дії «Обробити на Mac» сховані, рядок «Максимум на Mac» чесно показує «Недоступно».
 - **Посилання в «Про застосунок»** (GitHub, контриб'ютори, повідомити про проблему, підтримати) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`.
 - **Демо-модель** «Спробуй переглядач» з порожнього стану, сортування й multi-select бібліотеки, iPad sidebar / inspector.
