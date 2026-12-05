@@ -1,17 +1,17 @@
 # Віддалені збірки: диспетчер `remote-xcode`
 
-Lidarka розробляється на Linux-хості (omarchy): там репозиторій, worktrees, агенти й тести портабельного ядра (`scripts/swift-linux.sh test`). Усе, що потребує Xcode, — збірка застосунку, тести на симуляторі, TestFlight — виконує build-Mac. Задачу туди відправляє диспетчер `scripts/remote-xcode/remote-xcode.sh` через SSH. Схема перенесена з nailsmade-app (`remote-ios.sh`) і адаптована під нативний проєкт XcodeGen.
+Lidarka розробляється на Linux-хості розробки: там репозиторій, worktrees, агенти й тести портабельного ядра (`scripts/swift-linux.sh test`). Усе, що потребує Xcode, — збірка застосунку, тести на симуляторі, TestFlight — виконує build-Mac (один чи кілька). Задачу туди відправляє диспетчер `scripts/remote-xcode/remote-xcode.sh` через SSH. Якщо ви працюєте прямо на Mac у Xcode, диспетчер вам не потрібен: див. [CONTRIBUTING](../../CONTRIBUTING.md).
 
 ```mermaid
 flowchart LR
-  subgraph omarchy["omarchy (Linux)"]
+  subgraph dev["Linux-хост розробки"]
     D["remote-xcode.sh<br/>probe · choose · run · stop"]
     S[("~/.lk-build<br/>testflight.lock · testflight-last-build · history.tsv")]
     L["build/remote/UTC-job.log"]
     D --- S
     D --> L
   end
-  subgraph mac["build-Mac (mac-mini, fallback macbook-m1)"]
+  subgraph mac["build-Mac (один чи кілька, SSH-аліаси з git config)"]
     E["entry<br/>forced command build-ключа"]
     C[("~/lk-build/lidarka<br/>клон + pre-receive hook")]
     Q[("~/lk-build/queue")]
@@ -37,10 +37,10 @@ flowchart LR
 bash scripts/remote-xcode/remote-xcode.sh probe                      # стан кожного Mac, по рядку JSON
 bash scripts/remote-xcode/remote-xcode.sh choose test                # який Mac узяв би задачу
 bash scripts/remote-xcode/remote-xcode.sh run build                  # HEAD на найкращому Mac
-bash scripts/remote-xcode/remote-xcode.sh run test --host mac-mini   # саме цей Mac (якщо придатний)
+bash scripts/remote-xcode/remote-xcode.sh run test --host build-mac  # саме цей Mac (якщо придатний)
 bash scripts/remote-xcode/remote-xcode.sh run test --sha 1a2b3c4     # інший коміт (4–40 hex)
 bash scripts/remote-xcode/remote-xcode.sh run testflight             # архів → upload → VALID
-bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-18496348   # зупинити осиротілий запуск
+bash scripts/remote-xcode/remote-xcode.sh stop build-mac 20261205T120651Z-18496348  # зупинити осиротілий запуск
 ```
 
 | Задача | На Mac, у корені клону (`LK_DERIVED_DATA=~/lk-build/DerivedData`) |
@@ -49,11 +49,23 @@ bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-1849634
 | `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту) |
 | `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)) |
 
-Налаштування через змінні середовища на omarchy:
+У прикладах `build-mac` — SSH-аліас вашого Mac з `~/.ssh/config`.
+
+### Які Mac: git config клону
+
+Імена Mac не зберігаються в репозиторії. Кожен клон задає їх один раз у своєму git config (він спільний для всіх worktrees клону і ніколи не комітиться):
+
+```sh
+git config lidarka.remote.hosts "build-mac laptop-mac"   # SSH-аліаси через пробіл; порядок задає, хто виграє при рівності
+git config lidarka.remote.laptops "laptop-mac"           # необов'язково: ті з них, що бувають від батареї
+```
+
+Без жодного хоста диспетчер завершується з кодом 2 і підказує ці команди. Змінні середовища на Linux-хості мають пріоритет над git config:
 
 | Змінна | За замовчуванням | Що це |
 |---|---|---|
-| `LK_REMOTE_HOSTS` | `mac-mini macbook-m1` | SSH-аліаси Mac через пробіл. Порядок задає, хто виграє при рівності |
+| `LK_REMOTE_HOSTS` | `git config lidarka.remote.hosts` | SSH-аліаси Mac через пробіл. Порядок задає, хто виграє при рівності |
+| `LK_REMOTE_LAPTOPS` | `git config lidarka.remote.laptops`, інакше жодного | ноутбуки серед них: мусять бути від мережі й без Low Power Mode |
 | `LK_BUILD_SSH_KEY` | `~/.ssh/lk_build_ed25519` | build-ключ. Передається через `-i` з `IdentitiesOnly=yes`. Шлях і вміст ніколи не друкуються |
 | `LK_BUILD_HOME` | `~/.lk-build` | стан диспетчера: TestFlight-lock, останній номер білда, історія |
 
@@ -61,7 +73,7 @@ bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-1849634
 
 1. **Перевірки.** Спершу перевіряє задачу, `--host` і `--sha`; погане значення ніколи не друкується назад. Брудне дерево → exit 1. Версію Xcode бере з `config/xcode-version` **того коміту**, що збирається.
 2. **Лог** пише в `build/remote/<UTC>-<job>.log` (git-ignored). Файл створюється ексклюзивно, тому другий запуск у ту саму секунду отримує `-2.log`. Перший рядок називає sha. Якщо є remote `origin` і жодна його гілка не містить коміт, з'являється попередження, але збірка йде далі.
-3. **Вибір Mac.** Усі Mac опитуються паралельно, кожен не довше 8 с. Друкується вердикт кожного і вибір (правила — у розділі [Придатність і вибір](#придатність-і-вибір)). Задача `testflight` спершу бере **TestFlight-lock** `~/.lk-build/testflight.lock`: один на всі worktrees omarchy. Поки його тримає інший TestFlight-запуск, диспетчер один раз про це каже і чекає (Ctrl-C перериває очікування, нічого не запускалось). `build` і `test` цей lock не беруть.
+3. **Вибір Mac.** Усі Mac опитуються паралельно, кожен не довше 8 с. Друкується вердикт кожного і вибір (правила — у розділі [Придатність і вибір](#придатність-і-вибір)). Задача `testflight` спершу бере **TestFlight-lock** `~/.lk-build/testflight.lock`: один на всі worktrees Linux-хоста. Поки його тримає інший TestFlight-запуск, диспетчер один раз про це каже і чекає (Ctrl-C перериває очікування, нічого не запускалось). `build` і `test` цей lock не беруть.
 4. **Push:** `git push <mac>:lk-build/lidarka <sha>:refs/lk-build/<sha>` тим самим ключем.
 5. **Номер білда** (лише `testflight`, під lock). Номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий (`~/.lk-build/testflight-last-build`). Файл перезаписується **до** запуску, тож номер невдалого запуску теж вважається використаним. Два білди ніколи не матимуть однаковий `CFBundleVersion`, хоч би на якому Mac вони збирались. Якщо файл не містить 12 цифр, запуск відхиляється: впишіть туди найбільший номер білда, який уже є в App Store Connect.
 6. **Запуск:** `ssh <mac> run <job> <sha> [N]`. Вивід Mac іде в термінал і в лог. Код виходу збігається з кодом задачі. Після успіху в `~/.lk-build/history.tsv` додається рядок `host<TAB>job<TAB>seconds`.
@@ -74,9 +86,9 @@ bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-1849634
 | Exit | Значення |
 |---|---|
 | код задачі | задача відпрацювала; 0 — успіх |
-| 130, 143, 129 | перервано на omarchy (INT, TERM, HUP); запуск на Mac зупинено |
+| 130, 143, 129 | перервано на Linux-хості (INT, TERM, HUP); запуск на Mac зупинено |
 | 1 | брудне дерево; коміт без `config/xcode-version`; push не вдався; немає придатного Mac (причина для кожного — у stderr); TestFlight-lock або номер білда недоступні; немає build-ключа |
-| 2 | помилка використання, або `--sha` не є комітом цього репо; нічого не запускалось |
+| 2 | помилка використання, не задано жодного Mac, або `--sha` не є комітом цього репо; нічого не запускалось |
 | 75 | Mac зайнятий іншим запуском або заблокований до втручання оператора (у лозі: «operator recovery needed») |
 | 74 | задача відпрацювала, але прибирання на Mac не вдалося (у лозі видно, який шлях). Це не успіх, рядок в історію не пишеться |
 | 71 | задачу не запущено: не вдалося прочитати boot session id або записати запис групи процесів. Нічого не чекаутилось |
@@ -95,16 +107,16 @@ Mac придатний, якщо виконуються всі умови. Пе�
 | `toolchain` | на PATH Mac (Homebrew першим) є `xcodegen`, `node` і `bun` |
 | `disk` | на томі `~/lk-build` вільно щонайменше 23 GiB (поріг 20 GiB + запас 3 GiB) |
 | `locked` | build-lock (`~/lk-build/lock`) вільний, у черзі немає свіжого запуску, Mac не заблокований (`~/lk-build/blocked`) |
-| `battery` | `macbook-m1` має бути від мережі. Будь-який Mac, що працює від батареї, відхиляється |
-| `low-power` | у `macbook-m1` Low Power Mode точно вимкнений. Будь-який Mac з увімкненим режимом відхиляється |
+| `battery` | ноутбук (`lidarka.remote.laptops`) має бути від мережі. Будь-який Mac, що працює від батареї, відхиляється |
+| `low-power` | у ноутбука Low Power Mode точно вимкнений. Будь-який Mac з увімкненим режимом відхиляється |
 
-Серед придатних виграє Mac з найменшим очікуваним часом: медіана задачі з `history.tsv` × `max(1, load1/cores)` × 1.5, якщо memory pressure критичний. Якщо час рівний або історії ще немає, задачу бере перший придатний Mac у порядку `LK_REMOTE_HOSTS`, тобто `mac-mini`, і MacBook лишається вільним. `--host` пропускає вибір, але не перевірки.
+Серед придатних виграє Mac з найменшим очікуваним часом: медіана задачі з `history.tsv` × `max(1, load1/cores)` × 1.5, якщо memory pressure критичний. Якщо час рівний або історії ще немає, задачу бере перший придатний Mac у порядку `lidarka.remote.hosts`. Ставте настільний Mac першим, тоді ноутбук лишається вільним. `--host` пропускає вибір, але не перевірки.
 
 ## На Mac
 
 ```mermaid
 sequenceDiagram
-  participant D as remote-xcode.sh (omarchy)
+  participant D as remote-xcode.sh (Linux)
   participant E as entry (forced command)
   participant Q as ~/lk-build/queue
   participant R as runner (LaunchAgent)
@@ -139,10 +151,10 @@ sequenceDiagram
   - `build/ci/DerivedData`, `build/testflight/*/DerivedData` і `*.xcarchive`;
   - `.xcresult`, крім 5 найновіших;
   - `~/lk-build/DerivedData`;
-- вимикає симулятор «LK iPhone 18 Pro Max», якщо задача лишила його запущеним (Mac має лише 8 ГБ);
+- вимикає симулятор «LK iPhone 18 Pro Max», якщо задача лишила його запущеним (на Mac з малою пам'яттю він заважає наступним задачам);
 - записує exit.
 
-**Ніколи** не чіпає `~/Library/Developer/Xcode`, `~/nm-build` і будь-що поза `~/lk-build`. Кожен шлях видаляється лише тоді, коли його фізичний каталог лежить усередині кореня (клону або `~/lk-build`). Symlink видаляється сам, а не те, на що він вказує.
+**Ніколи** не чіпає `~/Library/Developer/Xcode` і будь-що поза `~/lk-build`, тож Mac можна ділити з іншими проєктами. Кожен шлях видаляється лише тоді, коли його фізичний каталог лежить усередині кореня (клону або `~/lk-build`). Symlink видаляється сам, а не те, на що він вказує.
 
 **Залишки** після падіння runner-а розбирає наступний запуск runner-а ще до будь-якого чекауту. Запис групи процесів `<id>.pgid` зберігає pgid і `kern.bootsessionuuid`. Залежно від стану групи:
 - **gone** (інший boot, у групі немає живих процесів, або групу вже очолює інший процес): запис видаляється;
@@ -156,7 +168,7 @@ sequenceDiagram
 
 ### Замки (без Perl)
 
-- **omarchy:** `flock -n 8` з util-linux. `flock(1)` ставить lock на дескриптор 8 shell-а, тож lock лишається за відкритим файлом і після виходу `flock`.
+- **Linux-хост:** `flock -n 8` з util-linux. `flock(1)` ставить lock на дескриптор 8 shell-а, тож lock лишається за відкритим файлом і після виходу `flock`.
 - **Mac:** `flock(2)` з libc через Bun FFI (`/opt/homebrew/bin/bun`), на успадкованому дескрипторі. Runner тримає `LOCK_EX` на дескрипторі 9. Entry перевіряє lock спільним неблокуючим `LOCK_SH|LOCK_NB` на власному дескрипторі, який закривається разом із bun.
 
 Lock належить open file description, а не процесу-помічнику. Тому він тримається, поки shell тримає дескриптор, а другий претендент отримує відмову. Інсталятор перевіряє це самотестом. Якщо перевірку неможливо виконати (немає bun), lock вважається зайнятим.
@@ -167,20 +179,21 @@ Lock належить open file description, а не процесу-помічн
 - Xcode рівно з `config/xcode-version`, вибраний через `xcode-select`, ліцензія прийнята.
 - `brew install xcodegen node oven-sh/bun/bun`.
 - **Автоматичний вхід** користувача: агент живе в консольній сесії, без неї запуск завершиться з кодом 69.
-- **sshd keepalive** (`ClientAliveInterval 15`, `ClientAliveCountMax 4`), щоб Mac за хвилину закривав мертве з'єднання й зупиняв запуск. На `mac-mini` це вже налаштовано для nailsmade-app. Перевірка: `sudo sshd -T | grep -i clientalive`.
+- **Віддалений вхід** (System Settings › General › Sharing › Remote Login) і SSH-аліас для Mac у `~/.ssh/config` Linux-хоста (`Host build-mac`, `HostName …`, `User …`). Як Linux-хост бачить Mac — локальна мережа, VPN чи mesh-мережа — справа вашої інфраструктури.
+- **sshd keepalive** (`ClientAliveInterval 15`, `ClientAliveCountMax 4`), щоб Mac за хвилину закривав мертве з'єднання й зупиняв запуск. Перевірка: `sudo sshd -T | grep -i clientalive`.
 - Для TestFlight: `~/.appstoreconnect/lidarka.env` (режим 600) з `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` і `.p8`-файл за цим шляхом.
 
-**На omarchy** згенеруйте build-ключ, якщо його ще немає:
+**На Linux-хості** згенеруйте build-ключ, якщо його ще немає:
 
 ```sh
-ssh-keygen -t ed25519 -N '' -C lidarka-build@omarchy -f ~/.ssh/lk_build_ed25519
+ssh-keygen -t ed25519 -N '' -C "lidarka-build@$(hostname)" -f ~/.ssh/lk_build_ed25519
 ```
 
 **Встановіть Mac-частину** зі закоміченого HEAD. Команда використовує ваш звичайний SSH-доступ до Mac, не build-ключ:
 
 ```sh
 git archive --add-file="$HOME/.ssh/lk_build_ed25519.pub" HEAD scripts/remote-xcode |
-  ssh mac-mini 'd="$(mktemp -d)" && tar -xf - -C "$d" &&
+  ssh build-mac 'd="$(mktemp -d)" && tar -xf - -C "$d" &&
     bash "$d/scripts/remote-xcode/remote-xcode-install.sh" --authorize "$d/lk_build_ed25519.pub"; rc=$?;
     rm -rf "$d"; exit $rc'
 ```
@@ -195,12 +208,12 @@ git archive --add-file="$HOME/.ssh/lk_build_ed25519.pub" HEAD scripts/remote-xco
 Формат рядка:
 
 ```
-command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 AAAA… lidarka-build@omarchy
+command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 AAAA… lidarka-build@<dev-host>
 ```
 
 Без `--authorize` інсталятор лише друкує, який рядок треба додати. Цю ж команду запускайте повторно після кожної зміни `remote-xcode-entry.sh` чи `remote-xcode-runner.sh`: Mac виконує лише встановлені копії.
 
-**Перевірка:** `bash scripts/remote-xcode/remote-xcode.sh probe` має показати Mac `reachable: true`, і `choose build` має його назвати. Ноутбук без цього ключа просто виходить `unreachable`.
+**Перевірка:** додайте Mac у `git config lidarka.remote.hosts` (див. [вище](#які-mac-git-config-клону)); тоді `bash scripts/remote-xcode/remote-xcode.sh probe` має показати Mac `reachable: true`, і `choose build` має його назвати. Ноутбук без цього ключа просто виходить `unreachable`.
 
 ## Перший TestFlight-білд
 
@@ -213,7 +226,8 @@ command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 A
 
 | Симптом | Що робити |
 |---|---|
-| `mac-mini: unreachable` | `ssh -i ~/.ssh/lk_build_ed25519 -o IdentitiesOnly=yes mac-mini probe`. Exit 255 означає, що ключ не авторизований, Mac спить або недоступний у tailnet. Exit 1 означає, що entry не прочитав load / cores / memory pressure |
+| `no build Macs configured` | `git config lidarka.remote.hosts "<ssh-аліас> …"` у цьому клоні (див. [вище](#які-mac-git-config-клону)) |
+| `build-mac: unreachable` | `ssh -i ~/.ssh/lk_build_ed25519 -o IdentitiesOnly=yes build-mac probe`. Exit 255 означає, що ключ не авторизований, Mac спить або недоступний у мережі. Exit 1 означає, що entry не прочитав load / cores / memory pressure |
 | `xcode-mismatch` | на Mac: `xcodebuild -version`, `xcode-select -p`. Пін задає `config/xcode-version` коміту |
 | `toolchain (missing: …)` | на Mac: `brew install xcodegen node oven-sh/bun/bun` |
 | `locked` надовго | на Mac: `cat ~/lk-build/blocked` (причина блокування); `ls -t ~/lk-build/queue \| head`; дії оператора описані в розділі «Залишки» вище |
@@ -221,25 +235,21 @@ command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 A
 | exit 74 | лог запуску називає шлях, який не вдалося прибрати (symlink чи права) |
 | runner мовчить | `~/lk-build/runner.out` на Mac |
 | підозра на зіпсований кеш SwiftPM | коли нічого не запущено: `rm -rf ~/lk-build/lidarka/build/ci/swiftpm` на Mac |
-| диспетчер убито, запуск висить | `bash scripts/remote-xcode/remote-xcode.sh stop mac-mini <run-id>`. Run id є в рядку `remote-xcode: run <id>:` логу |
+| диспетчер убито, запуск висить | `bash scripts/remote-xcode/remote-xcode.sh stop build-mac <run-id>`. Run id є в рядку `remote-xcode: run <id>:` логу |
 
 **Видалення з Mac:**
 1. `launchctl bootout gui/$(id -u)/com.dutchakdev.lidarka.build`;
 2. `rm ~/Library/LaunchAgents/com.dutchakdev.lidarka.build.plist`;
 3. `rm -rf ~/lk-build`;
-4. рядок `lidarka-build@omarchy` в `~/.ssh/authorized_keys` прибрати вручну.
+4. рядок `lidarka-build@…` в `~/.ssh/authorized_keys` прибрати вручну.
 
-**Межа довіри.** Відправити коміт на збірку означає виконати код цього коміту (скрипти `scripts/ci/*`) від імені консольного користувача Mac. Цей користувач має доступ до ключа App Store Connect. Тож build-ключ довірений рівно настільки, наскільки omarchy і коміти, які він відправляє.
+**Межа довіри.** Відправити коміт на збірку означає виконати код цього коміту (скрипти `scripts/ci/*`) від імені консольного користувача Mac. Цей користувач має доступ до ключа App Store Connect. Тож build-ключ довірений рівно настільки, наскільки Linux-хост і коміти, які він відправляє.
 
-## Відмінності від nailsmade-app
+## Чому так
 
-Архітектура та сама: probe / choose / run / stop, forced command, клон з hook, LaunchAgent, групи процесів, finalize, boot session id, FIFO, TestFlight-lock. Відрізняються:
-- **Окреме все:** корінь `~/lk-build`, label `com.dutchakdev.lidarka.build`, refs `refs/lk-build/*`, ключ `lk_build_ed25519`, стан `~/.lk-build`. Збірки Lidarka і nailsmade можуть іти на одному Mac одночасно й конкурують лише за CPU і пам'ять.
-- **Замки без Perl:** `flock(1)` на omarchy, Bun FFI `flock(2)` на Mac. Entry перевіряє lock раз на секунду (дві перевірки поспіль = runner помер), а не кожні 0.2 с, бо кожна перевірка запускає bun.
-- **Без Expo / pnpm / mise / CocoaPods:** немає fallback-пінів і перевірки версій node/pnpm. Тулчейн перевіряє сам `scripts/ci/common.sh` (точний Xcode, xcodegen, node).
+- **Окреме все:** корінь `~/lk-build`, label `com.dutchakdev.lidarka.build`, refs `refs/lk-build/*`, ключ `lk_build_ed25519`, стан `~/.lk-build`. Mac можна ділити з іншими проєктами: збірки конкурують лише за CPU і пам'ять, а вибір хоста враховує load і memory pressure.
+- **Замки без Perl:** `flock(1)` на Linux-хості, Bun FFI `flock(2)` на Mac. Entry перевіряє lock раз на секунду (дві перевірки поспіль = runner помер), бо кожна перевірка запускає bun.
 - **Пін Xcode** береться з `config/xcode-version` коміту, а не з константи. Probe додатково повідомляє `xcodegen` / `node` / `bun` (причина `toolchain`).
-- **Хости** задаються через `LK_REMOTE_HOSTS`. Правила батареї / Low Power для `macbook-m1` діють як і раніше, а також для будь-якого Mac, що сам повідомляє про батарею чи Low Power.
-- **Одна TestFlight-задача** з одним номером замість demo / live / pair.
-- **`authorized_keys`:** `restrict` замість переліку `no-*` (суворіше, включно з `no-user-rc`). Інсталятор сам дописує рядок (`--authorize`) з резервною копією.
-- **Finalize** додатково вимикає симулятор Lidarka, якщо задача лишила його запущеним, і видаляє старі `.xcresult`.
+- **Хости** — у git config клону, не в коді. Правила батареї / Low Power діють для ноутбуків з `lidarka.remote.laptops`, а також для будь-якого Mac, що сам повідомляє про батарею чи Low Power.
+- **`authorized_keys`:** `restrict` (суворіше за перелік `no-*`, включно з `no-user-rc`). Інсталятор сам дописує рядок (`--authorize`) з резервною копією.
 - **Попередження «не на origin»** з'являється лише тоді, коли remote `origin` існує.
