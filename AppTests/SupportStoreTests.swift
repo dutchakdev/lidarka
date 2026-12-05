@@ -116,7 +116,7 @@ struct SupportStoreTests {
     }
 
     func buyOutsideTheApp() async throws -> Transaction {
-        nonisolated(unsafe) let session = session
+        let session = session
         return try await bounded("SKTestSession.buyProduct") {
             try await session.buyProduct(identifier: SupportProduct.id)
         }
@@ -254,7 +254,7 @@ struct SupportStoreTests {
     }
 
     @Test func noNetworkIsUnavailableThenLoadsOnRetry() async throws {
-        nonisolated(unsafe) let session = session
+        let session = session
         try await bounded("setSimulatedError") {
             try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
         }
