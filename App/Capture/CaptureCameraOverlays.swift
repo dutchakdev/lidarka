@@ -104,16 +104,26 @@ struct CaptureBanners: View {
         if case .low(let free) = model.storage {
             banner(.lowStorage(freeBytes: free), action: nil)
         } else if let percent = model.lowBatteryPercent {
-            banner(.lowBattery(percent: percent), action: model.shots > 0 ? model.goToReview : nil)
+            banner(.lowBattery(percent: percent), action: finishAction)
         } else if model.showsThermalBanner {
             banner(.thermalSerious, action: model.dismissThermalBanner)
         }
     }
 
+    /// «Завершити» on the battery banner, once there is something to finish.
+    private var finishAction: (() -> Void)? {
+        guard model.shots > 0 else { return nil }
+        return model.goToReview
+    }
+
     private func banner(_ kind: InterruptKind, action: (() -> Void)?) -> some View {
-        Banner(
+        var actionTitle: Text?
+        if action != nil, let title = kind.actionTitle {
+            actionTitle = Text(title)
+        }
+        return Banner(
             .warning, title: Text(kind.title), message: Text(kind.message), systemImage: kind.systemImage,
-            actionTitle: action == nil ? nil : kind.actionTitle.map { Text($0) }, action: action)
+            actionTitle: actionTitle, action: action)
             .transition(.opacity)
     }
 }

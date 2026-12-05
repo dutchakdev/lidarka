@@ -182,42 +182,59 @@ struct CaptureStageView: View {
 
     private var storageFullState: some View {
         let hasShots = model.shots > 0
+        let actionTitle: LocalizedStringResource = hasShots ? CaptureL10n.finishCapture : CaptureL10n.close
+        let action: () -> Void = hasShots ? model.goToReview : model.discard
         return InterruptState(
             systemImage: "folder", tint: .stateWarning,
             title: Text(CaptureL10n.storageFullTitle),
             message: Text(CaptureL10n.storageFullMessage(model.shots)),
-            actionTitle: Text(hasShots ? CaptureL10n.finishCapture : CaptureL10n.close),
-            action: hasShots ? model.goToReview : model.discard,
+            actionTitle: Text(actionTitle),
+            action: action,
             onClose: requestClose)
     }
 
+    @ViewBuilder
     private func failureState(_ failure: CaptureSessionFailure) -> some View {
         let frames = model.framesAtFailure
-        let title: LocalizedStringResource
-        let symbol: String
-        switch failure {
-        case .insufficientStorage:
-            title = CaptureL10n.storageFullTitle
-            symbol = "folder"
-        case .sensorFailed:
-            title = CaptureL10n.cameraStoppedTitle
-            symbol = "camera"
-        case .trackingFailed:
-            title = CaptureL10n.trackingLostTitle
-            symbol = "exclamationmark.triangle"
-        case .cancelled, .directoryNotEmpty, .other:
-            title = CaptureL10n.interruptedTitle
-            symbol = "exclamationmark.triangle"
+        let title = Self.failureTitle(failure)
+        let symbol = Self.failureSymbol(failure)
+        if frames > 0 {
+            // The frames are on disk: save them (S11 without the point cloud) or cancel.
+            InterruptState(
+                systemImage: symbol, tint: .stateWarning,
+                title: Text(title),
+                message: Text(CaptureL10n.failureKeptFrames(frames)),
+                actionTitle: Text(CaptureL10n.saveWhatWasCaptured),
+                action: model.keepFramesAfterFailure,
+                secondaryActionTitle: Text(CaptureL10n.cancelCapture),
+                secondaryAction: requestClose,
+                onClose: requestClose)
+        } else {
+            InterruptState(
+                systemImage: symbol, tint: .stateWarning,
+                title: Text(title),
+                message: Text(CaptureL10n.failureNoFrames),
+                actionTitle: Text(CaptureL10n.close),
+                action: model.discard,
+                onClose: model.discard)
         }
-        return InterruptState(
-            systemImage: symbol, tint: .stateWarning,
-            title: Text(title),
-            message: Text(frames > 0 ? CaptureL10n.failureKeptFrames(frames) : CaptureL10n.failureNoFrames),
-            actionTitle: Text(frames > 0 ? CaptureL10n.saveWhatWasCaptured : CaptureL10n.close),
-            action: frames > 0 ? model.keepFramesAfterFailure : model.discard,
-            secondaryActionTitle: frames > 0 ? Text(CaptureL10n.cancelCapture) : nil,
-            secondaryAction: frames > 0 ? requestClose : nil,
-            onClose: requestClose)
+    }
+
+    static func failureTitle(_ failure: CaptureSessionFailure) -> LocalizedStringResource {
+        switch failure {
+        case .insufficientStorage: CaptureL10n.storageFullTitle
+        case .sensorFailed: CaptureL10n.cameraStoppedTitle
+        case .trackingFailed: CaptureL10n.trackingLostTitle
+        case .cancelled, .directoryNotEmpty, .other: CaptureL10n.interruptedTitle
+        }
+    }
+
+    static func failureSymbol(_ failure: CaptureSessionFailure) -> String {
+        switch failure {
+        case .insufficientStorage: "folder"
+        case .sensorFailed: "camera"
+        case .trackingFailed, .cancelled, .directoryNotEmpty, .other: "exclamationmark.triangle"
+        }
     }
 }
 
