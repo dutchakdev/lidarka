@@ -451,6 +451,16 @@
         }
       }
     },
+    "Queued": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У черзі"
+          }
+        }
+      }
+    },
     "Raw data": {
       "localizations": {
         "uk": {

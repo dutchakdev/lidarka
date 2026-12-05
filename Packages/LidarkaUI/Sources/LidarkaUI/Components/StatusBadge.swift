@@ -5,6 +5,8 @@ public struct StatusBadge: View {
     public enum Status: Hashable, Sendable {
         /// «Обробляється 42 %».
         case processing(percent: Int)
+        /// «У черзі»: waiting for processing (reprocess requested, the queue has not started it).
+        case queued
         /// «Максимум · Mac»: processed at the highest quality on the user's Mac.
         case maximumOnMac
         /// «Тільки сирі дані»: dashed outline, nothing processed yet.
@@ -46,6 +48,7 @@ public struct StatusBadge: View {
     private var title: LocalizedStringResource {
         switch status {
         case .processing(let percent): L10n.processing(percent)
+        case .queued: L10n.queued
         case .maximumOnMac: L10n.maximumOnMac
         case .rawOnly: L10n.rawOnly
         case .failed: L10n.failed
@@ -64,7 +67,7 @@ public struct StatusBadge: View {
     }
 
     /// Every status, for the gallery and the tests.
-    public static let samples: [Status] = [.processing(percent: 42), .maximumOnMac, .rawOnly, .failed, .imported, .demo]
+    public static let samples: [Status] = [.processing(percent: 42), .queued, .maximumOnMac, .rawOnly, .failed, .imported, .demo]
 }
 
 #Preview {
