@@ -107,7 +107,7 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 
 ## Покупка в застосунку: «Підтримати проєкт»
 
-Одна добровільна покупка. Вона нічого не відкриває: усі функції безкоштовні для всіх (принцип P1 у [плані](../02-product-plan.md)). Як вона працює в застосунку, описано в [support-purchase](../dev/support-purchase.md).
+Одна добровільна покупка, плюс код підтримки для патронів Patreon: той самий статус «підтримує», отриманий поза застосунком. Нічого не відкривають: усі функції безкоштовні для всіх (принцип P1 у [плані](../02-product-plan.md)). Як вона працює в застосунку, описано в [support-purchase](../dev/support-purchase.md).
 
 | Поле ASC | Значення |
 |---|---|
@@ -163,7 +163,10 @@ Contact: GitHub issues, https://github.com/dutchakdev/lidarka/issues
 ```text
 Lidarka is a free 3D scanner. Every feature is free. There is one optional non-consumable in-app
 purchase, "Support Lidarka": a voluntary tip that unlocks nothing (Settings › Support the project,
-or About). No sign-in; apart from StoreKit the app makes no network requests: everything runs on
+or About). People who support the project outside the app (on our website) receive a supporter
+code; entering it there marks the app as supported, exactly like the purchase, and unlocks nothing
+either (guideline 3.1.3(b): the same item is offered as an in-app purchase). The app does not link
+to or mention any external payment. No sign-in; apart from StoreKit the app makes no network requests: everything runs on
 the device.
 
 Scanning needs a device with LiDAR (iPhone 12 Pro or a later Pro, iPad Pro 2020 or later). On other

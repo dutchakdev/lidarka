@@ -257,7 +257,7 @@ flowchart LR
 - **Бренд** (назва, іконка, лого) не ліцензується разом із кодом ([TRADEMARKS](../TRADEMARKS.md)).
 - **Внески** приймаємо з ліцензійним грантом автору ([CONTRIBUTING](../CONTRIBUTING.md)), щоб вони могли потрапити в офіційний застосунок.
 - **Публічний репозиторій GitHub:** `README`, [`CONTRIBUTING`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT`](../CODE_OF_CONDUCT.md), [`SECURITY`](../SECURITY.md), шаблони issue/PR, `docs/`, сайт на GitHub Pages ([website](dev/website.md)). Перед публікацією потрібно переписати історію: прибрати трейлери атрибуції й вирішити, що робити з email автора.
-- **Фінансування — добровільна покупка в застосунку** «Підтримати проєкт»: non-consumable, разова, ≈ $5, нічого не відкриває ([support-purchase](dev/support-purchase.md)). Потрібні Paid Applications Agreement, банк і податкові форми в App Store Connect.
+- **Фінансування — добровільно, двома шляхами:** покупка в застосунку «Підтримати проєкт» (non-consumable, разова, ≈ $5) або Patreon. Патрон отримує код підтримки, який застосунок перевіряє офлайн (підпис Ed25519, без сервера). Обидва шляхи нічого не відкривають. У застосунку немає посилань на Patreon: App Store забороняє вести на зовнішню оплату (3.1.3) і дозволяє визнавати куплене деінде, якщо те саме продається через IAP (3.1.3(b)). Деталі — [support-purchase](dev/support-purchase.md). Потрібні Paid Applications Agreement, банк і податкові форми в App Store Connect.
 - **Публікація** — через наявний акаунт Apple Developer ✅.
 
 ### 9.2 Інфраструктура розробки: Linux-хост + build-Mac ✅
