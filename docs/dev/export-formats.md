@@ -68,7 +68,7 @@ let files = try MeshExporter.export(mesh, format: .threeMF, options: options, ti
 | **STL** | `<ім'я>.stl` | binary: 80-байтний заголовок, лічильник, 50 байт на трикутник | нормаль грані рахується з позицій. Для хмари точок недоступний |
 | **USDZ** | `<ім'я>.usdz` | ZIP зі stored-записів, дані кожного вирівняні на 64 байти: `<ім'я>.usda` (кореневий шар, перший у пакеті) + `<ім'я>-texture.png/jpg`. Шар: `metersPerUnit = 1`, `upAxis = "Y"`, `defaultPrim`; `Xform` (kind `component`) → `Mesh` (points, faceVertexCounts/Indices, normals і `primvars:st` per vertex, extent, `subdivisionScheme = "none"`) → `Materials/<матеріал>`: `UsdPreviewSurface` (metallic 0, roughness 1) ← `UsdUVTexture` (sRGB, repeat) ← `UsdPrimvarReader_float2` (`st`) | `USDZWriter`, без фреймворків Apple. Назва скану йде в `doc`, імена примів — санітизовані ідентифікатори (`keramichna_vaza`). Без текстури — сірий `diffuseColor` (0,75). Числа як в OBJ: ~1 мкм, детерміновано. Padding — extra-поле `0x1986`, як у OpenUSD |
 
-Хмара точок (`PointCloud`: позиції, необов'язкові sRGB-кольори й нормалі) експортується лише в PLY. Для решти форматів `MeshExporter` кидає `ExportError.formatNeedsMesh(format)`, а UI показує «STL недоступний для хмари точок — спершу обробка в меш».
+Хмара точок (`PointCloud`: позиції, необов'язкові sRGB-кольори й нормалі) експортується лише в PLY. Для решти форматів `MeshExporter` кидає `ExportError.formatNeedsMesh(format)`, а лист експорту вимикає ці чипи й пише «STL, 3MF та інші потребують меша: хмара точок виходить у PLY».
 
 `ZipArchive.stored(_:alignment:)` (stored-записи + CRC-32, детерміновані дати 1980-01-01; `alignment: 64` для USDZ, за замовчуванням без вирівнювання) доступний і напряму: так можна віддати OBJ+MTL+текстуру одним файлом.
 
@@ -83,7 +83,7 @@ let files = try MeshExporter.export(mesh, format: .threeMF, options: options, ti
 | 3MF | `org.3mf.3mf` * | `model/3mf` |
 | PLY | `public.polygon-file-format` | `application/octet-stream` |
 
-\* Система ці типи не оголошує. Застосунок має оголосити їх у `UTImportedTypeDeclarations` (Info.plist) з такими ідентифікаторами, розширеннями й MIME. Тест `TypeIdentifierTests` (лише на Apple-платформах) перевіряє, що USDZ, OBJ, STL і PLY збігаються з системними типами. Для GLB і 3MF він лише логує, що знайшов: це залежить від встановлених застосунків. На build-Mac знайшлися `org.khronos.glb` (цей ідентифікатор ми й узяли) і `com.shapr3d.3d-manufacturing.3mf` (тип стороннього застосунку, тому лишаємо свій).
+\* Система ці типи не оголошує, тому застосунок оголошує їх у `UTImportedTypeDeclarations` (`project.yml` → Info.plist) з такими ідентифікаторами, розширеннями й MIME. Тест `TypeIdentifierTests` (лише на Apple-платформах) перевіряє, що USDZ, OBJ, STL і PLY збігаються з системними типами. Для GLB і 3MF він лише логує, що знайшов: це залежить від встановлених застосунків. На build-Mac знайшлися `org.khronos.glb` (цей ідентифікатор ми й узяли) і `com.shapr3d.3d-manufacturing.3mf` (тип стороннього застосунку, тому лишаємо свій).
 
 ## Пресети (S20)
 
