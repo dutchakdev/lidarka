@@ -68,6 +68,12 @@ public enum QuickLidarPolicy {
 
     /// Cubes need at least this weight to make a surface (one high-confidence observation).
     public static let minExtractionWeight: Float = 1
+    /// The live mesh's «знято» (sheet 11 legend): every corner of the cube seen this much (about
+    /// half a second of steady looking at 30 Hz); below it the surface is «частково».
+    public static let goodCoverageWeight: Float = 12
+    /// Texture keyframes the finalize scores at most (evenly spread over the capture): the plan's
+    /// cost grows with triangles × keyframes, and the 5-second budget (product plan §8) is tight.
+    public static let maxTextureKeyframes = 48
 
     // MARK: Live
 
