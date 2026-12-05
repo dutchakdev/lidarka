@@ -208,7 +208,7 @@ struct SupportScreen: View {
     private func buy() {
         let purchaseAction = purchaseAction
         Task {
-            await store.purchase { product in try await purchaseAction(product) }
+            await store.purchase { product in try await purchaseAction(product, options: []) }
         }
     }
 }

@@ -112,7 +112,7 @@ struct SupportStoreTests {
         #expect(!store.isSupporter)
 
         let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id })
-        try session.approveAskToBuyTransaction(identifier: pending.identifier)
+        try session.approveAskToBuyTransaction(identifier: .init(pending.identifier))
         #expect(await eventually { store.isSupporter })
         #expect(store.activity == .idle)
     }
@@ -122,7 +122,7 @@ struct SupportStoreTests {
         let store = await preparedStore()
         await store.purchase(using: Self.buy)
         let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id })
-        try session.declineAskToBuyTransaction(identifier: pending.identifier)
+        try session.declineAskToBuyTransaction(identifier: .init(pending.identifier))
         await store.refreshEntitlements()
         #expect(!store.isSupporter)
     }
