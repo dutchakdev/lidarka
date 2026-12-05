@@ -20,6 +20,7 @@
 | [04 · Назва](docs/04-naming.md) | шортлист і рішення: **Lidarka** |
 | [05 · Дизайн v1](docs/05-design-review.md) | рев'ю макетів ([PDF](design/lidarka-design-v1.pdf)): покриття ТЗ, токени, правки, порядок реалізації MVP |
 | [Розробка: віддалені збірки](docs/dev/remote-builds.md) | диспетчер збірок на Mac, задачі, перше встановлення |
+| [Розробка: версії й релізи](docs/dev/releasing.md) | semver з комітів, `CHANGELOG.md`, теги `vX.Y.Z` і `build/<N>`, TestFlight |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
 
@@ -32,7 +33,7 @@ bash scripts/ci/test.sh                         # на Mac: тести ядра 
 bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача на build-Mac (docs/dev/remote-builds.md)
 ```
 
-Проєкт Xcode генерується з `project.yml` (XcodeGen), тож `.xcodeproj` у репозиторії немає: `xcodegen generate`, потім відкрити `Lidarka.xcodeproj`.
+Проєкт Xcode генерується з `project.yml` (XcodeGen), тож `.xcodeproj` у репозиторії немає: `LK_VERSION="$(cat VERSION)" xcodegen generate`, потім відкрити `Lidarka.xcodeproj`. Версія — лише у файлі `VERSION` (semver), релізи й теги — `scripts/release/release.sh` ([docs/dev/releasing.md](docs/dev/releasing.md)).
 
 - **Код і тести** живуть на Linux-хості розробки. Портабельне ядро (`ScanCore`, `MeshCore`) збирається і тестується там через `swift test`.
 - **Усе, що потребує Xcode** (збірка застосунку, тести на симуляторах, TestFlight), виконує віддалений Mac. Задачу туди відправляє SSH-диспетчер, який бере тільки закомічений код.
