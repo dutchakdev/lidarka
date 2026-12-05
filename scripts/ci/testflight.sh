@@ -144,6 +144,8 @@ if [ "$bundle_id" != "$LK_BUNDLE_ID" ] || [ "$version" != "$LK_VERSION" ] || [ "
 fi
 [ -f "$(dirname "$plist")/PrivacyInfo.xcprivacy" ] ||
   lk_die "the archived app has no PrivacyInfo.xcprivacy (App/PrivacyInfo.xcprivacy): nothing uploaded"
+# The commit the developer report and About show (LidarkaCommit): logged, never a reason to stop.
+lk_check_app_commit "$(dirname "$plist")"
 # The internal tools' menu (App/Internal) ships when LIDARKA_INTERNAL is set; an App Store candidate
 # must say "excluded" here (docs/release/app-store.md, submission checklist).
 if grep -q LIDARKA_INTERNAL Lidarka.xcodeproj/project.pbxproj; then

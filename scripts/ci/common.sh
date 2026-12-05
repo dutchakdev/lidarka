@@ -49,6 +49,30 @@ lk_load_ids() {
   set +a
   [ -n "${LK_BUNDLE_ID:-}" ] || lk_die "LK_BUNDLE_ID is empty (config/app-ids.conf)"
   lk_load_version
+  lk_load_commit
+}
+
+# The commit being built: HEAD's short hash, exported as LK_COMMIT, which project.yml's Info.plist key
+# LidarkaCommit expands (the developer report's header, About in internal builds:
+# docs/dev/diagnostics.md). "unknown" outside a git checkout; a build made without these scripts
+# carries no hash and the app says "unknown" too.
+lk_load_commit() {
+  LK_COMMIT="$(git rev-parse --short=7 HEAD 2>/dev/null)" || LK_COMMIT=""
+  [[ $LK_COMMIT =~ ^[0-9a-f]{7,40}$ ]] || LK_COMMIT="unknown"
+  export LK_COMMIT
+  lk_log "commit $LK_COMMIT"
+}
+
+# lk_check_app_commit <app>: the built app's LidarkaCommit, logged. A mismatch is a warning only: the
+# commit is for diagnostics and never a reason to stop a build.
+lk_check_app_commit() {
+  local have
+  have="$(/usr/libexec/PlistBuddy -c "Print :LidarkaCommit" "$1/Info.plist" 2>/dev/null)" || have="<missing>"
+  if [ "$have" = "$LK_COMMIT" ]; then
+    lk_log "$(basename "$1") is commit $have (LidarkaCommit)"
+  else
+    lk_log "warning: $(basename "$1") carries LidarkaCommit $have, HEAD is $LK_COMMIT"
+  fi
 }
 
 # The version: VERSION, the single source (docs/dev/releasing.md), one line of MAJOR.MINOR.PATCH,
