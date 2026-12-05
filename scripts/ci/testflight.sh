@@ -5,17 +5,19 @@
 # (Adapted from nailsmade-app's testflight-ios.sh.)
 #   bash scripts/ci/testflight.sh [--build-number <n>] [--no-wait]
 # - Build number (CFBundleVersion): --build-number (the remote dispatcher reserves one, above every
-#   number issued), else the UTC minute as YYYYMMDDHHmm.
+#   number issued), else the UTC minute as YYYYMMDDHHmm. Version (CFBundleShortVersionString): VERSION
+#   (docs/dev/releasing.md); TestFlight builds between releases share it.
 # - Key: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH; when any is unset, $LK_ASC_ENV_FILE is sourced
 #   (default ~/.appstoreconnect/lidarka.env). The key lives on the build Mac only. Its values are
 #   kept out of children's environments (xcodebuild gets them as flags) and masked in all output.
 # - Before building: the App Store Connect record for LK_BUNDLE_ID must exist (asc.cjs app-id).
-#   Before uploading: the archived Info.plist must carry that bundle id, this build number,
-#   ITSAppUsesNonExemptEncryption=false and an icon.
+#   Before uploading: the archived Info.plist must carry that bundle id, VERSION's version, this build
+#   number, ITSAppUsesNonExemptEncryption=false and an icon.
 # - Output: build/testflight/<n>/ (git-ignored): the masked logs and ExportOptions.plist; the
 #   DerivedData and the archive are removed on exit.
 set -euo pipefail
-LK_JOB=testflight
+LK_JOB="testflight"
+# shellcheck source-path=SCRIPTDIR source=common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 build=""
@@ -113,7 +115,7 @@ trap cleanup EXIT
 trap 'exit 1' TERM INT HUP
 
 lk_generate
-lk_log "build $build of $LK_BUNDLE_ID → $out"
+lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out"
 auth=(
   -allowProvisioningUpdates
   -authenticationKeyPath "$ASC_KEY_PATH"
@@ -123,7 +125,8 @@ auth=(
 lk_log "archiving (Release); full log: $out/archive.log"
 if ! run_masked "$out/archive.log" xcodebuild -project Lidarka.xcodeproj -scheme Lidarka -configuration Release \
   -destination "generic/platform=iOS" -derivedDataPath "$derived" -archivePath "$archive" archive \
-  "${auth[@]}" DEVELOPMENT_TEAM="$LK_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$build"; then
+  "${auth[@]}" DEVELOPMENT_TEAM="$LK_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+  MARKETING_VERSION="$LK_VERSION" CURRENT_PROJECT_VERSION="$build"; then
   lk_die "the archive failed; the errors are in $out/archive.log"
 fi
 
@@ -135,8 +138,9 @@ archived_build="$(read_plist CFBundleVersion)"
 encryption="$(read_plist ITSAppUsesNonExemptEncryption)"
 icon="$(read_plist CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)"
 lk_log "archived $bundle_id $version ($archived_build), ITSAppUsesNonExemptEncryption=$encryption, icon=$icon"
-if [ "$bundle_id" != "$LK_BUNDLE_ID" ] || [ "$archived_build" != "$build" ] || [ "$encryption" != false ] || [ "$icon" = "<missing>" ]; then
-  lk_die "the archive does not match (want $LK_BUNDLE_ID, build $build, encryption false, an icon): nothing uploaded"
+if [ "$bundle_id" != "$LK_BUNDLE_ID" ] || [ "$version" != "$LK_VERSION" ] || [ "$archived_build" != "$build" ] ||
+  [ "$encryption" != false ] || [ "$icon" = "<missing>" ]; then
+  lk_die "the archive does not match (want $LK_BUNDLE_ID, version $LK_VERSION from VERSION, build $build, encryption false, an icon): nothing uploaded"
 fi
 
 printf '%s\n' \

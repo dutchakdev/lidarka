@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Job `test`: the portable core's tests on macOS (as on Linux), then the scheme's tests (the app's
 # and the core's) on Lidarka's own simulator, which is shut down afterwards (the build Mac is small).
-# The Simulator has no camera or LiDAR: capture is verified on devices (TestFlight).
+# The app is built with VERSION as its version (checked in the built app). The Simulator has no
+# camera or LiDAR: capture is verified on devices (TestFlight).
 #   bash scripts/ci/test.sh
 # The result bundle: $LK_OUT/test-<UTC>.xcresult.
-LK_JOB=test
+LK_JOB="test"
+# shellcheck source-path=SCRIPTDIR source=common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 lk_check_xcode
@@ -24,11 +26,13 @@ xcodebuild test -quiet \
   -project Lidarka.xcodeproj -scheme Lidarka \
   -destination "id=$udid" -derivedDataPath "$LK_DERIVED_DATA" \
   -resultBundlePath "$result" \
-  CODE_SIGNING_ALLOWED=NO
+  CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$LK_VERSION"
+lk_check_app_version "$LK_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Lidarka.app"
 
 # `-quiet` hides the tests themselves: print each suite's count from the result bundle, so the log
 # shows which tests ran. Informational only: a summary that cannot be read never fails the job.
 lk_test_summary() {
+  # shellcheck disable=SC2016 # JavaScript in single quotes, not shell
   xcrun xcresulttool get test-results tests --path "$result" --compact 2>/dev/null | node -e '
     let input = "";
     process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {

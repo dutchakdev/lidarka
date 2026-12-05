@@ -14,7 +14,10 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "0.1.0"
+    # The version lives in VERSION only (docs/dev/releasing.md): scripts/ci/*.sh export it as LK_VERSION
+    # before `xcodegen generate` (by hand: `LK_VERSION="$(cat VERSION)" xcodegen generate`) and check the
+    # generated project. The build number is 1 locally; testflight.sh sets the reserved one.
+    MARKETING_VERSION: "${LK_VERSION}"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: "${LK_TEAM_ID}"
     CODE_SIGN_STYLE: Automatic

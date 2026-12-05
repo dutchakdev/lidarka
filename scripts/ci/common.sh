@@ -1,4 +1,5 @@
 # Shared setup for the Mac jobs (build.sh, test.sh, testflight.sh). Sourced, never run.
+# shellcheck shell=bash source-path=SCRIPTDIR
 # The jobs run in a checkout's root on a Mac with the pinned Xcode (config/xcode-version),
 # XcodeGen and Node: locally, or on a build Mac through scripts/remote-xcode (docs/dev/remote-builds.md).
 # - LK_OUT: where a job writes (default build/ci, git-ignored); LK_DERIVED_DATA: its DerivedData
@@ -34,19 +35,48 @@ lk_check_xcode() {
 }
 
 # The official ids (config/app-ids.conf), then a fork's own (config/app-ids.local.conf), exported
-# for `xcodegen generate`, which expands ${LK_BUNDLE_ID} and ${LK_TEAM_ID} in project.yml.
+# for `xcodegen generate`, which expands ${LK_BUNDLE_ID} and ${LK_TEAM_ID} in project.yml; then the
+# version (lk_load_version).
 lk_load_ids() {
   set -a
   # shellcheck source=../../config/app-ids.conf
   source config/app-ids.conf
+  # shellcheck source=/dev/null # a fork's own ids, git-ignored
   if [ -f config/app-ids.local.conf ]; then source config/app-ids.local.conf; fi
   set +a
   [ -n "${LK_BUNDLE_ID:-}" ] || lk_die "LK_BUNDLE_ID is empty (config/app-ids.conf)"
+  lk_load_version
 }
 
+# The version: VERSION, the single source (docs/dev/releasing.md), one line of MAJOR.MINOR.PATCH,
+# digits only (CFBundleShortVersionString takes no pre-release suffix). Exported as LK_VERSION, which
+# project.yml's MARKETING_VERSION expands; every xcodebuild also gets MARKETING_VERSION="$LK_VERSION".
+LK_VERSION_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+lk_load_version() {
+  [ -f VERSION ] || lk_die "VERSION is missing (docs/dev/releasing.md)"
+  LK_VERSION="$(cat VERSION)"
+  [[ $LK_VERSION =~ $LK_VERSION_RE ]] || lk_die "VERSION does not hold one line of MAJOR.MINOR.PATCH (digits only)"
+  export LK_VERSION
+  lk_log "version $LK_VERSION (VERSION)"
+}
+
+# Generates Lidarka.xcodeproj, then checks it carries VERSION and nothing else as MARKETING_VERSION
+# (a copy left in project.yml, or an unset LK_VERSION, fails here).
 lk_generate() {
+  local found
   lk_log "xcodegen generate"
   xcodegen generate --spec project.yml --quiet
+  found="$(grep -o 'MARKETING_VERSION = [^;]*;' Lidarka.xcodeproj/project.pbxproj | tr -d '"' | sort -u)"
+  [ "$found" = "MARKETING_VERSION = $LK_VERSION;" ] ||
+    lk_die "the generated project's MARKETING_VERSION is not VERSION's $LK_VERSION (found: $(printf '%s' "$found" | tr '\n' ' ')): project.yml must take it from \${LK_VERSION}"
+}
+
+# lk_check_app_version <app>: the built app's CFBundleShortVersionString is VERSION's.
+lk_check_app_version() {
+  local have
+  have="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$1/Info.plist" 2>/dev/null)" || have="<missing>"
+  [ "$have" = "$LK_VERSION" ] || lk_die "$1 carries version $have, VERSION says $LK_VERSION"
+  lk_log "$(basename "$1") is version $have (CFBundleShortVersionString = VERSION)"
 }
 
 # The UDID of Lidarka's test simulator, created on first use.
