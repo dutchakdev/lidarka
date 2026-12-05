@@ -6,6 +6,26 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.7.0] - 2026-12-05
+
+### Added
+
+- **screens:** the support screen with its price, the In-App Purchase's review screenshot (48f8a15)
+- **core:** diagnostics journal, record format and developer report plan (5e54542)
+- **fusion:** pose-jump detector and lidarka-replay for raw captures (fde7e18)
+- **app:** on-device journal, MetricKit and logging across the app (8bed9cc)
+- **app:** report for the developer (e2178e7)
+- **scripts:** developer report reader and Linux replay (4b78b70)
+
+### Changed
+
+- **app:** set the report summary and header one by one (1673193)
+
+### Fixed
+
+- **capture:** turn the Quick LiDAR thumbnail by the keyframe's pose (4bb71ac)
+- **capture:** one shared triangle budget for the Quick LiDAR live mesh (8b0833f)
+
 ## [0.6.0] - 2026-12-05
 
 ### Added
