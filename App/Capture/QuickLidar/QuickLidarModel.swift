@@ -210,6 +210,15 @@ final class QuickLidarModel {
         startTicker()
     }
 
+    /// Returns once the fusion queue has handled every frame submitted so far (the tests feed
+    /// frames faster than real time; the newest-wins mailbox would drop the ones in between).
+    func settle() async {
+        let queue = pipeline.queue
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async { continuation.resume() }
+        }
+    }
+
     /// The screen went away.
     func tearDown() {
         ticker?.cancel()

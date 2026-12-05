@@ -123,6 +123,10 @@ final class QuickLidarPipeline: @unchecked Sendable {
     }
 
     private func begin(detail: QuickLidarDetail, availableMemory: UInt64?, bounds: FusionBounds?, captureDirectory: URL) throws -> MetalFusionEngine {
+        // One recording per pipeline; a cancel (or a bundle deleted meanwhile) wins over a late start.
+        guard phase == .aiming, FileManager.default.fileExists(atPath: captureDirectory.path) else {
+            throw CancellationError()
+        }
         guard let geometry else { throw SetupError.noFrames }
         let parameters = QuickLidarPolicy.parameters(
             detail: detail, distance: lastDistance, availableMemory: availableMemory, bounds: bounds)
