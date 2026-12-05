@@ -21,12 +21,31 @@ trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true' EXIT
 result="$LK_OUT/test-$(date -u +%Y%m%dT%H%M%SZ).xcresult"
 mkdir -p "$LK_OUT"
 
+# `-quiet` also hides why a test failed: on a failure, print each failing test's issues from the
+# result bundle (informational; the job fails with xcodebuild's status either way).
+lk_test_failures() {
+  [ -d "$result" ] || return 0
+  # shellcheck disable=SC2016 # JavaScript in single quotes, not shell
+  xcrun xcresulttool get test-results summary --path "$result" --compact 2>/dev/null | node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {
+      for (const f of JSON.parse(input).testFailures ?? []) {
+        console.log(`test: FAILED ${f.testIdentifierString ?? f.testName}: ${f.failureText}`);
+      }
+    });'
+}
+
 lk_log "xcodebuild test: scheme Lidarka on \"$LK_SIM_NAME\" ($udid)"
+status=0
 xcodebuild test -quiet \
   -project Lidarka.xcodeproj -scheme Lidarka \
   -destination "id=$udid" -derivedDataPath "$LK_DERIVED_DATA" \
   -resultBundlePath "$result" \
-  CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$LK_VERSION"
+  CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$LK_VERSION" || status=$?
+if [ "$status" -ne 0 ]; then
+  lk_test_failures || lk_log "(no failure details: xcresulttool could not read $result)"
+  exit "$status"
+fi
 lk_check_app_version "$LK_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Lidarka.app"
 
 # `-quiet` hides the tests themselves: print each suite's count from the result bundle, so the log
