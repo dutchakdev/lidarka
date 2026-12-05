@@ -135,4 +135,16 @@ struct QuickLidarScreenTests {
         #expect(uk(CaptureL10n.limitArea) == "Обмежити")
         #expect(uk(CaptureL10n.modeQuickLidar) == "Швидкий LiDAR")
     }
+
+    #if DEBUG || LIDARKA_INTERNAL
+    /// The internal overlay shows the live mesh's buffer and says when it is full.
+    @Test func theDiagnosticsSayWhenTheLiveMeshIsFull() {
+        typealias Counts = MetalFusionEngine.PreviewCounts
+        let line = { (counts: Counts) in QuickLidarDiagnosticsView.triangles(counts, capacity: 400_000) }
+        #expect(line(Counts()) == "tri 0 / 400k")
+        #expect(line(Counts(good: 200_000, partial: 112_345, wanted: 312_345)) == "tri 312k / 400k")
+        #expect(line(Counts(good: 150_000, partial: 250_000, wanted: 612_000)) == "tri 400k / 400k FULL +212k")
+        #expect(Counts(good: 150_000, partial: 250_000, wanted: 400_000).isFull == false)
+    }
+    #endif
 }

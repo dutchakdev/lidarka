@@ -105,6 +105,7 @@ enum FusionShaders {
 
     // FusionCore.MarchingCubes.extract for the live mesh: unwelded triangles with flat normals.
     // Well-observed triangles fill the buffer from the front, partly observed ones from the back.
+    // counters: [0] good written, [1] partial written, [2] every triangle the volume has.
     kernel void extractPreview(device const half2 *pool [[buffer(0)]],
                                device const int4 *coords [[buffer(1)]],
                                device const int *neighbours [[buffer(2)]],
@@ -141,10 +142,19 @@ enum FusionShaders {
         }
         if (strongest < P[33]) return;
         device const char *row = table + config * tableWidth;
-        if (row[0] < 0) return;
-        float voxelSize = P[0];
+        uint count = 0;
+        while (row[count * 3] >= 0) count++;
+        if (count == 0) return;
+        // The cube's triangles first take their places in the shared total (counters[2]): past the
+        // capacity they are left out. So good + partial never exceeds it, and the two ends of the
+        // buffer never meet (they would write one slot from two cubes at once: a sliver).
+        uint total = atomic_fetch_add_explicit(&counters[2], count, memory_order_relaxed);
+        if (total >= capacity) return;
+        uint kept = min(count, capacity - total);
         bool good = weakest >= P[34];
-        for (int t = 0; row[t * 3] >= 0; t++) {
+        uint first = atomic_fetch_add_explicit(&counters[good ? 0 : 1], kept, memory_order_relaxed);
+        float voxelSize = P[0];
+        for (uint t = 0; t < kept; t++) {
             float3 p[3];
             for (int k = 0; k < 3; k++) {
                 int e = row[t * 3 + k];
@@ -157,15 +167,7 @@ enum FusionShaders {
             float3 n = cross(p[1] - p[0], p[2] - p[0]);
             float len = length(n);
             n = len > 0.0f ? n / len : float3(0.0f, 1.0f, 0.0f);
-            uint slot;
-            if (good) {
-                slot = atomic_fetch_add_explicit(&counters[0], 1u, memory_order_relaxed);
-                if (slot >= capacity) return;
-            } else {
-                uint back = atomic_fetch_add_explicit(&counters[1], 1u, memory_order_relaxed);
-                if (back >= capacity) return;
-                slot = capacity - 1u - back;
-            }
+            uint slot = good ? first + t : capacity - 1u - (first + t);
             for (int k = 0; k < 3; k++) {
                 vertices[slot * 3 + k].position = packed_float3(p[k]);
                 vertices[slot * 3 + k].normal = packed_float3(n);

@@ -16,8 +16,9 @@ final class QuickLidarPreview {
     private let engine: MetalFusionEngine
     private let counters: any MTLBuffer
     private var isUpdating = false
-    /// Triangles shown, for the internal diagnostics.
-    private(set) var shownTriangles = 0
+    /// The last extraction's triangles, for the internal diagnostics: shown, and left out once
+    /// the buffer is full.
+    private(set) var triangles = MetalFusionEngine.PreviewCounts()
     /// Extractions finished, for the internal diagnostics (≥ 10 Hz is spike S2's bar).
     private(set) var updates = 0
 
@@ -40,7 +41,7 @@ final class QuickLidarPreview {
             let indices = raw.bindMemory(to: UInt32.self)
             for i in indices.indices { indices[i] = UInt32(i) }
         }
-        guard let counters = engine.device.makeBuffer(length: 8, options: .storageModeShared) else {
+        guard let counters = engine.device.makeBuffer(length: MetalFusionEngine.previewCountersLength, options: .storageModeShared) else {
             throw MetalFusionEngine.SetupError.allocation
         }
         self.counters = counters
@@ -77,11 +78,14 @@ final class QuickLidarPreview {
     private func extractionFinished() {
         isUpdating = false
         updates += 1
-        let (good, partial) = MetalFusionEngine.previewCounts(counters, capacity: capacity)
-        shownTriangles = good + partial
+        triangles = MetalFusionEngine.previewCounts(counters, capacity: capacity)
+        let good = triangles.good, partial = triangles.partial
         // Wide bounds: the volume's extent is known on the fusion queue only, and culling a scan
         // the camera stands inside would hide it.
         let bounds = BoundingBox(min: SIMD3(repeating: -100), max: SIMD3(repeating: 100))
+        // The new vertices show from the command buffer's completion, these ranges a hop later.
+        // Meanwhile the old ranges cover whole slots of the new buffer: a whole triangle (maybe in
+        // the other part's colour) or a zeroed, degenerate one, never a sliver.
         mesh.parts.replaceAll([
             LowLevelMesh.Part(indexOffset: 0, indexCount: good * 3, topology: .triangle, materialIndex: 0, bounds: bounds),
             LowLevelMesh.Part(
