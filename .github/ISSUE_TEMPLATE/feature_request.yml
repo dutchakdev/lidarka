@@ -1,0 +1,35 @@
+name: Feature request
+description: An idea for Lidarka.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lidarka stays free, local-first and without accounts, analytics or in-app purchases. Ideas that need a cloud service or data collection are out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: How you would like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Your device (if it matters)
+      placeholder: iPhone 15 Pro, iOS 26.5
+    validations:
+      required: false
