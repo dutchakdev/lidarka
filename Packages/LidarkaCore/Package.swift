@@ -28,10 +28,11 @@ let package = Package(
             sources: ["src"],
             publicHeadersPath: "src"
         ),
-        .target(name: "MeshCore"),
+        .target(name: "MeshCore", dependencies: ["CMeshOptimizer"]),
         .target(name: "DesignTokens"),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
-        .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"]),
+        // Golden/: the cube in every portable format (see GoldenFileTests).
+        .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"], resources: [.copy("Golden")]),
         .testTarget(name: "DesignTokensTests", dependencies: ["DesignTokens"]),
     ]
 )
