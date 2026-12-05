@@ -119,7 +119,9 @@ public struct InterruptState: View {
         case row
     }
 
-    let kind: InterruptKind
+    /// The catalogue's kind; nil for a screen's own content.
+    let kind: InterruptKind?
+    private let content: InterruptContent
     let style: Style
     let action: (() -> Void)?
     let secondaryAction: (() -> Void)?
@@ -130,25 +132,70 @@ public struct InterruptState: View {
         action: (() -> Void)? = nil, secondaryAction: (() -> Void)? = nil, onClose: (() -> Void)? = nil
     ) {
         self.kind = kind
+        self.content = InterruptContent(kind)
         self.style = style
         self.action = action
         self.secondaryAction = secondaryAction
         self.onClose = onClose
     }
 
+    /// A screen's own interrupt in the same pattern, full screen: a failed capture that kept its
+    /// frames, a device that cannot capture, a disk that filled up. Same rules as the catalogue:
+    /// a title of up to five words, at most two sentences, one action.
+    public init(
+        systemImage: String, tint: ColorToken = .fgPrimary, title: Text, message: Text,
+        actionTitle: Text? = nil, action: (() -> Void)? = nil,
+        secondaryActionTitle: Text? = nil, secondaryAction: (() -> Void)? = nil,
+        onClose: (() -> Void)? = nil
+    ) {
+        self.kind = nil
+        self.content = InterruptContent(
+            systemImage: systemImage, tint: tint, title: title, message: message,
+            actionTitle: actionTitle, secondaryActionTitle: secondaryActionTitle)
+        self.style = .fullScreen
+        self.action = action
+        self.secondaryAction = secondaryAction
+        self.onClose = onClose
+    }
+
     public var body: some View {
-        switch style {
-        case .fullScreen:
-            InterruptFullScreen(kind: kind, action: action, secondaryAction: secondaryAction, onClose: onClose)
-                .captureTheme()
-        case .row:
+        if style == .row, let kind {
             InterruptRow(kind: kind, action: action)
+        } else {
+            InterruptFullScreen(content: content, action: action, secondaryAction: secondaryAction, onClose: onClose)
+                .captureTheme()
         }
     }
 }
 
+/// What a full-screen interrupt shows: from an `InterruptKind`, or a screen's own.
+private struct InterruptContent {
+    let systemImage: String
+    let tint: ColorToken
+    let title: Text
+    let message: Text
+    let actionTitle: Text?
+    let secondaryActionTitle: Text?
+
+    init(systemImage: String, tint: ColorToken, title: Text, message: Text, actionTitle: Text?, secondaryActionTitle: Text?) {
+        self.systemImage = systemImage
+        self.tint = tint
+        self.title = title
+        self.message = message
+        self.actionTitle = actionTitle
+        self.secondaryActionTitle = secondaryActionTitle
+    }
+
+    init(_ kind: InterruptKind) {
+        self.init(
+            systemImage: kind.systemImage, tint: kind.tint, title: Text(kind.title), message: Text(kind.message),
+            actionTitle: kind.actionTitle.map { Text($0) },
+            secondaryActionTitle: kind.secondaryActionTitle.map { Text($0) })
+    }
+}
+
 private struct InterruptFullScreen: View {
-    let kind: InterruptKind
+    let content: InterruptContent
     let action: (() -> Void)?
     let secondaryAction: (() -> Void)?
     let onClose: (() -> Void)?
@@ -167,20 +214,21 @@ private struct InterruptFullScreen: View {
 
             Spacer(minLength: Spacing.x8)
 
-            Image(systemName: kind.systemImage)
+            Image(systemName: content.systemImage)
                 .font(Typography.title2)
-                .foregroundStyle(.token(kind.tint))
+                .foregroundStyle(.token(content.tint))
                 .frame(width: ControlMetrics.heroIcon, height: ControlMetrics.heroIcon)
                 .overlay(Circle().strokeBorder(.token(.strokeSubtle), lineWidth: 1))
                 .accessibilityHidden(true)
 
             VStack(spacing: Spacing.x2) {
-                Text(kind.title)
+                content.title
                     .font(Typography.title3)
                     .foregroundStyle(.token(.fgPrimary))
                     .accessibilityAddTraits(.isHeader)
-                Text(kind.message)
+                content.message
                     .font(Typography.body)
+                    .monospacedDigit()
                     .foregroundStyle(.token(.fgSecondary))
             }
             .multilineTextAlignment(.center)
@@ -188,11 +236,11 @@ private struct InterruptFullScreen: View {
             Spacer(minLength: Spacing.x8)
 
             VStack(spacing: Spacing.x2) {
-                if let title = kind.actionTitle, let action {
-                    Button(action: action) { Text(title) }.buttonStyle(.primary)
+                if let title = content.actionTitle, let action {
+                    Button(action: action) { title }.buttonStyle(.primary)
                 }
-                if let title = kind.secondaryActionTitle, let secondaryAction {
-                    Button(action: secondaryAction) { Text(title) }.buttonStyle(.text)
+                if let title = content.secondaryActionTitle, let secondaryAction {
+                    Button(action: secondaryAction) { title }.buttonStyle(.text)
                 }
             }
         }
@@ -242,6 +290,15 @@ private struct InterruptRow: View {
 
 #Preview("Full screen") {
     InterruptState(.cameraDenied, action: {}, secondaryAction: {}, onClose: {})
+}
+
+#Preview("Custom") {
+    InterruptState(
+        systemImage: "exclamationmark.triangle", tint: .stateWarning,
+        title: Text(verbatim: "Зйомку перервано"),
+        message: Text(verbatim: "84 кадри збережено. Можна обробити те, що встигли зняти."),
+        actionTitle: Text(verbatim: "Зберегти зняте"), action: {},
+        secondaryActionTitle: Text(verbatim: "Скасувати зйомку"), secondaryAction: {}, onClose: {})
 }
 
 #Preview("Rows") {
