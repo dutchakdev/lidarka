@@ -1,8 +1,8 @@
 # Lidarka
 
-Повністю **безкоштовний** і **open-source** 3D-сканер для iPhone та iPad з LiDAR. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
+**Безкоштовний** 3D-сканер для iPhone та iPad з LiDAR. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
 
-- **Безкоштовно назавжди:** без підписок, IAP, реклами, водяних знаків і лімітів.
+- **Усе безкоштовно:** без підписок, реклами, водяних знаків, лімітів і платних функцій. Є одна добровільна покупка «Підтримати проєкт», яка нічого не відкриває ([support-purchase](docs/dev/support-purchase.md)).
 - **Local-first:** уся обробка на пристрої, без акаунта, без аналітики. Максимальна якість — на власному Mac користувача через безкоштовний компаньйон.
 - **Native і швидкий:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Neural Engine.
 - **Усі LiDAR-пристрої:** iPhone 12 Pro і новіші, iPad Pro 2020 і новіші (iOS/iPadOS 26+).
@@ -54,8 +54,6 @@ bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача н
 
 ## Ліцензія
 
-**Apache-2.0** для коду ([LICENSE](LICENSE), [NOTICE](NOTICE), [сторонній код](THIRD_PARTY_NOTICES.md)). Назва «Lidarka», іконка й лого не ліцензуються разом із кодом: [TRADEMARKS](TRADEMARKS.md).
+**Усі права захищені** ([LICENSE](LICENSE), [NOTICE](NOTICE)); сторонній код — під своїми ліцензіями ([THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)). Репозиторій закритий, open source відкладено (рішення 2026-12-05, [план §9.1](docs/02-product-plan.md#91-код-і-фінансування)).
 
-## Участь
-
-[CONTRIBUTING](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [вразливості — приватно](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)
+Файли для майбутнього відкриття вже лежать у репо й поки не діють: [CONTRIBUTING](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), [SECURITY](SECURITY.md), [TRADEMARKS](TRADEMARKS.md), шаблони в `.github/`.
