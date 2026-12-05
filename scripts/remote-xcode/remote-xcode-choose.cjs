@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-// The remote Xcode dispatcher's choice (remote-xcode.sh): which Mac, if any, takes a job. Adapted
-// from nailsmade-app's remote-ios-choose.cjs. The exports are pure: they read their arguments only.
-// The command line below is remote-xcode.sh's, and reads only the files its arguments name (and the
-// two settings below). Node, no dependencies.
+// The remote Xcode dispatcher's choice (remote-xcode.sh): which Mac, if any, takes a job. The exports
+// are pure: they read their arguments only. The command line below is remote-xcode.sh's, and reads
+// only the files its arguments name (and the settings below). Node, no dependencies.
 //
-// SETTINGS (from the environment, as remote-xcode.sh passes it):
-//   LK_REMOTE_HOSTS  the Macs, space-separated SSH aliases, in tie order (default
-//                    "mac-mini macbook-m1"); a name that is not [A-Za-z0-9][A-Za-z0-9.-]* or a
-//                    repeated one is a usage error that never prints the value
-//   LK_XCODE_PIN     the pinned Xcode ("27.2"); remote-xcode.sh `run` sets it from the commit it
-//                    builds. Unset: this checkout's config/xcode-version
+// SETTINGS (from the environment, as remote-xcode.sh passes it; when LK_REMOTE_HOSTS or
+// LK_REMOTE_LAPTOPS is unset, the command line falls back to this clone's git config
+// lidarka.remote.hosts / lidarka.remote.laptops, as remote-xcode.sh does):
+//   LK_REMOTE_HOSTS    the Macs, space-separated SSH aliases, in tie order; required (no default:
+//                      the hosts are per clone, never in the repository). A name that is not
+//                      [A-Za-z0-9][A-Za-z0-9.-]* or a repeated one is a usage error that never prints
+//                      the value
+//   LK_REMOTE_LAPTOPS  the hosts on battery, same form; optional (unset or empty: none)
+//   LK_XCODE_PIN       the pinned Xcode ("27.2"); remote-xcode.sh `run` sets it from the commit it
+//                      builds. Unset: this checkout's config/xcode-version
 //
 // THE PROBE. A Mac's entry answers `probe` with one line of JSON, an object with these fields (any
 // other field is dropped; a field of the wrong type is dropped too):
@@ -35,7 +38,7 @@
 //   toolchain        xcodegen, node or bun is not reported present
 //   disk             freeGiB < cfg.gateGiB + cfg.marginGiB (20 + 3: 23 GiB at least)
 //   locked           locked is not false
-//   battery          a laptop (cfg.laptops: macbook-m1) whose onAC is not true; any Mac that
+//   battery          a laptop (cfg.laptops) whose onAC is not true; any Mac that
 //                    reports onAC false
 //   low-power        a laptop whose lowPower is not false; any Mac that reports lowPower true
 //
@@ -44,7 +47,7 @@
 // - Expected seconds of an eligible host: the median of its history rows for the job × max(1, load1
 //   / cores) × (memPressure "critical" ? 1.5 : 1).
 // - The lowest expected seconds win. A tie, or any eligible host without history for the job, goes
-//   to the first eligible host in cfg.hosts (mac-mini: it keeps the MacBook free).
+//   to the first eligible host in cfg.hosts (list a desktop Mac first: it keeps a laptop free).
 // - `override` skips the choice, not the checks: an ineligible override is an error with its reason.
 // - No eligible host: `{ error, reasons }`. An unknown job or override never repeats the value.
 // - History rows are `host\tjob\tseconds` (~/.lk-build/history.tsv); any other row is skipped.
@@ -61,12 +64,9 @@
 "use strict";
 const { closeSync, constants, fstatSync, openSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
+const { execFileSync } = require("node:child_process");
 
 const JOBS = Object.freeze(["build", "test", "testflight"]);
-/** The Macs, in tie order, unless LK_REMOTE_HOSTS names others. */
-const DEFAULT_HOSTS = Object.freeze(["mac-mini", "macbook-m1"]);
-/** Hosts that must report AC power and Low Power Mode off (closed: a missing field refuses them). */
-const LAPTOPS = Object.freeze(["macbook-m1"]);
 /** The disk gate with its margin. */
 const DISK = Object.freeze({ gateGiB: 20, marginGiB: 3 });
 const TOOLS = Object.freeze(["xcodegen", "node", "bun"]);
@@ -194,19 +194,54 @@ function readRegular(path) {
   }
 }
 
-/** The configuration from the environment and this checkout; throws a message that quotes no value. */
-function config(env) {
-  let hosts = DEFAULT_HOSTS;
-  if (env.LK_REMOTE_HOSTS !== undefined) {
-    hosts = env.LK_REMOTE_HOSTS.split(/\s+/).filter(Boolean);
-    if (hosts.length === 0 || !hosts.every((h) => HOST_NAME.test(h)) || new Set(hosts).size !== hosts.length) {
-      throw new Error("LK_REMOTE_HOSTS: not a space-separated list of distinct SSH aliases ([A-Za-z0-9][A-Za-z0-9.-]*)");
-    }
+/** How to name the Macs, for the error when none are named. */
+const NO_HOSTS =
+  'no build Macs configured: git config lidarka.remote.hosts "<ssh alias> …" (and, for laptops, ' +
+  'git config lidarka.remote.laptops "<ssh alias> …"), or LK_REMOTE_HOSTS; see docs/dev/remote-builds.md';
+
+/** Space-separated distinct SSH aliases, or a thrown message that names `what` and quotes no value. */
+function aliases(text, what) {
+  const names = String(text).split(/\s+/).filter(Boolean);
+  if (!names.every((h) => HOST_NAME.test(h)) || new Set(names).size !== names.length) {
+    throw new Error(`${what}: not a space-separated list of distinct SSH aliases ([A-Za-z0-9][A-Za-z0-9.-]*)`);
   }
+  return names;
+}
+
+/**
+ * The configuration from `env` (LK_REMOTE_HOSTS, LK_REMOTE_LAPTOPS, LK_XCODE_PIN) and, without
+ * LK_XCODE_PIN, this checkout's config/xcode-version; throws a message that quotes no value.
+ */
+function config(env) {
+  if (env.LK_REMOTE_HOSTS === undefined) throw new Error(NO_HOSTS);
+  const hosts = aliases(env.LK_REMOTE_HOSTS, "LK_REMOTE_HOSTS");
+  if (hosts.length === 0) throw new Error("LK_REMOTE_HOSTS: empty; " + NO_HOSTS);
+  const laptops = env.LK_REMOTE_LAPTOPS === undefined ? [] : aliases(env.LK_REMOTE_LAPTOPS, "LK_REMOTE_LAPTOPS");
   let xcode = env.LK_XCODE_PIN;
   if (xcode === undefined) xcode = readRegular(join(__dirname, "..", "..", "config", "xcode-version")).trim();
   if (!XCODE_VERSION.test(xcode)) throw new Error("the Xcode pin (LK_XCODE_PIN or config/xcode-version) is not a version");
-  return Object.freeze({ hosts: Object.freeze(hosts), laptops: LAPTOPS, xcode, ...DISK });
+  return Object.freeze({ hosts: Object.freeze(hosts), laptops: Object.freeze(laptops), xcode, ...DISK });
+}
+
+/** This clone's git config value for `key`, or undefined (unset, no git, not a clone). */
+function gitSetting(key) {
+  try {
+    return execFileSync("git", ["-C", join(__dirname, "..", ".."), "config", "--get", key], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).replace(/\n$/, "");
+  } catch {
+    return undefined;
+  }
+}
+
+/** The environment with the host settings filled from git config where it does not set them. */
+function settings(env) {
+  const out = { ...env };
+  if (out.LK_REMOTE_HOSTS === undefined) out.LK_REMOTE_HOSTS = gitSetting("lidarka.remote.hosts");
+  if (out.LK_REMOTE_LAPTOPS === undefined) out.LK_REMOTE_LAPTOPS = gitSetting("lidarka.remote.laptops");
+  for (const name of ["LK_REMOTE_HOSTS", "LK_REMOTE_LAPTOPS"]) if (out[name] === undefined) delete out[name];
+  return out;
 }
 
 /** The usage, with this configuration's hosts. */
@@ -248,7 +283,7 @@ function main(argv) {
   };
   let cfg;
   try {
-    cfg = config(process.env);
+    cfg = config(settings(process.env));
   } catch (error) {
     return usage(error.message);
   }
@@ -293,6 +328,6 @@ function main(argv) {
   return usage(usageLine(cfg.hosts));
 }
 
-module.exports = { DEFAULT_HOSTS, JOBS, LAPTOPS, choose, config, eligible, probeFromAnswer };
+module.exports = { JOBS, choose, config, eligible, probeFromAnswer };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
