@@ -1,6 +1,6 @@
 # Third-party notices
 
-Lidarka is licensed under Apache-2.0. It includes the third-party code listed below, each under its
+Lidarka's own code is licensed under the PolyForm Perimeter License 1.0.1 (LICENSE). It includes the third-party code listed below, each under its
 own permissive license. The app binary contains this code too, so the app must show these notices
 (Settings › About › Third-party licenses; the texts are bundled as `App/Settings/<name>-LICENSE.txt`).
 

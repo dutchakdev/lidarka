@@ -38,7 +38,7 @@ flowchart LR
 Lidarka turns your iPhone or iPad into a 3D scanner. Walk around an object, and the app guides every pass, then builds a textured 3D model right on your device.
 
 FREE, FOR REAL
-No subscription, no ads, no account, no paid features: everything is free for everyone. If Lidarka helps you, you can support the project with an optional one-time purchase. It unlocks nothing; it helps Lidarka grow.
+No subscription, no ads, no account, no paid features: everything is free for everyone. If Lidarka helps you, you can support the project with an optional one-time purchase. It unlocks nothing; it helps Lidarka grow. The source code is public on GitHub.
 
 PRIVATE BY DESIGN
 Scans never leave your device unless you export or share them. No cloud, no analytics, no tracking.
@@ -69,7 +69,7 @@ Scanning needs LiDAR: iPhone 12 Pro and later Pro models, iPad Pro 2020 and late
 Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійдіть предмет — застосунок підкаже кожен прохід і збере текстуровану 3D-модель просто на пристрої.
 
 СПРАВДІ БЕЗКОШТОВНО
-Без підписки, реклами, акаунта й платних функцій: усе безкоштовно для всіх. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. Вона нічого не відкриває — лише допомагає Lidarka рости.
+Без підписки, реклами, акаунта й платних функцій: усе безкоштовно для всіх. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. Вона нічого не відкриває — лише допомагає Lidarka рости. Код застосунку публічний, на GitHub.
 
 ПРИВАТНІСТЬ ЗА ЗАМОВЧУВАННЯМ
 Скани не залишають пристрій, доки ви самі їх не експортуєте чи не надішлете. Без хмари, аналітики й стеження.
@@ -150,9 +150,10 @@ device.
 The optional "Support Lidarka" purchase is processed by Apple. We don't receive your payment
 details or your identity; the app checks the purchase on your device only.
 
-If you email us, we see only what you send, and use it only to answer you.
+If you contact us on GitHub, we see only what you send, and use it only to answer you. GitHub issues
+are public: please don't post anything private there.
 
-Contact: <support email>
+Contact: GitHub issues, https://github.com/dutchakdev/lidarka/issues
 ```
 
 ## Нотатки для App Review
@@ -194,5 +195,3 @@ Sign-in required: **No**. Contact information: ім'я, телефон, email в
 11. **Submit for Review**, після Approve — **Release**.
 
 **Перед сабмітом:** сайт опубліковано, і `<base>/privacy/` та `<base>/support/` відкриваються ([website](../dev/website.md#деплой)).
-
-**Відкриті питання (власник):** адреса email підтримки (`<support email>` у політиці й на сторінці підтримки) і де хостити сайт, коли репозиторій закритий ([website](../dev/website.md)).

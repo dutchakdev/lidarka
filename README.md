@@ -1,6 +1,6 @@
 # Lidarka
 
-**Безкоштовний** 3D-сканер для iPhone та iPad з LiDAR. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
+**Безкоштовний** 3D-сканер для iPhone та iPad з LiDAR, з публічним кодом. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
 
 - **Усе безкоштовно:** без підписок, реклами, водяних знаків, лімітів і платних функцій. Є одна добровільна покупка «Підтримати проєкт», яка нічого не відкриває ([support-purchase](docs/dev/support-purchase.md)).
 - **Local-first:** уся обробка на пристрої, без акаунта, без аналітики. Максимальна якість — на власному Mac користувача через безкоштовний компаньйон.
@@ -54,6 +54,8 @@ bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача н
 
 ## Ліцензія
 
-**Усі права захищені** ([LICENSE](LICENSE), [NOTICE](NOTICE)); сторонній код — під своїми ліцензіями ([THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)). Репозиторій закритий, open source відкладено (рішення 2026-12-05, [план §9.1](docs/02-product-plan.md#91-код-і-фінансування)).
+**[PolyForm Perimeter 1.0.1](LICENSE)** ([NOTICE](NOTICE)). Код можна читати, збирати, змінювати й використовувати для себе. Не можна надавати продукт, що конкурує з Lidarka, — зокрема публікувати її чи похідну в App Store або іншому сторі. Публікує лише автор. Це source-available, а не open source у сенсі OSI ([план §9.1](docs/02-product-plan.md#91-код-і-фінансування)). Назва, іконка й лого не ліцензуються — [TRADEMARKS](TRADEMARKS.md). Сторонній код має власні ліцензії — [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
 
-Файли для майбутнього відкриття вже лежать у репо й поки не діють: [CONTRIBUTING](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), [SECURITY](SECURITY.md), [TRADEMARKS](TRADEMARKS.md), шаблони в `.github/`.
+## Участь
+
+[CONTRIBUTING](CONTRIBUTING.md) (внески — з ліцензійним грантом автору) · [Code of Conduct](CODE_OF_CONDUCT.md) · [вразливості — приватно](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)
