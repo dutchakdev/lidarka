@@ -13,7 +13,7 @@ App/Info.plist
 build/
 
 # Local, machine-specific config and secrets (never committed)
-config/*.local.env
+config/*.local.conf
 *.p8
 
 # OS / editors

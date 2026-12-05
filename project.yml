@@ -1,0 +1,93 @@
+# XcodeGen spec: `xcodegen generate` writes Lidarka.xcodeproj (git-ignored) and App/Info.plist.
+# Ids come from the environment: scripts/ci/*.sh source config/app-ids.conf (and an optional
+# config/app-ids.local.conf for a fork). Unset variables expand to nothing, so a contributor can
+# also generate and set their own team in Xcode.
+name: Lidarka
+options:
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: "${LK_TEAM_ID}"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+
+packages:
+  LidarkaCore:
+    path: Packages/LidarkaCore
+
+targets:
+  Lidarka:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: LidarkaCore
+        product: ScanCore
+      - package: LidarkaCore
+        product: MeshCore
+    # Apple frameworks (ARKit, RealityKit, RoomPlan, Metal) are auto-linked from their imports;
+    # RoomPlan and Object Capture are imported only outside the Simulator.
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Lidarka
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, uk]
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "${LK_BUNDLE_ID}"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+
+  LidarkaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: Lidarka
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "${LK_BUNDLE_ID}.tests"
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Lidarka:
+    build:
+      targets:
+        Lidarka: all
+        LidarkaTests: [test]
+    test:
+      gatherCoverageData: false
+      targets:
+        - LidarkaTests
+        - package: LidarkaCore/ScanCoreTests
+        - package: LidarkaCore/MeshCoreTests
+    archive:
+      config: Release
