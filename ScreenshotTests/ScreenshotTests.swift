@@ -11,7 +11,7 @@ import XCTest
 /// the layout review.
 final class ScreenshotTests: XCTestCase {
     enum Route: String {
-        case library, details, viewer, export, settings, about, processing
+        case library, details, viewer, export, settings, about, support, processing
         case onboarding1, onboarding2, onboarding3, limited
 
         /// The least time to let the screen settle: the viewer loads a model, the export sheet
@@ -41,7 +41,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testExport() { shoot(.export) }
     @MainActor func testSettings() { shoot(.settings) }
     @MainActor func testAbout() { shoot(.about) }
-    // TODO(support): `testSupport()` with the route (see `ScreenshotFixture.Route`).
+    @MainActor func testSupport() { shoot(.support) }
     @MainActor func testProcessing() { shoot(.processing) }
     @MainActor func testOnboarding1() { shoot(.onboarding1) }
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
@@ -83,6 +83,10 @@ final class ScreenshotTests: XCTestCase {
                 XCTFail("\(name): the app did not come to the foreground")
                 return
             }
+            if route == .support, !Self.priceButton(in: app).waitForExistence(timeout: 20) {
+                // Shot anyway: the picture shows what came instead (the «unavailable» banner, the thanks).
+                XCTFail("\(name): no «Support · <price>» button (SupportStore.showScreenshotOffer)")
+            }
             Thread.sleep(forTimeInterval: route.settle)
             let shot = Self.stableScreenshot()
             let attachment = orientation.isLandscape
@@ -93,6 +97,13 @@ final class ScreenshotTests: XCTestCase {
             activity.add(attachment)
             app.terminate()
         }
+    }
+
+    /// The offer's «Support · $4.99» / «Підтримати · 4,99 $»: the only button with the middle dot,
+    /// whatever the language and the price.
+    @MainActor
+    private static func priceButton(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " · ")).firstMatch
     }
 
     /// The screen once two shots in a row are the same (animations done, thumbnails loaded), or

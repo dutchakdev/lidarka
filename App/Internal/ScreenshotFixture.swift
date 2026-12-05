@@ -16,8 +16,9 @@ import os
 /// every other setting goes back to its default. The library lives in its own folder,
 /// `tmp/ScreenshotFixture`, wiped and written again at each launch: the real library
 /// (`Documents/Scans`) is never read or touched. Processing is a stand-in held at 42 %, the
-/// device can scan (the Simulator has no LiDAR) except on the `limited` screen, and nothing asks
-/// for a permission.
+/// device can scan (the Simulator has no LiDAR) except on the `limited` screen, nothing asks
+/// for a permission, and StoreKit is never asked: the support screen offers the purchase at
+/// `supporterPrice` to someone who hasn't supported yet.
 enum ScreenshotFixture {
     static let fixtureFlag = "-LKScreenshotFixture"
     static let routeFlag = "-LKScreenshotRoute"
@@ -32,10 +33,9 @@ enum ScreenshotFixture {
         case onboarding1, onboarding2, onboarding3
         /// S27: the library of a device without LiDAR.
         case limited
-        // TODO(support): `support`, the «Підтримати проєкт» screen, once it is in the app: its
-        // `LibraryRoute` case here and in `start(for:)` (path `[.settings, .support]`), `testSupport()`
-        // in ScreenshotTests, +4 / +5 in `expected` of scripts/ci/screens.sh, a row in
-        // docs/dev/screenshots.md and a test in AppTests/ScreenshotFixtureTests.swift.
+        /// «Підтримати проєкт» with the price button (`supporterPrice`): the In-App Purchase's
+        /// review screenshot.
+        case support
 
         var onboardingPage: Int? {
             switch self {
@@ -70,6 +70,17 @@ enum ScreenshotFixture {
     /// `AppClock` reads it: the pinned «now» in this mode, else nil.
     static let pinnedNow: Date? = request == nil ? nil : now
 
+    /// The supporter purchase's price in cents: $4.99, as in `App/Lidarka.storekit` and App Store
+    /// Connect. UI tests launch the app without StoreKit Test (xcodebuild doesn't hand a scheme's or
+    /// a test plan's StoreKit configuration to an app that XCUITest launches), so this mode shows
+    /// the offer itself (`SupportStore.showScreenshotOffer`).
+    static let supporterPriceCents = 499
+
+    /// The price as StoreKit shows a USD price in the app's language: «$4.99», «4,99 $».
+    static func supporterPrice(locale: Locale = .current) -> String {
+        (Decimal(supporterPriceCents) / 100).formatted(.currency(code: "USD").presentation(.narrow).locale(locale))
+    }
+
     static let logger = Logger(subsystem: "com.dutchakdev.lidarka", category: "screenshots")
 
     static func parse(_ arguments: [String]) -> Request? {
@@ -83,11 +94,14 @@ enum ScreenshotFixture {
     }
 
     /// Seeds the fixture and returns what the app starts with; nil without the launch argument.
+    /// The supporter store never asks StoreKit here: it shows the offer of someone who hasn't
+    /// supported yet, at `supporterPrice`.
     @MainActor
-    static func launch() -> Launch? {
+    static func launch(support: SupportStore) -> Launch? {
         guard let request else { return nil }
         pinTime()
         pinSettings(request)
+        support.showScreenshotOffer(price: supporterPrice())
 
         let real = DeviceProbe.current()
         let limited = request.route == .limited
@@ -133,6 +147,7 @@ enum ScreenshotFixture {
             start.export = vase
         case .settings: start.path = [.settings]
         case .about: start.path = [.settings, .about]
+        case .support: start.path = [.settings, .support]
         case .processing: start.path = [.processing]
         case .onboarding1, .onboarding2, .onboarding3: start.onboardingPage = route.onboardingPage ?? 0
         }

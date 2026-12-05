@@ -130,8 +130,10 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 | Display Name (30) | en `Support Lidarka` · uk `Підтримати Lidarka` |
 | Description (45) | en `A tip for the project. Unlocks nothing.` · uk `Підтримка проєкту. Нічого не відкриває.` |
 | Family Sharing | вимкнено: це підтримка від конкретної людини |
-| Review screenshot | екран «Підтримати проєкт» з кнопкою й ціною |
+| Review screenshot | екран «Підтримати проєкт» з кнопкою й ціною: `iphone69-en-light-support.png` (1320 × 2868) із задачі `screens`, див. нижче |
 | Review notes | `Optional tip. Every feature of the app is free; this purchase unlocks nothing.` |
+
+**Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support.png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки», «Маєте код підтримки?». ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png`. Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
 
 **Що потрібно до першого продажу:**
 - У ASC › Business підписана **Paid Applications Agreement**, заповнені банківські й податкові дані. Без цього продукт не продається, а в sandbox його може не бути видно.
@@ -206,7 +208,7 @@ Sign-in required: **No**. Contact information: ім'я, телефон, email в
 5. **ASC › App Information:** Name, Subtitle, категорії, Content Rights («не містить контенту третіх сторін»), Age Rating 4+, Privacy Policy URL (`<base>/privacy/`).
 6. **ASC › App Privacy:** Data Not Collected → Publish.
 7. **ASC › Pricing and Availability:** Free, усі території. **ASC › Business:** Paid Applications Agreement, банк, податки — активні.
-8. **ASC › In-App Purchases:** продукт «Підтримати Lidarka» за таблицею вище, статус Ready to Submit, review screenshot. Перевірити покупку в TestFlight (sandbox).
+8. **ASC › In-App Purchases:** продукт «Підтримати Lidarka» за таблицею вище, статус Ready to Submit, review screenshot (`iphone69-en-light-support.png`). Перевірити покупку в TestFlight (sandbox).
 9. **ASC › версія 1.0:** скріншоти iPhone 6.9″ та iPad 13″ (обидві локалі), Promotional Text, Description, Keywords, Support URL (`<base>/support/`), Marketing URL (`<base>/`), білд, **In-App Purchases → додати «Підтримати Lidarka»**, App Review Information, Version Release — **Manually release this version**.
 10. **Accessibility (необов'язково):** у Accessibility Nutrition Labels заявляємо лише те, що перевірено на пристрої: VoiceOver, Larger Text, Dark Interface, Sufficient Contrast, Reduced Motion.
 11. **Submit for Review**, після Approve — **Release**.

@@ -25,6 +25,9 @@ struct ScreenshotFixtureTests {
         #expect(ScreenshotFixture.start(for: .viewer).path == [.viewer(vase)])
         #expect(ScreenshotFixture.start(for: .export).export == vase)
         #expect(ScreenshotFixture.start(for: .about).path == [.settings, .about])
+        #expect(ScreenshotFixture.start(for: .support).path == [.settings, .support])
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "dark", "-LKScreenshotRoute", "support"])
+            == ScreenshotFixture.Request(appearance: .dark, route: .support))
         #expect(ScreenshotFixture.start(for: .processing).path == [.processing])
         #expect(ScreenshotFixture.start(for: .onboarding3).onboardingPage == 2)
         let turning = ScreenshotFixture.Route.allCases.filter { ScreenshotFixture.start(for: $0).turntable }
@@ -66,5 +69,45 @@ struct ScreenshotFixtureTests {
             let mesh = try object.modelMesh()
             #expect(mesh.triangleCount > 0, "\(object)")
         }
+    }
+}
+
+/// The `support` route's offer: the fixture's price, never StoreKit.
+@MainActor
+@Suite("Screenshot mode: the supporter offer", .timeLimit(.minutes(1)))
+struct ScreenshotSupportOfferTests {
+    @Test func thePriceIsTheStoreKitConfigurationsInTheAppsLanguage() throws {
+        let data = try Data(contentsOf: SupportStoreTests.configuration)
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let product = try #require((object["products"] as? [[String: Any]])?.first)
+        let configured = try #require((product["displayPrice"] as? String).flatMap { Decimal(string: $0) })
+        #expect(Decimal(ScreenshotFixture.supporterPriceCents) / 100 == configured)
+
+        // ICU puts a no-break space between the number and the symbol.
+        func plain(_ price: String) -> String {
+            price.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+        }
+        #expect(plain(ScreenshotFixture.supporterPrice(locale: Locale(identifier: "en_US"))) == "$4.99")
+        #expect(plain(ScreenshotFixture.supporterPrice(locale: Locale(identifier: "uk_UA"))) == "4,99 $")
+    }
+
+    @Test func theStoreOffersWithoutStoreKitToSomeoneWhoHasntSupported() async {
+        let store = SupportStore(
+            codeVerifier: SupportCodeVerificationTests.testVerifier, defaults: SupportCodeVerificationTests.isolatedDefaults())
+        store.redeem(SupportCodeVerificationTests.vector)
+        #expect(store.isSupporter)
+
+        store.showScreenshotOffer(price: "$4.99")
+        #expect(store.offer == .available(price: "$4.99"))
+        #expect(!store.isSupporter)
+        #expect(store.hasCheckedEntitlements)
+        // No product: the button buys nothing and the library's prompt never shows.
+        #expect(store.product == nil)
+        #expect(!store.canOffer)
+        await store.purchase { _ in
+            Issue.record("the screenshot offer has no product, so nothing is bought")
+            throw CancellationError()
+        }
+        #expect(store.activity == .idle)
     }
 }
