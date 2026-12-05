@@ -138,7 +138,12 @@ struct ScanLibraryListingTests {
         #expect(snapshot.items.map(\.manifest.name) == ["Good"])
         #expect(Set(snapshot.unreadable.map(\.folder))
             == Set([garbage.lastPathComponent, empty.lastPathComponent, newer.root.lastPathComponent]))
-        #expect(snapshot.unreadable.allSatisfy { !$0.reason.isEmpty })
+        let reasons = Dictionary(uniqueKeysWithValues: snapshot.unreadable.map { ($0.folder, $0.reason) })
+        #expect(reasons[garbage.lastPathComponent] == "scan.json does not decode")
+        #expect(reasons[empty.lastPathComponent] == "no scan.json")
+        #expect(reasons[newer.root.lastPathComponent] == "unsupportedSchemaVersion(99)")
+        // The same on every load (an NSError's description is not), so snapshots compare equal.
+        #expect(try fixture.library.load() == snapshot)
     }
 
     @Test func picksTheBestModelWhoseFileExists() throws {

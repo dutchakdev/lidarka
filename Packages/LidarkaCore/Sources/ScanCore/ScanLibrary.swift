@@ -34,7 +34,7 @@ public struct ScanLibrary: Sendable {
             do {
                 items.append(try Self.item(of: bundle, fileManager: fileManager))
             } catch {
-                unreadable.append(UnreadableScan(folder: folder.lastPathComponent, reason: String(describing: error)))
+                unreadable.append(UnreadableScan(folder: folder.lastPathComponent, reason: Self.unreadableReason(error)))
             }
         }
         items.sort(by: Self.newestFirst)
@@ -72,6 +72,20 @@ public struct ScanLibrary: Sendable {
             availableModel: available,
             hasThumbnail: fileManager.fileExists(atPath: bundle.thumbnailURL.path)
         )
+    }
+
+    /// A short diagnostic that is the same on every load. An `NSError`'s description is not: on
+    /// Apple platforms it carries memory addresses (`NSUnderlyingError=0x…`).
+    static func unreadableReason(_ error: any Error) -> String {
+        switch error {
+        case let error as ScanManifestError: return String(describing: error)
+        case let error as ScanBundleError: return String(describing: error)
+        case is DecodingError: return "scan.json does not decode"
+        case let error as CocoaError where error.code == .fileReadNoSuchFile: return "no scan.json"
+        default:
+            let error = error as NSError
+            return "\(error.domain) \(error.code)"
+        }
     }
 
     /// The frames in `capture/images` (regular, non-hidden files).
