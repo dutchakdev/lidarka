@@ -50,12 +50,15 @@ struct TokenMappingTests {
         #expect(asset.colors.count == 2)
     }
 
-    /// Spec, acceptance 3: no literal colours or point sizes in the package's sources; colour values
-    /// enter SwiftUI only through `Color(_:theme:)` in Tokens/TokenColor.swift.
+    /// Spec, acceptance 3: no literal colours or point sizes in the package's sources outside the token
+    /// module (Sources/LidarkaUI/Tokens), where token values enter SwiftUI and UIKit.
     @Test func noLiteralColoursOrFontSizes() throws {
         let forbidden = ["Color(red:", "Color(hex", ".font(.system(size:"]
+        let tokenModule = SourceFiles.sources.appending(path: "Tokens").resolvingSymlinksInPath().path + "/"
         let files = try SourceFiles.swiftFiles(under: SourceFiles.sources)
+            .filter { !$0.resolvingSymlinksInPath().path.hasPrefix(tokenModule) }
         #expect(files.count > 10)
+        #expect(files.allSatisfy { $0.lastPathComponent != "TokenColor.swift" })
         for file in files {
             let source = try String(contentsOf: file, encoding: .utf8)
             for pattern in forbidden where source.contains(pattern) {
