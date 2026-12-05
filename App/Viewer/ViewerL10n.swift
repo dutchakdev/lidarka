@@ -137,6 +137,9 @@ enum ViewerL10n {
     static var presetRawDetail: LocalizedStringResource {
         LocalizedStringResource("Frames · ZIP, no camera poses yet", table: "Viewer")
     }
+    static var presetRawPosesDetail: LocalizedStringResource {
+        LocalizedStringResource("Frames + poses · COLMAP, Nerfstudio", table: "Viewer")
+    }
     static var needsMesh: LocalizedStringResource { LocalizedStringResource("Needs a mesh", table: "Viewer") }
     static var rawDataDeleted: LocalizedStringResource { LocalizedStringResource("No raw data left", table: "Viewer") }
     static var modelNotRead: LocalizedStringResource {
@@ -185,6 +188,9 @@ enum ViewerL10n {
     }
     static var rawDataNote: LocalizedStringResource {
         LocalizedStringResource("The ZIP holds the frames. Camera poses for COLMAP and Nerfstudio aren't recorded yet.", table: "Viewer")
+    }
+    static var rawDataPosesNote: LocalizedStringResource {
+        LocalizedStringResource("The ZIP holds the keyframes with their camera poses (COLMAP sparse/0, Nerfstudio transforms.json) and the raw LiDAR depth.", table: "Viewer")
     }
 
     // Import (S28)
@@ -257,11 +263,11 @@ enum ViewerL10n {
             discard, saveFailedTitle, saveFailedMessage, savedAsNewVersion, nothingLeftTitle, nothingLeftMessage,
             cropBoxSize, cropLeft, cropRight, cropBottom, cropTop, cropBack, cropFront, cropHandleHint, floorFound,
             floorNotFound, cutHeight, aboveBottom("4 мм"), removeFloor, scaleAxis, newSize, apply, scaleHint,
-            presetGameDetail, presetRawDetail, needsMesh, rawDataDeleted, modelNotRead, advanced, expanded, collapsed,
+            presetGameDetail, presetRawDetail, presetRawPosesDetail, needsMesh, rawDataDeleted, modelNotRead, advanced, expanded, collapsed,
             format, detail, originalTexture, units, upAxis, centerAtOrigin, fileName, fileNameHint("usdz"),
             trianglesCount(120_000), share, shareWithSize("11,2 МБ"), saveToFiles, savedToFiles, shared,
             preparingFiles, framesSize("412 МБ"), exportUnavailable, exportFailedTitle, exportFailedMessage,
-            pointCloudFormatsNote, rawDataNote, importModel, texturesCount(3), fromFiles, importProgress(68),
+            pointCloudFormatsNote, rawDataNote, rawDataPosesNote, importModel, texturesCount(3), fromFiles, importProgress(68),
             imported, unsupportedTitle, noModelTitle, unsupportedFeatureTitle, unreadableFileTitle, importFailedTitle,
             unsupportedMessage("model.fbx"), noModelMessage("chair.zip"),
             unsupportedFeatureMessage("car.glb", "Draco"), unreadableFileMessage("chair.obj"),
@@ -310,13 +316,13 @@ extension ViewerL10n {
     }
 
     /// The preset card's second line: the format names (not translated) or what the card makes.
-    static func presetDetail(_ preset: ExportPreset) -> String {
+    static func presetDetail(_ preset: ExportPreset, cameraPoses: Bool = false) -> String {
         switch preset {
         case .print3D: "3MF · STL"
         case .arWeb: "USDZ + GLB"
         case .pointCloud: "PLY"
         case .gameEditor: String(localized: presetGameDetail)
-        case .rawData: String(localized: presetRawDetail)
+        case .rawData: String(localized: cameraPoses ? presetRawPosesDetail : presetRawDetail)
         }
     }
 

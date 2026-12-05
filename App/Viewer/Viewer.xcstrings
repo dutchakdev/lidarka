@@ -585,6 +585,16 @@
         }
       }
     },
+    "Frames + poses · COLMAP, Nerfstudio": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри + пози · COLMAP, Nerfstudio"
+          }
+        }
+      }
+    },
     "Frames · ZIP, no camera poses yet": {
       "localizations": {
         "uk": {
@@ -1081,6 +1091,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "У ZIP — кадри. Пози камер для COLMAP і Nerfstudio зйомка поки не записує."
+          }
+        }
+      }
+    },
+    "The ZIP holds the keyframes with their camera poses (COLMAP sparse/0, Nerfstudio transforms.json) and the raw LiDAR depth.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У ZIP — ключові кадри з позами камер (COLMAP sparse/0, Nerfstudio transforms.json) і сирі глибини LiDAR."
           }
         }
       }

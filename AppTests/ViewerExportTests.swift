@@ -86,6 +86,46 @@ struct ViewerExportTests {
         #expect(zip.lastPathComponent == "\(base)-frames.zip")
         #expect(entries.map(\.path) == (1...3).map { "\(base)-frames/frame-\($0).heic" })
         #expect(ExportPipeline.rawDataBytes(of: bundle) == 3_000)
+        #expect(!ExportPipeline.rawDataHasCameraPoses(bundle))
+    }
+
+    @Test func quickLidarRawDataCarriesTheCameras() throws {
+        let folder = Self.folder("export-raw-lidar")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let bundle = ScanBundle(root: folder.appending(path: "scan", directoryHint: .isDirectory))
+        try LidarReplayEngineTests.writeCapture(into: bundle.captureURL, frames: 6)
+        #expect(ExportPipeline.rawDataHasCameraPoses(bundle))
+
+        let zip = try ExportPipeline.exportRawData(of: bundle, fileBaseName: "Кімната", to: folder.appending(path: "out"))
+        let data = try Data(contentsOf: zip)
+        let entries = try ZipReader.entries(in: data)
+        let base = ExportFileName.make(from: "Кімната")
+        let paths = Set(entries.map(\.path))
+        #expect(paths == [
+            "\(base)-frames/images/kf-000001.jpg", "\(base)-frames/images/kf-000002.jpg",
+            "\(base)-frames/transforms.json",
+            "\(base)-frames/sparse/0/cameras.txt", "\(base)-frames/sparse/0/images.txt", "\(base)-frames/sparse/0/points3D.txt",
+            "\(base)-frames/lidar/session.json", "\(base)-frames/lidar/frames.jsonl", "\(base)-frames/lidar/depth.bin",
+        ])
+        // Nerfstudio's paths are relative to transforms.json and point at the images in the ZIP.
+        let transforms = try #require(entries.first { $0.path.hasSuffix("transforms.json") })
+        let json = try #require(try JSONSerialization.jsonObject(with: ZipReader.contents(of: transforms, in: data)) as? [String: Any])
+        let frames = try #require(json["frames"] as? [[String: Any]])
+        #expect(frames.count == 2)
+        for frame in frames {
+            let path = try #require(frame["file_path"] as? String)
+            #expect(paths.contains("\(base)-frames/\(path)"))
+        }
+        // COLMAP: one image line pair per keyframe, named as in images/.
+        let images = try #require(entries.first { $0.path.hasSuffix("sparse/0/images.txt") })
+        let text = String(decoding: try ZipReader.contents(of: images, in: data), as: UTF8.self)
+        #expect(text.contains(" kf-000001.jpg") && text.contains(" kf-000002.jpg"))
+        // The camera files were written beside the ZIP only for the copy.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: zip.deletingLastPathComponent().path) == [zip.lastPathComponent])
+
+        let lidar = bundle.captureURL.appending(path: "lidar")
+        #expect(ExportPipeline.rawDataBytes(of: bundle) == ScanLibrary.bytes(under: bundle.imagesURL) + ScanLibrary.bytes(under: lidar))
+        #expect(ViewerL10n.presetDetail(.rawData, cameraPoses: true) == String(localized: ViewerL10n.presetRawPosesDetail))
     }
 
     @Test func noFramesNoRawData() throws {

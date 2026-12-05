@@ -25,6 +25,8 @@ final class ExportModel {
     private(set) var geometry: ImportedGeometry?
     private(set) var statistics: MeshStatistics?
     private(set) var rawBytes: Int64 = 0
+    /// The raw ZIP carries camera poses for COLMAP / Nerfstudio (a Quick LiDAR scan).
+    private(set) var rawDataHasCameraPoses = false
     private(set) var preset: ExportPreset
     /// The formats written: the preset's, or the one chip picked in «Розширено».
     private(set) var formats: [ExportFormat]
@@ -60,7 +62,9 @@ final class ExportModel {
 
     func load(from viewer: ViewerModel) async {
         let bundle = item.bundle
-        rawBytes = await Task.detached(priority: .utility) { ExportPipeline.rawDataBytes(of: bundle) }.value
+        (rawBytes, rawDataHasCameraPoses) = await Task.detached(priority: .utility) {
+            (ExportPipeline.rawDataBytes(of: bundle), ExportPipeline.rawDataHasCameraPoses(bundle))
+        }.value
         do {
             let geometry = try await viewer.loadedGeometry()
             self.geometry = geometry

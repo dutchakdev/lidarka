@@ -9,7 +9,9 @@ import Foundation
 ///       lidar/frames.jsonl         one LidarFrameRecord per line, in capture order
 ///       lidar/depth.bin            per recorded frame: depth (UInt16 LE, millimetres, 0 = none)
 ///                                  then confidence (UInt8, ARKit levels), row-major, top row first
-///       transforms.json            Nerfstudio cameras for the keyframes (written when capture ends)
+///
+/// The raw export («Сирі дані») adds the cameras (`CameraExport`): Nerfstudio's `transforms.json`
+/// and COLMAP's `sparse/0`, made from `frames.jsonl` when exported, not stored.
 ///
 /// Appending a line and a record is crash-safe: a reader ignores a half-written last line and a
 /// record whose bytes are not all there.

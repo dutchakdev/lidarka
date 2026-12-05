@@ -135,7 +135,7 @@ struct ExportSheet: View {
     private func card(_ preset: ExportPreset, model: ExportModel, style: PresetCard.Style = .tile) -> some View {
         let available = model.isAvailable(preset)
         let detail = available
-            ? ViewerL10n.presetDetail(preset)
+            ? ViewerL10n.presetDetail(preset, cameraPoses: model.rawDataHasCameraPoses)
             : ViewerL10n.presetUnavailable(preset, pointCloud: model.isPointCloud)
         return PresetCard(
             title: Text(ExportPresetSetting(stored: preset.rawValue).title),
@@ -188,7 +188,7 @@ struct ExportSheet: View {
             note(ViewerL10n.pointCloudFormatsNote)
         }
         if model.preset == .rawData, !model.isCustomFormat {
-            note(ViewerL10n.rawDataNote)
+            note(model.rawDataHasCameraPoses ? ViewerL10n.rawDataPosesNote : ViewerL10n.rawDataNote)
         }
         if let outcome = model.outcome, outcome != .cancelled {
             Banner(.success, title: Text(outcome == .saved ? ViewerL10n.savedToFiles : ViewerL10n.shared))
