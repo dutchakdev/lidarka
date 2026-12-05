@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Screens pushed on the library's navigation stack.
 enum LibraryRoute: Hashable {
-    case settings, storage, capabilities, tips, about, license
+    case settings, storage, capabilities, tips, about, license, processing
 }
 
 /// The scan a details sheet is open for.
@@ -18,6 +18,7 @@ struct DetailsTarget: Identifiable, Hashable {
 /// banner and no Scan button; everything else works.
 struct LibraryScreen: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(ProcessingRunner.self) private var processing: ProcessingRunner?
     @Environment(\.deviceProbe) private var probe
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -52,6 +53,11 @@ struct LibraryScreen: View {
             .navigationTitle(probe.canScan ? Text("Scans") : Text("Models"))
             .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
             .toolbar {
+                if let processing, processing.isWorking {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ProcessingToolbarButton(runner: processing) { path.append(.processing) }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     AppearanceMenu()
                 }
@@ -220,12 +226,15 @@ struct LibraryScreen: View {
     }
 
     private func tile(_ item: LibraryScan) -> some View {
-        Button {
+        // A processing scan shows its live percent and strip (sheet 3).
+        let live = processing?.progress(for: item.id)
+        return Button {
             open(item)
         } label: {
             ScanCard(
                 title: Text(verbatim: item.manifest.name), meta: Text(verbatim: ScanFormat.cardMeta(item)),
-                status: item.badge
+                status: live.map { .processing(percent: $0.percent) } ?? item.badge,
+                progress: live.map { Double($0.percent) / 100 }
             ) {
                 ScanThumbnail(url: item.hasThumbnail ? item.bundle.thumbnailURL : nil, mode: item.manifest.mode)
             }
@@ -320,6 +329,7 @@ struct LibraryScreen: View {
         case .tips: TipsScreen()
         case .about: AboutScreen()
         case .license: LicenseScreen()
+        case .processing: ProcessingScreen { isCapturing = true }
         }
     }
 }
