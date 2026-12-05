@@ -256,8 +256,8 @@ struct CaptureReviewView: View {
 
     private var stats: some View {
         HStack {
-            StatColumn(value: frames, label: Text(CaptureL10n.framesLabel(frames)))
-            StatColumn(value: passes, label: Text(CaptureL10n.passesLabel(passes)))
+            StatColumn(value: frames, text: CaptureL10n.framesCount(frames))
+            StatColumn(value: passes, text: CaptureL10n.passesCount(passes))
         }
     }
 
@@ -334,22 +334,30 @@ enum CaptureReviewWarnings {
     static let fewFrames = 30
 }
 
-private struct StatColumn: View {
+/// «186 / кадрів»: the figure large, the word under it. Xcode requires a plural to show its figure,
+/// so the word is the localized count without it; VoiceOver reads the whole count.
+struct StatColumn: View {
     let value: Int
-    let label: Text
+    let text: LocalizedStringResource
+
+    static func word(of count: String, value: Int) -> String {
+        count.replacingOccurrences(of: String(value), with: "").trimmingCharacters(in: .whitespaces)
+    }
 
     var body: some View {
+        let count = String(localized: text)
         VStack(spacing: Spacing.x1 / 2) {
             Text(value, format: .number)
                 .font(Typography.title2)
                 .monospacedDigit()
                 .foregroundStyle(.token(.fgPrimary))
-            label
+            Text(verbatim: Self.word(of: count, value: value))
                 .font(Typography.caption)
                 .foregroundStyle(.token(.fgSecondary))
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: count))
     }
 }
 

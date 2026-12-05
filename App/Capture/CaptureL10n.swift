@@ -17,8 +17,7 @@ enum CaptureL10n {
     static var tryAgain: LocalizedStringResource { LocalizedStringResource("Try again", table: "Capture") }
     static var scanNamePrefix: LocalizedStringResource { LocalizedStringResource("Scan", table: "Capture") }
     static func framesCount(_ count: Int) -> LocalizedStringResource { LocalizedStringResource("\(count) frames", table: "Capture") }
-    static func framesLabel(_ count: Int) -> LocalizedStringResource { LocalizedStringResource("frames label \(count)", table: "Capture") }
-    static func passesLabel(_ count: Int) -> LocalizedStringResource { LocalizedStringResource("passes label \(count)", table: "Capture") }
+    static func passesCount(_ count: Int) -> LocalizedStringResource { LocalizedStringResource("\(count) passes", table: "Capture") }
 
     // Modes (S06)
     static var modeObject: LocalizedStringResource { LocalizedStringResource("Object", table: "Capture") }
@@ -169,8 +168,7 @@ enum CaptureL10n {
     /// Every resource above, functions with sample arguments: the tests walk this list.
     static var all: [LocalizedStringResource] {
         [
-            close, tips, continueAction, backToLibrary, tryAgain, scanNamePrefix, framesCount(84), framesLabel(84),
-            passesLabel(3),
+            close, tips, continueAction, backToLibrary, tryAgain, scanNamePrefix, framesCount(84), passesCount(3),
             modeObject, modeArea, modeObjectSummary, modeAreaSummary, captureModes, hide, auto, manual,
             automaticShots, takeShot, preparingCamera,
             permissionTitle, permissionMessage, permissionNext,

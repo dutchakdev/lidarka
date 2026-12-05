@@ -106,9 +106,9 @@ struct CaptureStringsTests {
             if let value = uk.stringUnit?.value {
                 #expect(Self.placeholders(in: value) == expected, "\(key) → \(value)")
             }
-            // A plural form may leave its number out («кадрів» under a figure), never add another.
+            // Xcode requires every plural form to show its number.
             for variant in uk.variations?.plural?.values.map(\.stringUnit.value) ?? [] {
-                #expect(Set(Self.placeholders(in: variant)).isSubset(of: expected), "\(key) → \(variant)")
+                #expect(Self.placeholders(in: variant) == expected, "\(key) → \(variant)")
             }
         }
     }
@@ -137,8 +137,9 @@ struct CaptureStringsTests {
         #expect(uk(CaptureL10n.framesCount(22)) == "22 кадри")
         #expect(uk(CaptureL10n.framesCount(186)) == "186 кадрів")
         #expect(uk(CaptureL10n.framesSaved(84)) == "84 кадри збережено")
-        #expect(uk(CaptureL10n.passesLabel(3)) == "проходи")
-        #expect(uk(CaptureL10n.passesLabel(5)) == "проходів")
+        #expect(uk(CaptureL10n.passesCount(3)) == "3 проходи")
+        #expect(uk(CaptureL10n.passesCount(5)) == "5 проходів")
+        #expect(StatColumn.word(of: uk(CaptureL10n.framesCount(186)), value: 186) == "кадрів")
     }
 
     /// Format specifiers, positions dropped: `%1$lld` and `%lld` are the same placeholder.
