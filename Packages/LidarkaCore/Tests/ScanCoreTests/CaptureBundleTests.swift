@@ -123,6 +123,7 @@ struct CaptureBundleTests {
             at: library.appendingPathComponent("junk.scan", isDirectory: true), withIntermediateDirectories: true)
 
         let leftovers = CaptureLeftovers.emptyCaptures(in: library, excluding: current.id)
-        #expect(leftovers == [empty])
+        // By folder: on macOS a listed URL differs from the created one (/private, the trailing slash).
+        #expect(leftovers.map(\.root.lastPathComponent) == [empty.root.lastPathComponent])
     }
 }
