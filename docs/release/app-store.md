@@ -1,0 +1,166 @@
+# Реліз в App Store
+
+Що потрібно, щоб Lidarka вийшла в App Store: тексти лістингу, відповіді на анкети App Store Connect (ASC), нотатки для App Review і чекліст сабміту. Білди й версії описані в [releasing](../dev/releasing.md), тут — усе, що заповнюється в ASC.
+
+```mermaid
+flowchart LR
+  R["release.sh major<br/>v1.0.0 + тег"] --> TF["remote-xcode run testflight<br/>білд VALID"]
+  TF --> T["тест на пристроях<br/>чеклісти capture / processing"]
+  T --> M["ASC: лістинг, анкети,<br/>скріншоти, нотатки"]
+  M --> S["Submit for Review<br/>(вручну, власник)"]
+  S --> P["Manual release<br/>після Approve"]
+```
+
+Сабміт і реліз робить лише власник, у веб-інтерфейсі ASC. Скрипти репозиторію нічого на рев'ю не відправляють і метадані не змінюють.
+
+## Лістинг
+
+Локалі: **English (U.S.)** — основна, бо `developmentLanguage: en`; **Ukrainian**. Ліміти полів у дужках, довжини перевірено.
+
+| Поле | English | Українська |
+|---|---|---|
+| Name (30) | `Lidarka: 3D LiDAR Scanner` | `Lidarka: 3D-сканер LiDAR` |
+| Subtitle (30) | `Free, private 3D scans` | `Безкоштовні 3D-скани без хмари` |
+| Promotional text (170) | Scan objects and places into 3D models on your iPhone or iPad. No account, no cloud, no subscription, no ads: your scans stay on your device. Free and open source. | Скануйте предмети й місця в 3D-моделі на iPhone чи iPad. Без акаунта, хмари, підписки й реклами: скани лишаються на вашому пристрої. Безкоштовно й з відкритим кодом. |
+| Keywords (100) | `photogrammetry,object capture,usdz,stl,obj,glb,3d print,3d model,mesh,point cloud,ar,scan,texture` | `фотограмметрія,3d друк,3d модель,сканування,usdz,stl,obj,glb,ar,меш,об'єкт,хмара точок,скан` |
+
+Слова з Name окремо в Keywords не повторюємо: App Store індексує їх і так. Keywords називають лише те, що вже є в релізі. «room», «floor plan» і «measure» додаємо разом із режимом «Приміщення» та вимірюванням.
+
+**Категорії:** основна — **Graphics & Design**, додаткова — **Utilities**. У Graphics & Design менше застосунків, ніж у Photo & Video, і там уже стоять 3D-інструменти. **Ціна:** Free, усі території. **Age rating:** в анкеті всюди «None», виходить **4+**.
+
+### Description (4000)
+
+Опис оновлюємо з кожним релізом, який додає режим. Нижче — текст для обсягу MVP: Об'єкт, Ділянка, обробка на пристрої, переглядач, експорт, AR, імпорт.
+
+**English**
+
+```text
+Lidarka turns your iPhone or iPad into a 3D scanner. Walk around an object, and the app guides every pass, then builds a textured 3D model right on your device.
+
+FREE, FOR REAL
+No subscription, no in-app purchases, no ads, no account. Every feature is free, and the source code is open (Apache-2.0).
+
+PRIVATE BY DESIGN
+Scans never leave your device unless you export or share them. No cloud, no analytics, no tracking.
+
+SCAN
+• Object: a guided capture with passes, flipping and live coverage, made for small and medium things
+• Area: furniture, sculptures, corners of a room
+• Uses the LiDAR scanner and Apple's Object Capture for accurate scale
+
+PROCESS ON YOUR DEVICE
+• Reconstruction runs on the iPhone or iPad itself
+• Keeps going in the background and resumes after an interruption
+
+VIEW, EDIT, EXPORT
+• Orbit the model, see its real size, place it in your room with AR
+• Crop, cut, remove the floor, level, set the scale
+• Export USDZ, OBJ, STL, GLB, PLY and 3MF, with presets for 3D printing, AR and web, games and raw data
+• Import models from Files and AirDrop
+
+WHICH DEVICES
+Scanning needs LiDAR: iPhone 12 Pro and later Pro models, iPad Pro 2020 and later. On other iPhones and iPads, Lidarka opens, views, imports and exports models.
+```
+
+**Українська**
+
+```text
+Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійдіть предмет — застосунок підкаже кожен прохід і збере текстуровану 3D-модель просто на пристрої.
+
+СПРАВДІ БЕЗКОШТОВНО
+Без підписки, покупок, реклами й акаунта. Усі функції безкоштовні, а код відкритий (Apache-2.0).
+
+ПРИВАТНІСТЬ ЗА ЗАМОВЧУВАННЯМ
+Скани не залишають пристрій, доки ви самі їх не експортуєте чи не надішлете. Без хмари, аналітики й стеження.
+
+СКАНУВАННЯ
+• Об'єкт: зйомка з підказками, проходами, перевертанням і покриттям у реальному часі — для малих і середніх речей
+• Ділянка: меблі, скульптури, куток кімнати
+• LiDAR і Apple Object Capture дають точний масштаб
+
+ОБРОБКА НА ПРИСТРОЇ
+• Реконструкція йде на самому iPhone чи iPad
+• Продовжується у фоні й відновлюється після переривання
+
+ПЕРЕГЛЯД, РЕДАГУВАННЯ, ЕКСПОРТ
+• Обертайте модель, дивіться реальні розміри, ставте її в кімнату через AR
+• Обрізання, зріз, прибрати підлогу, вирівняти, задати масштаб
+• Експорт USDZ, OBJ, STL, GLB, PLY і 3MF з пресетами для 3D-друку, AR і вебу, ігор і сирих даних
+• Імпорт моделей з Файлів і AirDrop
+
+ПРИСТРОЇ
+Для сканування потрібен LiDAR: iPhone 12 Pro і новіші Pro-моделі, iPad Pro 2020 і новіші. На інших iPhone та iPad Lidarka відкриває, показує, імпортує й експортує моделі.
+```
+
+Перед сабмітом звірити кожен пункт опису з білдом, який іде на рев'ю. App Review відхиляє опис функцій, яких у застосунку немає (guideline 2.3, Accurate Metadata).
+
+## Скріншоти
+
+| Набір | Розмір (портрет) | Потрібен |
+|---|---|---|
+| iPhone 6.9″ | 1320 × 2868 | так |
+| iPad 13″ | 2064 × 2752 | так, бо `TARGETED_DEVICE_FAMILY` = iPhone + iPad |
+
+Менші дисплеї ASC масштабує з цих. Набір: бібліотека · зйомка з покриттям · обробка · переглядач із розмірами · експорт із пресетами. Знімаємо з симулятора на Mac, з демо-моделлю, на обох локалях. Пайплайн — окремою задачею, коли переглядач буде в `main`.
+
+## Приватність
+
+- **App Privacy (nutrition label): «Data Not Collected».** Застосунок не має мережевого коду, аналітики, крешрепортера чи SDK третіх сторін. Звіти про збої, які користувач сам дозволив ділити з розробниками, збирає Apple, а не застосунок, тож у label їх не вказуємо.
+- **Privacy manifest:** `App/PrivacyInfo.xcprivacy`. Tracking — ні, зібраних даних — немає. Required-reason API: UserDefaults (`CA92.1`), вільне місце (`E174.1` перевірка перед записом, `85F4.1` показ користувачу). Новий виклик такого API — нова причина в тій самій зміні.
+- **Export compliance:** `ITSAppUsesNonExemptEncryption = false` в Info.plist (`project.yml`). Застосунок не шифрує нічого понад те, що робить сама iOS, тож ASC анкету не показує. `testflight.sh` перевіряє цей ключ у кожному архіві.
+- **Privacy Policy URL** — обов'язкове поле. Текст нижче, сторінку треба опублікувати.
+
+### Політика приватності (текст для сторінки)
+
+```text
+Lidarka — Privacy Policy
+
+Lidarka does not collect, store or share any personal data. There are no accounts, no analytics,
+no advertising and no tracking, and the app has no servers.
+
+Your scans, photos and models are stored on your device, in the app's container (visible in the
+Files app). They leave the device only when you export, share or AirDrop them yourself.
+
+The camera and the LiDAR scanner are used only while you scan. Their frames are processed on the
+device.
+
+If you contact us (by email or on GitHub), we see only what you send, and use it only to answer you.
+
+Contact: <contact address>
+```
+
+## Нотатки для App Review
+
+Поле «Notes» в App Review Information (англійською):
+
+```text
+Lidarka is a free, open-source 3D scanner (Apache-2.0). No sign-in, no in-app purchases, no network
+access: everything runs on the device.
+
+Scanning needs a device with LiDAR (iPhone 12 Pro or a later Pro, iPad Pro 2020 or later). On other
+devices the app opens in a limited mode: library, viewer, import, export and AR Quick Look.
+
+To try the viewer, editing, export and AR on any device without scanning, open the bundled demo
+model: <how to open the demo model, from the step 5 build>.
+
+To scan: tap + in the library, choose Object, and walk around a small object on a table. After the
+capture, the model is reconstructed on the device; this can take several minutes and continues in
+the background (BGContinuedProcessingTask, with system progress).
+```
+
+Sign-in required: **No**. Contact information: ім'я, телефон, email власника — заповнює він сам.
+
+## Чекліст сабміту
+
+1. **Обсяг релізу погоджено.** Опис, keywords і скріншоти відповідають саме йому.
+2. **Пристрої:** пройдено чеклісти [захоплення](../dev/capture.md) і [обробки](../dev/processing.md) на iPhone з LiDAR. Спайк [S1](../spikes/s1-object-capture.md) закрито. Обмежений режим перевірено на пристрої або симуляторі без LiDAR.
+3. **Внутрішні інструменти вимкнено.** Прибрати `LIDARKA_INTERNAL` з `SWIFT_ACTIVE_COMPILATION_CONDITIONS` у `project.yml` у коміті перед релізом, інакше в App Store потрапить меню з галереєю й лабораторією. Наступним TestFlight-білдам прапорець можна повернути.
+4. **Версія:** `bash scripts/release/release.sh major --testflight` → `v1.0.0`, білд VALID, тег `build/<N>`.
+5. **ASC › App Information:** Name, Subtitle, категорії, Content Rights («не містить контенту третіх сторін»), Age Rating 4+, Privacy Policy URL.
+6. **ASC › App Privacy:** Data Not Collected → Publish.
+7. **ASC › Pricing and Availability:** Free, усі території.
+8. **ASC › версія 1.0:** скріншоти iPhone 6.9″ та iPad 13″ (обидві локалі), Promotional Text, Description, Keywords, Support URL, білд, App Review Information, Version Release — **Manually release this version**.
+9. **Accessibility (необов'язково):** у Accessibility Nutrition Labels заявляємо лише те, що перевірено на пристрої: VoiceOver, Larger Text, Dark Interface, Sufficient Contrast, Reduced Motion.
+10. **Submit for Review**, після Approve — **Release**.
+
+**Відкриті питання перед сабмітом:** публічні адреси для Privacy Policy URL і Support URL (обидва поля обов'язкові); контактна адреса в політиці приватності.
