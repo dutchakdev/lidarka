@@ -1,0 +1,9 @@
+# Lidarka MTL
+newmtl ceramic
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+Ns 0
+d 1
+illum 1
+map_Kd cube-texture.png

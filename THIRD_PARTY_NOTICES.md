@@ -1,0 +1,40 @@
+# Third-party notices
+
+Lidarka is licensed under Apache-2.0. It includes the third-party code listed below, each under its
+own permissive license. The app binary contains this code too, so the app must show these notices
+(an acknowledgements screen in Settings, not built yet).
+
+| Component | Version | License | Where | Used for |
+|---|---|---|---|---|
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3 (tag `v1.3`, commit `9e1f07b`) | MIT | `Packages/LidarkaCore/Sources/CMeshOptimizer/` (verbatim copy of upstream `src/`) | mesh simplification for exports, vertex welding, point cloud thinning |
+
+---
+
+## meshoptimizer
+
+Source: https://github.com/zeux/meshoptimizer — version 1.3. Provenance and update steps:
+`Packages/LidarkaCore/Sources/CMeshOptimizer/VENDORED.md`.
+
+```
+MIT License
+
+Copyright (c) 2016-2026 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

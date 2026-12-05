@@ -1,7 +1,7 @@
 // swift-tools-version: 6.2
 //
-// LidarkaCore — the portable core. Its targets depend only on Foundation (and, later, C/C++
-// libraries), so they build and test on Linux as well as on Apple platforms:
+// LidarkaCore — the portable core. Its targets depend only on Foundation and vendored, permissively
+// licensed C/C++ code, so they build and test on Linux as well as on Apple platforms:
 //   swift test --package-path Packages/LidarkaCore          # on a Mac
 //   scripts/swift-linux.sh test                              # on the Linux dev host (Docker)
 // Apple-framework code (ARKit, RealityKit, Metal, USD) never goes here.
@@ -19,10 +19,27 @@ let package = Package(
     ],
     targets: [
         .target(name: "ScanCore"),
-        .target(name: "MeshCore"),
+        // meshoptimizer 1.3 (MIT, github.com/zeux/meshoptimizer), vendored verbatim in
+        // Sources/CMeshOptimizer/src. Swift imports its C interface (no Swift–C++ interop, so
+        // importers of MeshCore need no interop settings). Only the files MeshSimplifier calls are
+        // compiled; add one here when Swift starts using its functions. Provenance: VENDORED.md.
+        .target(
+            name: "CMeshOptimizer",
+            exclude: ["LICENSE.md", "VENDORED.md"],
+            sources: [
+                "src/allocator.cpp",
+                "src/indexgenerator.cpp",
+                "src/simplifier.cpp",
+                "src/vcacheoptimizer.cpp",
+                "src/vfetchoptimizer.cpp",
+            ],
+            publicHeadersPath: "src"
+        ),
+        .target(name: "MeshCore", dependencies: ["CMeshOptimizer"]),
         .target(name: "DesignTokens"),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
-        .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"]),
+        // Golden/: the cube in every portable format (see GoldenFileTests).
+        .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"], resources: [.copy("Golden")]),
         .testTarget(name: "DesignTokensTests", dependencies: ["DesignTokens"]),
     ]
 )
