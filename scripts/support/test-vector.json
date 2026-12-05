@@ -1,0 +1,9 @@
+{
+  "comment": "TEST ONLY. Signed with a throwaway Ed25519 key whose private half was never saved. Key id 200 is never a production id. The same vector is in SupportCodeTests (ScanCore) and SupportCodeVerificationTests (AppTests).",
+  "testKeyId": 200,
+  "testPublicKey": "pU2g8Ijj0J4A/Vf7EehCnQOL8Cw+eIThycoxWWNdsTw=",
+  "code": "07402-0AJM6-SC7N7-5YR0N-6HK8Z-WRWXA-2M9KP-KA70G-005C3-P1TCE-B1604-APSKV-BB6VV-6HGWC-W1GVZ-QCVW1-ZXKFB-W29K8-S8Z03-91TD1-Q2F6K-BATYA-2MD9G-07XGC",
+  "channel": 1,
+  "issuedDay": 338,
+  "codeId": "a1b2c3d4e5f6"
+}
