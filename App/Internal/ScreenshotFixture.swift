@@ -32,6 +32,10 @@ enum ScreenshotFixture {
         case onboarding1, onboarding2, onboarding3
         /// S27: the library of a device without LiDAR.
         case limited
+        // TODO(support): `support`, the «Підтримати проєкт» screen, once it is in the app: its
+        // `LibraryRoute` case here and in `start(for:)` (path `[.settings, .support]`), `testSupport()`
+        // in ScreenshotTests, +4 / +5 in `expected` of scripts/ci/screens.sh, a row in
+        // docs/dev/screenshots.md and a test in AppTests/ScreenshotFixtureTests.swift.
 
         var onboardingPage: Int? {
             switch self {

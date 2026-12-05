@@ -41,6 +41,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testExport() { shoot(.export) }
     @MainActor func testSettings() { shoot(.settings) }
     @MainActor func testAbout() { shoot(.about) }
+    // TODO(support): `testSupport()` with the route (see `ScreenshotFixture.Route`).
     @MainActor func testProcessing() { shoot(.processing) }
     @MainActor func testOnboarding1() { shoot(.onboarding1) }
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
