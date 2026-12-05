@@ -232,6 +232,7 @@ private struct InterruptFullScreen: View {
                     .foregroundStyle(.token(.fgSecondary))
             }
             .multilineTextAlignment(.center)
+            .frame(maxWidth: LayoutMetrics.readableWidth)
 
             Spacer(minLength: Spacing.x8)
 

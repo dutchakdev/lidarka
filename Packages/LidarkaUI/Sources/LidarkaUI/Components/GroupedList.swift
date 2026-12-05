@@ -2,20 +2,40 @@ import SwiftUI
 
 extension View {
     /// A `List` in the inset-grouped style on tokens (sheets 6, 16; S05, S23–S25): `bg.primary`
-    /// behind `bg.elevated` groups.
+    /// behind `bg.elevated` groups. On a wide iPad the groups stay `LayoutMetrics.listMaxWidth`
+    /// wide, centred; the list still scrolls edge to edge.
     ///
     ///     List { Section { row.groupedListRow() } header: { ListSectionHeader(Text("Сканування")) } }
     ///         .groupedListStyle()
     public func groupedListStyle() -> some View {
-        listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(.token(.bgPrimary))
-            .listSectionSpacing(Spacing.x6)
+        modifier(GroupedListStyle())
     }
 
     /// A row of a `groupedListStyle()` list: `bg.elevated`, token separators and text.
     public func groupedListRow() -> some View {
         modifier(GroupedListRow())
+    }
+}
+
+private struct GroupedListStyle: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let list = content
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(.token(.bgPrimary))
+            .listSectionSpacing(Spacing.x6)
+        if sizeClass == .regular {
+            // iPad: centre the groups; the margins follow the width (rotation, Split View).
+            list
+                .contentMargins(.horizontal, LayoutMetrics.listMargin(width: width), for: .scrollContent)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        } else {
+            list
+        }
     }
 }
 
