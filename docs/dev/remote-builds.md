@@ -46,7 +46,7 @@ bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-1849634
 | Задача | На Mac, у корені клону (`LK_DERIVED_DATA=~/lk-build/DerivedData`) |
 |---|---|
 | `build` | `bash scripts/ci/build.sh`: ядро для macOS і застосунок для generic iOS (Debug, без підпису) |
-| `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max» |
+| `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту) |
 | `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче) |
 
 Налаштування через змінні середовища на omarchy:
