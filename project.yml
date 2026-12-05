@@ -136,6 +136,22 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: "${LK_BUNDLE_ID}.tests"
         GENERATE_INFOPLIST_FILE: YES
 
+  # The screenshot run (docs/dev/screenshots.md): UI tests that open each screen of the fixture
+  # library and attach a screenshot. Only its own scheme runs it; the Lidarka scheme's tests
+  # (the `test` job) do not.
+  LidarkaScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ScreenshotTests]
+    dependencies:
+      - target: Lidarka
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "${LK_BUNDLE_ID}.screenshots"
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: Lidarka
+
 schemes:
   Lidarka:
     build:
@@ -153,3 +169,12 @@ schemes:
         - package: LidarkaUI/LidarkaUITests
     archive:
       config: Release
+  LidarkaScreenshots:
+    build:
+      targets:
+        Lidarka: all
+        LidarkaScreenshots: [test]
+    test:
+      gatherCoverageData: false
+      targets:
+        - LidarkaScreenshots
