@@ -6,6 +6,19 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.3.0] - 2026-12-05
+
+### Added
+
+- **scancore:** processing queue journal, policy, failure codes, ETA and model transitions (cd05c5f)
+- **scancore:** fallback processing stage from the request fraction (8cca604)
+- **processing:** on-device reconstruction queue, S15 and background processing (95373dc)
+- **release:** privacy manifest and App Store listing, privacy and review notes (4fc908a)
+
+### Fixed
+
+- **processing:** rename the engine's event type apart from the lab's (510da32)
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
