@@ -8,7 +8,7 @@
 - **Усі LiDAR-пристрої:** iPhone 12 Pro і новіші, iPad Pro 2020 і новіші (iOS/iPadOS 26+).
 - **Відкриті формати:** USDZ · OBJ · STL · 3MF · GLB · PLY + сирі дані (COLMAP / Nerfstudio).
 
-> **Статус:** S0 завершено — каркас застосунку, портабельне ядро, збірки на Mac, перший білд у TestFlight. Захоплення ще немає; далі — дизайн-система в коді ([05 · Дизайн v1](docs/05-design-review.md)).
+> **Статус:** MVP у роботі (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Готово: дизайн-система, бібліотека, захоплення Object/Area, обробка на пристрої, ядро експорту. Далі — переглядач, експорт і імпорт, AR, потім Quick LiDAR ([05 · Дизайн v1](docs/05-design-review.md)).
 
 ## Документація
 
@@ -23,6 +23,8 @@
 | [Розробка: версії й релізи](docs/dev/releasing.md) | semver з комітів, `CHANGELOG.md`, теги `vX.Y.Z` і `build/<N>`, TestFlight |
 | [Розробка: формати експорту](docs/dev/export-formats.md) | OBJ · PLY · GLB · 3MF · STL, одиниці й осі, пресети, оцінка розміру, спрощення (meshoptimizer); [сторонній код](THIRD_PARTY_NOTICES.md) |
 | [Розробка: структура застосунку](docs/dev/app-structure.md) | екрани, модулі, потік даних, як додати екран |
+| [Розробка: захоплення](docs/dev/capture.md) | режими Object/Area, стани сесії, бандл скану, чекліст на пристрої |
+| [Розробка: обробка на пристрої](docs/dev/processing.md) | черга реконструкції, фонові задачі й їхні межі, GPU-entitlement, коди збоїв |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
 
