@@ -13,7 +13,7 @@ struct ReconstructionRequest: Equatable, Sendable {
 }
 
 /// What a run reports while it works (all `Sendable`; the session itself is not).
-enum ReconstructionEvent: Equatable, Sendable {
+enum ReconstructionUpdate: Equatable, Sendable {
     /// The frames are read; processing begins.
     case inputComplete
     /// The request's overall fraction, 0...1.
@@ -43,7 +43,7 @@ protocol ReconstructionEngine: Sendable {
     @MainActor var isSupported: Bool { get }
 
     func reconstruct(
-        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionEvent) async -> Void
+        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionUpdate) async -> Void
     ) async -> ReconstructionResult
 }
 
@@ -56,7 +56,7 @@ struct PhotogrammetryEngine: ReconstructionEngine {
     @MainActor var isSupported: Bool { PhotogrammetrySession.isSupported }
 
     func reconstruct(
-        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionEvent) async -> Void
+        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionUpdate) async -> Void
     ) async -> ReconstructionResult {
         var configuration = PhotogrammetrySession.Configuration()
         // Object Capture's checkpoint from the capture, and the session's own checkpoints: a run
@@ -160,7 +160,7 @@ struct PhotogrammetryEngine: ReconstructionEngine {
     @MainActor var isSupported: Bool { false }
 
     func reconstruct(
-        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionEvent) async -> Void
+        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionUpdate) async -> Void
     ) async -> ReconstructionResult {
         .failed(.unsupported, message: "PhotogrammetrySession is not available in the Simulator")
     }

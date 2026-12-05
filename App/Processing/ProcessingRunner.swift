@@ -348,7 +348,7 @@ final class ProcessingRunner {
         await finishRun(id, spec: spec, result: result)
     }
 
-    private func handle(_ event: ReconstructionEvent, for id: UUID) {
+    private func handle(_ event: ReconstructionUpdate, for id: UUID) {
         guard id == running, var progress else { return }
         let stage = progress.stage
         switch event {

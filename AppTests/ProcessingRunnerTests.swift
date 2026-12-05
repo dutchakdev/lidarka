@@ -20,7 +20,7 @@ final class Gate: Sendable {
 /// Plays one script per run, in order; then the default script (a clean success).
 final class FakeEngine: ReconstructionEngine {
     struct Script: Sendable {
-        var events: [ReconstructionEvent] = [
+        var events: [ReconstructionUpdate] = [
             .inputComplete, .progress(0.4), .progressInfo(stage: .textures, remaining: 30), .progress(0.97),
         ]
         var result: ReconstructionResult = .completed
@@ -47,7 +47,7 @@ final class FakeEngine: ReconstructionEngine {
     var requests: [ReconstructionRequest] { state.withLock { $0.requests } }
 
     func reconstruct(
-        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionEvent) async -> Void
+        _ request: ReconstructionRequest, events: @escaping @Sendable (ReconstructionUpdate) async -> Void
     ) async -> ReconstructionResult {
         let script = state.withLock { current in
             current.requests.append(request)
@@ -491,7 +491,7 @@ struct ProcessingRunnerTests {
         #expect(activity.finished == [true])
         #expect(activity.updates.contains { $0.total == 2_000 && $0.title.contains("Bust") })
         #expect(activity.updates.allSatisfy { $0.completed <= $0.total })
-        #expect(harness.runner.backgroundAllowance == .none)
+        #expect(harness.runner.backgroundAllowance == BackgroundAllowance.none)
     }
 
     @Test func anExpiredTaskInTheBackgroundStopsAtTheCheckpoint() async throws {
