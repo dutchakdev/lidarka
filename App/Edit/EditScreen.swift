@@ -74,8 +74,11 @@ struct EditScreen: View {
             VStack(spacing: Spacing.x3) {
                 topBar(model)
                 Spacer(minLength: 0)
+                // iPad: the panel and the bar stay a centred column, as in the viewer.
                 toolPanel(model)
+                    .frame(maxWidth: LayoutMetrics.readableWidth)
                 toolBar(model)
+                    .frame(maxWidth: LayoutMetrics.readableWidth)
             }
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.bottom, Spacing.x2)

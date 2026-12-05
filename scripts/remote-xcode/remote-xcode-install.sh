@@ -12,6 +12,7 @@
 # - ~/lk-build/bin/remote-xcode-entry.sh and remote-xcode-runner.sh: COPIES, so the build key's
 #   forced command never runs code from a commit being built;
 # - ~/lk-build/queue/ (0700): the runs, their logs and exit codes;
+# - ~/lk-build/screens/ (0700): the screens job's PNGs, a directory per run (the entry's fetch reads it);
 # - ~/lk-build/lidarka: the persistent clone (git init on the first run; the dispatcher pushes each
 #   commit into it). Its hooks are its own (core.hooksPath; the entry also passes it on git's command
 #   line), receive.fsckObjects and receive.denyDeletes are on, and its pre-receive hook takes only
@@ -38,6 +39,7 @@ LK_SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LK_BUILD="$HOME/lk-build"
 LK_BIN="$LK_BUILD/bin"
 LK_QUEUE="$LK_BUILD/queue"
+LK_SCREENS="$LK_BUILD/screens"
 LK_CLONE="$LK_BUILD/lidarka"
 LK_LABEL="com.dutchakdev.lidarka.build"
 LK_PLIST="$HOME/Library/LaunchAgents/$LK_LABEL.plist"
@@ -114,13 +116,13 @@ lk_xml() {
 }
 
 # Real directories only: the entry and the runner refuse a symlinked clone, so the install does too.
-for path in "$LK_BUILD" "$LK_BIN" "$LK_QUEUE" "$LK_CLONE" "$LK_CLONE/.git" "$LK_CLONE/.git/hooks"; do
+for path in "$LK_BUILD" "$LK_BIN" "$LK_QUEUE" "$LK_SCREENS" "$LK_CLONE" "$LK_CLONE/.git" "$LK_CLONE/.git/hooks"; do
   if [ -L "$path" ]; then
     die "$path is a symlink: it must be a real directory (move it aside, then run this again)"
   fi
 done
-mkdir -p "$LK_BIN" "$LK_QUEUE" "$HOME/Library/LaunchAgents"
-chmod 700 "$LK_BUILD" "$LK_QUEUE"
+mkdir -p "$LK_BIN" "$LK_QUEUE" "$LK_SCREENS" "$HOME/Library/LaunchAgents"
+chmod 700 "$LK_BUILD" "$LK_QUEUE" "$LK_SCREENS"
 lk_install_file "$LK_SOURCE/remote-xcode-entry.sh" "$LK_ENTRY" 755
 lk_install_file "$LK_SOURCE/remote-xcode-runner.sh" "$LK_BIN/remote-xcode-runner.sh" 755
 say "$LK_BIN: remote-xcode-entry.sh, remote-xcode-runner.sh"

@@ -8,9 +8,10 @@
 #
 # sshd puts the client's command in SSH_ORIGINAL_COMMAND. Only these are accepted, each matched whole:
 #   probe                       one JSON line: the probe remote-xcode-choose.cjs reads
-#   run build|test <sha>        <sha> 40 lowercase hex digits, already pushed
+#   run build|test|screens <sha>  <sha> 40 lowercase hex digits, already pushed
 #   run testflight <sha> <n>    with the build number the dispatcher reserved (12 digits)
 #   stop <run-id>               <run-id> as `run` printed it: <UTC yyyymmddThhmmssZ>-<number>
+#   fetch screens <run-id>      the PNGs of an ended `screens` run, as a tar on stdout (below)
 #   git-receive-pack '~/lk-build/lidarka'  (or 'lk-build/lidarka', as `git push <mac>:lk-build/lidarka`
 #                               sends it): the dispatcher's push, into the persistent clone. Refused
 #                               (exit 2) unless ~/lk-build, the clone, its .git and .git/hooks are real
@@ -47,6 +48,9 @@
 # waits for the exit (150 s at most) and for the lock to go (10 s at most) and prints the exit. Exit 0
 # once the run has ended for sure; 1 for an unknown run, no answer, or a stop NOT confirmed (its
 # record <run-id>.pgid or its pending cleanup <run-id>.cleanup still there).
+# fetch screens: only once <run-id>.exit exists, from ~/lk-build/screens/<run-id> (both real
+# directories, not symlinks): an uncompressed tar of its regular files named [a-z0-9-]+.png, flat,
+# nothing else. Exit 1, with nothing on stdout, for a run not ended or without such files.
 set -u
 
 PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -56,6 +60,8 @@ LK_BUILD="$HOME/lk-build"
 LK_QUEUE="$LK_BUILD/queue"
 LK_CLONE="$LK_BUILD/lidarka"
 LK_LOCK="$LK_BUILD/lock"
+# The screens job's output, one directory per run (remote-xcode-runner.sh).
+LK_SCREENS="$LK_BUILD/screens"
 # The runner's confirmed block ("operator recovery needed"): its reason, one line.
 LK_BLOCKED="$LK_BUILD/blocked"
 LK_LABEL="com.dutchakdev.lidarka.build"
@@ -374,11 +380,39 @@ lk_entry_run() {
   return "$(lk_exit_code "$LK_QUEUE/$id.exit")"
 }
 
+# lk_entry_fetch <run-id> (checked by the caller): the screenshots of an ended `screens` run.
+lk_entry_fetch() {
+  local id="$1" dir="$LK_SCREENS/$1" file count=0 re_name='^[a-z0-9-]+\.png$'
+  local -a names
+  if [ ! -e "$LK_QUEUE/$id.exit" ]; then
+    echo "remote-xcode-entry: fetch: run $id has not ended on this Mac" >&2
+    return 1
+  fi
+  if [ ! -d "$LK_BUILD" ] || [ -L "$LK_BUILD" ] || [ ! -d "$LK_SCREENS" ] || [ -L "$LK_SCREENS" ] ||
+    [ ! -d "$dir" ] || [ -L "$dir" ]; then
+    echo "remote-xcode-entry: fetch: run $id left no screenshots" >&2
+    return 1
+  fi
+  cd "$dir" || return 1
+  for file in *.png; do
+    [[ $file =~ $re_name ]] || continue
+    [ -f "$file" ] && [ ! -L "$file" ] || continue
+    names[count]="$file"
+    count=$((count + 1))
+  done
+  if [ "$count" = 0 ]; then
+    echo "remote-xcode-entry: fetch: run $id left no screenshots" >&2
+    return 1
+  fi
+  tar -cf - -- "${names[@]}"
+}
+
 lk_entry_main() {
-  local command="${SSH_ORIGINAL_COMMAND:-}" re_run re_tf re_stop
-  re_run='^run (build|test) ([0-9a-f]{40})$'
+  local command="${SSH_ORIGINAL_COMMAND:-}" re_run re_tf re_stop re_fetch
+  re_run='^run (build|test|screens) ([0-9a-f]{40})$'
   re_tf='^run (testflight) ([0-9a-f]{40}) ([0-9]{12})$'
   re_stop='^stop ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
+  re_fetch='^fetch screens ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   case "$command" in
     probe)
       lk_entry_probe
@@ -404,7 +438,11 @@ lk_entry_main() {
     lk_stop_run "${BASH_REMATCH[1]}"
     return $?
   fi
-  echo "remote-xcode-entry: refused: this key runs only probe, run <job> <sha> [<build number>], stop <run-id> and the build push" >&2
+  if [[ $command =~ $re_fetch ]]; then
+    lk_entry_fetch "${BASH_REMATCH[1]}"
+    return $?
+  fi
+  echo "remote-xcode-entry: refused: this key runs only probe, run <job> <sha> [<build number>], stop <run-id>, fetch screens <run-id> and the build push" >&2
   return 2
 }
 

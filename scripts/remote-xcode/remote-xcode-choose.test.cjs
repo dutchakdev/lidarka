@@ -93,7 +93,7 @@ test("choose: tie order without history, the fastest with it, an override keeps 
   const none = choose([], [], { job: "build" }, cfg);
   assert.equal(none.error, "no eligible Mac");
   assert.deepEqual(none.reasons, { desk: "unreachable", lap: "unreachable" });
-  assert.deepEqual(JOBS, ["build", "test", "testflight"]);
+  assert.deepEqual(JOBS, ["build", "test", "screens", "testflight"]);
 });
 
 test("probeFromAnswer: the last JSON object line, field by field", () => {
@@ -129,6 +129,20 @@ test("command line: hosts from the environment win over git config", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("screens: a job of its own, timed by its own history; the usage names fetch", () => {
+  const probes = [ready("lap"), ready("desk")];
+  const history = ["desk\tbuild\t100", "lap\tbuild\t900", "desk\tscreens\t1800", "lap\tscreens\t1200"];
+  assert.deepEqual(choose(probes, history, { job: "screens" }, cfg), { host: "lap" });
+  const hosts = { LK_REMOTE_HOSTS: "desk" };
+  let r = cli(["check", "screens"], hosts);
+  assert.equal(r.status, 0, r.stderr);
+  r = cli(["check", "screens", "--host", "desk"], hosts);
+  assert.equal(r.status, 0, r.stderr);
+  r = cli(["fetch"], hosts);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /\| stop <host> <run-id> \| fetch <host> <run-id>$/m);
 });
 
 test("command line: no hosts anywhere is a usage error that says how to set them", () => {

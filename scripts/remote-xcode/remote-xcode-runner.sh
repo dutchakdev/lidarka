@@ -40,17 +40,22 @@
 #        with LK_DERIVED_DATA=~/lk-build/DerivedData:
 #          build       bash scripts/ci/build.sh
 #          test        bash scripts/ci/test.sh
+#          screens     bash scripts/ci/screens.sh, with LK_SCREENS_OUT=~/lk-build/screens/<run-id>
+#                      (refused when ~/lk-build/screens is not a real directory); the entry's
+#                      `fetch screens <run-id>` hands the PNGs out once the run has ended
 #          testflight  bash scripts/ci/testflight.sh --build-number <N> (reserved by the dispatcher)
 #    - <id>.stop (the entry's stop, or its lost connection) stops it: TERM to its process group, KILL
 #      after 10 s, checked gone. The run's exit is then 130.
 #    - THE FINALIZE PHASE, under the lock, with signals held until it ends: what is left of the job's
-#      process group is stopped and checked gone; then its cleanup; then Lidarka's own simulator is
-#      shut down if a job left it booted (best effort); then the prune (queue files older than 14
-#      days, build refs beyond the newest 10); then the record goes and <id>.exit is written, whole.
+#      process group is stopped and checked gone; then its cleanup; then Lidarka's own simulators
+#      (the iPhone and the iPad) are shut down if a job left them booted (best effort); then the
+#      prune (queue files older than 14 days, build refs beyond the newest 10, screenshot runs in
+#      ~/lk-build/screens beyond the newest 3); then the record goes and <id>.exit is written, whole.
 #      The cleanup removes what the run's own build left, and nothing else: in the clone, the
 #      generated Lidarka.xcodeproj and App/Info.plist, build/ci/DerivedData, build/testflight/*/
-#      DerivedData and */*.xcarchive, and test result bundles beyond the newest 5
-#      (build/ci/test-*.xcresult); and ~/lk-build/DerivedData (the jobs' LK_DERIVED_DATA). Logs stay,
+#      DerivedData and */*.xcarchive, test result bundles beyond the newest 5
+#      (build/ci/test-*.xcresult) and screenshot result bundles beyond the newest 4
+#      (build/ci/screens-*.xcresult: two runs); and ~/lk-build/DerivedData (the jobs' LK_DERIVED_DATA). Logs stay,
 #      and so does build/ci/swiftpm (the core's SwiftPM cache). Never anything in the user's
 #      ~/Library/Developer/Xcode, nor outside ~/lk-build. Each path is removed only when the physical
 #      directory holding it lies inside its root (the clone, or ~/lk-build, each a real directory): a
@@ -74,8 +79,11 @@ LK_LOCK="$LK_BUILD/lock"
 LK_BLOCKED="$LK_BUILD/blocked"
 # The jobs' own DerivedData (LK_DERIVED_DATA), which the cleanup removes after each run.
 LK_DERIVED="$LK_BUILD/DerivedData"
-# Lidarka's test simulator (scripts/ci/common.sh, LK_SIM_NAME's default).
+# Lidarka's simulators (scripts/ci/common.sh, LK_SIM_NAME's and LK_IPAD_SIM_NAME's defaults).
 LK_SIM_NAME="LK iPhone 18 Pro Max"
+LK_IPAD_SIM_NAME="LK iPad Pro 13-inch"
+# The screens job's output, one directory per run (LK_SCREENS_OUT), handed out by the entry's fetch.
+LK_SCREENS="$LK_BUILD/screens"
 LK_SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
 LK_STALE_SECONDS=120
 LK_GRACE_SECONDS=10
@@ -85,6 +93,8 @@ case "${LK_BUILD_KILL_SECONDS:-}" in '' | *[!0-9]*) ;; *) LK_KILL_SECONDS="$LK_B
 LK_KEEP_REFS=10
 LK_KEEP_DAYS=14
 LK_KEEP_RESULTS=5
+LK_KEEP_SCREEN_RESULTS=4
+LK_KEEP_SCREENS=3
 LK_CODE_LEFT=70
 LK_CODE_NOT_STARTED=71
 LK_CODE_CLEANUP=74
@@ -98,6 +108,8 @@ LK_RE_BOOT='^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-F
 LK_RUN_ID=""
 LK_RUN_PID=""
 LK_RUN_RC=0
+# The run id a `--job` process works for (its screens output is named after it).
+LK_JOB_ID=""
 LK_DEFERRED=""
 # lk_group_identify's verdict (gone, ours, uncertain) and why it is uncertain; lk_reap's block.
 LK_IDENTITY=""
@@ -109,7 +121,7 @@ say() { echo "remote-xcode-runner: $*"; }
 
 lk_valid_job() {
   case "$1" in
-    build | test | testflight) return 0 ;;
+    build | test | screens | testflight) return 0 ;;
   esac
   return 1
 }
@@ -184,10 +196,27 @@ lk_rm_tree() {
   fi
 }
 
+# lk_keep_newest <keep> <root> <path>…: of the paths (in the glob's order: by their UTC stamp), all
+# but the newest <keep> go, each through lk_rm_tree under <root>. 1 when a removal failed.
+lk_keep_newest() {
+  local keep="$1" root="$2" path total=0 n=0 failed=0
+  shift 2
+  for path in "$@"; do
+    if [ -e "$path" ] || [ -L "$path" ]; then total=$((total + 1)); fi
+  done
+  for path in "$@"; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    n=$((n + 1))
+    [ "$n" -le $((total - keep)) ] || break
+    lk_rm_tree "$path" "$root" || failed=1
+  done
+  return "$failed"
+}
+
 # lk_cleanup: what a run's own build leaves on the Mac, whatever its job and however it ended (header,
 # the finalize phase). 1 when anything was refused or could not be removed.
 lk_cleanup() {
-  local clone="" build="" path failed=0 total=0 n=0
+  local clone="" build="" path failed=0
   say "cleanup: the generated project, the run's own DerivedData and archives, old test results"
   if lk_clone_real; then
     clone="$(lk_phys_dir "$LK_CLONE")"
@@ -199,16 +228,9 @@ lk_cleanup() {
   for path in "$LK_CLONE/build/testflight"/*/DerivedData "$LK_CLONE/build/testflight"/*/*.xcarchive; do
     lk_rm_tree "$path" "$clone" || failed=1
   done
-  # Result bundles sort by their UTC stamp: all but the newest LK_KEEP_RESULTS go.
-  for path in "$LK_CLONE/build/ci"/test-*.xcresult; do
-    if [ -e "$path" ] || [ -L "$path" ]; then total=$((total + 1)); fi
-  done
-  for path in "$LK_CLONE/build/ci"/test-*.xcresult; do
-    [ -e "$path" ] || [ -L "$path" ] || continue
-    n=$((n + 1))
-    [ "$n" -le $((total - LK_KEEP_RESULTS)) ] || break
-    lk_rm_tree "$path" "$clone" || failed=1
-  done
+  # Result bundles sort by their UTC stamp: all but the newest few go.
+  lk_keep_newest "$LK_KEEP_RESULTS" "$clone" "$LK_CLONE/build/ci"/test-*.xcresult || failed=1
+  lk_keep_newest "$LK_KEEP_SCREEN_RESULTS" "$clone" "$LK_CLONE/build/ci"/screens-*.xcresult || failed=1
   lk_rm_tree "$LK_DERIVED" "$build" || failed=1
   if [ "$failed" = 1 ]; then
     say "cleanup: FAILED (above)"
@@ -216,16 +238,20 @@ lk_cleanup() {
   fi
 }
 
-# lk_sim_shutdown: Lidarka's own simulator, when a job left it booted (test.sh shuts it down itself
-# unless it was killed): the build Mac is small. Best effort: it never changes the run's exit.
+# lk_sim_shutdown: Lidarka's own simulators, when a job left one booted (test.sh and screens.sh shut
+# theirs down themselves unless they were killed): the build Mac is small. Best effort: it never
+# changes the run's exit.
 lk_sim_shutdown() {
-  local udid
-  xcrun simctl list devices 2>/dev/null |
-    sed -n "s/^ *$LK_SIM_NAME (\([0-9A-F-]\{36\}\)) (Booted).*/\1/p" |
-    while IFS= read -r udid; do
-      say "shutting down the simulator \"$LK_SIM_NAME\" ($udid), left booted"
-      xcrun simctl shutdown "$udid" >/dev/null 2>&1 || say "could not shut down $udid"
-    done
+  local udid name list
+  list="$(xcrun simctl list devices 2>/dev/null)" || return 0
+  for name in "$LK_SIM_NAME" "$LK_IPAD_SIM_NAME"; do
+    printf '%s\n' "$list" |
+      sed -n "s/^ *$name (\([0-9A-F-]\{36\}\)) (Booted).*/\1/p" |
+      while IFS= read -r udid; do
+        say "shutting down the simulator \"$name\" ($udid), left booted"
+        xcrun simctl shutdown "$udid" >/dev/null 2>&1 || say "could not shut down $udid"
+      done
+  done
   return 0
 }
 
@@ -402,6 +428,15 @@ lk_job() {
   case "$job" in
     build) lk_step bash scripts/ci/build.sh ;;
     test) lk_step bash scripts/ci/test.sh ;;
+    screens)
+      if [ -L "$LK_SCREENS" ] || [ ! -d "$LK_SCREENS" ]; then
+        say "refused: ~/lk-build/screens is not a real directory (run remote-xcode-install.sh)"
+        return 1
+      fi
+      # The run's own folder, which the entry's `fetch screens <run-id>` reads.
+      export LK_SCREENS_OUT="$LK_SCREENS/$LK_JOB_ID"
+      lk_step bash scripts/ci/screens.sh
+      ;;
     testflight) lk_step bash scripts/ci/testflight.sh --build-number "$build" ;;
     *) return 2 ;;
   esac
@@ -627,10 +662,16 @@ lk_reap() {
   done
 }
 
-# lk_prune: old queue files, and build refs beyond the newest LK_KEEP_REFS (HEAD keeps its commit).
+# lk_prune: old queue files, screenshot runs beyond the newest LK_KEEP_SCREENS, and build refs beyond
+# the newest LK_KEEP_REFS (HEAD keeps its commit).
 lk_prune() {
-  local ref
+  local ref build=""
   find "$LK_QUEUE" -type f -mtime +"$LK_KEEP_DAYS" ! -name '*.pgid' ! -name '*.cleanup' -exec rm -f {} + 2>/dev/null
+  # Screenshot runs (named by their run id, so by time): the newest LK_KEEP_SCREENS stay.
+  if [ -d "$LK_SCREENS" ] && [ ! -L "$LK_SCREENS" ] && lk_clone_real; then
+    build="$(lk_phys_dir "$LK_BUILD")"
+    lk_keep_newest "$LK_KEEP_SCREENS" "$build" "$LK_SCREENS"/*T*Z-* >/dev/null 2>&1
+  fi
   git -C "$LK_CLONE" for-each-ref --sort=-committerdate --format='%(refname)' refs/lk-build/ 2>/dev/null |
     sed -n "$((LK_KEEP_REFS + 1)),\$p" |
     while IFS= read -r ref; do
@@ -704,6 +745,7 @@ if [ "${1:-}" = --job ]; then
     say "run $2: not started: no permission from the runner (it is gone, or could not record the job)"
     exit "$LK_CODE_NOT_STARTED"
   fi
+  LK_JOB_ID="$2"
   lk_job "$3" "$4" "${5:-}"
   exit $?
 fi

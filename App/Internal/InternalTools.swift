@@ -11,6 +11,16 @@ enum InternalTools {
         false
         #endif
     }
+
+    /// The library's toolbar menu: off in the screenshot mode, so the pictures (App Store ones
+    /// too) show the toolbar users get.
+    static var showsMenu: Bool {
+        #if DEBUG || LIDARKA_INTERNAL
+        ScreenshotFixture.request == nil
+        #else
+        false
+        #endif
+    }
 }
 
 enum InternalTool: String, Hashable, Identifiable, CaseIterable {
@@ -42,13 +52,13 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
     }
 }
 
-/// A toolbar menu that opens an internal tool; absent from App Store builds.
+/// A toolbar menu that opens an internal tool; absent from App Store builds and from screenshots.
 struct InternalToolsMenu: ViewModifier {
     @State private var tool: InternalTool?
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if InternalTools.isEnabled {
+        if InternalTools.showsMenu {
             content
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
