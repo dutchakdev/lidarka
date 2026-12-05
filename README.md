@@ -8,7 +8,7 @@
 - **Усі LiDAR-пристрої:** iPhone 12 Pro і новіші, iPad Pro 2020 і новіші (iOS/iPadOS 26+).
 - **Відкриті формати:** USDZ · OBJ · STL · 3MF · GLB · PLY + сирі дані (COLMAP / Nerfstudio).
 
-> **Статус:** MVP у роботі (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Готово: дизайн-система, бібліотека, захоплення Object/Area, обробка на пристрої, ядро експорту. Далі — переглядач, експорт і імпорт, AR, потім Quick LiDAR ([05 · Дизайн v1](docs/05-design-review.md)).
+> **Статус:** MVP у роботі (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Готово: дизайн-система, бібліотека, захоплення Object/Area, обробка на пристрої, переглядач, редагування, експорт, AR, імпорт. Далі — Швидкий LiDAR і підготовка до App Store ([05 · Дизайн v1](docs/05-design-review.md)).
 
 ## Документація
 
@@ -25,6 +25,8 @@
 | [Розробка: структура застосунку](docs/dev/app-structure.md) | екрани, модулі, потік даних, як додати екран |
 | [Розробка: захоплення](docs/dev/capture.md) | режими Object/Area, стани сесії, бандл скану, чекліст на пристрої |
 | [Розробка: обробка на пристрої](docs/dev/processing.md) | черга реконструкції, фонові задачі й їхні межі, GPU-entitlement, коди збоїв |
+| [Розробка: переглядач, експорт, імпорт](docs/dev/viewer-export.md) | S16 переглядач, S17 редагування, S20 експорт, S21 AR, S28 імпорт, ліцензії бібліотек; відхилення від дизайну |
+| [Розробка: операції над мешем](docs/dev/mesh-editing.md) | обрізка, підлога, масштаб, демо-модель, читачі форматів |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
 | [Реліз в App Store](docs/release/app-store.md) | лістинг en/uk, приватність (privacy manifest, nutrition label), нотатки для App Review, чекліст сабміту |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
