@@ -95,7 +95,9 @@ struct ScanLibraryAddTests {
         let items = try fixture.library.load().items
         #expect(items.count == 1)
         let item = try #require(items.first)
-        #expect(item.bundle == bundle)
+        // The same folder (macOS lists the temporary directory under /private, so URLs differ).
+        #expect(item.bundle.root.lastPathComponent == bundle.root.lastPathComponent)
+        #expect(item.id == manifest.id)
         #expect(item.manifest.origin?.kind == .imported)
         #expect(item.manifest.status == .ready)
         #expect(item.availableModel?.path == "models/imported.usdz")
