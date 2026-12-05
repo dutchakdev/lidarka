@@ -59,8 +59,8 @@ public enum ExportFormat: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// False for USDZ: the Apple layer writes it (RealityKit / Model I/O), MeshCore cannot.
-    public var hasPortableWriter: Bool { self != .usdz }
+    /// True for every format: USDZ too (`USDZWriter`, a USDA layer in a 64-byte-aligned ZIP).
+    public var hasPortableWriter: Bool { true }
 
     /// The unit the format fixes, or nil when the user chooses. glTF is meters by specification;
     /// USDZ stays meters so AR Quick Look shows the model 1:1.

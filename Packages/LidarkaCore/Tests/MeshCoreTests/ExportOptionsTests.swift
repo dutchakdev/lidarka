@@ -66,7 +66,7 @@ struct ExportOptionsTests {
         #expect(ExportFormat.allCases.filter { !$0.requiresMesh } == [.ply])
         #expect(ExportFormat.allCases.filter(\.isMultiFile) == [.obj])
         #expect(ExportFormat.allCases.filter(\.carriesTexture) == [.usdz, .glb, .obj])
-        #expect(ExportFormat.allCases.filter { !$0.hasPortableWriter } == [.usdz])
+        #expect(ExportFormat.allCases.allSatisfy { $0.hasPortableWriter })
         #expect(Set(ExportFormat.allCases.map(\.typeIdentifier)).count == 6)
     }
 

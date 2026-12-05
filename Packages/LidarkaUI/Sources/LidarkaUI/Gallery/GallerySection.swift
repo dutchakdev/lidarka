@@ -6,6 +6,7 @@ public enum GallerySection: String, CaseIterable, Identifiable, Sendable {
     case colors, typography, buttons, scanButton, filterChips, scanCards, banners, emptyState
     case interruptRows, interruptFullScreen, storageMeter, progressStages, deviceCapabilities
     case accuracyBadge, pillPicker, captureHUD, progressRing, shutterButton, groupedList
+    case viewerControls
 
     public var id: Self { self }
 
@@ -30,6 +31,7 @@ public enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .progressRing: "ProgressRing"
         case .shutterButton: "ShutterButton"
         case .groupedList: "Grouped list"
+        case .viewerControls: "ActionBar · AxisBadge · ChoiceChips · PresetCard"
         }
     }
 }
@@ -77,6 +79,7 @@ public struct GallerySectionView: View {
         case .progressRing: ProgressRingSamples()
         case .shutterButton: ShutterButtonSamples()
         case .groupedList: GroupedListSamples()
+        case .viewerControls: ViewerControlSamples()
         }
     }
 }
@@ -508,5 +511,65 @@ private struct GroupedListSamples: View {
 #Preview {
     ScrollView {
         GallerySectionView(.scanCards)
+    }
+}
+
+private struct ViewerControlSamples: View {
+    @State private var format = "usdz"
+    @State private var texture = "2k"
+    @State private var axis = "y"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.x3) {
+            CaptureStage {
+                VStack(spacing: Spacing.x3) {
+                    ActionBar([
+                        ActionBarItem(id: "edit", title: Text(verbatim: "Редагувати"), systemImage: "crop") {},
+                        ActionBarItem(id: "ar", title: Text(verbatim: "AR"), systemImage: "arkit") {},
+                        ActionBarItem(
+                            id: "export", title: Text(verbatim: "Експорт"), systemImage: "square.and.arrow.up",
+                            isProminent: true) {},
+                    ])
+                    ActionBar([
+                        ActionBarItem(id: "crop", title: Text(verbatim: "Обрізати"), systemImage: "crop", isSelected: true) {},
+                        ActionBarItem(id: "floor", title: Text(verbatim: "Підлога"), systemImage: "square.bottomhalf.filled") {},
+                        ActionBarItem(id: "scale", title: Text(verbatim: "Масштаб"), systemImage: "arrow.up.left.and.arrow.down.right") {},
+                    ])
+                    HStack(spacing: Spacing.x4) {
+                        ForEach(ModelAxis.allCases) { axis in
+                            HStack(spacing: Spacing.x1) {
+                                AxisBadge(axis, filled: true)
+                                AxisBadge(axis)
+                            }
+                        }
+                    }
+                    Text(verbatim: "14,4 × 14,4 × 24,6 см")
+                        .font(Typography.subheadlineEmphasized)
+                        .foregroundStyle(.token(.fgPrimary))
+                        .padding(Spacing.x3)
+                        .glassPanel(in: .rect(cornerRadius: Radius.thumbnail, style: .continuous))
+                }
+            }
+            ChoiceChips(selection: $format, chips: ["usdz", "glb", "obj", "stl", "3mf", "ply"].map {
+                ChoiceChip($0, title: Text(verbatim: $0.uppercased()), isEnabled: $0 != "stl")
+            }, monospaced: true)
+            ChoiceChips(selection: $texture, chips: [
+                ChoiceChip("1k", title: Text(verbatim: "1K")), ChoiceChip("2k", title: Text(verbatim: "2K")),
+                ChoiceChip("4k", title: Text(verbatim: "4K")), ChoiceChip("original", title: Text(verbatim: "Ориг.")),
+            ])
+            ChoiceChips(selection: $axis, chips: [ChoiceChip("y", title: Text(verbatim: "Y")), ChoiceChip("z", title: Text(verbatim: "Z"))])
+            HStack(spacing: Spacing.x3) {
+                PresetCard(title: Text(verbatim: "3D-друк"), detail: Text(verbatim: "3MF · STL"), systemImage: "printer", isSelected: false) {}
+                PresetCard(title: Text(verbatim: "AR і сайти"), detail: Text(verbatim: "USDZ + GLB"), systemImage: "arkit", isSelected: true) {}
+            }
+            PresetCard(
+                title: Text(verbatim: "Сирі дані"), detail: Text(verbatim: "Кадри + пози · COLMAP, Nerfstudio"),
+                systemImage: "doc.text", isSelected: false, style: .row) {}
+            PresetCard(
+                title: Text(verbatim: "Сирі дані"), detail: Text(verbatim: "Сирих даних немає"), systemImage: "doc.text",
+                isSelected: false, style: .row) {}
+                .disabled(true)
+            ProgressBar(value: 0.68)
+        }
     }
 }

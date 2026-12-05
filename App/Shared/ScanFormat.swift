@@ -54,13 +54,21 @@ enum ScanFormat {
 }
 
 extension LibraryScan {
-    /// The card's badge (sheets 3, 5). A ready scan shows a badge only for «Максимум · Mac».
+    /// The card's badge (sheets 3, 5). A ready scan shows a badge only for «Максимум · Mac», an
+    /// imported model or the demo.
     var badge: StatusBadge.Status? {
         switch manifest.status {
         case .capturing, .captured: .rawOnly
         case .processing: .queued
         case .failed: .failed
-        case .ready: availableModel?.quality == .max ? .maximumOnMac : nil
+        case .ready:
+            if manifest.origin?.kind == .demo {
+                .demo
+            } else if manifest.origin?.kind == .imported {
+                .imported
+            } else {
+                availableModel?.quality == .max ? .maximumOnMac : nil
+            }
         }
     }
 

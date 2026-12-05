@@ -2,7 +2,7 @@
 
 Lidarka is licensed under Apache-2.0. It includes the third-party code listed below, each under its
 own permissive license. The app binary contains this code too, so the app must show these notices
-(an acknowledgements screen in Settings, not built yet).
+(Settings › About › Third-party licenses; the texts are bundled as `App/Settings/<name>-LICENSE.txt`).
 
 | Component | Version | License | Where | Used for |
 |---|---|---|---|---|

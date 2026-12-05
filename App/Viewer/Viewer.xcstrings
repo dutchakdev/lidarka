@@ -1,0 +1,1300 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ above the bottom": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ над низом"
+          }
+        }
+      }
+    },
+    "%@ couldn't be copied or saved. Check free space and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ не вдалося скопіювати чи зберегти. Перевір вільне місце й спробуй знову."
+          }
+        }
+      }
+    },
+    "%@ has no USDZ, OBJ, GLB, PLY or STL inside.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У %@ немає USDZ, OBJ, GLB, PLY чи STL."
+          }
+        }
+      }
+    },
+    "%@ is damaged or has no geometry.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ пошкоджений або не має геометрії."
+          }
+        }
+      }
+    },
+    "%@ points": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ точок"
+          }
+        }
+      }
+    },
+    "%@ uses %@, which Lidarka doesn't read yet. Export it without that.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ використовує %@, чого Lidarka ще не читає. Експортуй файл без цього."
+          }
+        }
+      }
+    },
+    "%@: open it as USDZ, OBJ (+ZIP), GLB, PLY or STL.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — відкрий у USDZ, OBJ (+ZIP), GLB, PLY або STL."
+          }
+        }
+      }
+    },
+    "%lld textures": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld texture"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld textures"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld текстура"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld текстури"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld текстур"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld текстури"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld triangles": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld triangle"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld triangles"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld трикутник"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld трикутники"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld трикутників"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld трикутника"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "3D model “%@”: %@, %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D-модель «%@»: %@, %@"
+          }
+        }
+      }
+    },
+    "Advanced": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розширено"
+          }
+        }
+      }
+    },
+    "Apply": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Застосувати"
+          }
+        }
+      }
+    },
+    "Axis": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вісь"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зад"
+          }
+        }
+      }
+    },
+    "Back to library": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До бібліотеки"
+          }
+        }
+      }
+    },
+    "Bottom": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Низ"
+          }
+        }
+      }
+    },
+    "Can't edit this model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цю модель не відредагувати"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати"
+          }
+        }
+      }
+    },
+    "Centre at origin": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Центрувати в нулі"
+          }
+        }
+      }
+    },
+    "Ceramic vase": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Керамічна ваза"
+          }
+        }
+      }
+    },
+    "Check free space and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевір вільне місце й спробуй знову."
+          }
+        }
+      }
+    },
+    "Clay": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Глина"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити"
+          }
+        }
+      }
+    },
+    "Collapsed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Згорнуто"
+          }
+        }
+      }
+    },
+    "Colours": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кольори"
+          }
+        }
+      }
+    },
+    "Couldn't export": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося експортувати"
+          }
+        }
+      }
+    },
+    "Couldn't import": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося імпортувати"
+          }
+        }
+      }
+    },
+    "Couldn't read the file": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося прочитати файл"
+          }
+        }
+      }
+    },
+    "Couldn't save": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося зберегти"
+          }
+        }
+      }
+    },
+    "Crop": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обрізати"
+          }
+        }
+      }
+    },
+    "Crop box size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір бокса обрізки"
+          }
+        }
+      }
+    },
+    "Cut height": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Висота зрізу"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити"
+          }
+        }
+      }
+    },
+    "Demo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Демо"
+          }
+        }
+      }
+    },
+    "Detail": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деталізація"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деталі"
+          }
+        }
+      }
+    },
+    "Discard": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкинути"
+          }
+        }
+      }
+    },
+    "Discard the changes?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкинути зміни?"
+          }
+        }
+      }
+    },
+    "Display": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відображення"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
+    "Drag to crop, or swipe up or down to move this side.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перетягни, щоб обрізати, або проведи вгору чи вниз, щоб зсунути цей бік."
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редагувати"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розгорнуто"
+          }
+        }
+      }
+    },
+    "Export": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експорт"
+          }
+        }
+      }
+    },
+    "File": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл"
+          }
+        }
+      }
+    },
+    "Floor": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підлога"
+          }
+        }
+      }
+    },
+    "Floor found": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підлогу знайдено"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат"
+          }
+        }
+      }
+    },
+    "Format not supported": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат не підтримується"
+          }
+        }
+      }
+    },
+    "Frames %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри %@"
+          }
+        }
+      }
+    },
+    "Frames · ZIP, no camera poses yet": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри · ZIP, поки без поз камер"
+          }
+        }
+      }
+    },
+    "Front": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед"
+          }
+        }
+      }
+    },
+    "GLB · OBJ + textures": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GLB · OBJ + текстури"
+          }
+        }
+      }
+    },
+    "Got it": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зрозуміло"
+          }
+        }
+      }
+    },
+    "Import a model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпортувати модель"
+          }
+        }
+      }
+    },
+    "Import · %lld%% · the viewer opens after the import": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпорт · %lld %% · після імпорту відкриється переглядач"
+          }
+        }
+      }
+    },
+    "Imported · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпортовано · %@"
+          }
+        }
+      }
+    },
+    "Its file couldn't be read as a mesh.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Її файл не читається як меш."
+          }
+        }
+      }
+    },
+    "Left side": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лівий бік"
+          }
+        }
+      }
+    },
+    "Libraries": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бібліотеки"
+          }
+        }
+      }
+    },
+    "Lidarka can't read it, and there's no raw data to process it again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka не може його прочитати, а сирих даних для переобробки немає."
+          }
+        }
+      }
+    },
+    "Lidarka is free and open source. Code from others inside it keeps its own licence.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka — вільний і відкритий код. Чужий код усередині має власні ліцензії."
+          }
+        }
+      }
+    },
+    "Maximum · Mac": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум · Mac"
+          }
+        }
+      }
+    },
+    "Model file damaged": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл моделі пошкоджено"
+          }
+        }
+      }
+    },
+    "Model imported": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель імпортовано"
+          }
+        }
+      }
+    },
+    "Model not found": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель не знайдено"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще"
+          }
+        }
+      }
+    },
+    "Needs a mesh": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потрібен меш"
+          }
+        }
+      }
+    },
+    "New size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новий розмір"
+          }
+        }
+      }
+    },
+    "No floor found: pick the cut height": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підлогу не знайдено: вибери висоту зрізу"
+          }
+        }
+      }
+    },
+    "No model in the archive": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В архіві немає моделі"
+          }
+        }
+      }
+    },
+    "No raw data left": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирих даних немає"
+          }
+        }
+      }
+    },
+    "Not supported yet": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поки не підтримується"
+          }
+        }
+      }
+    },
+    "Nothing would be left": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нічого не залишиться"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гаразд"
+          }
+        }
+      }
+    },
+    "Open AR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити AR"
+          }
+        }
+      }
+    },
+    "Open a USDZ, OBJ, GLB, PLY or STL from Files.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрий USDZ, OBJ, GLB, PLY або STL з «Файлів»."
+          }
+        }
+      }
+    },
+    "Opening the model…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриваємо модель…"
+          }
+        }
+      }
+    },
+    "Orig.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ориг."
+          }
+        }
+      }
+    },
+    "Preparing the files": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готуємо файли"
+          }
+        }
+      }
+    },
+    "Redo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторити"
+          }
+        }
+      }
+    },
+    "Remove floor": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрати підлогу"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейменувати"
+          }
+        }
+      }
+    },
+    "Reset view": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скинути вид"
+          }
+        }
+      }
+    },
+    "Right side": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правий бік"
+          }
+        }
+      }
+    },
+    "STL isn't available for a point cloud: process it into a mesh first.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "STL недоступний для хмари точок — спершу обробка в меш."
+          }
+        }
+      }
+    },
+    "Save to Files": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти у «Файли»"
+          }
+        }
+      }
+    },
+    "Saved as a new version": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережено як нову версію"
+          }
+        }
+      }
+    },
+    "Saved to Files": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережено у «Файли»"
+          }
+        }
+      }
+    },
+    "Saved with the .%@ extension": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережеться з розширенням .%@"
+          }
+        }
+      }
+    },
+    "Scale": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Масштаб"
+          }
+        }
+      }
+    },
+    "Sent": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслано"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поділитися"
+          }
+        }
+      }
+    },
+    "Share · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поділитися · %@"
+          }
+        }
+      }
+    },
+    "Shows less": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Згортає"
+          }
+        }
+      }
+    },
+    "Shows the triangles, file size and accuracy": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показує трикутники, розмір файлу й точність"
+          }
+        }
+      }
+    },
+    "Simplifying meshes for export, welding vertices, thinning point clouds": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрощення мешів для експорту, зварювання вершин, проріджування хмар точок"
+          }
+        }
+      }
+    },
+    "Swipe up or down to turn the model.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проведи вгору або вниз, щоб повернути модель."
+          }
+        }
+      }
+    },
+    "Texture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текстура"
+          }
+        }
+      }
+    },
+    "The ZIP holds the frames. Camera poses for COLMAP and Nerfstudio aren't recorded yet.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У ZIP — кадри. Пози камер для COLMAP і Nerfstudio зйомка поки не записує."
+          }
+        }
+      }
+    },
+    "The model being edited": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель, що редагується"
+          }
+        }
+      }
+    },
+    "The model couldn't be read": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель не прочитано"
+          }
+        }
+      }
+    },
+    "The model file is no longer in the scan.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлу моделі вже немає в скані."
+          }
+        }
+      }
+    },
+    "The model is shown at its real size: compare it with the original.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель у реальному розмірі: порівняй з оригіналом."
+          }
+        }
+      }
+    },
+    "The original model is untouched. Check free space and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригінальна модель ціла. Перевір вільне місце й спробуй знову."
+          }
+        }
+      }
+    },
+    "The other sides follow in proportion.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інші сторони зміняться пропорційно."
+          }
+        }
+      }
+    },
+    "Third-party licenses": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ліцензії бібліотек"
+          }
+        }
+      }
+    },
+    "This cut removes the whole model. Move it less far.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей зріз прибирає всю модель. Зсунь його менше."
+          }
+        }
+      }
+    },
+    "This model can't be read for export, and its raw data is gone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цю модель не прочитати для експорту, а сирих даних уже немає."
+          }
+        }
+      }
+    },
+    "Top": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Верх"
+          }
+        }
+      }
+    },
+    "True scale": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Реальний розмір"
+          }
+        }
+      }
+    },
+    "Try the viewer": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробуй переглядач"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати дію"
+          }
+        }
+      }
+    },
+    "Units": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одиниці"
+          }
+        }
+      }
+    },
+    "Up axis": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вісь «вгору»"
+          }
+        }
+      }
+    },
+    "Wireframe": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сітка"
+          }
+        }
+      }
+    },
+    "Working…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виконуємо…"
+          }
+        }
+      }
+    },
+    "Zoom in": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наблизити"
+          }
+        }
+      }
+    },
+    "Zoom out": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Віддалити"
+          }
+        }
+      }
+    },
+    "edited": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "змінено"
+          }
+        }
+      }
+    },
+    "from Files": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "з «Файлів»"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
