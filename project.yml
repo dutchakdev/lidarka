@@ -49,6 +49,11 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, uk]
         ITSAppUsesNonExemptEncryption: false
+        # Localized in App/InfoPlist.xcstrings (en, uk).
+        NSCameraUsageDescription: "Lidarka uses the camera and LiDAR to capture scans. The frames don't leave your device."
+        # Scans (and the lab's runs) are folders in Documents, visible in the Files app.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
