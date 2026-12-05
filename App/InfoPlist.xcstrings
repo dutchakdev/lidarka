@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "comment" : "Privacy - Camera Usage Description: asked before the first capture.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lidarka uses the camera and LiDAR to capture scans. The frames don't leave your device."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lidarka використовує камеру й LiDAR для зйомки. Кадри не залишають твій пристрій."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

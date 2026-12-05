@@ -26,4 +26,33 @@ xcodebuild test -quiet \
   -resultBundlePath "$result" \
   CODE_SIGNING_ALLOWED=NO
 
+# `-quiet` hides the tests themselves: print each suite's count from the result bundle, so the log
+# shows which tests ran. Informational only: a summary that cannot be read never fails the job.
+lk_test_summary() {
+  xcrun xcresulttool get test-results tests --path "$result" --compact 2>/dev/null | node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {
+      const counts = { all: 0, passed: 0 };
+      const lines = [];
+      const leaves = (node) => (node.children ?? []).flatMap((c) => (c.nodeType === "Test Case" ? [c] : leaves(c)));
+      const walk = (node) => {
+        if (node.nodeType === "Test Suite" && (node.children ?? []).some((c) => c.nodeType === "Test Case")) {
+          const cases = (node.children ?? []).filter((c) => c.nodeType === "Test Case");
+          const passed = cases.filter((c) => c.result === "Passed").length;
+          lines.push(`  ${node.name}: ${passed}/${cases.length} passed`);
+        }
+        (node.children ?? []).forEach(walk);
+      };
+      const roots = JSON.parse(input).testNodes ?? [];
+      roots.forEach(walk);
+      for (const leaf of roots.flatMap(leaves)) {
+        counts.all += 1;
+        if (leaf.result === "Passed") counts.passed += 1;
+      }
+      console.log(`test: ${counts.passed}/${counts.all} scheme tests passed`);
+      console.log(lines.join("\n"));
+    });'
+}
+lk_test_summary || lk_log "(no test summary: xcresulttool could not read $result)"
+
 lk_log "OK ($result)"
