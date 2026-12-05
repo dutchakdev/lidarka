@@ -33,6 +33,8 @@ struct LabRunScreen: View {
         .quickLookPreview($preview)
         .onAppear {
             if ruler.isEmpty, let mm = report.rulerMM { ruler = Self.format(mm) }
+            // An interrupted capture never counted its images: count what is on disk now.
+            if !run.isReconstructing { run.refreshDiskUsage() }
             run.save()
         }
         .onDisappear { run.save() }
