@@ -141,7 +141,9 @@ struct QuickLidarModelTests {
         #expect(entry.dimensionsMillimetres != nil)
         #expect(manifest.capture?.durationSeconds == 32)
         #expect(FileManager.default.fileExists(atPath: bundle.url(of: entry).path))
-        #expect(FileManager.default.fileExists(atPath: bundle.thumbnailURL.path))
+        // The fake camera is held level: the thumbnail keeps the sensor's landscape.
+        let colour = QuickLidarFixtures.colour
+        #expect(CaptureFixtures.pixelSize(of: bundle.thumbnailURL) == CGSize(width: colour.width, height: colour.height))
         // The raw data stays for the reprocess and the export.
         let reader = try LidarCaptureReader(captureDirectory: bundle.captureURL)
         #expect(reader.records.count == model.stats.recordedFrames)

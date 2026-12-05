@@ -242,6 +242,14 @@ public struct LidarCaptureReader: Sendable {
 
     public var keyframeRecords: [LidarFrameRecord] { records.filter { $0.keyframe != nil } }
 
+    /// The keyframes' images and poses in capture order, without their depth (the thumbnail).
+    public var keyframeImages: [(image: URL, cameraToWorld: RigidTransform)] {
+        keyframeRecords.compactMap { record in
+            guard let name = record.keyframe, LidarCapturePaths.isSafe(name), let pose = record.cameraToWorld else { return nil }
+            return (captureDirectory.appendingPathComponent(name), pose)
+        }
+    }
+
     /// The depth frame of a record, read from `depth.bin`; nil when its bytes are missing.
     public func depthFrame(_ record: LidarFrameRecord, handle: FileHandle) -> DepthFrame? {
         let size = LidarCaptureFormat.recordSize(width: info.depthWidth, height: info.depthHeight)
