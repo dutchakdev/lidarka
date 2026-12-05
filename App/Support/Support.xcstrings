@@ -1,0 +1,326 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "A one-time purchase. It unlocks nothing and changes nothing in the app: it only supports development.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разова покупка. Нічого не відкриває й не змінює в застосунку — лише підтримує розробку."
+          }
+        }
+      }
+    },
+    "A one-time, voluntary contribution. It unlocks nothing.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разовий добровільний внесок. Нічого не відкриває."
+          }
+        }
+      }
+    },
+    "Activate": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активувати"
+          }
+        }
+      }
+    },
+    "Check it for typos and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте, чи немає помилок, і спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "Check that it was copied whole, or open the link you received again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте, чи його скопійовано повністю, або ще раз відкрийте отримане посилання."
+          }
+        }
+      }
+    },
+    "Check the connection and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте з'єднання й спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "Couldn't complete the purchase": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося завершити покупку"
+          }
+        }
+      }
+    },
+    "Couldn't restore purchases": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося відновити покупки"
+          }
+        }
+      }
+    },
+    "Enjoying Lidarka? Support the project": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подобається Lidarka? Підтримайте проєкт"
+          }
+        }
+      }
+    },
+    "Have a supporter code?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маєте код підтримки?"
+          }
+        }
+      }
+    },
+    "If you were charged, tap Restore purchases.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якщо кошти списано, натисніть «Відновити покупки»."
+          }
+        }
+      }
+    },
+    "It may need a newer version of Lidarka. Update the app and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Можливо, потрібна новіша версія Lidarka. Оновіть застосунок і спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "Learn more": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детальніше"
+          }
+        }
+      }
+    },
+    "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka безкоштовна для всіх і такою залишиться. Усі функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей."
+          }
+        }
+      }
+    },
+    "Loading the price…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантажуємо ціну…"
+          }
+        }
+      }
+    },
+    "No purchases to restore": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покупок для відновлення немає"
+          }
+        }
+      }
+    },
+    "Nothing changes in the app: your contribution goes into what comes next.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У застосунку нічого не змінюється: ваш внесок іде в те, що буде далі."
+          }
+        }
+      }
+    },
+    "Restore purchases": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відновити покупки"
+          }
+        }
+      }
+    },
+    "Someone in your family needs to approve the purchase. We'll say thanks as soon as they do.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покупку має схвалити хтось із родини. Ми подякуємо, щойно її схвалять."
+          }
+        }
+      }
+    },
+    "Support isn't available right now": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримка зараз недоступна"
+          }
+        }
+      }
+    },
+    "Support the project": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримати проєкт"
+          }
+        }
+      }
+    },
+    "Support · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримати · %@"
+          }
+        }
+      }
+    },
+    "Supporter code": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код підтримки"
+          }
+        }
+      }
+    },
+    "Thank you! You support Lidarka.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дякуємо! Ви підтримуєте Lidarka."
+          }
+        }
+      }
+    },
+    "The App Store couldn't confirm the purchase": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store не підтвердив покупку"
+          }
+        }
+      }
+    },
+    "The App Store didn't answer. Everything in Lidarka works without it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store не відповів. Усе в Lidarka працює й без цього."
+          }
+        }
+      }
+    },
+    "This code isn't recognised": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей код не розпізнано"
+          }
+        }
+      }
+    },
+    "This code isn't valid": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей код недійсний"
+          }
+        }
+      }
+    },
+    "This code looks incomplete": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код виглядає неповним"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробувати ще раз"
+          }
+        }
+      }
+    },
+    "Waiting for approval": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очікує схвалення"
+          }
+        }
+      }
+    },
+    "You support Lidarka ♥": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви підтримуєте Lidarka ♥"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

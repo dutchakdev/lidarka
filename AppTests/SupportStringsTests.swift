@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import Lidarka
+
+/// The supporter purchase's catalog (`App/Support/Support.xcstrings`, table `Support`): the same
+/// checks as the capture and viewer catalogs, plus the owner's copy word for word.
+@Suite("Support strings: en source, uk translation")
+struct SupportStringsTests {
+    typealias Catalog = CaptureStringsTests.Catalog
+
+    enum Sources {
+        static let catalog = CaptureStringsTests.Sources.repository.appending(path: "App/Support/Support.xcstrings")
+        static let strings = CaptureStringsTests.Sources.repository.appending(path: "App/Support/SupportL10n.swift")
+    }
+
+    static func catalog() throws -> Catalog {
+        try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: Sources.catalog))
+    }
+
+    static func uk(_ resource: LocalizedStringResource) -> String {
+        var resource = resource
+        resource.locale = Locale(identifier: "uk")
+        return String(localized: resource)
+    }
+
+    static func en(_ resource: LocalizedStringResource) -> String {
+        var resource = resource
+        resource.locale = Locale(identifier: "en")
+        return String(localized: resource)
+    }
+
+    @Test func sourceLanguageIsEnglish() throws {
+        #expect(try Self.catalog().sourceLanguage == "en")
+    }
+
+    @Test func everyKeyHasAUkrainianTranslation() throws {
+        let catalog = try Self.catalog()
+        #expect(catalog.strings.count == SupportL10n.all.count)
+        for key in catalog.strings.keys.sorted() {
+            let unit = try #require(catalog.localization(key, "uk")?.stringUnit, "\(key): no uk string")
+            #expect(unit.state == "translated", "\(key)")
+            #expect(!unit.value.isEmpty, "\(key)")
+            #expect(CaptureStringsTests.placeholders(in: unit.value) == CaptureStringsTests.placeholders(in: key), "\(key)")
+        }
+    }
+
+    @Test func codeAndCatalogHoldTheSameKeys() throws {
+        let catalogKeys = Set(try Self.catalog().strings.keys)
+        let codeKeys = SupportL10n.all.map(\.key)
+        #expect(Set(codeKeys).count == codeKeys.count, "a string is listed twice in SupportL10n.all")
+        for key in codeKeys where !catalogKeys.contains(key) {
+            Issue.record("\(key) is used in code but missing from the catalog")
+        }
+        for key in catalogKeys.subtracting(codeKeys) {
+            Issue.record("\(key) is in the catalog but not in SupportL10n.all")
+        }
+        #expect(SupportL10n.all.allSatisfy { $0.table == SupportL10n.table })
+    }
+
+    @Test func allListsEveryDefinition() throws {
+        let source = try String(contentsOf: Sources.strings, encoding: .utf8)
+        let definitions = source.components(separatedBy: "LocalizedStringResource(").count - 1
+        #expect(definitions == SupportL10n.all.count)
+    }
+
+    @Test(arguments: SupportL10n.all.indices)
+    func bundleResolvesUkrainian(_ index: Int) {
+        let resource = SupportL10n.all[index]
+        let ukrainian = Self.uk(resource)
+        #expect(!ukrainian.isEmpty)
+        #expect(ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
+    }
+
+    /// The owner's copy (2026-12-05), word for word; the price always comes from StoreKit.
+    @Test func theOwnersCopy() {
+        #expect(Self.en(SupportL10n.pitch) == "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.")
+        #expect(Self.uk(SupportL10n.pitch) == "Lidarka безкоштовна для всіх і такою залишиться. Усі функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей.")
+        #expect(Self.uk(SupportL10n.supportFor("4,99 $")) == "Підтримати · 4,99 $")
+        #expect(Self.en(SupportL10n.supportFor("$4.99")) == "Support · $4.99")
+        #expect(Self.uk(SupportL10n.restore) == "Відновити покупки")
+        #expect(Self.uk(SupportL10n.smallPrint) == "Разова покупка. Нічого не відкриває й не змінює в застосунку — лише підтримує розробку.")
+        #expect(Self.en(SupportL10n.smallPrint) == "A one-time purchase. It unlocks nothing and changes nothing in the app: it only supports development.")
+        #expect(Self.uk(SupportL10n.pendingTitle) == "Очікує схвалення")
+        #expect(Self.uk(SupportL10n.thanksTitle) == "Дякуємо! Ви підтримуєте Lidarka.")
+        #expect(Self.uk(SupportL10n.supportProject) == "Підтримати проєкт")
+        #expect(Self.uk(SupportL10n.youSupport) == "Ви підтримуєте Lidarka ♥")
+        #expect(Self.uk(SupportL10n.promptTitle) == "Подобається Lidarka? Підтримайте проєкт")
+        #expect(Self.uk(SupportL10n.learnMore) == "Детальніше")
+    }
+
+    /// The app no longer calls itself open source anywhere a person can read.
+    @Test func noOpenSourceClaims() throws {
+        let catalogs = ["App/Localizable.xcstrings", "App/Viewer/Viewer.xcstrings", "App/Support/Support.xcstrings",
+                        "App/Capture/Capture.xcstrings", "App/InfoPlist.xcstrings"]
+        for path in catalogs {
+            let text = try String(contentsOf: CaptureStringsTests.Sources.repository.appending(path: path), encoding: .utf8)
+            for claim in ["open source", "Open source", "Apache", "відкритий код", "Відкритий код", "GitHub Sponsors"] {
+                #expect(!text.contains(claim), "\(path) still says «\(claim)»")
+            }
+        }
+    }
+}
+
+@Suite("Lidarka's licence")
+struct LidarkaLicenseTests {
+    @Test func theBundledTextIsPolyFormPerimeter() {
+        #expect(LicenseScreen.text.hasPrefix("# PolyForm Perimeter License 1.0.1"))
+        #expect(LicenseScreen.text.contains("https://polyformproject.org/licenses/perimeter/1.0.1"))
+        #expect(LidarkaLicense.name == "PolyForm Perimeter 1.0.1")
+    }
+}

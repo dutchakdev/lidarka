@@ -24,6 +24,19 @@ enum AppSettings {
         static let units = "units"
         /// Appearance: `system`, `light`, `dark`.
         static let appearance = "appearance"
+        /// Launches of the app so far, this one included (`AppSession`): the first is the first session.
+        static let launches = "app.launches"
+        // The library's support prompt (`SupportPrompt.Memory`, docs/dev/support-purchase.md).
+        /// Times the prompt was closed (× or «Детальніше»).
+        static let supportPromptDismissals = "support.prompt.dismissals"
+        /// The last close, seconds since 1970; 0 = never.
+        static let supportPromptLastDismissedAt = "support.prompt.lastDismissedAt"
+        /// Own ready models at the last close.
+        static let supportPromptReadyModels = "support.prompt.readyModelsAtDismissal"
+        /// The person bought the supporter purchase at some point: no prompt ever again.
+        static let supportPromptSupported = "support.prompt.supported"
+        /// A supporter code activated on this device: `RedeemedSupportCode` as JSON.
+        static let supportRedeemedCode = "support.redeemedCode"
     }
 
     enum Default {
