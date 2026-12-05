@@ -25,3 +25,6 @@ config/*.local.conf
 
 # Owner-only notes (infrastructure, publication checklist): never committed
 private/
+
+# Developer reports from the device (scripts/diag/report.cjs unpacks them here): never committed
+reports/
