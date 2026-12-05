@@ -27,7 +27,8 @@ struct ScreenshotFixtureTests {
         #expect(ScreenshotFixture.start(for: .about).path == [.settings, .about])
         #expect(ScreenshotFixture.start(for: .processing).path == [.processing])
         #expect(ScreenshotFixture.start(for: .onboarding3).onboardingPage == 2)
-        #expect(ScreenshotFixture.Route.allCases.allSatisfy { !ScreenshotFixture.start(for: $0).turntable })
+        let turning = ScreenshotFixture.Route.allCases.filter { ScreenshotFixture.start(for: $0).turntable }
+        #expect(turning.isEmpty)
     }
 
     @Test func theFixtureIsALibraryTheAppReads() throws {
@@ -42,13 +43,15 @@ struct ScreenshotFixtureTests {
         #expect(snapshot.items.count == FixtureLibrary.full.count)
         let statuses = Dictionary(grouping: snapshot.items, by: \.manifest.status).mapValues(\.count)
         #expect(statuses[.processing] == 1 && statuses[.captured] == 1 && statuses[.failed] == 1)
-        #expect(snapshot.items.allSatisfy(\.hasThumbnail))
+        let withoutThumbnail = snapshot.items.filter { !$0.hasThumbnail }
+        #expect(withoutThumbnail.isEmpty)
         let vase = try #require(snapshot.items.first { $0.manifest.id == FixtureLibrary.vaseID })
         #expect(vase.manifest.name == "Керамічна ваза")
         #expect(vase.availableModel?.triangles == DemoModel.vase().triangleCount)
         // Sparse frames: gigabytes on paper.
         #expect(vase.usage.raw == 186 * 6_050_000)
-        #expect(snapshot.items.contains { $0.manifest.origin?.kind == .imported })
+        let imported = snapshot.items.filter { $0.manifest.origin?.kind == .imported }
+        #expect(imported.count == 1)
     }
 
     @Test func thumbnailsAreTheSamePixelsEveryTime() {
