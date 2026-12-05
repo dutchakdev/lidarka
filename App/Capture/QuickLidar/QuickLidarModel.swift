@@ -520,7 +520,7 @@ final class QuickLidarModel {
         step = .failed(.finalize(message))
     }
 
-    /// The library card's picture: the middle keyframe, upright for the portrait camera.
+    /// The library card's picture: the fourth keyframe (as Object Capture's), upright for the portrait camera.
     private func writeThumbnail(bundle: ScanBundle) async {
         let images = CaptureFrames.imageFiles(in: bundle.imagesURL)
         guard let index = CaptureFrames.thumbnailIndex(frameCount: images.count) else { return }

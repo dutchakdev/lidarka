@@ -9,6 +9,7 @@ flowchart LR
   subgraph Core["Packages/LidarkaCore (Linux + iOS)"]
     SC["ScanCore<br/>ScanBundle · ScanManifest · ScanLibrary · DeviceCapabilities<br/>ProcessingJournal · ProcessingPolicy"]
     MC["MeshCore"]
+    FC["FusionCore<br/>TSDF · атлас · сирі дані LiDAR"]
     DT["DesignTokens"]
   end
   UI["Packages/LidarkaUI<br/>токени у SwiftUI · компоненти · галерея"]
@@ -19,13 +20,15 @@ flowchart LR
     O["Onboarding/"]
     S["Settings/"]
     SH["Shared/"]
-    C["Capture/ (агент зйомки)"]
+    C["Capture/ · Capture/QuickLidar/"]
     P["Processing/ (черга, S15)"]
     V["Viewer/ · Edit/ · Export/ · Import/ · Model/"]
     I["Internal/ · Lab/ (лише internal-збірки)"]
   end
   DT --> UI
   SC --> App
+  MC --> FC
+  FC --> App
   UI --> App
 ```
 
@@ -46,7 +49,8 @@ flowchart LR
 | `App/CapabilitiesView.swift` | Налаштування › «Можливості пристрою» і назви режимів / рівнів |
 | `App/Shared/` | `AppSettings` (ключі), значення налаштувань, форматування, місця на диску, оголошення VoiceOver |
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
-| `App/Capture/` | флоу зйомки (окремий агент); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
+| `App/Capture/` | флоу зйомки: Object Capture ([capture](capture.md)) і `QuickLidar/` — ARKit + Metal TSDF ([quick-lidar](quick-lidar.md)); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
+| `Packages/LidarkaCore/Sources/FusionCore` | злиття глибини без Apple-фреймворків: TSDF-еталон, marching cubes, очищення, текстурний атлас, формат сирих даних LiDAR, експорт камер. Тести на Linux |
 | `App/Processing/` | черга обробки на пристрої (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, сповіщення, S15 і кільце в тулбарі ([processing](processing.md)) |
 
 ## Екрани й навігація

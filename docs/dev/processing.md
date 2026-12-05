@@ -7,6 +7,7 @@
 - **Черга — це скани зі статусом `processing`.** Сама черга нічого не вигадує, вона читає маніфести. Порядок FIFO і лічильники запусків зберігає журнал `Application Support/Processing/journal.json`. Якщо його видалити, черга відновиться з маніфестів.
 - **Одна задача за раз.** `PhotogrammetrySession` з деталізацією `.reduced`. Вхід — `capture/images`, `checkpointDirectory` — `capture/checkpoint`. Результат пишеться в `models/on-device.usdz` (або `on-device-2.usdz`, якщо назва зайнята). Для режиму «ділянка» маскування об'єкта вимкнене.
 - **Результат** потрапляє в маніфест як `ModelEntry(quality: on-device, pipelineVersion: oc-reduced-ios<major>)` з трикутниками, габаритами в мм і розміром найбільшої текстури. Статус стає `ready`.
+- **Швидкий LiDAR** зазвичай приходить уже з моделлю (`ready`). У черзі він опиняється лише після «Переобробити» в бібліотеці. Якщо фіналізація на пристрої не вдалася, скан лежить як `captured` з помилкою `quick-lidar-finalize-failed`, і «Обробити» ставить його в чергу. Тоді `ProcessingRunner` віддає його `LidarReplayEngine`: той зливає `capture/lidar` наново на CPU й пише модель тим самим кодом, що й фіналізація (`pipelineVersion` `lidar-tsdf-1`).
 - **Нічого не губиться.** Під час скасування, помилки чи паузи сирі кадри лишаються, а недороблений файл моделі видаляється.
 
 ## Стани
@@ -146,6 +147,7 @@ CODE_SIGN_ENTITLEMENTS: App/Lidarka.entitlements
 | `ScanCore/USDZArchive.swift` | вміст USDZ і розмір текстур без RealityKit |
 | `App/Processing/ProcessingRunner.swift` | черга на `@MainActor`: старт, паузи, фон, журнал, результати |
 | `App/Processing/ReconstructionEngine.swift` | `PhotogrammetrySession` (пристрій) / `unsupported` (Simulator) |
+| `App/Processing/LidarReplayEngine.swift` | рушій для сканів Швидкого LiDAR: сирі дані `capture/lidar` → модель на CPU, `pipelineVersion` `lidar-tsdf-1` ([quick-lidar](quick-lidar.md)) |
 | `App/Processing/BackgroundProcessing.swift` | `BGContinuedProcessingTask`, лог `com.dutchakdev.lidarka` / `processing` |
 | `App/Processing/ProcessingNotifier.swift` | локальні сповіщення |
 | `App/Processing/ProcessingScreen.swift` | S15 і кільце в тулбарі бібліотеки |
