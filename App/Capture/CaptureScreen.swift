@@ -5,6 +5,7 @@ import SwiftUI
 import UIKit
 
 /// The model behind the camera: Object Capture (object, area) or Quick LiDAR (its own ARKit camera).
+@MainActor
 enum CaptureEngine {
     case objectCapture(CaptureModel)
     case quickLidar(QuickLidarModel)
