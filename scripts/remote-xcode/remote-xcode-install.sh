@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Makes this Mac a build host for the remote Xcode dispatcher (adapted from nailsmade-app's
-# remote-ios-install.sh). Run it ON the Mac, as the user logged in at its console, from a checkout or
-# from a directory holding remote-xcode-entry.sh and remote-xcode-runner.sh beside it:
+# Makes this Mac a build host for the remote Xcode dispatcher. Run it ON the Mac, as the user
+# logged in at its console, from a checkout or from a directory holding remote-xcode-entry.sh and
+# remote-xcode-runner.sh beside it:
 #   bash scripts/remote-xcode/remote-xcode-install.sh [--authorize <public key file>]
-# From omarchy, without a checkout on the Mac (docs/dev/remote-builds.md, First-time install):
+# From the Linux dev host, without a checkout on the Mac (docs/dev/remote-builds.md, First-time install):
 #   git archive --add-file="$HOME/.ssh/lk_build_ed25519.pub" HEAD scripts/remote-xcode |
-#     ssh mac-mini 'd="$(mktemp -d)" && tar -xf - -C "$d" &&
+#     ssh <build-mac> 'd="$(mktemp -d)" && tar -xf - -C "$d" &&
 #       bash "$d/scripts/remote-xcode/remote-xcode-install.sh" --authorize "$d/lk_build_ed25519.pub"; rc=$?;
 #       rm -rf "$d"; exit $rc'
 # It installs, and running it again updates:
@@ -249,5 +249,5 @@ if [ -n "$authorize" ]; then
   say "done."
 else
   say "done. The build key's line for ~/.ssh/authorized_keys (or run again with --authorize <file.pub>):"
-  echo "$LK_OPTIONS <omarchy's ~/.ssh/lk_build_ed25519.pub>"
+  echo "$LK_OPTIONS <the dev host's ~/.ssh/lk_build_ed25519.pub>"
 fi

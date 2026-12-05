@@ -1,8 +1,8 @@
 #!/bin/bash
-# The build key's forced command on each build Mac (adapted from nailsmade-app's remote-ios-entry.sh).
+# The build key's forced command on each build Mac.
 # remote-xcode-install.sh installs a COPY of it as ~/lk-build/bin/remote-xcode-entry.sh, and
 # ~/.ssh/authorized_keys names that copy:
-#   command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 AAAA… lidarka-build@omarchy
+#   command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 AAAA… lidarka-build@<dev-host>
 # It never runs from the commit being built: that is only ever checked out in ~/lk-build/lidarka.
 # bash 3.2 (macOS's /bin/bash). sshd's PATH lacks Homebrew, so the PATH is set below.
 #

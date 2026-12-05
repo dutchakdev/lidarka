@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A minimal App Store Connect API client for the TestFlight job (adapted from nailsmade-app's).
+// A minimal App Store Connect API client for the TestFlight job.
 //   node scripts/ci/asc.cjs app-id <bundle-id>           the record's Apple ID; exit 3 when there is none
 //   node scripts/ci/asc.cjs wait <app-id> <build> [<s>]  waits until the build is VALID (exit 0),
 //                                                        INVALID/FAILED (1) or the time is up (3)
