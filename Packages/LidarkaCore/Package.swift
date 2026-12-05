@@ -21,11 +21,18 @@ let package = Package(
         .target(name: "ScanCore"),
         // meshoptimizer 1.3 (MIT, github.com/zeux/meshoptimizer), vendored verbatim in
         // Sources/CMeshOptimizer/src. Swift imports its C interface (no Swift–C++ interop, so
-        // importers of MeshCore need no interop settings). Provenance: Sources/CMeshOptimizer/VENDORED.md.
+        // importers of MeshCore need no interop settings). Only the files MeshSimplifier calls are
+        // compiled; add one here when Swift starts using its functions. Provenance: VENDORED.md.
         .target(
             name: "CMeshOptimizer",
             exclude: ["LICENSE.md", "VENDORED.md"],
-            sources: ["src"],
+            sources: [
+                "src/allocator.cpp",
+                "src/indexgenerator.cpp",
+                "src/simplifier.cpp",
+                "src/vcacheoptimizer.cpp",
+                "src/vfetchoptimizer.cpp",
+            ],
             publicHeadersPath: "src"
         ),
         .target(name: "MeshCore", dependencies: ["CMeshOptimizer"]),
