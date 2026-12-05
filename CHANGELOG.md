@@ -6,6 +6,27 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.4.0] - 2026-12-05
+
+### Added
+
+- **scancore:** scan origin, adding imported scans and edited model versions (d8aaa89)
+- **meshcore:** stream a stored ZIP from files for the raw-data export (c43acc5)
+- **meshcore:** portable DEFLATE and ZIP readers (8601e53)
+- **meshcore:** GLB, STL and PLY readers for import (8123e26)
+- **meshcore:** mesh edits, floor detection, demo vase, PNG encoder (cea4580)
+- **meshcore:** portable USDZ writer (7b790ed)
+- **meshcore:** mesh raycast and unit correction for the viewer (fc445b3)
+- **ui:** viewer controls (1d763a5)
+- **remote-xcode:** build Macs from per-clone git config, no hosts in the code (2a00fe6)
+- **viewer:** model viewer, editing, export, AR and import (0d106de)
+- **viewer:** match the design sheets for export, edit, import and about (3bd127e)
+- **site:** static website for GitHub Pages, English and Ukrainian (9251808)
+
+### Fixed
+
+- **meshcore:** read a ZIP source's size without the timestamp API (55407ae)
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
