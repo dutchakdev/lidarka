@@ -74,7 +74,7 @@ flowchart TD
   SET --> STO["S24 Сховище"]
   SET --> CAPS["Можливості пристрою"]
   SET --> TIPS["S26 Поради"]
-  SET --> ABT["S25 Про застосунок"] --> LIC["Ліцензія PolyForm Perimeter 1.0.1"]
+  SET --> ABT["S25 Про застосунок"] --> LIC["Ліцензія PolyForm Perimeter"]
   ABT --> TPL["Ліцензії бібліотек"]
   SET --> SUP["Підтримати проєкт<br/>(добровільна покупка, код підтримки)"]
   ABT --> SUP
