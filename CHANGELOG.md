@@ -6,6 +6,30 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.6.0] - 2026-12-05
+
+### Added
+
+- **internal:** screenshot mode with a fixture library and start screens (e100c12)
+- **remote:** screens job and `fetch screens <run-id>` (2bf980d)
+- **core:** the support prompt rule, one gentle banner and never a nag (0e8132e)
+- **ui:** iPad widths for lists, full-width buttons and interrupt states (59723c6)
+- **library:** three or four columns on iPad (e8af3bf)
+- **viewer:** keep the viewer's and the editor's controls in a centred column on iPad (636cbf8)
+- **capture:** readable-width bottom controls and review on iPad (5409373)
+- **core:** offline supporter codes, Crockford base32 with an Ed25519 signature (4383e6d)
+- **ui:** a banner can be closed with × (011f966)
+- **app:** the voluntary supporter purchase, supporter codes and the library's one prompt (784697b)
+- **app:** source-available licence copy, PolyForm Perimeter 1.0.1 (992d409)
+- **support:** the owner's signing key 1 in the supporter-code key table (6c1c142)
+
+### Fixed
+
+- **processing:** keep the background banner in the queue's column (50f1500)
+- **screens:** no internal tools menu in screenshots, upright landscape PNGs (e4a0055)
+- **app:** pass purchase options explicitly; StoreKit Test ids convert to the API's integer type (0ac6108)
+- **app:** keep the licences intro on one line for the catalog check (530c779)
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
