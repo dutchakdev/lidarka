@@ -108,7 +108,7 @@ node -e '
   const path = require("node:path");
   const dir = process.argv[1];
   const sizes = { iphone69: [1320, 2868], ipad13: [2064, 2752] };
-  const expected = { iphone69: 44, ipad13: 55 };
+  const expected = { iphone69: 48, ipad13: 60 };
   const rows = ["name\twidth\theight\tok"];
   const counts = {};
   let bad = 0;

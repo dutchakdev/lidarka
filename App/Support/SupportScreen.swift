@@ -163,7 +163,7 @@ struct SupportScreen: View {
             ) {
                 Task { await store.loadProduct() }
             }
-        case .available(let product):
+        case .available(let price):
             if store.activity == .pending {
                 Banner(
                     .info, title: Text(SupportL10n.pendingTitle), message: Text(SupportL10n.pendingMessage),
@@ -172,7 +172,7 @@ struct SupportScreen: View {
                 Button {
                     buy()
                 } label: {
-                    Text(SupportL10n.supportFor(product.displayPrice))
+                    Text(SupportL10n.supportFor(price))
                 }
                 .buttonStyle(.primary(isLoading: store.activity == .purchasing))
                 .disabled(store.activity == .restoring)
