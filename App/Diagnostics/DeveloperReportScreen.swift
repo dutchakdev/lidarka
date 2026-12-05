@@ -37,9 +37,11 @@ final class DeveloperReportModel {
     func load() async {
         await DiagnosticsSink.shared.flushed()
         let sources = sources
-        (summary, header) = await Task.detached(priority: .userInitiated) {
+        let (summary, header) = await Task.detached(priority: .userInitiated) {
             (DeveloperReport.summary(of: sources), SessionHeader.current())
         }.value
+        self.summary = summary
+        self.header = header
     }
 
     /// «Поділитися звітом»: the ZIP, then the share sheet. The file is removed once the sheet closes.
