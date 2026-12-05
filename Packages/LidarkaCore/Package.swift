@@ -13,11 +13,16 @@ let package = Package(
     products: [
         .library(name: "ScanCore", targets: ["ScanCore"]),
         .library(name: "MeshCore", targets: ["MeshCore"]),
+        // Design tokens as data (sRGB colours per theme, spacing, radii, WCAG contrast). The SwiftUI
+        // mapping lives in Packages/LidarkaUI; docs/dev/design-system.md lists every value's source.
+        .library(name: "DesignTokens", targets: ["DesignTokens"]),
     ],
     targets: [
         .target(name: "ScanCore"),
         .target(name: "MeshCore"),
+        .target(name: "DesignTokens"),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
         .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"]),
+        .testTarget(name: "DesignTokensTests", dependencies: ["DesignTokens"]),
     ]
 )
