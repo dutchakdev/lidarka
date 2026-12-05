@@ -189,7 +189,10 @@ struct ModelViewerScreen: View {
                     .buttonStyle(.circleIcon)
                     .accessibilityLabel(Text(ViewerL10n.resetView))
                 }
+                // iPad: the chip, the reset button and the bar stay a centred column, not the screen's edges.
+                .frame(maxWidth: LayoutMetrics.readableWidth)
                 actionBar(model)
+                    .frame(maxWidth: LayoutMetrics.readableWidth)
             }
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.bottom, Spacing.x2)
