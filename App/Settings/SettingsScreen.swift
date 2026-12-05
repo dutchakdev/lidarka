@@ -106,6 +106,10 @@ struct SettingsScreen: View {
                     Label { Text("About") } icon: { Image(systemName: "chevron.left.forwardslash.chevron.right") }
                 }
                 .groupedListRow()
+                NavigationLink(value: LibraryRoute.developerReport) {
+                    Label { Text("Report for the developer") } icon: { Image(systemName: "ladybug") }
+                }
+                .groupedListRow()
             }
 
             Section {

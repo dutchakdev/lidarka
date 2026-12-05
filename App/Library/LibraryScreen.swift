@@ -5,6 +5,8 @@ import SwiftUI
 /// Screens pushed on the library's navigation stack.
 enum LibraryRoute: Hashable {
     case settings, storage, capabilities, tips, about, license, thirdPartyLicenses, processing
+    /// «Звіт для розробника» (docs/dev/diagnostics.md).
+    case developerReport
     /// The voluntary supporter purchase (Settings, About, the library's prompt).
     case support
     /// S16 · the model viewer of a scan.
@@ -431,6 +433,7 @@ struct LibraryScreen: View {
         case .capabilities: CapabilitiesView(probe: probe)
         case .tips: TipsScreen()
         case .about: AboutScreen()
+        case .developerReport: DeveloperReportScreen()
         case .license: LicenseScreen()
         case .thirdPartyLicenses: ThirdPartyLicensesScreen()
         case .viewer(let id): ModelViewerScreen(id: id, opensExport: start.export == id, turntable: start.turntable)
