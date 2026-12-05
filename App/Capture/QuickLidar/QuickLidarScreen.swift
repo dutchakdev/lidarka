@@ -304,6 +304,7 @@ struct QuickLidarControlsRow: View {
             .accessibilityAddTraits(model.limit != nil ? .isSelected : [])
             .accessibilityHint(Text(CaptureL10n.limitAreaHint))
         }
+        .frame(maxWidth: LayoutMetrics.readableWidth)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
@@ -360,6 +361,7 @@ struct QuickLidarBanners: View {
         return Banner(
             .warning, title: Text(kind.title), message: Text(kind.message), systemImage: kind.systemImage,
             actionTitle: actionTitle, action: action)
+            .frame(maxWidth: LayoutMetrics.readableWidth)
             .transition(.opacity)
     }
 }

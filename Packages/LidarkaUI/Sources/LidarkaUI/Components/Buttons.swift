@@ -24,7 +24,8 @@ public struct LidarkaButtonStyle: ButtonStyle {
     }
 
     public enum Size: Sendable {
-        /// 52 pt tall, full width.
+        /// 52 pt tall, full width up to `LayoutMetrics.readableWidth` (a wide iPad gets a centred
+        /// button, not a bar across the screen).
         case regular
         /// 32 pt tall, hugging its label, padded to a 44 pt touch target.
         case compact
@@ -97,7 +98,7 @@ private struct ButtonBody: View {
             .padding(.horizontal, size == .regular ? Spacing.x6 : Spacing.x4)
             .padding(.vertical, Spacing.x2)
             .frame(
-                maxWidth: size == .regular ? .infinity : nil,
+                maxWidth: size == .regular ? LayoutMetrics.readableWidth : nil,
                 minHeight: size == .regular ? ControlMetrics.buttonHeight : ControlMetrics.compactHeight)
             .background(.token(fill), in: .capsule)
             .padding(.vertical, touchPadding)

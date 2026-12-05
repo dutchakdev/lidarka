@@ -9,6 +9,10 @@ import SwiftUI
 /// back button and the swipe back work; the «…» menu renames, shows the details or deletes.
 struct ModelViewerScreen: View {
     let id: UUID
+    /// Opens the export sheet as soon as the model shows (the screenshot mode's export screen).
+    var opensExport = false
+    /// The first-open turntable; off for a still screenshot.
+    var turntable = true
 
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
@@ -56,8 +60,9 @@ struct ModelViewerScreen: View {
         .onChange(of: model?.phase) { _, phase in
             guard phase == .ready, !didTurntable else { return }
             didTurntable = true
-            if !reduceMotion { model?.camera.turntable() }
+            if turntable, !reduceMotion { model?.camera.turntable() }
             if let model { Announcer.post(String(localized: summary(model))) }
+            if opensExport, model?.item != nil { isExporting = true }
         }
         .sheet(isPresented: $showsDetails) {
             ScanDetailsSheet(id: id, openModel: {})
@@ -184,7 +189,10 @@ struct ModelViewerScreen: View {
                     .buttonStyle(.circleIcon)
                     .accessibilityLabel(Text(ViewerL10n.resetView))
                 }
+                // iPad: the chip, the reset button and the bar stay a centred column, not the screen's edges.
+                .frame(maxWidth: LayoutMetrics.readableWidth)
                 actionBar(model)
+                    .frame(maxWidth: LayoutMetrics.readableWidth)
             }
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.bottom, Spacing.x2)

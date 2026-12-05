@@ -26,7 +26,7 @@
 ## План
 
 1. **ScanCore:** `ScanOrigin` (поле `origin` у маніфесті, відкритий набір видів), `ScanLibrary.addScan` (staging + rename), `addModel` (нова версія моделі). Тести на Linux.
-2. **MeshCore (два паралельні агенти):** читачі GLB / PLY / STL, `ZipReader` + портабельний `Inflate`; операції `clipped` / `cropped` / `scaled`, `MeshEdit`, `EditHistory`, `FloorDetector`, `USDZWriter`, `PNGEncoder`, `RGBAImage`, `PointCloud(vertices:texture:)`, `DemoModel.vase()`; `ZipFileWriter`. Тести на Linux, `usdchecker --arkit`.
+2. **MeshCore (дві паралельні гілки):** читачі GLB / PLY / STL, `ZipReader` + портабельний `Inflate`; операції `clipped` / `cropped` / `scaled`, `MeshEdit`, `EditHistory`, `FloorDetector`, `USDZWriter`, `PNGEncoder`, `RGBAImage`, `PointCloud(vertices:texture:)`, `DemoModel.vase()`; `ZipFileWriter`. Тести на Linux, `usdchecker --arkit`.
 3. **Apple-шар:** `ModelIOLoader` (USDZ / OBJ → `TriangleMesh`), `ModelFileLoader` (усі формати + ZIP), `ImageCoding` (декод, зменшення, кодування текстур), `SceneFactory` (entity з `TriangleMesh`, матеріали, світло).
 4. **S16** `ModelViewerScreen` + `ViewerModel`, orbit-камера, інфо-чип, тулбар, меню «…».
 5. **S17** `EditScreen`: обрізка з ручками X/Y/Z, підлога (автовизначення + висота), масштаб (одна сторона), undo/redo, збереження нової версії.

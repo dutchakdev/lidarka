@@ -9,10 +9,17 @@ struct OnboardingView: View {
     let probe: DeviceProbe
     let onFinish: () -> Void
 
-    @State private var page = 0
+    @State private var page: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let pageCount = 3
+
+    /// `startPage`: the card shown first (0-based); the screenshot mode opens each card directly.
+    init(probe: DeviceProbe, startPage: Int = 0, onFinish: @escaping () -> Void) {
+        self.probe = probe
+        self.onFinish = onFinish
+        _page = State(initialValue: min(max(startPage, 0), Self.pageCount - 1))
+    }
 
     var body: some View {
         VStack(spacing: 0) {

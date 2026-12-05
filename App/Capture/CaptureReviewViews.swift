@@ -70,6 +70,7 @@ struct CaptureBetweenPassesView: View {
         }
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.x2)
+        .frame(maxWidth: LayoutMetrics.readableWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.token(.bgCapture))
     }
@@ -214,6 +215,7 @@ struct CaptureReviewView: View {
         }
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.x2)
+        .frame(maxWidth: LayoutMetrics.readableWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.token(.bgCapture))
     }

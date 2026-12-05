@@ -10,12 +10,12 @@ enum ScanFormat {
     }
 
     /// The card's meta line (sheet 3): «Сьогодні 14:32 · 2,1 ГБ», «18 лист · 86 МБ».
-    static func cardMeta(_ item: LibraryScan, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func cardMeta(_ item: LibraryScan, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         "\(shortDate(item.manifest.createdAt, now: now, calendar: calendar)) · \(bytes(item.usage.total))"
     }
 
     /// «Сьогодні 14:32», «Вчора 09:10», «18 лист», «18 лист 2025».
-    static func shortDate(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func shortDate(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let time = date.formatted(.dateTime.hour().minute())
         if calendar.isDate(date, inSameDayAs: now) {
             return String(localized: "Today \(time)")

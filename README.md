@@ -1,8 +1,8 @@
 # Lidarka
 
-Повністю **безкоштовний** і **open-source** 3D-сканер для iPhone та iPad з LiDAR. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
+**Безкоштовний** 3D-сканер для iPhone та iPad з LiDAR, з публічним кодом. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
 
-- **Безкоштовно назавжди:** без підписок, IAP, реклами, водяних знаків і лімітів.
+- **Усе безкоштовно:** без підписок, реклами, водяних знаків, лімітів і платних функцій. Підтримати проєкт можна добровільно: разовою покупкою в застосунку або на Patreon (незабаром), з кодом підтримки для застосунку. Жоден спосіб нічого не відкриває ([support-purchase](docs/dev/support-purchase.md)).
 - **Local-first:** уся обробка на пристрої, без акаунта, без аналітики. Максимальна якість — на власному Mac користувача через безкоштовний компаньйон.
 - **Native і швидкий:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Neural Engine.
 - **Усі LiDAR-пристрої:** iPhone 12 Pro і новіші, iPad Pro 2020 і новіші (iOS/iPadOS 26+).
@@ -29,6 +29,7 @@
 | [Розробка: переглядач, експорт, імпорт](docs/dev/viewer-export.md) | S16 переглядач, S17 редагування, S20 експорт, S21 AR, S28 імпорт, ліцензії бібліотек; відхилення від дизайну |
 | [Розробка: операції над мешем](docs/dev/mesh-editing.md) | обрізка, підлога, масштаб, демо-модель, читачі форматів |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
+| [Розробка: скріншоти](docs/dev/screenshots.md) | режим скріншотів (фікстура, маршрути), UI-тести, задача `screens` (iPhone + iPad, uk/en, світла/темна), розміри для App Store |
 | [Реліз в App Store](docs/release/app-store.md) | лістинг en/uk, приватність (privacy manifest, nutrition label), нотатки для App Review, чекліст сабміту |
 | [Розробка: сайт](docs/dev/website.md) | статичний сайт на GitHub Pages (`site/`, en/uk): головна, приватність, підтримка; деплой і базова адреса |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
@@ -54,8 +55,8 @@ bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача н
 
 ## Ліцензія
 
-**Apache-2.0** для коду ([LICENSE](LICENSE), [NOTICE](NOTICE), [сторонній код](THIRD_PARTY_NOTICES.md)). Назва «Lidarka», іконка й лого не ліцензуються разом із кодом: [TRADEMARKS](TRADEMARKS.md).
+**[PolyForm Perimeter 1.0.1](LICENSE)** ([NOTICE](NOTICE)). Код можна читати, збирати, змінювати й використовувати для себе. Не можна надавати продукт, що конкурує з Lidarka, — зокрема публікувати її чи похідну в App Store або іншому сторі. Публікує лише автор. Це source-available, а не open source у сенсі OSI ([план §9.1](docs/02-product-plan.md#91-код-і-фінансування)). Назва, іконка й лого не ліцензуються — [TRADEMARKS](TRADEMARKS.md). Сторонній код має власні ліцензії — [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
 
 ## Участь
 
-[CONTRIBUTING](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [вразливості — приватно](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)
+[CONTRIBUTING](CONTRIBUTING.md) (внески — з ліцензійним грантом автору) · [Code of Conduct](CODE_OF_CONDUCT.md) · [вразливості — приватно](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)

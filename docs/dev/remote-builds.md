@@ -1,13 +1,13 @@
 # Віддалені збірки: диспетчер `remote-xcode`
 
-Lidarka розробляється на Linux-хості розробки: там репозиторій, worktrees, агенти й тести портабельного ядра (`scripts/swift-linux.sh test`). Усе, що потребує Xcode, — збірка застосунку, тести на симуляторі, TestFlight — виконує build-Mac (один чи кілька). Задачу туди відправляє диспетчер `scripts/remote-xcode/remote-xcode.sh` через SSH. Якщо ви працюєте прямо на Mac у Xcode, диспетчер вам не потрібен: див. [CONTRIBUTING](../../CONTRIBUTING.md).
+Lidarka розробляється на Linux-хості розробки: там репозиторій, worktrees і тести портабельного ядра (`scripts/swift-linux.sh test`). Усе, що потребує Xcode, — збірка застосунку, тести на симуляторі, TestFlight — виконує build-Mac (один чи кілька). Задачу туди відправляє диспетчер `scripts/remote-xcode/remote-xcode.sh` через SSH. Якщо ви працюєте прямо на Mac у Xcode, диспетчер вам не потрібен: див. [CONTRIBUTING](../../CONTRIBUTING.md).
 
 ```mermaid
 flowchart LR
   subgraph dev["Linux-хост розробки"]
-    D["remote-xcode.sh<br/>probe · choose · run · stop"]
+    D["remote-xcode.sh<br/>probe · choose · run · stop · fetch"]
     S[("~/.lk-build<br/>testflight.lock · testflight-last-build · history.tsv")]
-    L["build/remote/UTC-job.log"]
+    L["build/remote/UTC-job.log<br/>build/screens/run-id/*.png"]
     D --- S
     D --> L
   end
@@ -21,12 +21,13 @@ flowchart LR
   D -- "ssh probe" --> E
   D -- "git push refs/lk-build/sha" --> C
   D -- "ssh run job sha [N]<br/>лог стрімиться назад" --> E
+  D -- "ssh fetch screens run-id<br/>tar з PNG" --> E
   R --> TF[(TestFlight)]
 ```
 
 Ключові властивості:
 - **Mac збирає лише коміти.** Брудне дерево (зокрема невідстежувані файли) диспетчер відхиляє. Коміт доставляється `git push` у постійний клон на Mac; GitHub-доступу на Mac немає.
-- **Build-ключ обмежений.** Його рядок в `authorized_keys` має `command=` на entry і `restrict`. Entry приймає лише `probe`, `run`, `stop` і push у свій клон, решту відхиляє з кодом 2.
+- **Build-ключ обмежений.** Його рядок в `authorized_keys` має `command=` на entry і `restrict`. Entry приймає лише `probe`, `run`, `stop`, `fetch screens` і push у свій клон, решту відхиляє з кодом 2.
 - **Збірка йде в консольній сесії Mac.** Runner є LaunchAgent: там розблокований login keychain (потрібен для підпису) і є window server для симулятора.
 - **Один запуск на Mac.** Це гарантує build-lock. Кожна задача працює в окремій групі процесів. Після завершення, переривання чи падіння runner прибирає за задачею.
 - **Ключ App Store Connect зберігається лише на Mac** (`~/.appstoreconnect/lidarka.env`). `testflight.sh` маскує його значення у виводі.
@@ -39,14 +40,17 @@ bash scripts/remote-xcode/remote-xcode.sh choose test                # який 
 bash scripts/remote-xcode/remote-xcode.sh run build                  # HEAD на найкращому Mac
 bash scripts/remote-xcode/remote-xcode.sh run test --host build-mac  # саме цей Mac (якщо придатний)
 bash scripts/remote-xcode/remote-xcode.sh run test --sha 1a2b3c4     # інший коміт (4–40 hex)
+bash scripts/remote-xcode/remote-xcode.sh run screens                # скріншоти iPhone + iPad → build/screens/<run-id>/
 bash scripts/remote-xcode/remote-xcode.sh run testflight             # архів → upload → VALID
-bash scripts/remote-xcode/remote-xcode.sh stop build-mac 20261205T120651Z-18496348  # зупинити осиротілий запуск
+bash scripts/remote-xcode/remote-xcode.sh stop build-mac 20261205T120651Z-18496348   # зупинити осиротілий запуск
+bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496348  # забрати PNG запуску screens вручну
 ```
 
 | Задача | На Mac, у корені клону (`LK_DERIVED_DATA=~/lk-build/DerivedData`) |
 |---|---|
 | `build` | `bash scripts/ci/build.sh`: ядро для macOS і застосунок для generic iOS (Debug, без підпису) |
-| `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту) |
+| `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту). UI-тестів скріншотів тут немає |
+| `screens` | `bash scripts/ci/screens.sh` з `LK_SCREENS_OUT=~/lk-build/screens/<run-id>`: UI-тести `LidarkaScreenshots` на «LK iPhone 18 Pro Max» і «LK iPad Pro 13-inch», PNG з перевіркою розмірів. Диспетчер одразу забирає їх у `build/screens/<run-id>/` ([скріншоти](screenshots.md)) |
 | `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)) |
 
 У прикладах `build-mac` — SSH-аліас вашого Mac з `~/.ssh/config`.
@@ -78,6 +82,7 @@ git config lidarka.remote.laptops "laptop-mac"           # необов'язко
 5. **Номер білда** (лише `testflight`, під lock). Номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий (`~/.lk-build/testflight-last-build`). Файл перезаписується **до** запуску, тож номер невдалого запуску теж вважається використаним. Два білди ніколи не матимуть однаковий `CFBundleVersion`, хоч би на якому Mac вони збирались. Якщо файл не містить 12 цифр, запуск відхиляється: впишіть туди найбільший номер білда, який уже є в App Store Connect.
 6. **Запуск:** `ssh <mac> run <job> <sha> [N]`. Вивід Mac іде в термінал і в лог. Код виходу збігається з кодом задачі. Після успіху в `~/.lk-build/history.tsv` додається рядок `host<TAB>job<TAB>seconds`.
 7. **Тег білда** (лише `testflight`, лише exit 0 і `testflight: OK: build <N>`, тобто VALID). На зібраний коміт ставиться локальний annotated-тег `build/<N>` з повідомленням `TestFlight <версія> (<N>)`. Версію беруть з рядка `testflight: archived …`. Тег нікуди не пушиться. Якщо тег створити не вдалося, це лише попередження.
+8. **Скріншоти** (лише `screens`, будь-який exit, крім 69, 71, 75 і 255: PNG невдалого запуску показують, що пішло не так). Диспетчер робить те саме, що `fetch`: `ssh <mac> fetch screens <run-id>` віддає tar. Диспетчер читає його цілим у тимчасову теку і приймає лише плаский набір звичайних файлів з іменами `[a-z0-9-]+.png`, кожен один раз. Потім розпаковує в `build/screens/<run-id>/` (git-ignored; якщо тека вже є, відмова) і друкує кількість і розмір кадру для кожного пристрою (з заголовка PNG). Невдалий fetch — лише попередження: на Mac лишаються три останні запуски, тож `fetch <mac> <run-id>` можна повторити.
 
 **Ctrl-C / TERM / HUP** (exit 130 / 143 / 129) зупиняє запуск на Mac. Диспетчер надсилає `stop <run-id>`, Mac вбиває групу процесів задачі, прибирає, звільняє lock і записує exit. Диспетчер чекає на це до 30 с. **Смерть диспетчера** (навіть `kill -9`) теж зупиняє запуск: stdin ssh — це FIFO, єдиний кінець запису якого тримає диспетчер. Коли диспетчера не стає, entry на Mac бачить EOF і зупиняє запуск. Після `kill -9` у `/tmp` лишається тека `lk-remote-xcode.*`, її можна видалити.
 
@@ -138,6 +143,7 @@ sequenceDiagram
 | `~/lk-build/bin/remote-xcode-runner.sh` | runner, LaunchAgent `com.dutchakdev.lidarka.build` (WatchPaths на чергу, при завантаженні й кожні 5 хв) |
 | `~/lk-build/lidarka` | постійний клон. Hook `pre-receive` приймає лише `refs/lk-build/<sha>`, що вказує на сам `<sha>`. Видалення ref заборонені; зберігаються 10 найновіших ref |
 | `~/lk-build/queue/` | `<id>.job` → `<id>.run`, `<id>.log`, `<id>.exit`, а також службові `<id>.pgid`, `<id>.stop`, `<id>.cleanup`. Файли, старші за 14 днів, видаляються |
+| `~/lk-build/screens/<run-id>/` | PNG задачі `screens` (0700, справжні каталоги; symlink відхиляє задачу й fetch). Entry віддає їх лише після `<id>.exit`. Зберігаються 3 найновіші запуски |
 | `~/lk-build/lock`, `~/lk-build/blocked` | build-lock і причина блокування |
 | `~/lk-build/DerivedData` | DerivedData задач. Видаляється після кожного запуску; symlink тут відхиляє задачу |
 | `~/lk-build/runner.out` | власний stdout/stderr runner-а |
@@ -149,9 +155,10 @@ sequenceDiagram
 - прибирає:
   - згенеровані `Lidarka.xcodeproj` і `App/Info.plist`;
   - `build/ci/DerivedData`, `build/testflight/*/DerivedData` і `*.xcarchive`;
-  - `.xcresult`, крім 5 найновіших;
+  - `test-*.xcresult`, крім 5 найновіших, і `screens-*.xcresult`, крім 4 найновіших (два запуски);
   - `~/lk-build/DerivedData`;
-- вимикає симулятор «LK iPhone 18 Pro Max», якщо задача лишила його запущеним (на Mac з малою пам'яттю він заважає наступним задачам);
+- вимикає симулятори «LK iPhone 18 Pro Max» і «LK iPad Pro 13-inch», якщо задача лишила їх запущеними (на Mac з малою пам'яттю вони заважають наступним задачам);
+- prune: файли черги, старші за 14 днів; запуски в `~/lk-build/screens`, крім 3 найновіших; build-refs, крім 10 найновіших;
 - записує exit.
 
 **Ніколи** не чіпає `~/Library/Developer/Xcode` і будь-що поза `~/lk-build`, тож Mac можна ділити з іншими проєктами. Кожен шлях видаляється лише тоді, коли його фізичний каталог лежить усередині кореня (клону або `~/lk-build`). Symlink видаляється сам, а не те, на що він вказує.
@@ -201,7 +208,7 @@ git archive --add-file="$HOME/.ssh/lk_build_ed25519.pub" HEAD scripts/remote-xco
 Інсталятор:
 1. перевіряє lock через bun (самотест);
 2. копіює entry і runner у `~/lk-build/bin`;
-3. створює чергу, клон і hook;
+3. створює чергу, `~/lk-build/screens`, клон і hook;
 4. пише й завантажує LaunchAgent у `gui/<uid>`;
 5. з `--authorize` робить копію `~/.ssh/authorized_keys` (`authorized_keys.bak-<UTC>`) і **дописує** рядок build-ключа. Наявні рядки не змінюються. Повторний запуск нічого не дублює. Якщо цей ключ уже є з іншими опціями, інсталятор зупиняється.
 
@@ -236,6 +243,7 @@ command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 A
 | runner мовчить | `~/lk-build/runner.out` на Mac |
 | підозра на зіпсований кеш SwiftPM | коли нічого не запущено: `rm -rf ~/lk-build/lidarka/build/ci/swiftpm` на Mac |
 | диспетчер убито, запуск висить | `bash scripts/remote-xcode/remote-xcode.sh stop build-mac <run-id>`. Run id є в рядку `remote-xcode: run <id>:` логу |
+| скріншоти не прийшли | `bash scripts/remote-xcode/remote-xcode.sh fetch build-mac <run-id>`. Exit 1 і «has not ended» — запуск ще йде; «left no screenshots» — задача не дійшла до тестів (див. лог) |
 
 **Видалення з Mac:**
 1. `launchctl bootout gui/$(id -u)/com.dutchakdev.lidarka.build`;

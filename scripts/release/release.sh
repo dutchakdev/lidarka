@@ -20,7 +20,6 @@ set -euo pipefail
 
 LK_RELEASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LK_RELEASE_USAGE="usage: release.sh [auto|major|minor|patch] [--dry-run] [--testflight]"
-LK_COAUTHOR=""
 
 die() {
   echo "release: $*" >&2
@@ -106,7 +105,7 @@ fi
 
 node "$LK_RELEASE_DIR/release.cjs" write "$next" "$section" || die "VERSION and CHANGELOG.md could not be written: nothing committed"
 git add -- VERSION CHANGELOG.md
-if ! git commit --quiet -m "chore(release): v$next" -m "$LK_COAUTHOR" -- VERSION CHANGELOG.md; then
+if ! git commit --quiet -m "chore(release): v$next" -- VERSION CHANGELOG.md; then
   git reset --quiet -- VERSION CHANGELOG.md || true
   git checkout --quiet HEAD -- VERSION CHANGELOG.md || true
   die "the release commit failed: VERSION and CHANGELOG.md are restored"

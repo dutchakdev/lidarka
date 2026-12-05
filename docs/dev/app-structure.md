@@ -36,7 +36,7 @@ flowchart LR
 |---|---|
 | `Packages/LidarkaCore/Sources/ScanCore` | формат скану на диску (`ScanBundle`, `ScanManifest`) і `ScanLibrary`: список, фільтр, пошук, перейменування, видалення, переобробка, очищення сирих даних, відновлення зйомки. Без Apple-фреймворків, тести на Linux |
 | `Packages/LidarkaCore/Sources/ScanCore/Processing*.swift`, `USDZArchive.swift` | логіка черги обробки: журнал FIFO, паузи, коди помилок, ETA, переходи маніфесту, вміст USDZ ([processing](processing.md)) |
-| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
+| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner`, `SupportStore` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
 | `App/Library/` | S04/S27: `LibraryScreen`, `LibraryModel`, мініатюри, промпти перейменування й видалення |
 | `App/Details/` | S05: `ScanDetailsSheet` («Відкрити модель» веде в переглядач) |
 | `App/Viewer/` | S16 `ModelViewerScreen` + `ViewerModel`, `ModelViewport` (RealityView, orbit-камера, жести), `SceneFactory` (entity, матеріали, світло), S21 `ARQuickLook`, рядки `ViewerL10n` / `Viewer.xcstrings`. Деталі — [viewer-export.md](viewer-export.md) |
@@ -87,8 +87,26 @@ flowchart TD
 - **Один `NavigationStack`** у бібліотеці, шлях — `[LibraryRoute]`. Налаштування й усе, що з них відкривається, — це `NavigationLink(value: LibraryRoute.…)` у тому ж стеку. Банер «Звільнити» додає `.storage` у шлях напряму.
 - **Переглядач** — `LibraryRoute.viewer(id)` у тому ж стеку (системна кнопка «назад», свайп). Імпорт і демо після завершення ставлять шлях `[.viewer(id)]`.
 - **Sheets:** деталі (`DetailsTarget`), «Сумісні пристрої», експорт. **Full screen:** зйомка, онбординг із Налаштувань, редагування.
-- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`).
-- **iPad:** та сама навігація; сітка адаптивна (`LayoutMetrics.cardMinWidth`, 3–5 колонок), онбординг обмежено `LayoutMetrics.readableWidth`. Окремого iPad-дизайну (sidebar, inspector) ще немає.
+- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`); у [режимі скріншотів](screenshots.md) його немає.
+- **iPad:** та сама навігація, екрани ті самі; ширини — [нижче](#ipad).
+
+## iPad
+
+PDF iPad-макетів не має, тож iPad — це ті самі екрани з обмеженими ширинами, без sidebar та inspector. Портрет і ландшафт (iPhone — лише портрет). Перевіряємо [скріншотами](screenshots.md): `ipad13-*` у портреті й `ipad13-landscape-*`.
+
+**Правило:** кожна максимальна ширина (`LayoutMetrics`) більша за найширший iPhone (440 pt), тож `frame(maxWidth:)` з нею змінює лише iPad. Це перевіряє `LayoutMetricsTests`, а iPhone-скріншоти до й після зміни мають збігатися піксель у піксель.
+
+| Що | Як на iPad | Де |
+|---|---|---|
+| Сітка бібліотеки (S04, S27) | стільки карток ≥ `cardMinWidth` (240 pt), скільки влазить, але не більше `gridMaxColumns` (4): 11″ портрет — 3, 13″ і ландшафт — 4; на AX-розмірах тексту картки ≥ 360 pt (2–3) | `LibraryScreen.columns`, `LayoutMetrics.gridColumns` |
+| Списки (S23–S25, сховище, ліцензії, можливості, поради) | групи `listMaxWidth` (640 pt) по центру, список гортається на всю ширину | `groupedListStyle()` (`contentMargins` у regular-ширині) |
+| Деталі (S05), експорт (S20), «Сумісні пристрої» | системний form sheet (~540 pt по центру): вміст уже читабельний, змін не треба | `.sheet` за замовчуванням |
+| Кнопки на всю ширину | не ширші за `readableWidth` (560 pt) | `LidarkaButtonStyle`, розмір `.regular` |
+| Онбординг (S02), черга обробки (S15) | колонка `readableWidth` по центру, разом із банером «Обробка триває у фоні» | `OnboardingView`, `ProcessingScreen` |
+| Переглядач (S16), редагування (S17) | модель на весь екран; чип, «скинути вид» і нижня панель — колонка `readableWidth` по центру | `ModelViewerScreen.ready`, `EditScreen.editor` |
+| Зйомка (S06–S12) | камера на весь екран, верхній ряд (×, «?») по кутах; банери, картка режиму, ряд шатера й нижні контроли — колонка `readableWidth`; огляд і між проходами — колонка `readableWidth` | `CaptureCameraOverlays`, `QuickLidarScreen`, `CaptureReviewViews`, `InterruptState` |
+
+**Зйомка в симуляторі не знімається** (немає камери й LiDAR), тож для неї iPad-ландшафт перевірено лише кодом: оверлеї — `VStack` зі `Spacer`, без фіксованих висот, ARKit-прев'ю бере `interfaceOrientation` вікна. Відоме обмеження — мініатюра Швидкого LiDAR повертається як для портрета (`QuickLidarModel.writeThumbnail`, `.right`): скан, знятий у ландшафті, отримає боком повернуту картку. Перевірити на iPad Pro.
 
 ## Дані
 

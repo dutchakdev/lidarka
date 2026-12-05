@@ -55,6 +55,7 @@ struct ProcessingScreen: View {
             if runner.isWorking {
                 backgroundBanner
                     .padding(.horizontal, Spacing.screenMargin)
+                    .frame(maxWidth: LayoutMetrics.readableWidth)
                     .padding(.bottom, Spacing.x2)
             }
         }

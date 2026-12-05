@@ -1,6 +1,6 @@
 # Contributing to Lidarka
 
-Thanks for helping. Lidarka is a free, open-source (Apache-2.0), local-first LiDAR 3D scanner for iPhone and iPad, written in Swift. The project docs (`docs/`) are in Ukrainian; code, comments, commit messages, issues and pull requests are in English.
+Thanks for helping. Lidarka is a free, local-first LiDAR 3D scanner for iPhone and iPad, written in Swift. Its code is public under the PolyForm Perimeter License 1.0.1. The project docs (`docs/`) are in Ukrainian; code, comments, commit messages, issues and pull requests are in English.
 
 ## Ways to help
 
@@ -48,11 +48,11 @@ If you develop on Linux and have a Mac, `scripts/remote-xcode/remote-xcode.sh` s
 - Add or update tests with behaviour changes. Run `scripts/swift-linux.sh test` and, on a Mac, `bash scripts/ci/test.sh` before you ask for review.
 - Update the docs in the same PR when behaviour changes.
 - Screens use only the design system's tokens and components ([docs/dev/design-system.md](docs/dev/design-system.md)).
-- No network code, analytics, trackers or third-party SDKs: the app is local-first and collects no data. New dependencies need a permissive licence compatible with Apache-2.0 (no GPL/AGPL) and an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- No network code, analytics, trackers or third-party SDKs: the app is local-first and collects no data. New dependencies need a permissive licence (MIT, BSD, Apache-2.0; no GPL/AGPL) and an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence of contributions
 
-Lidarka is licensed under the [Apache License 2.0](LICENSE). By submitting a contribution you agree that it is licensed under the same terms, as section 5 of the licence says. There is no CLA and no DCO sign-off to add.
+Lidarka's code is under the [PolyForm Perimeter License 1.0.1](LICENSE), and only its author, Roman Dutchak, publishes the app. So that your contribution can ship in the official app, by submitting it (a pull request, a patch or code in an issue) you confirm that you wrote it or have the right to submit it, and you grant Roman Dutchak a perpetual, worldwide, non-exclusive, royalty-free, irrevocable licence to use, copy, change, distribute and sublicense it, including in the App Store and under any licence terms. You keep your copyright. Everyone else gets your contribution under the same PolyForm Perimeter terms as the rest of the code.
 
 The name «Lidarka», the icon and the logo are not covered by the code licence: see [TRADEMARKS.md](TRADEMARKS.md).
 

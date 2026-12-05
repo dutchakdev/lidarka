@@ -1,4 +1,4 @@
-# Shared setup for the Mac jobs (build.sh, test.sh, testflight.sh). Sourced, never run.
+# Shared setup for the Mac jobs (build.sh, test.sh, screens.sh, testflight.sh). Sourced, never run.
 # shellcheck shell=bash source-path=SCRIPTDIR
 # The jobs run in a checkout's root on a Mac with the pinned Xcode (config/xcode-version),
 # XcodeGen and Node: locally, or on a build Mac through scripts/remote-xcode (docs/dev/remote-builds.md).
@@ -13,10 +13,13 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 LK_OUT="${LK_OUT:-$LK_ROOT/build/ci}"
 LK_DERIVED_DATA="${LK_DERIVED_DATA:-$LK_OUT/DerivedData}"
-# The test simulator: Lidarka's own, so it never shares a device with another project's jobs.
+# The test simulator: Lidarka's own, so it never shares a device with another project's jobs. The
+# screenshot job (screens.sh) also uses an iPad of its own.
 LK_SIM_NAME="${LK_SIM_NAME:-LK iPhone 18 Pro Max}"
 LK_SIM_TYPE="${LK_SIM_TYPE:-com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max}"
 LK_SIM_RUNTIME="${LK_SIM_RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-27-2}"
+LK_IPAD_SIM_NAME="${LK_IPAD_SIM_NAME:-LK iPad Pro 13-inch}"
+LK_IPAD_SIM_TYPE="${LK_IPAD_SIM_TYPE:-com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB}"
 
 lk_log() { echo "${LK_JOB:-ci}: $*"; }
 lk_die() {
@@ -79,10 +82,11 @@ lk_check_app_version() {
   lk_log "$(basename "$1") is version $have (CFBundleShortVersionString = VERSION)"
 }
 
-# The UDID of Lidarka's test simulator, created on first use.
+# lk_simulator [<name> <device type>]: the UDID of one of Lidarka's simulators (default: the test
+# simulator), created on first use.
 lk_simulator() {
-  local udid
-  udid="$(xcrun simctl list devices --json | LK_SIM_NAME="$LK_SIM_NAME" LK_SIM_RUNTIME="$LK_SIM_RUNTIME" node -e '
+  local udid name="${1:-$LK_SIM_NAME}" type="${2:-$LK_SIM_TYPE}"
+  udid="$(xcrun simctl list devices --json | LK_SIM_NAME="$name" LK_SIM_RUNTIME="$LK_SIM_RUNTIME" node -e '
     let input = "";
     process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {
       const devices = JSON.parse(input).devices[process.env.LK_SIM_RUNTIME] ?? [];
@@ -90,9 +94,9 @@ lk_simulator() {
       process.stdout.write(found ? found.udid : "");
     });')"
   if [ -z "$udid" ]; then
-    udid="$(xcrun simctl create "$LK_SIM_NAME" "$LK_SIM_TYPE" "$LK_SIM_RUNTIME")" ||
-      lk_die "could not create the simulator \"$LK_SIM_NAME\" ($LK_SIM_RUNTIME): is that runtime installed?"
-    echo "${LK_JOB:-ci}: created the simulator \"$LK_SIM_NAME\" ($udid)" >&2
+    udid="$(xcrun simctl create "$name" "$type" "$LK_SIM_RUNTIME")" ||
+      lk_die "could not create the simulator \"$name\" ($LK_SIM_RUNTIME): is that runtime installed?"
+    echo "${LK_JOB:-ci}: created the simulator \"$name\" ($udid)" >&2
   fi
   echo "$udid"
 }

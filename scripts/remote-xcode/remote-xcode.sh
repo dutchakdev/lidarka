@@ -6,9 +6,11 @@
 #   bash scripts/remote-xcode/remote-xcode.sh choose <job> [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh run <job> [--sha <sha>] [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh stop <host> <run-id>
+#   bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>
 # Jobs (run on the Mac in the build clone's root, see remote-xcode-runner.sh):
 #   build       bash scripts/ci/build.sh
 #   test        bash scripts/ci/test.sh
+#   screens     bash scripts/ci/screens.sh (the PNGs come back to build/screens/<run-id>/, below)
 #   testflight  bash scripts/ci/testflight.sh --build-number <N> (N reserved here, below)
 # Hosts, per clone (git config is shared by every worktree of the clone and never committed):
 #   git config lidarka.remote.hosts   "<ssh alias> …"   the build Macs, space-separated, in tie order
@@ -57,6 +59,9 @@
 #      local annotated tag `build/<N>` on the shipped commit, "TestFlight <version> (<N>)", the version
 #      from the job's `testflight: archived` line (docs/dev/releasing.md). Never pushed; a tag that
 #      cannot be made is a warning.
+#   7. A screens job that ran (any exit but 69, 71, 75 and 255: a failed run's pictures show why)
+#      is fetched as `fetch` does, into build/screens/<run-id>/; a fetch that fails is a warning
+#      (the PNGs stay on the Mac for the newest three runs).
 #   Interrupted (INT, TERM, HUP; exit 130, 143, 129): while probing, it stops the probes; while
 #   pushing, the push; while running, it sends `stop <run-id>` (the id this run's own entry printed
 #   first), so the Mac kills the job, runs its cleanup and frees its lock, and waits for the run's end
@@ -65,6 +70,10 @@
 #   process starts is held until its PID is known.
 # - stop <host> <run-id>: `ssh <host> stop <run-id>`, for a run whose dispatcher is gone (the id is in
 #   its log's `remote-xcode: run <run-id>:` line).
+# - fetch <host> <run-id>: `ssh <host> fetch screens <run-id>` streams the ended screens run's PNGs as
+#   a tar; it is read whole into a temp dir and accepted only as a flat set of regular files named
+#   [a-z0-9-]+.png, each once, then unpacked into build/screens/<run-id>/ (git-ignored; refused when
+#   that folder exists). It prints the count and each device's picture size (from the PNG headers).
 # - Key: LK_BUILD_SSH_KEY, default ~/.ssh/lk_build_ed25519 (`-i`, with IdentitiesOnly so no other key
 #   is tried). Its path and contents are never printed. No readable key: exit 1.
 # - Needs node (the choice) and, for testflight, flock(1).
@@ -113,7 +122,7 @@ lk_hosts_ok() {
 lk_usage() {
   local hosts
   hosts="$(IFS='|'; echo "${LK_HOSTS[*]}")"
-  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--sha <sha>] [--host $hosts] | stop <host> <run-id>" >&2
+  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
 }
 
 # The dispatcher's ssh options, before the host: `ssh "${LK_SSH_OPTS[@]}" <host> <command…>`.
@@ -633,9 +642,102 @@ lk_remote_run() {
       ;;
   esac
   if [ "$job" = testflight ]; then lk_testflight_summary || lk_say "remote-xcode: warning: the TestFlight summary could not be read"; fi
+  # A screens run that ran (even one that failed: its pictures show why) hands its PNGs over.
+  if [ "$job" = screens ]; then
+    case "$rc" in
+      69 | 71 | 75 | 255) ;;
+      *)
+        local run_id
+        run_id="$(lk_run_id)"
+        if [ -n "$run_id" ]; then
+          lk_screens_fetch "$LK_RUN_HOST" "$run_id" || lk_say "remote-xcode: warning: the screenshots were not fetched (later: remote-xcode.sh fetch $LK_RUN_HOST $run_id)"
+        fi
+        ;;
+    esac
+  fi
   if [ "$rc" = 0 ]; then lk_history_add "$LK_RUN_HOST" "$job" "$seconds" || true; fi
   if [ "$job" = testflight ] && [ "$rc" = 0 ]; then lk_tf_tag "$repo" "$sha" || true; fi
   return "$rc"
+}
+
+# lk_screens_fetch <host> <run-id>: the PNGs of an ended screens run into build/screens/<run-id>/
+# (header, fetch). 1 when there are none, the tar is not as the entry makes it, or the folder exists.
+lk_screens_fetch() {
+  local host="$1" id="$2" root="$LK_REMOTE_ROOT/build/screens" dir tmp rc=0 names kinds name re_name='^[a-z0-9-]+\.png$'
+  dir="$root/$id"
+  if [ -e "$dir" ] || [ -L "$dir" ]; then
+    lk_say "remote-xcode: screens: $dir is there already: not fetched again"
+    return 1
+  fi
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/lk-screens.XXXXXX")" || return 1
+  # shellcheck disable=SC2029 # the id is checked (a run id): it expands here, on purpose
+  ssh "${LK_SSH_OPTS[@]}" "${LK_SSH_LIVE[@]}" "$host" "fetch screens $id" </dev/null >"$tmp/screens.tar" 2>"$tmp/err" 7>&- 8>&- || rc=$?
+  lk_say_file "$tmp/err"
+  if [ "$rc" != 0 ]; then
+    lk_say "remote-xcode: screens: no screenshots from $host for run $id (exit $rc)"
+    rm -rf -- "$tmp"
+    return 1
+  fi
+  # Only what the entry sends: flat regular files named [a-z0-9-]+.png, each once.
+  if ! names="$(tar -tf "$tmp/screens.tar" 2>/dev/null)" || ! kinds="$(tar -tvf "$tmp/screens.tar" 2>/dev/null | cut -c1 | sort -u)" ||
+    [ -z "$names" ] || [ "$kinds" != "-" ] || [ -n "$(printf '%s\n' "$names" | sort | uniq -d)" ]; then
+    lk_say "remote-xcode: screens: the archive from $host is not a flat set of PNG files: refused"
+    rm -rf -- "$tmp"
+    return 1
+  fi
+  while IFS= read -r name; do
+    if ! [[ $name =~ $re_name ]]; then
+      lk_say "remote-xcode: screens: the archive from $host holds a name that is not [a-z0-9-]+.png: refused"
+      rm -rf -- "$tmp"
+      return 1
+    fi
+  done <<<"$names"
+  mkdir -p "$tmp/out" "$root"
+  tar -xf "$tmp/screens.tar" -C "$tmp/out" --no-same-owner --no-same-permissions
+  mv -T -- "$tmp/out" "$dir"
+  rm -rf -- "$tmp"
+  lk_say "remote-xcode: screens: $(printf '%s\n' "$names" | wc -l | tr -d ' ') PNG in $dir"
+  # The sizes, from each PNG's header, per device.
+  # shellcheck disable=SC2016 # JavaScript in single quotes, not shell
+  node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const dir = process.argv[1];
+    const groups = new Map();
+    for (const name of fs.readdirSync(dir).sort()) {
+      const b = fs.readFileSync(path.join(dir, name));
+      const png = b.length > 24 && b.readUInt32BE(0) === 0x89504e47 && b.toString("latin1", 12, 16) === "IHDR";
+      const size = png ? `${b.readUInt32BE(16)}×${b.readUInt32BE(20)}` : "not a PNG";
+      const device = name.replace(/-(uk|en)-(light|dark)-[a-z0-9]+\.png$/, "");
+      const key = `${device}: ${size}`;
+      groups.set(key, (groups.get(key) ?? 0) + 1);
+    }
+    for (const [key, n] of groups) console.log(`remote-xcode: screens: ${key} (${n})`);
+  ' "$dir" >"$root/.$id.sizes" 2>&1 7>&- 8>&- || true
+  lk_say_file "$root/.$id.sizes"
+  rm -f -- "$root/.$id.sizes"
+}
+
+# lk_remote_fetch <host> <run-id>: see the header.
+lk_remote_fetch() {
+  local known="" candidate
+  if [ $# -ne 2 ]; then
+    lk_usage
+    return 2
+  fi
+  for candidate in "${LK_HOSTS[@]}"; do
+    if [ "$1" = "$candidate" ]; then known=1; fi
+  done
+  if [ -z "$known" ]; then
+    echo "remote-xcode: <host>: not one of ${LK_HOSTS[*]}" >&2
+    lk_usage
+    return 2
+  fi
+  if ! [[ $2 =~ $LK_RUN_ID_RE ]]; then
+    echo "remote-xcode: <run-id>: not a run id (<UTC yyyymmddThhmmssZ>-<number>, as the run's first line names it)" >&2
+    return 2
+  fi
+  lk_screens_fetch "$1" "$2"
 }
 
 # lk_remote_stop <host> <run-id>: see the header.
@@ -679,7 +781,7 @@ lk_remote_main() {
     return 2
   fi
   case "$command" in
-    probe | choose | run | stop)
+    probe | choose | run | stop | fetch)
       if ! command -v node >/dev/null 2>&1; then
         echo "remote-xcode: node is not on PATH (the choice needs it)" >&2
         return 1
@@ -709,6 +811,11 @@ lk_remote_main() {
     stop)
       shift
       lk_remote_stop "$@"
+      return 0
+      ;;
+    fetch)
+      shift
+      lk_remote_fetch "$@"
       return 0
       ;;
     *)
