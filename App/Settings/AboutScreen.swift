@@ -3,17 +3,17 @@ import SwiftUI
 import UIKit
 
 /// S25 · About (sheet 16): the icon, the version (prominent) and the 12-digit build number (small,
-/// copied on tap; design review fix 7), the privacy promise, the licence. The rows for the source
-/// code, contributors, problem reports and sponsoring appear once their addresses exist.
+/// copied on tap; design review fix 7), the privacy promise, the licence (PolyForm Perimeter: the
+/// source is available, not open source). The rows for the source code, contributors and problem
+/// reports appear once their addresses exist. The last card opens the voluntary supporter purchase.
 struct AboutScreen: View {
     /// Public addresses; `nil` hides the row.
     struct Links {
         var sourceCode: URL?
         var contributors: URL?
         var reportProblem: URL?
-        var sponsor: URL?
 
-        /// None of them exists yet (the repository is not public).
+        /// None of them exists yet (the repository is not public yet).
         static let current = Links()
     }
 
@@ -21,6 +21,7 @@ struct AboutScreen: View {
     var version: String = Bundle.main.marketingVersion
     var build: String = Bundle.main.buildNumber
 
+    @Environment(SupportStore.self) private var support: SupportStore?
     @State private var copied = false
 
     var body: some View {
@@ -45,16 +46,16 @@ struct AboutScreen: View {
             Section {
                 NavigationLink(value: LibraryRoute.license) {
                     LabeledContent {
-                        Text(verbatim: "Apache-2.0")
+                        Text(verbatim: LidarkaLicense.name)
                     } label: {
                         Label { Text("License") } icon: { Image(systemName: "doc.text") }
                     }
                 }
                 .groupedListRow()
                 if let url = links.sourceCode {
-                    linkRow(Text("Open source on GitHub"), systemImage: "chevron.left.forwardslash.chevron.right", url: url)
+                    linkRow(Text("Source on GitHub"), systemImage: "chevron.left.forwardslash.chevron.right", url: url)
                 }
-                // Sheet 16: after «Відкритий код на GitHub», before «Контриб'ютори».
+                // Sheet 16: after «Код на GitHub», before «Контриб'ютори».
                 NavigationLink(value: LibraryRoute.thirdPartyLicenses) {
                     Label { Text(ViewerL10n.thirdPartyLicenses) } icon: { Image(systemName: "doc.text") }
                 }
@@ -67,22 +68,9 @@ struct AboutScreen: View {
                 }
             }
 
-            if let url = links.sponsor {
-                Section {
-                    Link(destination: url) {
-                        Label {
-                            VStack(alignment: .leading, spacing: Spacing.x1) {
-                                Text("Support the project").font(Typography.headline)
-                                Text("GitHub Sponsors · website. No in-app purchases.")
-                                    .font(Typography.footnote)
-                                    .foregroundStyle(.token(.fgSecondary))
-                            }
-                        } icon: {
-                            Image(systemName: "heart")
-                        }
-                    }
-                    .groupedListRow()
-                }
+            // Sheet 16's «Підтримати проєкт» card: now the voluntary supporter purchase.
+            Section {
+                SupportRow(isSupporter: support?.isSupporter == true, showsDetail: true)
             }
         }
         .groupedListStyle()
@@ -149,11 +137,18 @@ struct AboutScreen: View {
     }
 }
 
-/// The licence Lidarka is published under, in full (S25 «Ліцензія»). Third-party code and its
+/// Lidarka's own licence: source available, not open source. The text is bundled verbatim from
+/// polyformproject.org (`App/Settings/PolyForm-Perimeter-1.0.1.txt`, the same as the repository's LICENSE).
+enum LidarkaLicense {
+    static let name = "PolyForm Perimeter 1.0.1"
+    static let resource = "PolyForm-Perimeter-1.0.1"
+}
+
+/// The licence Lidarka's code is published under, in full (S25 «Ліцензія»). Third-party code and its
 /// licences: `ThirdPartyLicensesScreen`.
 struct LicenseScreen: View {
-    private static let text: String = {
-        guard let url = Bundle.main.url(forResource: "Apache-2.0", withExtension: "txt"),
+    static let text: String = {
+        guard let url = Bundle.main.url(forResource: LidarkaLicense.resource, withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8)
         else { return "" }
         return text
@@ -162,7 +157,7 @@ struct LicenseScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x4) {
-                Text("Lidarka is free and open source, under the Apache License 2.0.")
+                Text("The source code is public under the PolyForm Perimeter licence.")
                     .font(Typography.headline)
                     .foregroundStyle(.token(.fgPrimary))
                 Text(verbatim: Self.text)
@@ -175,7 +170,7 @@ struct LicenseScreen: View {
             .padding(Spacing.screenMargin)
         }
         .background(.token(.bgPrimary))
-        .navigationTitle(Text(verbatim: "Apache-2.0"))
+        .navigationTitle(Text(verbatim: LidarkaLicense.name))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

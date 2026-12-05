@@ -245,7 +245,8 @@ enum ViewerL10n {
     }
     static var libraries: LocalizedStringResource { LocalizedStringResource("Libraries", table: "Viewer") }
     static var licensesIntro: LocalizedStringResource {
-        LocalizedStringResource("Lidarka is free and open source. Code from others inside it keeps its own licence.", table: "Viewer")
+        LocalizedStringResource(
+            "Lidarka's own code is under PolyForm Perimeter 1.0.1; the libraries below keep their own licences.", table: "Viewer")
     }
     static var meshoptimizerUse: LocalizedStringResource {
         LocalizedStringResource("Simplifying meshes for export, welding vertices, thinning point clouds", table: "Viewer")
