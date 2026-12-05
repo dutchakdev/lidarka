@@ -1,0 +1,350 @@
+import LidarkaUI
+import MeshCore
+import ScanCore
+import SwiftUI
+
+/// S16 · the model viewer (sheet 13): the model full screen on the dark stage, orbit / pinch / pan,
+/// «Текстура · Глина · Сітка», the info chip, «скинути вид» and the bar «Редагувати · AR · Експорт».
+/// «Виміряти», «Друк» and «Точність» come in v1.0. Pushed on the library's stack, so the system
+/// back button and the swipe back work; the «…» menu renames, shows the details or deletes.
+struct ModelViewerScreen: View {
+    let id: UUID
+
+    @Environment(LibraryModel.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppSettings.Key.units) private var unitsSetting = AppSettings.Default.units
+    @AppStorage(ARQuickLookPresenter.hintShownKey) private var arHintShown = false
+
+    @State private var model: ViewerModel?
+    @State private var renaming: LibraryScan?
+    @State private var deleting: LibraryScan?
+    @State private var showsDetails = false
+    @State private var isEditing = false
+    @State private var isExporting = false
+    @State private var showsARHint = false
+    @State private var didTurntable = false
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.token(.bgCapture)).ignoresSafeArea()
+            if let model {
+                stage(model)
+            }
+        }
+        .captureTheme()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                titleView
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                moreMenu
+            }
+        }
+        .task {
+            guard model == nil else { return }
+            let model = ViewerModel(id: id, library: library.library)
+            self.model = model
+            await model.load()
+        }
+        .onDisappear {
+            model?.close()
+        }
+        .onChange(of: model?.phase) { _, phase in
+            guard phase == .ready, !didTurntable else { return }
+            didTurntable = true
+            if !reduceMotion { model?.camera.turntable() }
+            if let model { Announcer.post(String(localized: summary(model))) }
+        }
+        .sheet(isPresented: $showsDetails) {
+            ScanDetailsSheet(id: id, openModel: {})
+        }
+        .sheet(isPresented: $isExporting) {
+            if let model, let item = model.item {
+                ExportSheet(item: item, viewer: model)
+            }
+        }
+        .fullScreenCover(isPresented: $isEditing) {
+            if let model, let item = model.item {
+                EditScreen(item: item, viewer: model) { saved in
+                    isEditing = false
+                    if saved {
+                        Task {
+                            await model.load()
+                            await library.refresh()
+                        }
+                    }
+                }
+            }
+        }
+        .alert(Text(ViewerL10n.arHintTitle), isPresented: $showsARHint) {
+            Button {
+                arHintShown = true
+                openAR()
+            } label: {
+                Text(ViewerL10n.openAR)
+            }
+            Button(role: .cancel) {} label: { Text(ViewerL10n.cancel) }
+        } message: {
+            Text(ViewerL10n.arHintMessage)
+        }
+        .scanEditPrompts(renaming: $renaming, deleting: $deleting) { dismiss() }
+    }
+
+    private var units: UnitsSetting { UnitsSetting(stored: unitsSetting) }
+
+    private var currentItem: LibraryScan? {
+        library.item(id) ?? model?.item
+    }
+
+    // MARK: Stage
+
+    @ViewBuilder
+    private func stage(_ model: ViewerModel) -> some View {
+        switch model.phase {
+        case .loading:
+            loading
+        case .missing:
+            InterruptState(
+                systemImage: "questionmark.folder", tint: .stateWarning, title: Text(ViewerL10n.missingTitle),
+                message: Text(ViewerL10n.missingMessage), actionTitle: Text(ViewerL10n.backToLibrary)
+            ) {
+                dismiss()
+            }
+        case .corrupted:
+            corrupted(model)
+        case .ready:
+            ready(model)
+        }
+    }
+
+    private var loading: some View {
+        VStack(spacing: Spacing.x4) {
+            if let item = currentItem, item.hasThumbnail {
+                ScanThumbnail(url: item.bundle.thumbnailURL, mode: item.manifest.mode)
+                    .frame(maxWidth: 220, maxHeight: 220)
+                    .clipShape(.rect(cornerRadius: Radius.card))
+                    .opacity(0.6)
+                    .accessibilityHidden(true)
+            }
+            ProgressView()
+                .tint(Color(.fgPrimary, theme: .capture))
+            Text(ViewerL10n.openingModel)
+                .font(Typography.subheadline)
+                .foregroundStyle(.token(.fgSecondary))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func corrupted(_ model: ViewerModel) -> some View {
+        if let item = model.item, item.canReprocess {
+            // «Файл моделі пошкоджено · Сирі дані цілі · Переобробити» (S29).
+            InterruptState(.fileCorrupted, action: {
+                Task {
+                    try? await library.reprocess(item.id)
+                    dismiss()
+                }
+            }, onClose: { dismiss() })
+        } else {
+            InterruptState(
+                systemImage: "xmark.circle", tint: .stateDanger, title: Text(ViewerL10n.unreadableTitle),
+                message: Text(ViewerL10n.unreadableMessage), actionTitle: Text(ViewerL10n.backToLibrary)
+            ) {
+                dismiss()
+            }
+        }
+    }
+
+    private func ready(_ model: ViewerModel) -> some View {
+        ZStack {
+            ModelViewport(
+                scene: model.scene, camera: model.camera, accessibilitySummary: Text(summary(model)),
+                hitTest: { model.hit(at: $0) }
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: Spacing.x3) {
+                modePicker(model)
+                    .padding(.top, Spacing.x2)
+                Spacer(minLength: 0)
+                HStack(alignment: .bottom, spacing: Spacing.x3) {
+                    InfoChip(facts: model.facts, units: units, isExpanded: Binding(
+                        get: { model.isInfoExpanded }, set: { model.isInfoExpanded = $0 }))
+                    Spacer(minLength: 0)
+                    Button {
+                        model.camera.reset(animated: !reduceMotion)
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(.circleIcon)
+                    .accessibilityLabel(Text(ViewerL10n.resetView))
+                }
+                actionBar(model)
+            }
+            .padding(.horizontal, Spacing.screenMargin)
+            .padding(.bottom, Spacing.x2)
+        }
+    }
+
+    private func modePicker(_ model: ViewerModel) -> some View {
+        let modes: [ViewerMode] = model.isPointCloud ? [.texture, .clay] : ViewerMode.allCases
+        return PillPicker(
+            selection: Binding(get: { model.mode }, set: { model.mode = $0 }),
+            options: modes.map { PillPicker.Option($0, title: Text(ViewerL10n.title(of: $0, pointCloud: model.isPointCloud))) }
+        )
+        .accessibilityLabel(Text(ViewerL10n.displayMode))
+    }
+
+    private func actionBar(_ model: ViewerModel) -> some View {
+        ActionBar([
+            ActionBarItem(
+                id: "edit", title: Text(ViewerL10n.edit), systemImage: "crop", isEnabled: model.canEdit
+            ) {
+                isEditing = true
+            },
+            ActionBarItem(id: "ar", title: Text(verbatim: "AR"), systemImage: "arkit", isEnabled: model.canShowAR) {
+                if arHintShown { openAR() } else { showsARHint = true }
+            },
+            ActionBarItem(
+                id: "export", title: Text(ViewerL10n.export), systemImage: "square.and.arrow.up", isProminent: true,
+                isEnabled: model.item != nil
+            ) {
+                isExporting = true
+            },
+        ])
+    }
+
+    // MARK: Top bar
+
+    private var titleView: some View {
+        VStack(spacing: 0) {
+            Text(verbatim: currentItem?.manifest.name ?? "")
+                .font(Typography.headline)
+                .foregroundStyle(.token(.fgPrimary))
+                .lineLimit(1)
+            if let subtitle {
+                Text(verbatim: subtitle)
+                    .font(Typography.caption)
+                    .foregroundStyle(.token(.fgSecondary))
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// «Максимум · Mac», «На пристрої», «Імпортовано · OBJ», «Демо», with «змінено» for an edit.
+    private var subtitle: String? {
+        guard let item = currentItem else { return nil }
+        return ViewerL10n.subtitle(for: item)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if let item = currentItem {
+                Button {
+                    renaming = item
+                } label: {
+                    Label { Text(ViewerL10n.rename) } icon: { Image(systemName: "pencil") }
+                }
+                Button {
+                    showsDetails = true
+                } label: {
+                    Label { Text(ViewerL10n.details) } icon: { Image(systemName: "info.circle") }
+                }
+                Divider()
+                Button(role: .destructive) {
+                    deleting = item
+                } label: {
+                    Label { Text(ViewerL10n.delete) } icon: { Image(systemName: "trash") }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .accessibilityLabel(Text(ViewerL10n.more))
+    }
+
+    // MARK: Actions
+
+    private func openAR() {
+        guard let url = model?.modelURL else { return }
+        ARQuickLookPresenter.shared.present(url)
+    }
+
+    private func summary(_ model: ViewerModel) -> LocalizedStringResource {
+        let name = currentItem?.manifest.name ?? ""
+        let size = model.facts.dimensionsMillimetres.map { ScanFormat.dimensions($0, units: units) } ?? ""
+        return ViewerL10n.viewportSummary(name, size, String(localized: ViewerL10n.title(of: model.mode, pointCloud: model.isPointCloud)))
+    }
+}
+
+/// The info chip (sheet 13): the size in the chosen units over «248 тис. ▲ · 86 МБ · ±2 мм».
+/// A tap folds it to the size alone.
+struct InfoChip: View {
+    let facts: ModelFacts
+    let units: UnitsSetting
+    @Binding var isExpanded: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : Motion.snappy) { isExpanded.toggle() }
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
+                if let size = facts.dimensionsMillimetres {
+                    Text(verbatim: ScanFormat.dimensions(size, units: units))
+                        .font(Typography.subheadlineEmphasized)
+                        .foregroundStyle(.token(.fgPrimary))
+                }
+                if isExpanded, let detail = Self.detail(facts, units: units) {
+                    Text(verbatim: detail)
+                        .font(Typography.footnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.vertical, Spacing.x3)
+            .frame(minHeight: ControlMetrics.touchTarget)
+            .glassPanel(in: .rect(cornerRadius: Radius.thumbnail, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(isExpanded ? ViewerL10n.collapseHint : ViewerL10n.expandHint))
+    }
+
+    /// «248 тис. ▲ · 86 МБ · ±2 мм».
+    static func detail(_ facts: ModelFacts, units: UnitsSetting) -> String? {
+        var parts: [String] = []
+        if let triangles = facts.triangles {
+            parts.append("\(triangles.formatted(.number.notation(.compactName))) ▲")
+        } else if let points = facts.points {
+            parts.append(String(localized: ViewerL10n.pointsCompact(points.formatted(.number.notation(.compactName)))))
+        }
+        if let bytes = facts.fileBytes {
+            parts.append(ScanFormat.bytes(bytes))
+        }
+        if let accuracy = facts.accuracyMillimetres {
+            parts.append("±" + ViewerFormat.length(millimetres: accuracy, units: units))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// Lengths in the chosen units for the viewer, the editor and export.
+enum ViewerFormat {
+    /// «2 мм», «0,2 см», «12,5 мм» (one more decimal than the size line, for small values).
+    static func length(millimetres: Double, units: UnitsSetting, extraDigits: Int = 0) -> String {
+        let value = millimetres / units.millimetres
+        let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...(units.fractionDigits + extraDigits)))
+        return value.formatted(style) + " " + units.symbol
+    }
+}

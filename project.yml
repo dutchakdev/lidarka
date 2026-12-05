@@ -61,6 +61,39 @@ targets:
         # Scans (and the lab's runs) are folders in Documents, visible in the Files app.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # «Відкрити в Lidarka» (S28): the model files the import reads. Alternate: Lidarka offers to
+        # open them but is never their default app. ZIP (OBJ + textures) goes through the picker only.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: USDZ 3D Model
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.pixar.universal-scene-description-mobile]
+          - CFBundleTypeName: OBJ 3D Model
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.geometry-definition-format]
+          - CFBundleTypeName: glTF Binary 3D Model
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [org.khronos.glb]
+          - CFBundleTypeName: PLY 3D Model
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.polygon-file-format]
+          - CFBundleTypeName: STL 3D Model
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.standard-tesselated-geometry-format]
+        # GLB (read and written) and 3MF (written) have no system type; USDZ, OBJ, PLY and STL do
+        # (docs/dev/export-formats.md, «Типи файлів»). An imported declaration yields to a system one.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.khronos.glb
+            UTTypeDescription: glTF Binary 3D Model
+            UTTypeConformsTo: [public.3d-content, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [glb]
+              public.mime-type: [model/gltf-binary]
+          - UTTypeIdentifier: org.3mf.3mf
+            UTTypeDescription: 3MF 3D Manufacturing Model
+            UTTypeConformsTo: [public.3d-content, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [3mf]
+              public.mime-type: [model/3mf]
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark

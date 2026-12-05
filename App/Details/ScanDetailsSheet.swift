@@ -8,6 +8,9 @@ import SwiftUI
 /// closes itself when the scan is gone. «Обробити на Mac» stays hidden until the Mac companion exists.
 struct ScanDetailsSheet: View {
     let id: UUID
+    /// «Відкрити модель» opens the viewer (S16) through this, after the sheet closes; without it,
+    /// Quick Look.
+    var openModel: (() -> Void)? = nil
 
     @Environment(LibraryModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -193,7 +196,14 @@ struct ScanDetailsSheet: View {
     private func actionsSection(_ item: LibraryScan) -> some View {
         Section {
             if let url = item.modelURL {
-                actionRow(Text("Open model"), systemImage: "cube") { previewURL = url }
+                actionRow(Text("Open model"), systemImage: "cube") {
+                    if let openModel {
+                        dismiss()
+                        openModel()
+                    } else {
+                        previewURL = url
+                    }
+                }
             }
             if item.manifest.status == .processing {
                 Label { Text("Queued for processing") } icon: { Image(systemName: "clock") }

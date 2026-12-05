@@ -1,11 +1,12 @@
 import LidarkaUI
-import QuickLook
 import ScanCore
 import SwiftUI
 
 /// Screens pushed on the library's navigation stack.
 enum LibraryRoute: Hashable {
-    case settings, storage, capabilities, tips, about, license
+    case settings, storage, capabilities, tips, about, license, thirdPartyLicenses
+    /// S16 · the model viewer of a scan.
+    case viewer(UUID)
 }
 
 /// The scan a details sheet is open for.
@@ -27,7 +28,8 @@ struct LibraryScreen: View {
     @State private var path: [LibraryRoute] = []
     @State private var isCapturing = false
     @State private var details: DetailsTarget?
-    @State private var previewURL: URL?
+    @State private var imports = ImportModel()
+    @State private var isImporting = false
     @State private var renaming: LibraryScan?
     @State private var deleting: LibraryScan?
     @State private var showsCompatibleDevices = false
@@ -53,6 +55,15 @@ struct LibraryScreen: View {
             .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isImporting = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.down")
+                    }
+                    .disabled(imports.isBusy)
+                    .accessibilityLabel(Text(ViewerL10n.importModel))
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     AppearanceMenu()
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -70,6 +81,11 @@ struct LibraryScreen: View {
                 if probe.canScan {
                     ScanButton { isCapturing = true }
                         .padding(.bottom, Spacing.x2)
+                } else {
+                    // S27: no LiDAR, «Імпортувати» takes the button's place.
+                    ScanButton(.importModels) { isImporting = true }
+                        .disabled(imports.isBusy)
+                        .padding(.bottom, Spacing.x2)
                 }
             }
             .onAppear {
@@ -86,12 +102,23 @@ struct LibraryScreen: View {
             }
         }
         .sheet(item: $details) { target in
-            ScanDetailsSheet(id: target.id)
+            ScanDetailsSheet(id: target.id) {
+                path.append(.viewer(target.id))
+            }
         }
         .sheet(isPresented: $showsCompatibleDevices) {
             CompatibleDevicesSheet()
         }
-        .quickLookPreview($previewURL)
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: ModelFileFormat.pickerTypes) { result in
+            if case .success(let url) = result {
+                startImport(url)
+            }
+        }
+        .onOpenURL { url in
+            // «Відкрити в Lidarka» from Files or another app (S28).
+            guard url.isFileURL else { return }
+            startImport(url)
+        }
         .scanEditPrompts(renaming: $renaming, deleting: $deleting)
         .task {
             await start()
@@ -117,6 +144,12 @@ struct LibraryScreen: View {
 
     @ViewBuilder
     private var banners: some View {
+        if let progress = imports.progress {
+            ImportProgressCard(progress: progress)
+        }
+        if let problem = imports.problem {
+            ImportProblemCard(problem: problem) { imports.problem = nil }
+        }
         if !probe.canScan {
             Banner(
                 .info, title: Text("Scanning needs an iPhone Pro or iPad Pro with LiDAR"),
@@ -242,9 +275,9 @@ struct LibraryScreen: View {
 
     @ViewBuilder
     private func menu(for item: LibraryScan) -> some View {
-        if let url = item.modelURL {
+        if opensModel(item) {
             Button {
-                previewURL = url
+                path.append(.viewer(item.id))
             } label: {
                 Label { Text("Open model") } icon: { Image(systemName: "cube") }
             }
@@ -267,16 +300,40 @@ struct LibraryScreen: View {
         }
     }
 
-    /// A ready scan opens its model (the interim viewer, Quick Look, until step 5); others open details.
+    /// A ready scan opens its model in the viewer (S16); others open details.
     private func opensModel(_ item: LibraryScan) -> Bool {
         item.manifest.status == .ready && item.modelURL != nil
     }
 
     private func open(_ item: LibraryScan) {
-        if opensModel(item), let url = item.modelURL {
-            previewURL = url
+        if opensModel(item) {
+            path.append(.viewer(item.id))
         } else {
             details = DetailsTarget(id: item.id)
+        }
+    }
+
+    /// S28: imports a model file, then opens it in the viewer.
+    private func startImport(_ url: URL) {
+        let device = CaptureDevice(model: probe.model, systemVersion: probe.systemVersion, tier: probe.capabilities.tier)
+        let library = model.library
+        Task {
+            guard let id = await imports.start(url, library: library, device: device) else { return }
+            await model.refresh()
+            Announcer.post(String(localized: ViewerL10n.imported))
+            path = [.viewer(id)]
+        }
+    }
+
+    /// «Спробуй переглядач»: the demo vase, opened in the viewer.
+    private func addDemo() {
+        let device = CaptureDevice(model: probe.model, systemVersion: probe.systemVersion, tier: probe.capabilities.tier)
+        let library = model.library
+        let name = String(localized: ViewerL10n.demoName)
+        Task {
+            guard let id = await imports.addDemo(name: name, library: library, device: device) else { return }
+            await model.refresh()
+            path = [.viewer(id)]
         }
     }
 
@@ -285,11 +342,25 @@ struct LibraryScreen: View {
         if probe.canScan {
             EmptyState(
                 title: Text("Make your first scan"),
-                message: Text("Put an object on a table and walk around it. About 5 minutes."))
+                message: Text("Put an object on a table and walk around it. About 5 minutes.")
+            ) {
+                Button(action: addDemo) { Text(ViewerL10n.tryTheViewer) }
+                    .buttonStyle(.text)
+                    .disabled(imports.isBusy)
+            }
         } else {
             EmptyState(
                 title: Text("Your models will be here"),
-                message: Text("Opening model files arrives in a later version."))
+                message: Text(ViewerL10n.emptyModelsMessage)
+            ) {
+                VStack(spacing: Spacing.x2) {
+                    Button { isImporting = true } label: { Text(ViewerL10n.importModel) }
+                        .buttonStyle(.secondary)
+                    Button(action: addDemo) { Text(ViewerL10n.tryTheViewer) }
+                        .buttonStyle(.text)
+                }
+                .disabled(imports.isBusy)
+            }
         }
     }
 
@@ -320,6 +391,8 @@ struct LibraryScreen: View {
         case .tips: TipsScreen()
         case .about: AboutScreen()
         case .license: LicenseScreen()
+        case .thirdPartyLicenses: ThirdPartyLicensesScreen()
+        case .viewer(let id): ModelViewerScreen(id: id)
         }
     }
 }
