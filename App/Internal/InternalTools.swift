@@ -1,0 +1,78 @@
+import SwiftUI
+
+/// Tools for the team, not for users: the component gallery and the capture lab. They ship in
+/// Debug and in TestFlight builds (`LIDARKA_INTERNAL`, set in project.yml) and must be compiled
+/// out of App Store builds by dropping that flag. English only, `Text(verbatim:)`: not localized.
+enum InternalTools {
+    static var isEnabled: Bool {
+        #if DEBUG || LIDARKA_INTERNAL
+        true
+        #else
+        false
+        #endif
+    }
+}
+
+enum InternalTool: String, Hashable, Identifiable, CaseIterable {
+    case components
+    case objectCaptureLab
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .components: "Components"
+        case .objectCaptureLab: "Object Capture lab"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .components: "square.grid.2x2"
+        case .objectCaptureLab: "flask"
+        }
+    }
+
+    @MainActor @ViewBuilder
+    var screen: some View {
+        switch self {
+        case .components: ComponentGalleryScreen()
+        case .objectCaptureLab: ObjectCaptureLabScreen()
+        }
+    }
+}
+
+/// A toolbar menu that opens an internal tool; absent from App Store builds.
+struct InternalToolsMenu: ViewModifier {
+    @State private var tool: InternalTool?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if InternalTools.isEnabled {
+            content
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            ForEach(InternalTool.allCases) { item in
+                                Button {
+                                    tool = item
+                                } label: {
+                                    Label { Text(verbatim: item.title) } icon: { Image(systemName: item.symbol) }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "wrench.and.screwdriver")
+                                .accessibilityLabel(Text(verbatim: "Internal tools"))
+                        }
+                    }
+                }
+                .navigationDestination(item: $tool) { $0.screen }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func internalToolsMenu() -> some View { modifier(InternalToolsMenu()) }
+}

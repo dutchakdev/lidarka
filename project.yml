@@ -67,6 +67,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
+        # Internal tools (App/Internal) ship in TestFlight builds; drop this flag for App Store builds.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LIDARKA_INTERNAL"
 
   LidarkaTests:
     type: bundle.unit-test

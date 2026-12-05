@@ -38,6 +38,7 @@ struct CapabilitiesView: View {
                 }
             }
             .navigationTitle(Text(verbatim: "Lidarka"))
+            .internalToolsMenu()
         }
     }
 }
