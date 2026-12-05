@@ -320,7 +320,7 @@ flowchart LR
 
 | # | Спайк | Критерій успіху |
 |---|---|---|
-| S0 | Інфраструктура: git-репо, XcodeGen-каркас, диспетчер `remote-xcode` + встановлення на mac-mini, Swift на omarchy, перший TestFlight-білд | `run testflight` з omarchy доходить до TestFlight; тести ядра проходять на omarchy. **Статус:** каркас, ядро, диспетчер (`probe`/`run build`/`run test`/`stop`, встановлено на mac-mini) — ✅; `run testflight` доходить до перевірки запису — чекає запису «Lidarka» в App Store Connect |
+| S0 | Інфраструктура: git-репо, XcodeGen-каркас, диспетчер `remote-xcode` + встановлення на mac-mini, Swift на omarchy, перший TestFlight-білд | `run testflight` з omarchy доходить до TestFlight; тести ядра проходять на omarchy. **Статус:** ✅ виконано 2026-12-05 — каркас, ядро, диспетчер на mac-mini; перший білд `202612051332` з omarchy пройшов у TestFlight (VALID) |
 | S1 | Object Capture на iPhone 17/18 Pro з iOS 27 + замір часу `.reduced` на A14 / A17 / A19 | працює стабільно; час відомий |
 | S2 | Metal TSDF-фьюжн на A12Z і A14 | ≥ 10 Гц, меш об'єкта 1 м з похибкою ≤ 1 см |
 | S3 | Ланцюжок експорту USDZ → OBJ / STL / GLB / PLY / 3MF; manifold на мешах Object Capture | валідні файли відкриваються в Blender, PrusaSlicer, Bambu Studio |
@@ -336,7 +336,7 @@ flowchart LR
 
 | # | Питання | Статус |
 |---|---|---|
-| D1 | Фінальна назва і бренд | ✅ **Lidarka**; бренд — монохром із мотивом LiDAR-точок ([дизайн v1](05-design-review.md)); лишилось: запис в App Store Connect, пошук торгових марок, домен |
+| D1 | Фінальна назва і бренд | ✅ **Lidarka** (запис в App Store Connect є); бренд — монохром із мотивом LiDAR-точок ([дизайн v1](05-design-review.md)); лишилось: пошук торгових марок, домен |
 | D2 | Ліцензія | ✅ **Apache-2.0** + trademark-політика для бренду |
 | D3 | Акаунт розробника | ✅ є, публікуємо з наявного |
 | D4 | Mac-компаньйон | **v1.0**, бо це головний якісний диференціатор без хмари (рекомендація) |
