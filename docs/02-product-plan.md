@@ -1,6 +1,6 @@
 # 02 · План продукту і технічна стратегія
 
-> Робоча назва — **Free 3D Scanner** (фінальна назва — відкрите рішення, див. кінець). Станом на 2026-12-05. База: [01 · Конкурентний аналіз](01-competitive-analysis.md).
+> Назва — **Lidarka** (рішення 2026-12-05, [04 · Назва](04-naming.md)). Станом на 2026-12-05. База: [01 · Конкурентний аналіз](01-competitive-analysis.md).
 
 ## 1. Бачення
 
@@ -266,16 +266,16 @@ flowchart LR
 
 **Як адаптуємо схему під нативний Swift:**
 
-| Елемент | nailsmade-app (Expo) | Free 3D Scanner (native) |
+| Елемент | nailsmade-app (Expo) | Lidarka (native) |
 |---|---|---|
 | Диспетчер | `apps/mobile/scripts/remote-ios.sh` | `scripts/remote-xcode.sh` — та сама модель: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
 | На Mac | forced-command entry + LaunchAgent runner у консольній сесії, `~/nm-build` | той самий підхід, **окремий** корінь `~/f3d-build`, окремий build-ключ і окремий LaunchAgent label |
 | Проєкт Xcode | Expo prebuild генерує `ios/` | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. Агенти на Linux редагують текстовий YAML, без конфліктів у `pbxproj` |
 | Задачі | `testflight-*`, `sim-build`, `e2e-ios`, `visual-ios` | `build` (iOS + macOS-компаньйон), `test` (unit + UI snapshot на симуляторах), `testflight` (archive → export → upload, номер білда резервується під lock), пізніше `device-perf` (через `devicectl`, коли пристрій спарено з Mac) |
 | Підпис | cloud-managed через ASC API key | так само |
-| Тулчейн | Xcode 27.2 закріплений, `mise.toml` | так само + Swift toolchain на omarchy (mise) тієї ж мажорної версії, що в Xcode |
+| Тулчейн | Xcode 27.2 закріплений, `mise.toml` | Xcode 27.2 закріплений у `config/xcode-version`; на Mac — XcodeGen і Node (Homebrew); на omarchy — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
 
-**Портабельне ядро на Linux** — головна зміна архітектури під цю схему. Пакети, що залежать лише від Foundation і C/C++ бібліотек, збираються й тестуються на omarchy (`swift test`) без Mac:
+**Портабельне ядро на Linux** — головна зміна архітектури під цю схему. Пакети, що залежать лише від Foundation і C/C++ бібліотек, збираються й тестуються на omarchy без Mac: `scripts/swift-linux.sh test` (Docker `swift:6.4.2`; офіційний Linux-тулчейн через mise на Arch не запускається через відсутні системні бібліотеки):
 - `ScanCore`: формат ScanBundle, схема `scan.json`, міграції;
 - `MeshCore`: Swift–C++ interop з meshoptimizer, manifold, xatlas, а також writers PLY / STL / OBJ / 3MF / GLB (через cgltf).
 
@@ -320,7 +320,7 @@ flowchart LR
 
 | # | Спайк | Критерій успіху |
 |---|---|---|
-| S0 | Інфраструктура: git-репо, XcodeGen-скелет, `remote-xcode.sh` + встановлення на mac-mini, Swift toolchain на omarchy, перший TestFlight-білд «hello» | `run testflight` з omarchy доходить до TestFlight; `swift test` ядра проходить на omarchy |
+| S0 | Інфраструктура: git-репо, XcodeGen-каркас, `remote-xcode.sh` + встановлення на mac-mini, Swift на omarchy, перший TestFlight-білд | `run testflight` з omarchy доходить до TestFlight; тести ядра проходять на omarchy. **Статус:** каркас, ядро, `build`/`test` на Mac — ✅; диспетчер — в роботі; TestFlight — чекає запису в App Store Connect |
 | S1 | Object Capture на iPhone 17/18 Pro з iOS 27 + замір часу `.reduced` на A14 / A17 / A19 | працює стабільно; час відомий |
 | S2 | Metal TSDF-фьюжн на A12Z і A14 | ≥ 10 Гц, меш об'єкта 1 м з похибкою ≤ 1 см |
 | S3 | Ланцюжок експорту USDZ → OBJ / STL / GLB / PLY / 3MF; manifold на мешах Object Capture | валідні файли відкриваються в Blender, PrusaSlicer, Bambu Studio |
@@ -336,12 +336,12 @@ flowchart LR
 
 | # | Питання | Статус |
 |---|---|---|
-| D1 | Фінальна назва і бренд | ⏳ шортлист у [04 · Назва](04-naming.md), рекомендація — **Promin**; потрібні пошук торгових марок і резервування в App Store Connect |
+| D1 | Фінальна назва і бренд | ✅ **Lidarka**; лишилось: резервування в App Store Connect, пошук торгових марок, домен |
 | D2 | Ліцензія | ✅ **Apache-2.0** + trademark-політика для бренду |
 | D3 | Акаунт розробника | ✅ є, публікуємо з наявного |
 | D4 | Mac-компаньйон | **v1.0**, бо це головний якісний диференціатор без хмари (рекомендація) |
 | D5 | Мови на старті | **UK + EN**, далі спільнота через String Catalogs (рекомендація) |
 | D6 | Обсяг MVP | Об'єкт + Швидкий LiDAR + експорт; Приміщення — у v1.0 (рекомендація) |
 | D7 | Збірка й реліз | ✅ схема nailsmade-app: omarchy + диспетчер → **mac-mini** (fallback macbook-m1) → TestFlight |
-| D8 | Тестові LiDAR-пристрої | ⏳ потрібен перелік: мінімум один пристрій нижньої межі (iPhone 12 Pro / iPad Pro 2020) і один флагман (17/18 Pro) |
+| D8 | Тестові LiDAR-пристрої | ✅ флагман: **iPhone 18 Pro Max**. ⚠ Пристрою нижньої межі (iPhone 12 Pro / iPad Pro 2020) немає: тіри B і 6 ГБ-бюджет пам'яті не перевірені — дістати вживаний до публічної бети |
 | D9 | Перед відкриттям репозиторію | внутрішні деталі інфраструктури з §9.2 (хости, характеристики, посилання на внутрішні проєкти) винести в приватну нотатку; у публічному репо лишити загальний опис і шлях для контриб'юторів |
