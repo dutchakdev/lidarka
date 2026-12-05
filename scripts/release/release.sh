@@ -74,7 +74,7 @@ date="$(date -u +%Y-%m-%d)"
 plan="$(node "$LK_RELEASE_DIR/release.cjs" plan "$level" "$date" "$section")" || exit 1
 read -r last current next applied auto count <<<"$plan"
 
-echo "release: last release $last; VERSION $current; $count commits since (merges left out)"
+echo "release: last release $last; VERSION $current; $count commit(s) since (merges left out)"
 if [ "$next" = - ]; then
   if [ "$count" = 0 ]; then
     echo "release: nothing to release: no commits since $last"
