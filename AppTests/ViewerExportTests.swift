@@ -64,7 +64,11 @@ struct ViewerExportTests {
             Issue.record("the PLY holds a mesh")
             return
         }
-        #expect(cloud.count == Self.vase.vertexCount)
+        // One point per distinct position: the UV seam's copies become one point.
+        let expected = PointCloud(vertices: Self.vase, texture: nil).count
+        #expect(expected < Self.vase.vertexCount)
+        #expect(cloud.count == expected)
+        #expect(cloud.colors != nil)
     }
 
     @Test func rawDataIsAZipOfTheFrames() throws {
