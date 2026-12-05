@@ -93,8 +93,12 @@ struct CaptureScreen: View {
             tearDown()
             if !open(next, modes: modes) { onClose(nil) }
         }
+        CaptureFlowLog.opened(mode)
         if mode == .quickLidar {
-            guard let session = environment.makeQuickLidarSession() else { return false }
+            guard let session = environment.makeQuickLidarSession() else {
+                CaptureFlowLog.unavailable(mode)
+                return false
+            }
             let model = QuickLidarModel(
                 libraryRoot: root,
                 modes: modes,
@@ -109,7 +113,10 @@ struct CaptureScreen: View {
             model.start()
             watch(model)
         } else {
-            guard let driver = environment.makeDriver() else { return false }
+            guard let driver = environment.makeDriver() else {
+                CaptureFlowLog.unavailable(mode)
+                return false
+            }
             let model = CaptureModel(
                 libraryRoot: root,
                 modes: modes,
@@ -173,6 +180,12 @@ struct CaptureStageView: View {
         }
         .animation(reduceMotion ? nil : Motion.standard, value: model.step)
         .animation(reduceMotion ? nil : Motion.standard, value: model.pauseScreen)
+        .onChange(of: model.step, initial: true) { _, step in
+            CaptureFlowLog.step(step, mode: model.mode, shots: model.shots)
+        }
+        .onChange(of: model.pauseScreen) { _, reason in
+            CaptureFlowLog.pauseScreen(reason, mode: model.mode)
+        }
         .sensoryFeedback(trigger: model.haptic) { _, event in event?.haptic.sensoryFeedback }
         .accessibilityAction(.magicTap) {
             if model.step == .capturing { model.togglePause() }

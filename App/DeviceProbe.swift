@@ -58,7 +58,8 @@ struct DeviceProbe: Equatable, Sendable {
         return MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) ?? false
     }
 
-    private static func modelIdentifier() -> String {
+    /// `hw.machine` (through `uname`), e.g. `iPhone19,2`; the Simulator's simulated model. Any thread.
+    static func modelIdentifier() -> String {
         #if targetEnvironment(simulator)
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
             return simulated

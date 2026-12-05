@@ -45,6 +45,10 @@ final class ImportModel {
         problem = nil
         progress = Progress(fileName: fileName, summary: nil, fraction: 0.02)
         defer { progress = nil }
+        // The extension only (never the name): which reader ran.
+        let ext = String(url.pathExtension.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(8))
+        let started = ContinuousClock.now
+        Log.importing.info("import_start", "", ["ext": .string(ext)])
 
         let inbox = FileManager.default.temporaryDirectory.appending(path: "inbox-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: inbox) }
@@ -52,10 +56,12 @@ final class ImportModel {
         do {
             local = try await Task.detached(priority: .userInitiated) { try Self.copy(url, into: inbox) }.value
         } catch {
+            Log.importing.error("import_failed", error: error, ["ext": .string(ext), "stage": "copy", "failure": "failed"])
             problem = Problem(fileName: fileName, failure: .failed)
             return nil
         }
         guard ModelFileFormat.detect(local) != nil else {
+            Log.importing.warning("import_failed", "", ["ext": .string(ext), "stage": "detect", "failure": "unsupported"])
             problem = Problem(fileName: fileName, failure: .unsupported)
             return nil
         }
@@ -67,9 +73,17 @@ final class ImportModel {
                 onStage: { stage in Task { @MainActor in model.progress?.fraction = stage.progress } },
                 onSummary: { summary in Task { @MainActor in model.progress?.summary = summary } })
             progress?.fraction = 1
+            Log.importing.info("import_done", "", [
+                "ext": .string(ext), "scan": .string(id.uuidString),
+                "seconds": .seconds(AppUptime.seconds(started.duration(to: .now))),
+            ])
             return id
         } catch {
-            problem = Problem(fileName: fileName, failure: Self.failure(for: error))
+            let failure = Self.failure(for: error)
+            Log.importing.error("import_failed", error: error, [
+                "ext": .string(ext), "stage": "read", "failure": .string(Self.name(failure)),
+            ])
+            problem = Problem(fileName: fileName, failure: failure)
             return nil
         }
     }
@@ -82,8 +96,20 @@ final class ImportModel {
         do {
             return try await ModelImporter.addDemo(name: name, library: library, device: device)
         } catch {
+            Log.importing.error("import_demo_failed", error: error)
             problem = Problem(fileName: name, failure: .failed)
             return nil
+        }
+    }
+
+    /// The failure's name in the journal.
+    nonisolated static func name(_ failure: Failure) -> String {
+        switch failure {
+        case .unsupported: "unsupported"
+        case .noModelInArchive: "no_model_in_archive"
+        case .unsupportedFeature(let feature): "unsupported_feature " + String(Log.redact(feature).prefix(60))
+        case .unreadable: "unreadable"
+        case .failed: "failed"
         }
     }
 

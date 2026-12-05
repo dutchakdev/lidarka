@@ -44,6 +44,8 @@ Lidarka версіонується за [semver](https://semver.org/). Верс�
 
 Якщо генеруєте проєкт руками для Xcode, передайте версію: `LK_VERSION="$(cat VERSION)" xcodegen generate`. Без неї версія в Xcode буде порожня.
 
+Так само в білд потрапляє **коміт**: `common.sh` експортує `LK_COMMIT` (`git rev-parse --short=7 HEAD`, у лозі `<job>: commit abc1234`), `project.yml` пише його в Info.plist `LidarkaCommit`, а `build`, `test` і `testflight` логують ключ зібраного застосунку (розбіжність — лише попередження). Без цих скриптів застосунок показує `unknown`. Де він видний — [diagnostics](diagnostics.md#коміт-збірки).
+
 ## Команди
 
 ```sh

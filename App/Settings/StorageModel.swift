@@ -69,6 +69,15 @@ final class StorageModel {
             library.deleteRawData(plan)
         }.value
         lastFreedBytes = result.freedBytes
+        let fields: Log.Fields = [
+            "freed_mb": .megabytes(result.freedBytes), "deleted": .int(result.deleted.count),
+            "skipped": .int(result.skipped.count), "planned": .int(plan.entries.count),
+        ]
+        if result.skipped.isEmpty {
+            Log.storage.info("storage_raw_deleted", "", fields)
+        } else {
+            Log.storage.warning("storage_raw_deleted", "", fields)
+        }
         await refresh(now: now)
         return result
     }
@@ -83,6 +92,7 @@ final class StorageModel {
             ScanLibrary.removeContents(of: cacheURL)
         }.value
         lastFreedBytes = freed
+        Log.storage.info("storage_cache_cleared", "", ["freed_mb": .megabytes(freed)])
         await refresh(now: now)
         return freed
     }

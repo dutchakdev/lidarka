@@ -113,6 +113,14 @@ struct AboutScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Build \(build)"))
                 .accessibilityHint(Text("Copies the build number"))
+                // Debug and TestFlight builds, not in screenshots: the git commit the dispatcher
+                // embedded (`LidarkaCommit`).
+                if InternalTools.showsMenu {
+                    Text(verbatim: "Commit \(BuildInfo.commit)")
+                        .font(Typography.monoFootnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                        .textSelection(.enabled)
+                }
             }
         }
         .padding(.vertical, Spacing.x2)

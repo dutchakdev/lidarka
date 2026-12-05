@@ -107,6 +107,8 @@ final class QuickLidarModel {
     @ObservationIgnored private var hapticCount = 0
     @ObservationIgnored private var lastIssue: Issue?
     @ObservationIgnored private var rateMark: (time: Duration, updates: Int)?
+    /// The flight recorder (docs/dev/diagnostics.md).
+    @ObservationIgnored private let flight = QuickLidarFlightRecorder()
 
     init(
         libraryRoot: URL,
@@ -202,6 +204,7 @@ final class QuickLidarModel {
     /// Starts the camera. The bundle waits for «Запис».
     func start() {
         guard step == .starting else { return }
+        flight.opened(detail: detail)
         let pipeline = pipeline!
         session.start(
             frames: { frame in pipeline.submit(frame) },
@@ -227,6 +230,7 @@ final class QuickLidarModel {
     // MARK: - Camera events
 
     func handle(_ event: QuickLidarSessionEvent) {
+        flight.cameraEvent(event, isRecording: step == .recording)
         switch event {
         case .interrupted:
             // The app's own interruptions (background, a call) come through the scene phase and
@@ -256,6 +260,7 @@ final class QuickLidarModel {
         stats = newStats
         if step == .starting { step = .ready }
         if step == .recording, !wasNear, newStats.isNearCapacity {
+            flight.sceneLimit(newStats)
             emit(.warning)
             announce(String(localized: CaptureL10n.issueSceneLimit), true)
         }
@@ -272,6 +277,7 @@ final class QuickLidarModel {
     func selectMode(_ newMode: CaptureMode) {
         guard step == .ready || step == .starting, newMode != .quickLidar, modes.contains(newMode) else { return }
         emit(.selection)
+        flight.handedOff(to: newMode)
         session.stop()
         pipeline.cancel()
         closeStep()
@@ -281,6 +287,7 @@ final class QuickLidarModel {
     func setDetail(_ newDetail: QuickLidarDetail) {
         guard canChangeDetail, newDetail != detail else { return }
         detail = newDetail
+        flight.detailChanged(newDetail)
         emit(.selection)
     }
 
@@ -293,10 +300,12 @@ final class QuickLidarModel {
             limit = FusionBounds(center: focus, size: QuickLidarPolicy.limitBoxSize)
         } else {
             aimAtSurfaceUntil = uptime() + .seconds(3)
+            flight.limitNeedsSurface()
             emit(.warning)
             return
         }
         aimAtSurfaceUntil = nil
+        flight.limitChanged(limit, isRecording: step == .recording)
         pipeline.setBounds(limit)
         emit(.selection)
     }
@@ -314,6 +323,7 @@ final class QuickLidarModel {
     func record() {
         guard step == .ready, !pauses.isPaused, bundle == nil else { return }
         if case .critical(let free) = CaptureLimits.storage(freeBytes: freeBytes()) {
+            flight.noRoom(freeBytes: free)
             session.stop()
             step = .failed(.noRoom(freeBytes: free))
             return
@@ -328,6 +338,7 @@ final class QuickLidarModel {
             bundle = try ScanBundle.create(in: libraryRoot, manifest: manifest)
         } catch {
             problem = String(describing: error)
+            Log.quickLidar.error("ql_bundle_failed", error: error)
             session.stop()
             step = .failed(.camera(String(describing: error)))
             return
@@ -350,8 +361,12 @@ final class QuickLidarModel {
                 guard step == .recording || step == .finalizing else { return }
                 self.engine = engine
                 preview = makePreview(engine)
+                flight.recordingStarted(
+                    scan: manifest.id, detail: detail, parameters: engine.parameters, previewCapacity: preview?.capacity,
+                    limit: limit != nil, availableMemory: memory, distance: stats.distance)
             } catch {
                 guard step == .recording else { return }
+                flight.recordingFailed(Log.describe(error))
                 problem = String(describing: error)
                 abandonRecording()
                 session.stop()
@@ -364,6 +379,7 @@ final class QuickLidarModel {
     func stop() {
         guard step == .recording else { return }
         pauseClock()
+        flight.stopped(stats, recordedSeconds: elapsedSeconds)
         step = .finalizing
         finalizeProgress = 0
         session.pause()
@@ -373,6 +389,7 @@ final class QuickLidarModel {
 
     /// X while recording, confirmed: the bundle goes.
     func discard() {
+        if step == .recording || step == .starting || step == .ready { flight.discarded(isRecording: step == .recording) }
         switch step {
         case .recording:
             abandonRecording()
@@ -485,6 +502,7 @@ final class QuickLidarModel {
             Self.lastFinalize = FinalizeSummary(
                 seconds: Self.seconds(uptime() - started), triangles: report.metrics.triangles ?? 0,
                 keyframes: report.keyframes, blocks: stats.blocks)
+            flight.finalized(report, totalSeconds: Self.seconds(uptime() - started))
             emit(.passCompleted)
             close(manifest.id)
         case .failure(let error):
@@ -494,6 +512,7 @@ final class QuickLidarModel {
 
     /// The model could not be made: with raw data the scan stays («Обробити знову»), else it goes.
     private func fail(keepingRawData: Bool, message: String) {
+        flight.finalizeFailed(message, keptRawData: keepingRawData)
         problem = message
         guard let bundle, var manifest else {
             step = .failed(.camera(message))
@@ -563,6 +582,10 @@ final class QuickLidarModel {
 
     private func tick() {
         guard step == .recording else { return }
+        flight.sample(
+            stats, previewRate: previewRate, shownTriangles: preview?.triangles.shown, triangleCapacity: preview?.capacity,
+            wantedTriangles: preview?.triangles.wanted,
+            isPaused: isSessionPaused)
         if let start = segmentStart {
             elapsedSeconds = Int((recorded + (uptime() - start)).components.seconds)
             preview?.update()
@@ -594,6 +617,7 @@ final class QuickLidarModel {
         if shouldPause {
             session.pause()
             if step == .recording {
+                flight.paused(pauses.screen)
                 pipeline.pause()
                 pauseClock()
                 announce(String(localized: CaptureL10n.capturePaused), false)
@@ -601,6 +625,7 @@ final class QuickLidarModel {
         } else {
             session.resume()
             if step == .recording {
+                flight.resumed()
                 pipeline.resume()
                 segmentStart = uptime()
                 announce(String(localized: CaptureL10n.captureResumed), false)
@@ -610,6 +635,7 @@ final class QuickLidarModel {
 
     /// Recording ends without a model: the volume and the bundle go.
     private func abandonRecording() {
+        flight.abandoned()
         pipeline.cancel()
         engine = nil
         preview = nil
@@ -643,6 +669,7 @@ extension QuickLidarModel: CaptureMonitorReporting {
     /// A phone call started (CallKit): back in the app, the call screen offers to continue.
     func callChanged(isActive callIsActive: Bool) {
         guard callIsActive else { return }
+        flight.call()
         callSeen = true
         if isActive, step == .recording {
             pauses.insert(.call)
@@ -652,6 +679,7 @@ extension QuickLidarModel: CaptureMonitorReporting {
 
     /// `.serious`: half the rates and a banner; `.critical`: paused until cooler.
     func thermalStateChanged(_ state: CaptureThermalState) {
+        flight.thermalChanged(state)
         thermalState = state
         switch CaptureLimits.thermal(state, isPausedForHeat: pauses.contains(.overheated)) {
         case .pause:
@@ -675,6 +703,7 @@ extension QuickLidarModel: CaptureMonitorReporting {
 
     func freeSpaceChanged(_ bytes: Int64?) {
         storage = CaptureLimits.storage(freeBytes: bytes)
+        flight.storageChanged(storage)
         if case .critical = storage, step == .recording {
             stop()
         }
@@ -682,6 +711,7 @@ extension QuickLidarModel: CaptureMonitorReporting {
 
     func cameraInterrupted(byOtherApp: Bool, bySystemPressure: Bool) {
         guard step == .recording || step == .ready else { return }
+        flight.cameraInterrupted(byOtherApp: byOtherApp, bySystemPressure: bySystemPressure)
         if byOtherApp, step == .recording { pauses.insert(.cameraBusy) }
         if bySystemPressure { pauses.insert(.overheated) }
         reconcile()

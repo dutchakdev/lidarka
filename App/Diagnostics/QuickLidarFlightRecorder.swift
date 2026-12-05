@@ -1,0 +1,324 @@
+import Foundation
+import FusionCore
+import ScanCore
+
+/// Quick LiDAR's flight recorder (docs/dev/diagnostics.md): what a capture went through, for a bug
+/// report from a device the developer does not have. Events as they happen (recording, «Обмежити»,
+/// pauses, the camera, heat, the finalize's stages) and, while recording, one `ql_tick` a second with
+/// tracking, rates, the pool, the live mesh, heat and memory; when recording ends, one `ql_summary`.
+/// Pose jumps come from the fusion queue (`QuickLidarPipeline`). The model calls in; nothing here
+/// changes what the capture does.
+@MainActor
+final class QuickLidarFlightRecorder {
+    private let log = Log.quickLidar
+    private let clock = ContinuousClock()
+    private var started: ContinuousClock.Instant?
+    private var lastTick: ContinuousClock.Instant?
+    private var scan: UUID?
+    private var detail: QuickLidarDetail = .normal
+    private var voxelSize: Float = 0
+    private var totals = Totals()
+    private var isOpen = false
+    private var thermal: CaptureThermalState?
+    private var storage: CaptureLimits.Storage?
+
+    /// What `ql_summary` reports.
+    private struct Totals {
+        var ticks = 0
+        var activeTicks = 0
+        var fusionSum = 0.0
+        var fusionMin = Double.infinity
+        var previewSum = 0.0
+        var previewMin = Double.infinity
+        var blocksMax = 0
+        var capacity = 0
+        var dropped = 0
+        var trianglesMax = 0
+        var wantedMax = 0
+        var triangleCapacity = 0
+        var previewFullSeconds = 0
+        var trackingLimitedSeconds = 0
+        var thermalMax = CaptureThermalState.nominal
+        var memoryMin: UInt64?
+        var jumps = 0
+        var pauses = 0
+        var interruptions = 0
+        var limitUsed = false
+        var fused = 0
+        var frames = 0
+        var keyframes = 0
+    }
+
+    // MARK: Camera and setup
+
+    func opened(detail: QuickLidarDetail) {
+        log.info("ql_open", "", ["detail": .string(detail.rawValue)])
+    }
+
+    func handedOff(to mode: CaptureMode) {
+        log.info("ql_hand_off", "", ["to": .string(mode.rawValue)])
+    }
+
+    func detailChanged(_ detail: QuickLidarDetail) {
+        log.info("ql_detail", "", ["detail": .string(detail.rawValue)])
+    }
+
+    func limitChanged(_ bounds: FusionBounds?, isRecording: Bool) {
+        if bounds != nil { totals.limitUsed = true }
+        var fields: Log.Fields = ["on": .bool(bounds != nil), "recording": .bool(isRecording)]
+        if let bounds { fields["size_m"] = .double(Double(bounds.max.x - bounds.min.x)) }
+        log.info("ql_limit", "", fields)
+    }
+
+    func limitNeedsSurface() {
+        log.info("ql_limit", "no surface in front of the camera", ["on": false, "aim_at_surface": true])
+    }
+
+    func noRoom(freeBytes: Int64) {
+        log.warning("ql_no_room", "", ["free_mb": .megabytes(freeBytes)])
+    }
+
+    func cameraEvent(_ event: QuickLidarSessionEvent, isRecording: Bool) {
+        switch event {
+        case .interrupted:
+            totals.interruptions += 1
+            log.warning("ql_camera_interrupted", "", ["recording": .bool(isRecording)])
+        case .interruptionEnded:
+            log.info("ql_camera_interruption_ended", "", ["recording": .bool(isRecording)])
+        case .failed(let message):
+            log.error("ql_camera_failed", Log.redact(message), ["recording": .bool(isRecording)])
+        }
+    }
+
+    func cameraInterrupted(byOtherApp: Bool, bySystemPressure: Bool) {
+        totals.interruptions += 1
+        log.warning("ql_camera_busy", "", ["other_app": .bool(byOtherApp), "system_pressure": .bool(bySystemPressure)])
+    }
+
+    func call() {
+        log.info("ql_call")
+    }
+
+    func thermalChanged(_ state: CaptureThermalState) {
+        guard state != thermal else { return }
+        thermal = state
+        totals.thermalMax = max(totals.thermalMax, state)
+        let fields: Log.Fields = ["thermal": .string(Self.name(state))]
+        if state >= .serious { log.warning("ql_thermal", "", fields) } else { log.info("ql_thermal", "", fields) }
+    }
+
+    func storageChanged(_ level: CaptureLimits.Storage) {
+        guard level != storage else { return }
+        let previous = storage
+        storage = level
+        switch level {
+        case .ok: if previous != nil { log.info("ql_storage", "", ["level": "ok"]) }
+        case .low(let free): log.warning("ql_storage", "", ["level": "low", "free_mb": .megabytes(free)])
+        case .critical(let free): log.error("ql_storage", "", ["level": "critical", "free_mb": .megabytes(free)])
+        }
+    }
+
+    // MARK: Recording
+
+    /// The volume exists: the session's parameters.
+    func recordingStarted(
+        scan: UUID, detail: QuickLidarDetail, parameters: FusionParameters, previewCapacity: Int?, limit: Bool,
+        availableMemory: UInt64?, distance: Float?
+    ) {
+        started = clock.now
+        lastTick = nil
+        self.scan = scan
+        self.detail = detail
+        voxelSize = parameters.voxelSize
+        totals = Totals()
+        totals.limitUsed = limit
+        totals.capacity = parameters.blockCapacity
+        totals.triangleCapacity = previewCapacity ?? 0
+        isOpen = true
+        var fields: Log.Fields = [
+            "scan": .string(scan.uuidString), "detail": .string(detail.rawValue),
+            "voxel_mm": .double(Double(parameters.voxelSize) * 1000), "block_cap": .int(parameters.blockCapacity),
+            "pool_mb": .megabytes(parameters.blockCapacity * QuickLidarPolicy.bytesPerBlock), "limit": .bool(limit),
+        ]
+        if let previewCapacity { fields["tri_cap"] = .int(previewCapacity) }
+        if let availableMemory { fields["mem_mb"] = .megabytes(availableMemory) }
+        if let distance { fields["dist_m"] = .double(Double(distance)) }
+        log.notice("ql_record_start", "", fields)
+    }
+
+    func recordingFailed(_ message: String) {
+        log.error("ql_record_failed", Log.redact(message))
+        finish(outcome: "failed")
+    }
+
+    /// Ten times a second from the model's ticker; writes a `ql_tick` once a second.
+    func sample(
+        _ stats: QuickLidarStats, previewRate: Double, shownTriangles: Int?, triangleCapacity: Int?,
+        wantedTriangles: Int? = nil, isPaused: Bool
+    ) {
+        guard isOpen, let started else { return }
+        let now = clock.now
+        if let lastTick, lastTick.duration(to: now) < .milliseconds(990) { return }
+        lastTick = now
+        let memory = QuickLidarMemory.available()
+        let thermal = CaptureThermalState(ProcessInfo.processInfo.thermalState)
+        var fields: Log.Fields = [
+            "t": .double((AppUptime.seconds(started.duration(to: now)) * 10).rounded() / 10),
+            "tracking": .string(Self.name(stats.tracking)),
+            "fuse_hz": .double(stats.fusionRate), "preview_hz": .double((previewRate * 10).rounded() / 10),
+            "blocks": .int(stats.blocks), "block_cap": .int(stats.capacity), "dropped": .int(stats.droppedBlocks),
+            "fused": .int(stats.fusedFrames), "frames": .int(stats.recordedFrames), "keyframes": .int(stats.keyframes),
+            "jumps": .int(stats.poseJumps), "thermal": .string(Self.name(thermal)),
+        ]
+        if let reason = stats.trackingReason { fields["reason"] = .string(reason) }
+        if let shownTriangles { fields["tri"] = .int(shownTriangles) }
+        // Every triangle the volume has: more than shown means the live mesh's buffer is full.
+        if let wantedTriangles { fields["tri_wanted"] = .int(wantedTriangles) }
+        if let triangleCapacity { fields["tri_cap"] = .int(triangleCapacity) }
+        if let memory { fields["mem_mb"] = .megabytes(memory) }
+        if let distance = stats.distance { fields["dist_m"] = .double((Double(distance) * 100).rounded() / 100) }
+        if isPaused { fields["paused"] = true }
+        if stats.recordingFailed { fields["raw_write_failed"] = true }
+        log.info(QuickLidarDiagnosticsEvent.tick, "", fields)
+
+        totals.ticks += 1
+        if !isPaused {
+            totals.activeTicks += 1
+            totals.fusionSum += stats.fusionRate
+            totals.previewSum += previewRate
+            if totals.activeTicks > 1 {
+                // The first second warms up.
+                totals.fusionMin = min(totals.fusionMin, stats.fusionRate)
+                totals.previewMin = min(totals.previewMin, previewRate)
+            }
+            if stats.tracking != .normal { totals.trackingLimitedSeconds += 1 }
+        }
+        totals.blocksMax = max(totals.blocksMax, stats.blocks)
+        totals.capacity = max(totals.capacity, stats.capacity)
+        totals.dropped = stats.droppedBlocks
+        totals.jumps = stats.poseJumps
+        totals.fused = stats.fusedFrames
+        totals.frames = stats.recordedFrames
+        totals.keyframes = stats.keyframes
+        if let shownTriangles {
+            totals.trianglesMax = max(totals.trianglesMax, shownTriangles)
+            let leftOut = (wantedTriangles ?? 0) > shownTriangles
+            if leftOut || triangleCapacity.map({ $0 > 0 && Double(shownTriangles) >= Double($0) * 0.98 }) == true {
+                totals.previewFullSeconds += 1
+            }
+        }
+        if let triangleCapacity { totals.triangleCapacity = triangleCapacity }
+        if let wantedTriangles { totals.wantedMax = max(totals.wantedMax, wantedTriangles) }
+        totals.thermalMax = max(totals.thermalMax, thermal)
+        if let memory { totals.memoryMin = min(totals.memoryMin ?? memory, memory) }
+    }
+
+    func sceneLimit(_ stats: QuickLidarStats) {
+        log.warning("ql_scene_limit", "", [
+            "blocks": .int(stats.blocks), "block_cap": .int(stats.capacity), "dropped": .int(stats.droppedBlocks),
+        ])
+    }
+
+    func paused(_ reason: CapturePauseReason?) {
+        guard isOpen else { return }
+        totals.pauses += 1
+        log.info("ql_pause", "", ["reason": .string(reason.map { String(describing: $0) } ?? "unknown")])
+    }
+
+    func resumed() {
+        guard isOpen else { return }
+        log.info("ql_resume")
+    }
+
+    /// «Стоп» (or a stop forced by the disk or the camera).
+    func stopped(_ stats: QuickLidarStats, recordedSeconds: Int) {
+        guard isOpen else { return }
+        log.notice("ql_stop", "", [
+            "seconds": .int(recordedSeconds), "fused": .int(stats.fusedFrames), "frames": .int(stats.recordedFrames),
+            "keyframes": .int(stats.keyframes), "blocks": .int(stats.blocks),
+        ])
+    }
+
+    func finalized(_ report: QuickLidarModelWriter.Report, totalSeconds: Double) {
+        var fields: Log.Fields = [
+            "total_s": .seconds(totalSeconds), "writer_s": .seconds(report.seconds),
+            "extracted_tri": .int(report.geometry.extractedTriangles), "removed_components": .int(report.geometry.removedComponents),
+            "final_tri": .int(report.geometry.finalTriangles), "simplify_error": .double(Double(report.geometry.simplificationError)),
+            "model_tri": .int(report.metrics.triangles ?? 0), "keyframes": .int(report.keyframes),
+            "unseen_tri": .int(report.unseenTriangles), "atlas": .int(report.metrics.largestTextureSide ?? 0),
+        ]
+        if let scan { fields["scan"] = .string(scan.uuidString) }
+        for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
+        log.notice(QuickLidarDiagnosticsEvent.finalize, "", fields)
+        finish(outcome: "saved")
+    }
+
+    func finalizeFailed(_ message: String, keptRawData: Bool) {
+        log.error("ql_finalize_failed", Log.redact(message), ["kept_raw_data": .bool(keptRawData)])
+        finish(outcome: "failed")
+    }
+
+    /// X: the capture goes (or the screen closes before recording).
+    func discarded(isRecording: Bool) {
+        log.notice("ql_discard", "", ["recording": .bool(isRecording)])
+        if isRecording { finish(outcome: "discarded") }
+    }
+
+    /// Recording ended without a model (the camera failed, nothing was fused).
+    func abandoned() {
+        finish(outcome: "abandoned")
+    }
+
+    /// One `ql_summary` per recording.
+    private func finish(outcome: String) {
+        guard isOpen else { return }
+        isOpen = false
+        let t = totals
+        var fields: Log.Fields = [
+            "outcome": .string(outcome), "detail": .string(detail.rawValue), "voxel_mm": .double(Double(voxelSize) * 1000),
+            "seconds": .double(started.map { (AppUptime.seconds($0.duration(to: clock.now)) * 10).rounded() / 10 } ?? 0),
+            "fused": .int(t.fused), "frames": .int(t.frames), "keyframes": .int(t.keyframes),
+            "blocks_max": .int(t.blocksMax), "block_cap": .int(t.capacity), "dropped": .int(t.dropped),
+            "tri_max": .int(t.trianglesMax), "tri_cap": .int(t.triangleCapacity), "preview_full_s": .int(t.previewFullSeconds),
+            "tracking_limited_s": .int(t.trackingLimitedSeconds), "jumps": .int(t.jumps), "pauses": .int(t.pauses),
+            "interruptions": .int(t.interruptions), "limit": .bool(t.limitUsed), "thermal_max": .string(Self.name(t.thermalMax)),
+        ]
+        if let scan { fields["scan"] = .string(scan.uuidString) }
+        if t.activeTicks > 0 {
+            fields["fuse_hz_avg"] = .double((t.fusionSum / Double(t.activeTicks) * 10).rounded() / 10)
+            fields["preview_hz_avg"] = .double((t.previewSum / Double(t.activeTicks) * 10).rounded() / 10)
+        }
+        if t.fusionMin.isFinite { fields["fuse_hz_min"] = .double(t.fusionMin) }
+        if t.previewMin.isFinite { fields["preview_hz_min"] = .double((t.previewMin * 10).rounded() / 10) }
+        if let memory = t.memoryMin { fields["mem_min_mb"] = .megabytes(memory) }
+        if t.wantedMax > 0 { fields["tri_wanted_max"] = .int(t.wantedMax) }
+        let problem = outcome == "failed" || t.jumps > 0 || t.previewFullSeconds > 0 || t.dropped > 0 || t.thermalMax >= .serious
+        if problem { log.warning(QuickLidarDiagnosticsEvent.summary, "", fields) } else { log.notice(QuickLidarDiagnosticsEvent.summary, "", fields) }
+        DiagnosticsSink.shared.flush()
+    }
+
+    // MARK: Names
+
+    static func name(_ tracking: QuickLidarTracking) -> String {
+        switch tracking {
+        case .normal: "normal"
+        case .limited: "limited"
+        case .notAvailable: "not_available"
+        }
+    }
+
+    static func name(_ state: CaptureThermalState) -> String {
+        switch state {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious"
+        case .critical: "critical"
+        }
+    }
+}
+
+extension AppUptime {
+    static func seconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) + Double(duration.components.attoseconds) * 1e-18
+    }
+}

@@ -5,6 +5,7 @@ import FusionCore
 import LidarkaUI
 import Metal
 import RealityKit
+import ScanCore
 import SwiftUI
 import UIKit
 
@@ -169,16 +170,54 @@ private final class FrameReceiver: NSObject, ARSessionDelegate, @unchecked Senda
             m.columns.2.x, m.columns.2.y, m.columns.2.z, m.columns.2.w,
             m.columns.3.x, m.columns.3.y, m.columns.3.z, m.columns.3.w,
         ]) else { return nil }
-        let tracking: QuickLidarTracking
-        switch camera.trackingState {
-        case .normal: tracking = .normal
-        case .limited: tracking = .limited
-        case .notAvailable: tracking = .notAvailable
-        }
+        let (tracking, reason) = Self.tracking(camera.trackingState)
         let depthFrame = DepthFrame(
             intrinsics: color.scaled(toWidth: width, height: height), cameraToWorld: pose,
             depth: depth, confidence: confidence, timestamp: frame.timestamp)
-        return QuickLidarFrame(depth: depthFrame, colorIntrinsics: color, tracking: tracking, image: SendablePixelBuffer(buffer: frame.capturedImage))
+        return QuickLidarFrame(
+            depth: depthFrame, colorIntrinsics: color, tracking: tracking, image: SendablePixelBuffer(buffer: frame.capturedImage),
+            trackingReason: reason)
+    }
+
+    static func tracking(_ state: ARCamera.TrackingState) -> (QuickLidarTracking, String?) {
+        switch state {
+        case .normal: return (.normal, nil)
+        case .notAvailable: return (.notAvailable, nil)
+        case .limited(let reason):
+            switch reason {
+            case .initializing: return (.limited, "initializing")
+            case .excessiveMotion: return (.limited, "excessive_motion")
+            case .insufficientFeatures: return (.limited, "insufficient_features")
+            case .relocalizing: return (.limited, "relocalizing")
+            @unknown default: return (.limited, "unknown")
+            }
+        }
+    }
+
+    // MARK: The flight recorder (docs/dev/diagnostics.md): tracking changes, at most 4 a second.
+
+    private var trackingLog: (times: [ContinuousClock.Instant], unlogged: Int) = ([], 0)
+
+    func session(_ session: ARSession, cameraDidChangeTrackingState camera: ARCamera) {
+        let (tracking, reason) = Self.tracking(camera.trackingState)
+        let now = ContinuousClock.now
+        trackingLog.times.removeAll { $0.duration(to: now) > .seconds(1) }
+        guard trackingLog.times.count < 4 else {
+            trackingLog.unlogged += 1
+            return
+        }
+        trackingLog.times.append(now)
+        var fields: Log.Fields = ["tracking": .string(QuickLidarPipeline.trackingName(tracking))]
+        if let reason { fields["reason"] = .string(reason) }
+        if trackingLog.unlogged > 0 {
+            fields["unlogged"] = .int(trackingLog.unlogged)
+            trackingLog.unlogged = 0
+        }
+        if tracking == .normal {
+            Log.quickLidar.info("ql_tracking", "", fields)
+        } else {
+            Log.quickLidar.warning("ql_tracking", "", fields)
+        }
     }
 }
 

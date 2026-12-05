@@ -24,6 +24,7 @@ flowchart LR
     P["Processing/ (черга, S15)"]
     V["Viewer/ · Edit/ · Export/ · Import/ · Model/"]
     I["Internal/ · Lab/ (лише internal-збірки)"]
+    DG["Diagnostics/ (журнал, звіт)"]
   end
   DT --> UI
   SC --> App
@@ -51,6 +52,8 @@ flowchart LR
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
 | `App/Capture/` | флоу зйомки: Object Capture ([capture](capture.md)) і `QuickLidar/` — ARKit + Metal TSDF ([quick-lidar](quick-lidar.md)); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
 | `Packages/LidarkaCore/Sources/FusionCore` | злиття глибини без Apple-фреймворків: TSDF-еталон, marching cubes, очищення, текстурний атлас, формат сирих даних LiDAR, експорт камер. Тести на Linux |
+| `App/Diagnostics/` | журнал на пристрої (`Log`, `DiagnosticsSink`), MetricKit, бортовий самописець Швидкого LiDAR, «Звіт для розробника» ([diagnostics](diagnostics.md)) |
+| `Packages/LidarkaCore/Sources/ScanCore/Diagnostics*.swift`, `Sources/lidarka-replay` | формат журналу, ротація, план ZIP і короткий звіт; replay запису LiDAR на Linux |
 | `App/Processing/` | черга обробки на пристрої (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, сповіщення, S15 і кільце в тулбарі ([processing](processing.md)) |
 
 ## Екрани й навігація
@@ -75,6 +78,7 @@ flowchart TD
   SET --> CAPS["Можливості пристрою"]
   SET --> TIPS["S26 Поради"]
   SET --> ABT["S25 Про застосунок"] --> LIC["Ліцензія PolyForm Perimeter"]
+  SET --> REP["Звіт для розробника<br/>(ZIP · короткий звіт)"]
   ABT --> TPL["Ліцензії бібліотек"]
   SET --> SUP["Підтримати проєкт<br/>(добровільна покупка, код підтримки)"]
   ABT --> SUP
@@ -87,7 +91,8 @@ flowchart TD
 - **Один `NavigationStack`** у бібліотеці, шлях — `[LibraryRoute]`. Налаштування й усе, що з них відкривається, — це `NavigationLink(value: LibraryRoute.…)` у тому ж стеку. Банер «Звільнити» додає `.storage` у шлях напряму.
 - **Переглядач** — `LibraryRoute.viewer(id)` у тому ж стеку (системна кнопка «назад», свайп). Імпорт і демо після завершення ставлять шлях `[.viewer(id)]`.
 - **Sheets:** деталі (`DetailsTarget`), «Сумісні пристрої», експорт. **Full screen:** зйомка, онбординг із Налаштувань, редагування.
-- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`); у [режимі скріншотів](screenshots.md) його немає.
+- **«Звіт для розробника»** — `LibraryRoute.developerReport`, рядок у Налаштуваннях після «Про застосунок» ([diagnostics](diagnostics.md#звіт-для-розробника)).
+- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture, звіт для розробника) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`); у [режимі скріншотів](screenshots.md) його немає.
 - **iPad:** та сама навігація, екрани ті самі; ширини — [нижче](#ipad).
 
 ## iPad
@@ -169,6 +174,7 @@ sequenceDiagram
 | Форматування, значення налаштувань, рядки `en` / `uk` | `AppTests/AppShellTests.swift` | те саме |
 | Черга обробки: журнал, паузи, коди, ETA, переходи (Linux) і `ProcessingRunner` з фейковим рушієм (Simulator) | `ScanCoreTests/Processing*Tests.swift`, `AppTests/ProcessingRunnerTests.swift` | обидві команди вище |
 | Переглядач, експорт, імпорт, рядки `Viewer` | `AppTests/ViewerExportTests.swift`, `AppTests/ViewerStringsTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Журнал, звіт для розробника, replay (Linux) і ZIP, черга запису, самописець (Simulator) | `ScanCoreTests/Diagnostics*Tests.swift`, `FusionCoreTests/PoseJumpTests.swift`, `AppTests/DiagnosticsTests.swift` | обидві команди вище; читач — `node --test scripts/diag/report.test.cjs` |
 
 ## Ще не зроблено
 

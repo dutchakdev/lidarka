@@ -93,6 +93,8 @@ final class ProcessingRunner {
     private var noActivityThisStay = false
     private var drainFinished = 0
     private var drainFailed = false
+    /// When the running job started and its current stage began (`job_*` records, docs/dev/diagnostics.md).
+    private var jobClock: (job: ContinuousClock.Instant, stage: ContinuousClock.Instant)?
     private var observers: [any NSObjectProtocol] = []
 
     init(
@@ -170,8 +172,10 @@ final class ProcessingRunner {
             switch verdict {
             case .resume(let id, let fraction):
                 resumed[id] = fraction ?? 0
+                Log.processing.warning("job_resumed_after_launch", "", ["scan": .string(id.uuidString), "fraction": .double(fraction ?? 0)])
             case .fail(let id, let code):
                 failed = true
+                Log.processing.error("job_failed_after_launch", "", ["scan": .string(id.uuidString), "code": .string(code.rawValue)])
                 let message = code == .outOfMemory
                     ? "the app was stopped \(ProcessingJournal.maxMemoryStops) times after memory warnings during processing"
                     : "the app was stopped \(ProcessingJournal.maxForegroundStops) times during processing"
@@ -328,6 +332,12 @@ final class ProcessingRunner {
         }
         self.spec = spec
         diagnostics.frames = spec.frames
+        let clockStart = ContinuousClock.now
+        jobClock = (clockStart, clockStart)
+        Log.processing.notice("job_start", "", [
+            "scan": .string(id.uuidString), "mode": .string(spec.mode.rawValue), "frames": .int(spec.frames),
+            "foreground": .bool(conditions.isForeground), "background": .string(String(describing: background.capability)),
+        ])
         let isLidar = spec.mode == .quickLidar
         let engine = isLidar ? lidarEngine : self.engine
         // Quick LiDAR rebuilds from capture/lidar; its engine says when that holds too little.
@@ -394,6 +404,16 @@ final class ProcessingRunner {
             lastProgressSave = now()
         }
         updateActivity(force: stageChanged)
+        if stageChanged, let clock = jobClock {
+            let now = ContinuousClock.now
+            Log.processing.info("job_stage", "", [
+                "scan": .string(id.uuidString), "from": .string(String(describing: stage)),
+                "to": .string(String(describing: progress.stage)),
+                "stage_s": .seconds(AppUptime.seconds(clock.stage.duration(to: now))),
+                "fraction": .double(progress.fraction),
+            ])
+            jobClock = (clock.job, now)
+        }
         if stageChanged {
             // Between stages: the checkpoint holds what is done, so pausing here loses little.
             refreshConditions()
@@ -409,8 +429,29 @@ final class ProcessingRunner {
         job?.cancel()
     }
 
+    /// `job_end`: how the run ended and how long it took.
+    private func logRunEnd(_ id: UUID, spec: ProcessingJobSpec, reason: StopReason?, result: ReconstructionResult) {
+        var fields: Log.Fields = ["scan": .string(id.uuidString), "mode": .string(spec.mode.rawValue)]
+        if let clock = jobClock { fields["seconds"] = .seconds(AppUptime.seconds(clock.job.duration(to: .now))) }
+        jobClock = nil
+        if let reason { fields["stop"] = .string(String(describing: reason)) }
+        switch result {
+        case .completed:
+            fields["result"] = "completed"
+            Log.processing.notice("job_end", "", fields)
+        case .cancelled:
+            fields["result"] = "cancelled"
+            Log.processing.info("job_end", "", fields)
+        case .failed(let kind, let message):
+            fields["result"] = "failed"
+            fields["kind"] = .string(String(describing: kind))
+            Log.processing.error("job_end", Log.redact(message), fields)
+        }
+    }
+
     private func finishRun(_ id: UUID, spec: ProcessingJobSpec, result: ReconstructionResult) async {
         let reason = stopReason
+        logRunEnd(id, spec: spec, reason: reason, result: result)
         switch (reason, result) {
         case (.cancel?, _):
             journal.remove(id)
@@ -463,6 +504,10 @@ final class ProcessingRunner {
                 id, modelPath: spec.outputPath, metrics: metrics, systemMajorVersion: major, pipelineVersion: pipeline)
         }
         journal.remove(id)
+        Log.processing.notice("job_done", "", [
+            "scan": .string(id.uuidString), "mode": .string(spec.mode.rawValue), "written": .bool(written),
+            "triangles": .int(metrics.triangles ?? 0), "texture": .int(metrics.largestTextureSide ?? 0),
+        ])
         if written {
             drainFinished += 1
             if !conditions.isForeground {
@@ -474,6 +519,9 @@ final class ProcessingRunner {
     }
 
     private func fail(_ id: UUID, spec: ProcessingJobSpec, code: ProcessingFailureCode, message: String) async {
+        Log.processing.error("job_failed", Log.redact(message), [
+            "scan": .string(id.uuidString), "mode": .string(spec.mode.rawValue), "code": .string(code.rawValue),
+        ])
         journal.remove(id)
         let written = await write {
             try $0.failProcessing(id, code: code, message: message, partialModelPath: spec.outputPath)

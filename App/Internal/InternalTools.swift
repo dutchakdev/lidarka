@@ -26,6 +26,7 @@ enum InternalTools {
 enum InternalTool: String, Hashable, Identifiable, CaseIterable {
     case components
     case objectCaptureLab
+    case developerReport
 
     var id: Self { self }
 
@@ -33,6 +34,7 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
         switch self {
         case .components: "Components"
         case .objectCaptureLab: "Object Capture lab"
+        case .developerReport: "Developer report"
         }
     }
 
@@ -40,6 +42,7 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
         switch self {
         case .components: "square.grid.2x2"
         case .objectCaptureLab: "flask"
+        case .developerReport: "ladybug"
         }
     }
 
@@ -48,6 +51,7 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
         switch self {
         case .components: ComponentGalleryScreen()
         case .objectCaptureLab: ObjectCaptureLabScreen()
+        case .developerReport: DeveloperReportScreen()
         }
     }
 }

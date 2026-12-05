@@ -277,6 +277,16 @@
         }
       }
     },
+    "Add raw scan data": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати сирі дані скану"
+          }
+        }
+      }
+    },
     "After the first lap lay the object on its side and do another: the model gets its bottom.": {
       "localizations": {
         "uk": {
@@ -447,6 +457,16 @@
         }
       }
     },
+    "Commit": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коміт"
+          }
+        }
+      }
+    },
     "Compatible devices": {
       "localizations": {
         "uk": {
@@ -507,6 +527,16 @@
         }
       }
     },
+    "Copy short report": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопіювати короткий звіт"
+          }
+        }
+      }
+    },
     "Couldn't build a model from these frames.": {
       "localizations": {
         "uk": {
@@ -523,6 +553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не вдалося змінити скан"
+          }
+        }
+      }
+    },
+    "Couldn't make the report": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося створити звіт"
           }
         }
       }
@@ -553,6 +593,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тони покриття"
+          }
+        }
+      }
+    },
+    "Crash and hang reports": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звіти про збої й зависання"
           }
         }
       }
@@ -933,6 +983,16 @@
         }
       }
     },
+    "Free space": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вільне місце"
+          }
+        }
+      }
+    },
     "Free up": {
       "localizations": {
         "uk": {
@@ -1009,6 +1069,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Знайомство"
+          }
+        }
+      }
+    },
+    "Journal": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журнал"
           }
         }
       }
@@ -1119,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зроби перший скан"
+          }
+        }
+      }
+    },
+    "Making the report…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Створюю звіт…"
           }
         }
       }
@@ -1239,6 +1319,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без реклами"
+          }
+        }
+      }
+    },
+    "No scan has raw data.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає сканів із сирими даними."
+          }
+        }
+      }
+    },
+    "No scan names, file names, photos, location or anything you typed. Scans appear only as random IDs.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без назв сканів і файлів, фото, геолокації та будь-якого введеного тексту. Скани — лише як випадкові ідентифікатори."
           }
         }
       }
@@ -1693,6 +1793,16 @@
         }
       }
     },
+    "Raw data size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обсяг сирих даних"
+          }
+        }
+      }
+    },
     "Raw data stays; you can process the scan later.": {
       "localizations": {
         "uk": {
@@ -1709,6 +1819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сирі дані займають %@"
+          }
+        }
+      }
+    },
+    "Raw scan data": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані скану"
           }
         }
       }
@@ -1759,6 +1879,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Повідомити про проблему"
+          }
+        }
+      }
+    },
+    "Report for the developer": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звіт для розробника"
           }
         }
       }
@@ -1829,6 +1959,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зберегти"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан"
           }
         }
       }
@@ -1943,6 +2083,16 @@
         }
       }
     },
+    "Sessions": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанси"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "uk": {
@@ -1953,12 +2103,32 @@
         }
       }
     },
+    "Share report": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поділитися звітом"
+          }
+        }
+      }
+    },
     "Shiny and see-through things": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Блискуче й прозоре"
+          }
+        }
+      }
+    },
+    "Short report copied": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Короткий звіт скопійовано"
           }
         }
       }
@@ -2143,12 +2313,42 @@
         }
       }
     },
+    "The report stays on this device until you share it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звіт залишається на цьому пристрої, доки ти ним не поділишся."
+          }
+        }
+      }
+    },
     "The scan is being captured or processed. Try again when it's done.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Скан зараз знімається або обробляється. Спробуй, коли закінчиться."
+          }
+        }
+      }
+    },
+    "The scan's frames, depth and camera positions, so the developer can rebuild it on a computer. Large; the scan's name stays out.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри, глибина й положення камери скану, щоб розробник міг відтворити його на комп’ютері. Великий обсяг; назва скану не потрапляє."
+          }
+        }
+      }
+    },
+    "The short report is plain text for a chat: the device, the last capture's numbers and the latest warnings and errors.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Короткий звіт — простий текст для чату: пристрій, числа останнього сканування й останні попередження та помилки."
           }
         }
       }
@@ -2333,6 +2533,16 @@
         }
       }
     },
+    "Version": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версія"
+          }
+        }
+      }
+    },
     "Version %@": {
       "localizations": {
         "uk": {
@@ -2369,6 +2579,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продовжимо, щойно він охолоне."
+          }
+        }
+      }
+    },
+    "What's inside": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що всередині"
+          }
+        }
+      }
+    },
+    "When something goes wrong, this report helps the developer find out why: the app's technical log on this device (what it did and when, errors, the scanner's tracking, speed, memory and heat) and the crash and hang reports iOS keeps for Lidarka.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли щось іде не так, цей звіт допомагає розробнику зрозуміти чому: технічний журнал застосунку на цьому пристрої (що й коли він робив, помилки, трекінг сканера, швидкість, пам’ять і нагрів) і звіти iOS про збої й зависання Lidarka."
           }
         }
       }

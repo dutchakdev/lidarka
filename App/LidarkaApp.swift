@@ -10,6 +10,8 @@ struct LidarkaApp: App {
 
     init() {
         AppSession.begin()
+        // The on-device journal and MetricKit (docs/dev/diagnostics.md), before anything logs.
+        AppDiagnostics.start()
         let support = SupportStore()
         _support = State(initialValue: support)
         #if DEBUG || LIDARKA_INTERNAL

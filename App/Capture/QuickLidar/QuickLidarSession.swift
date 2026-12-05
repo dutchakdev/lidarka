@@ -27,6 +27,8 @@ struct QuickLidarFrame: Sendable {
     var tracking: QuickLidarTracking
     /// `capturedImage`, for a keyframe; dropped as soon as the frame is handled.
     var image: SendablePixelBuffer?
+    /// ARKit's reason when tracking is limited (`excessive_motion`, `relocalizing`…), for the logs.
+    var trackingReason: String? = nil
 }
 
 /// What the camera session says besides frames.

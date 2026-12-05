@@ -61,6 +61,9 @@ targets:
         CFBundleDisplayName: Lidarka
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The commit built: scripts/ci/common.sh exports LK_COMMIT before `xcodegen generate`; without
+        # it the app says "unknown" (BuildInfo.commit, docs/dev/diagnostics.md).
+        LidarkaCommit: "${LK_COMMIT}"
         CFBundleLocalizations: [en, uk]
         ITSAppUsesNonExemptEncryption: false
         # Localized in App/InfoPlist.xcstrings (en, uk).

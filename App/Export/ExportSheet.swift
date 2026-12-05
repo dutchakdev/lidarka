@@ -292,18 +292,35 @@ struct ExportSheet: View {
 
     private func hand(_ model: ExportModel, to destination: ExportModel.Destination) async {
         model.outcome = nil
+        var fields: Log.Fields = [
+            "scan": .string(model.item.id.uuidString), "preset": .string(model.preset.rawValue),
+            "formats": .string(model.formats.map(\.rawValue).joined(separator: " ")),
+            "custom": .bool(model.isCustomFormat), "to": .string(destination == .share ? "share" : "files"),
+        ]
+        let started = ContinuousClock.now
         do {
             let urls = try await model.export(for: destination)
+            fields["files"] = .int(urls.count)
+            fields["seconds"] = .seconds(AppUptime.seconds(started.duration(to: .now)))
+            Log.export.info("export_written", "", fields)
+            let handed: @MainActor (FileHandoff.Outcome) -> Void = { outcome in
+                Log.export.info("export_handoff", "", ["to": fields["to"]!, "outcome": .string(String(describing: outcome))])
+            }
             switch destination {
             case .share:
-                FileHandoff.shared.share(urls) { outcome in model.outcome = outcome }
+                FileHandoff.shared.share(urls) { outcome in
+                    handed(outcome)
+                    model.outcome = outcome
+                }
             case .files:
                 FileHandoff.shared.saveToFiles(urls) { outcome in
+                    handed(outcome)
                     model.outcome = outcome
                     if outcome == .saved { Announcer.post(String(localized: ViewerL10n.savedToFiles)) }
                 }
             }
         } catch {
+            Log.export.error("export_failed", error: error, fields)
             failed = true
         }
     }

@@ -42,6 +42,9 @@ let package = Package(
         .target(name: "MeshCore", dependencies: ["CMeshOptimizer"]),
         .target(name: "FusionCore", dependencies: ["MeshCore"]),
         .target(name: "DesignTokens"),
+        // A developer tool, not part of the app: fuses a Quick LiDAR capture from a report with the CPU
+        // reference and prints the mesh's numbers (scripts/diag/replay.sh, docs/dev/diagnostics.md).
+        .executableTarget(name: "lidarka-replay", dependencies: ["FusionCore", "MeshCore"]),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
         // Golden/: the cube in every portable format (see GoldenFileTests).
         .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"], resources: [.copy("Golden")]),

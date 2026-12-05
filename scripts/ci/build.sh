@@ -20,5 +20,6 @@ xcodebuild build -quiet \
   -destination "generic/platform=iOS" -derivedDataPath "$LK_DERIVED_DATA" \
   CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$LK_VERSION"
 lk_check_app_version "$LK_DERIVED_DATA/Build/Products/Debug-iphoneos/Lidarka.app"
+lk_check_app_commit "$LK_DERIVED_DATA/Build/Products/Debug-iphoneos/Lidarka.app"
 
 lk_log "OK"

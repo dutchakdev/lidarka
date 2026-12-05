@@ -47,6 +47,7 @@ if [ "$status" -ne 0 ]; then
   exit "$status"
 fi
 lk_check_app_version "$LK_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Lidarka.app"
+lk_check_app_commit "$LK_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Lidarka.app"
 
 # `-quiet` hides the tests themselves: print each suite's count from the result bundle, so the log
 # shows which tests ran. Informational only: a summary that cannot be read never fails the job.

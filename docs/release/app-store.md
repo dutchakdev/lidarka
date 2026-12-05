@@ -141,8 +141,8 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 
 ## Приватність
 
-- **App Privacy (nutrition label): «Data Not Collected».** Застосунок не має власного мережевого коду, аналітики, крешрепортера чи SDK третіх сторін. Покупку проводить Apple (StoreKit), застосунок лише перевіряє її на пристрої й нікуди не надсилає. Звіти про збої, які користувач сам дозволив ділити з розробниками, збирає Apple, а не застосунок, тож у label їх не вказуємо.
-- **Privacy manifest:** `App/PrivacyInfo.xcprivacy`. Tracking — ні, зібраних даних — немає. Required-reason API: UserDefaults (`CA92.1`), вільне місце (`E174.1` перевірка перед записом, `85F4.1` показ користувачу). Новий виклик такого API — нова причина в тій самій зміні.
+- **App Privacy (nutrition label): «Data Not Collected».** Застосунок не має власного мережевого коду, аналітики, крешрепортера чи SDK третіх сторін. Покупку проводить Apple (StoreKit), застосунок лише перевіряє її на пристрої й нікуди не надсилає. Звіти про збої, які користувач сам дозволив ділити з розробниками, збирає Apple, а не застосунок, тож у label їх не вказуємо. Технічний журнал застосунку ([diagnostics](../dev/diagnostics.md)) лежить лише на пристрої; «Звіт для розробника» людина за бажанням надсилає сама через системне меню «Поділитися» — застосунок нічого не передає сам, тож це теж не «collection» і label не змінюється.
+- **Privacy manifest:** `App/PrivacyInfo.xcprivacy`. Tracking — ні, зібраних даних — немає. Required-reason API: UserDefaults (`CA92.1`), вільне місце (`E174.1` перевірка перед записом, `85F4.1` показ користувачу, `7D9E.1` у звіті для розробника, який людина надсилає сама й бачить у ньому вільне місце). Новий виклик такого API — нова причина в тій самій зміні.
 - **Export compliance:** `ITSAppUsesNonExemptEncryption = false` в Info.plist (`project.yml`). Застосунок не шифрує нічого понад те, що робить сама iOS, тож ASC анкету не показує. `testflight.sh` перевіряє цей ключ у кожному архіві.
 - **Privacy Policy URL** — обов'язкове поле: **`<base>/privacy/`** (`<base>` — у [website](../dev/website.md#базова-адреса)). Сторінка — `site/privacy/index.html` (і `site/uk/privacy/`), текст нижче; міняються разом.
 - **Support URL** — обов'язкове поле: **`<base>/support/`** (FAQ: пристрої, де скани, експорт, як повідомити про проблему). **Marketing URL** (необов'язкове): `<base>/`.
@@ -160,6 +160,14 @@ Files app). They leave the device only when you export, share or AirDrop them yo
 
 The camera and the LiDAR scanner are used only while you scan. Their frames are processed on the
 device.
+
+Lidarka keeps a technical log on your device: what the app did and when, errors, the scanner's
+numbers (tracking, speed, memory, heat, free space) and the crash and hang reports iOS gives the
+app. It holds no scan names, file names, photos, location or anything you type. The log never
+leaves the device by itself. Only if you open Settings > Report for the developer and share the
+report (through the system share sheet, to whomever you choose) does it leave, and then it is used
+only to find and fix the problem you reported. If you also add a scan's raw data to that report,
+it includes that scan's frames and depth.
 
 The optional "Support Lidarka" purchase is processed by Apple. We don't receive your payment
 details or your identity; the app checks the purchase on your device only. A supporter code is
@@ -183,7 +191,8 @@ or About). People who support the project outside the app (on our website) recei
 code; entering it there marks the app as supported, exactly like the purchase, and unlocks nothing
 either (guideline 3.1.3(b): the same item is offered as an in-app purchase). The app does not link
 to or mention any external payment. No sign-in; apart from StoreKit the app makes no network requests: everything runs on
-the device.
+the device. Settings › Report for the developer makes a ZIP of the on-device technical log; it
+leaves the device only through the share sheet when the person taps Share.
 
 Scanning needs a device with LiDAR (iPhone 12 Pro or a later Pro, iPad Pro 2020 or later). On other
 devices the app opens in a limited mode: library, viewer, import, export and AR Quick Look.

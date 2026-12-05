@@ -58,6 +58,9 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             processing.setForeground(phase != .background)
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            AppDiagnostics.scenePhaseChanged(phase)
+        }
         .onChange(of: support.isSupporter, initial: true) { _, supporter in
             // A purchase ends the library's prompt for good, even after a refund.
             if supporter { UserDefaults.standard.set(true, forKey: AppSettings.Key.supportPromptSupported) }

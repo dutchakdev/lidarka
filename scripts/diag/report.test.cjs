@@ -1,0 +1,245 @@
+// node --test scripts/diag/report.test.cjs  (no dependencies)
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const zlib = require('node:zlib');
+const { spawnSync } = require('node:child_process');
+
+const tool = require('./report.cjs');
+const SCRIPT = path.join(__dirname, 'report.cjs');
+
+function tempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'lidarka-report-'));
+}
+
+// A ZIP like ZipFileWriter's (stored), or deflated per entry (`deflate: true`, as Finder makes them).
+function zip(entries) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const { name, data, deflate, crc } of entries) {
+    const nameBytes = Buffer.from(name, 'utf8');
+    const body = deflate ? zlib.deflateRawSync(data) : data;
+    const sum = crc === undefined ? tool.crc32(data) : crc;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(deflate ? 8 : 0, 8);
+    local.writeUInt32LE(sum, 14);
+    local.writeUInt32LE(body.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    locals.push(local, nameBytes, body);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(deflate ? 8 : 0, 10);
+    entry.writeUInt32LE(sum, 16);
+    entry.writeUInt32LE(body.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(nameBytes.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    central.push(entry, nameBytes);
+    offset += 30 + nameBytes.length + body.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+const header = {
+  app_version: '0.7.0', build: '202612061200', commit: 'abc1234', internal: true, ios: '26.2.0',
+  device: 'iPhone18,2', locale: 'uk_UA', low_power: false, thermal: 'nominal',
+  free_disk_bytes: 120000000000, memory_bytes: 12000000000, session: 'S1', launch: 7,
+};
+
+function line(time, uptime, level, category, event, fields, message) {
+  const record = { time, uptime, level, category, event };
+  if (message) record.message = message;
+  if (fields) record.fields = fields;
+  return JSON.stringify(record);
+}
+
+function tick(t, extra = {}) {
+  return line(`2026-12-06T14:12:${String(10 + t).padStart(2, '0')}.000Z`, 20 + t, 'info', 'quickLidar', 'ql_tick', {
+    t, tracking: 'normal', fuse_hz: 30, preview_hz: 10, blocks: 1000 * t, block_cap: 40000, dropped: 0,
+    frames: 60 * t, keyframes: t, jumps: 0, thermal: 'nominal', tri: 50000 * t, tri_cap: 200000, mem_mb: 2500,
+    dist_m: 1.5, ...extra,
+  });
+}
+
+const journal = [
+  line('2026-12-06T14:11:50.000Z', 0.01, 'notice', 'app', 'session_start', header),
+  line('2026-12-06T14:12:09.000Z', 19, 'info', 'quickLidar', 'ql_record_start', { detail: 'standard', voxel_mm: 10 }),
+  tick(1),
+  tick(2, { tracking: 'limited', reason: 'excessive_motion' }),
+  line('2026-12-06T14:12:12.500Z', 22.5, 'warning', 'quickLidar', 'ql_pose_jump', {
+    t: 2.5, translation_m: 0.42, rotation_deg: 3, dt_ms: 33, tracking: 'limited',
+  }),
+  tick(3, { tri: 198000, thermal: 'serious', mem_mb: 350, dropped: 12 }),
+  tick(4, { tri: 199000, tri_wanted: 260000 }),
+  line('2026-12-06T14:12:15.000Z', 25, 'error', 'fusion', 'ql_raw_write_failed', { error: 'NSCocoaErrorDomain 640' }),
+  line('2026-12-06T14:12:16.000Z', 26, 'notice', 'quickLidar', 'ql_summary', { outcome: 'saved', seconds: 6 }),
+  line('2026-12-06T14:12:20.000Z', 30, 'notice', 'quickLidar', 'ql_finalize', { final_tri: 180000, total_s: 3.2 }),
+  'not json',
+].join('\n') + '\n';
+
+const crash = {
+  crashDiagnostics: [{
+    diagnosticMetaData: { appVersion: '0.7.0', appBuildVersion: '202612061200', osVersion: 'iPhone OS 26.2', exceptionType: 1, signal: 11 },
+    callStackTree: {
+      callStacks: [
+        { threadAttributed: false, callStackRootFrames: [{ binaryName: 'libsystem_kernel.dylib', offsetIntoBinaryTextSegment: 1 }] },
+        {
+          threadAttributed: true,
+          callStackRootFrames: [{
+            binaryName: 'Lidarka', offsetIntoBinaryTextSegment: 4096,
+            subFrames: [{ binaryName: 'Lidarka', offsetIntoBinaryTextSegment: 8192, subFrames: [{ binaryName: 'UIKitCore', offsetIntoBinaryTextSegment: 77 }] }],
+          }],
+        },
+      ],
+    },
+  }],
+  hangDiagnostics: [{ diagnosticMetaData: { hangDuration: '3.2 sec', appVersion: '0.7.0' }, callStackTree: { callStacks: [] } }],
+};
+
+function reportZip({ withScan = false } = {}) {
+  const entries = [
+    { name: 'report.json', data: Buffer.from(JSON.stringify({ format: 1, created: '2026-12-06T14:20:00.000Z', header, skipped: [] })) },
+    { name: 'journal/session-20261206T141150Z-0a1b2c3d.jsonl', data: Buffer.from(journal), deflate: true },
+    { name: 'metrickit/diagnostic-20261206T000000Z-1.json', data: Buffer.from(JSON.stringify(crash)) },
+    { name: 'metrickit/metric-20261206T000000Z-2.json', data: Buffer.from('{}') },
+  ];
+  if (withScan) {
+    entries.push({ name: 'scan/scan.json', data: Buffer.from(JSON.stringify({ id: 'D0A1B2C3-0000-4000-8000-000000000001', mode: 'quickLidar', name: 'Scan' })) });
+    entries.push({ name: 'scan/capture/lidar/session.json', data: Buffer.from('{}') });
+  }
+  return zip(entries);
+}
+
+test('crc32 matches the known check value and runs in pieces', () => {
+  assert.equal(tool.crc32(Buffer.from('123456789')), 0xcbf43926);
+  assert.equal(tool.crc32(Buffer.from('6789'), tool.crc32(Buffer.from('12345'))), 0xcbf43926);
+});
+
+test('names that leave the folder are refused', () => {
+  for (const name of ['../evil', 'a/../../b', '/etc/passwd', 'a\\b', 'C:/x', '']) assert.equal(tool.safeName(name), false, name);
+  for (const name of ['report.json', 'scan/capture/lidar/depth.bin', 'journal/a..b.jsonl']) assert.equal(tool.safeName(name), true, name);
+});
+
+test('unpack writes stored and deflated entries and refuses a bad ZIP', () => {
+  const dir = tempDir();
+  const file = path.join(dir, 'Lidarka-report-20261206-1420.zip');
+  fs.writeFileSync(file, reportZip());
+  const names = tool.unpack(file, path.join(dir, 'out'));
+  assert.deepEqual(names.sort(), [
+    'journal/session-20261206T141150Z-0a1b2c3d.jsonl', 'metrickit/diagnostic-20261206T000000Z-1.json',
+    'metrickit/metric-20261206T000000Z-2.json', 'report.json',
+  ]);
+  assert.equal(fs.readFileSync(path.join(dir, 'out', names.find((n) => n.startsWith('journal/'))), 'utf8'), journal);
+
+  const evil = path.join(dir, 'evil.zip');
+  fs.writeFileSync(evil, zip([{ name: '../escape.txt', data: Buffer.from('x') }]));
+  assert.throws(() => tool.unpack(evil, path.join(dir, 'evil')), /unsafe name/);
+  assert.equal(fs.existsSync(path.join(dir, 'escape.txt')), false);
+
+  const damaged = path.join(dir, 'damaged.zip');
+  fs.writeFileSync(damaged, zip([{ name: 'report.json', data: Buffer.from('{}'), crc: 1 }]));
+  assert.throws(() => tool.unpack(damaged, path.join(dir, 'damaged')), /CRC mismatch/);
+
+  const notZip = path.join(dir, 'note.zip');
+  fs.writeFileSync(notZip, 'hello');
+  assert.throws(() => tool.unpack(notZip, path.join(dir, 'note')), /not a ZIP/);
+});
+
+test('captures group the telemetry from record start to summary, and anomalies name what went wrong', () => {
+  const { records, bad } = tool.parseLines(journal);
+  assert.equal(bad, 1);
+  const report = { sessions: [{ name: 's.jsonl', records, bad }], metricKit: [] };
+  const recordings = tool.captures(report.sessions);
+  assert.equal(recordings.length, 1);
+  assert.equal(recordings[0].ticks.length, 4);
+  assert.equal(recordings[0].jumps.length, 1);
+  assert.equal(recordings[0].summary.fields.outcome, 'saved');
+  assert.equal(recordings[0].finalize.fields.final_tri, 180000);
+  const found = tool.anomalies(report, recordings).join('\n');
+  assert.match(found, /1 pose jump\(s\); largest 0\.42 m/);
+  assert.match(found, /preview at capacity for 2 s \(from t=3 s, 198000\/200000 triangles; up to 61000 left out\)/);
+  assert.match(found, /thermal serious for 1 s/);
+  assert.match(found, /under 400 MB for 1 s \(min 350 MB\)/);
+  assert.match(found, /12 block\(s\) dropped/);
+  assert.match(found, /tracking not normal for 1 s \(excessive_motion 1\)/);
+  assert.match(found, /1 raw write failure/);
+  assert.match(found, /1 unreadable line/);
+});
+
+test('MetricKit crashes name the exception, signal and the crashed thread top frames', () => {
+  const summary = tool.metricKitSummary([
+    { name: 'diagnostic-1.json', payload: crash },
+    { name: 'metric-1.json', payload: {} },
+  ]);
+  assert.equal(summary.metrics, 1);
+  assert.equal(summary.crashes.length, 1);
+  assert.equal(summary.crashes[0].exception, 'EXC_BAD_ACCESS');
+  assert.equal(summary.crashes[0].signal, 'SIGSEGV');
+  assert.deepEqual(summary.crashes[0].frames, ['Lidarka +4096', 'Lidarka +8192', 'UIKitCore +77']);
+  assert.equal(summary.hangs[0].duration, '3.2 sec');
+  assert.equal(tool.exceptionName(99), 'exception 99');
+  assert.equal(tool.signalName(undefined), null);
+});
+
+test('the CLI unpacks into <out>/<name>/ and prints every section', () => {
+  const dir = tempDir();
+  const file = path.join(dir, 'Lidarka-report-20261206-1420.zip');
+  fs.writeFileSync(file, reportZip({ withScan: true }));
+  const run = spawnSync(process.execPath, [SCRIPT, file, '--out', path.join(dir, 'reports')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const target = path.join(dir, 'reports', 'Lidarka-report-20261206-1420');
+  assert.ok(fs.existsSync(path.join(target, 'report.json')));
+  const out = run.stdout;
+  assert.match(out, /unpacked 6 file\(s\)/);
+  assert.match(out, /app 0\.7\.0 \(202612061200\) · commit abc1234/);
+  assert.match(out, /device iPhone18,2 · iOS 26\.2\.0/);
+  assert.match(out, /== Sessions \(1\) ==/);
+  assert.match(out, /14:12:12\.500 \+22\.5s WARNING quickLidar\/ql_pose_jump/);
+  assert.match(out, /ERROR {3}fusion\/ql_raw_write_failed/);
+  assert.match(out, /== Quick LiDAR captures \(1\) ==/);
+  assert.match(out, /^t +track +fuse +prev +blocks/m);
+  assert.match(out, /limited\/excessive_motion/);
+  assert.match(out, /198000\/200000 +99 /);
+  assert.match(out, /crash \(diagnostic-20261206T000000Z-1\.json\): EXC_BAD_ACCESS \/ SIGSEGV/);
+  assert.match(out, /hang \(diagnostic-20261206T000000Z-1\.json\): 3\.2 sec/);
+  assert.match(out, /== Raw scan ==/);
+  assert.match(out, /scripts\/diag\/replay\.sh /);
+
+  // The unpacked folder reads the same, in place.
+  const again = spawnSync(process.execPath, [SCRIPT, target], { encoding: 'utf8' });
+  assert.equal(again.status, 0, again.stderr);
+  assert.doesNotMatch(again.stdout, /unpacked/);
+  assert.match(again.stdout, /== Anomalies ==/);
+});
+
+test('a folder with the report one level down (a zipped folder) is found; a wrong folder is an error', () => {
+  const dir = tempDir();
+  const nested = path.join(dir, 'outer', 'Lidarka-report');
+  fs.mkdirSync(path.join(nested, 'journal'), { recursive: true });
+  fs.writeFileSync(path.join(nested, 'journal', 'session-a.jsonl'), journal);
+  assert.equal(tool.reportRoot(path.join(dir, 'outer')), nested);
+  const run = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'outer')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /commit abc1234/);
+  const wrong = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' });
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /no report\.json/);
+  assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
+});
