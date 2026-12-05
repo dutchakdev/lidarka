@@ -1,0 +1,384 @@
+import LidarkaUI
+import QuickLook
+import ScanCore
+import SwiftUI
+
+/// Screens pushed on the library's navigation stack.
+enum LibraryRoute: Hashable {
+    case settings, storage, capabilities, tips, about, license
+}
+
+/// The scan a details sheet is open for.
+struct DetailsTarget: Identifiable, Hashable {
+    let id: UUID
+}
+
+/// S04 · the library, the app's root: the scans on disk in a grid with search and mode chips, the
+/// banners, the floating «Сканувати». On a device without LiDAR it is S27: «Моделі», the LiDAR
+/// banner and no Scan button; everything else works.
+struct LibraryScreen: View {
+    @Environment(LibraryModel.self) private var model
+    @Environment(\.deviceProbe) private var probe
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(AppSettings.Key.openCameraOnLaunch) private var openCameraOnLaunch = AppSettings.Default.openCameraOnLaunch
+
+    @State private var path: [LibraryRoute] = []
+    @State private var isCapturing = false
+    @State private var details: DetailsTarget?
+    @State private var previewURL: URL?
+    @State private var renaming: LibraryItem?
+    @State private var deleting: LibraryItem?
+    @State private var showsCompatibleDevices = false
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.x4) {
+                    banners
+                        .padding(.horizontal, Spacing.screenMargin)
+                    if !model.items.isEmpty {
+                        FilterChipBar(selection: $model.filter, chips: chips)
+                    }
+                    grid
+                }
+                .padding(.top, Spacing.x2)
+                .padding(.bottom, Spacing.x6)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .background(.token(.bgPrimary))
+            .navigationTitle(probe.canScan ? Text("Scans") : Text("Models"))
+            .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AppearanceMenu()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: LibraryRoute.settings) {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(Text("Settings"))
+                }
+            }
+            .internalToolsMenu()
+            .navigationDestination(for: LibraryRoute.self) { route in
+                destination(route)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if probe.canScan {
+                    ScanButton { isCapturing = true }
+                        .padding(.bottom, Spacing.x2)
+                }
+            }
+            .onAppear {
+                // Back from Settings or Storage: the files may have changed.
+                if model.phase == .loaded {
+                    Task { await model.refresh() }
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $isCapturing) {
+            CaptureFlowView(libraryRoot: model.root) { _ in
+                isCapturing = false
+                Task { await model.refresh() }
+            }
+        }
+        .sheet(item: $details) { target in
+            ScanDetailsSheet(id: target.id)
+        }
+        .sheet(isPresented: $showsCompatibleDevices) {
+            CompatibleDevicesSheet()
+        }
+        .quickLookPreview($previewURL)
+        .scanEditPrompts(renaming: $renaming, deleting: $deleting)
+        .task {
+            await start()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, model.phase != .loading {
+                Task { await model.refresh() }
+            }
+        }
+    }
+
+    /// Recovery and the first load, then «Одразу камера при запуску» (once per launch).
+    private func start() async {
+        await model.prepare()
+        guard !model.didOpenCameraAtLaunch else { return }
+        model.didOpenCameraAtLaunch = true
+        if openCameraOnLaunch, probe.canScan {
+            isCapturing = true
+        }
+    }
+
+    // MARK: Banners
+
+    @ViewBuilder
+    private var banners: some View {
+        if !probe.canScan {
+            Banner(
+                .info, title: Text("Scanning needs an iPhone Pro or iPad Pro with LiDAR"),
+                message: Text("You can still view models here."), systemImage: "dot.radiowaves.left.and.right",
+                actionTitle: Text("Compatible devices")
+            ) {
+                showsCompatibleDevices = true
+            }
+        }
+        if case .failed = model.phase {
+            Banner(
+                .danger, title: Text("Couldn't open the library"),
+                message: Text("Your scans stay in Files › Lidarka › Scans."), actionTitle: Text("Try again")
+            ) {
+                Task { await model.refresh() }
+            }
+        }
+        let recovered = model.recovered
+        if !recovered.isEmpty {
+            Banner(
+                .info, title: Text("Recovered an unfinished capture"), message: recoveredMessage(recovered),
+                systemImage: "arrow.counterclockwise", actionTitle: Text("OK")
+            ) {
+                Task { await model.acknowledgeRecovery() }
+            }
+        }
+        if model.isLowOnSpace, let storage = model.deviceStorage {
+            let raw = model.totalUsage.raw
+            Banner(
+                .warning, title: Text("\(ScanFormat.bytes(storage.available)) free"),
+                message: raw > 0 ? Text("Raw data takes \(ScanFormat.bytes(raw))") : nil,
+                actionTitle: Text("Free up")
+            ) {
+                path.append(.storage)
+            }
+        }
+        if !model.unreadable.isEmpty {
+            Banner(
+                .danger, title: Text("\(model.unreadable.count) scans couldn't be read"),
+                message: Text("They stay in Files › Lidarka › Scans.")
+            )
+        }
+    }
+
+    private func recoveredMessage(_ items: [LibraryItem]) -> Text {
+        if items.count == 1, let item = items.first {
+            return Text("“\(item.manifest.name)” kept its frames. Process it when it suits you.")
+        }
+        return Text("\(items.count) captures kept their frames. Process them when it suits you.")
+    }
+
+    // MARK: Grid
+
+    private var chips: [FilterChip<LibraryFilter>] {
+        model.availableFilters.map { filter in
+            switch filter {
+            case .all: FilterChip(id: filter, title: Text("All"), count: model.items.count)
+            case .mode(let mode): FilterChip(id: filter, title: Text(mode.filterTitle))
+            }
+        }
+    }
+
+    /// Two columns on iPhone (one at accessibility sizes), adaptive on iPad.
+    private var columns: [GridItem] {
+        if sizeClass == .regular {
+            let minimum = typeSize.isAccessibilitySize ? LayoutMetrics.cardMinWidthAccessibility : LayoutMetrics.cardMinWidth
+            return [GridItem(.adaptive(minimum: minimum), spacing: Spacing.gridGap, alignment: .top)]
+        }
+        if typeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), alignment: .top)]
+        }
+        return [
+            GridItem(.flexible(), spacing: Spacing.gridGap, alignment: .top),
+            GridItem(.flexible(), alignment: .top),
+        ]
+    }
+
+    @ViewBuilder
+    private var grid: some View {
+        let visible = model.visibleItems
+        if model.phase == .loading, model.items.isEmpty {
+            LazyVGrid(columns: columns, spacing: Spacing.gridGap) {
+                ForEach(0..<4, id: \.self) { _ in SkeletonCard() }
+            }
+            .padding(.horizontal, Spacing.screenMargin)
+        } else if model.items.isEmpty {
+            if model.phase == .loaded {
+                emptyState
+                    .padding(.top, Spacing.x8)
+            }
+        } else if visible.isEmpty {
+            noResults
+        } else {
+            LazyVGrid(columns: columns, spacing: Spacing.gridGap) {
+                ForEach(visible) { item in
+                    tile(item)
+                }
+            }
+            .padding(.horizontal, Spacing.screenMargin)
+        }
+    }
+
+    private func tile(_ item: LibraryItem) -> some View {
+        Button {
+            open(item)
+        } label: {
+            ScanCard(
+                title: Text(verbatim: item.manifest.name), meta: Text(verbatim: ScanFormat.cardMeta(item)),
+                status: item.badge
+            ) {
+                ScanThumbnail(url: item.hasThumbnail ? item.bundle.thumbnailURL : nil, mode: item.manifest.mode)
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            menu(for: item)
+        }
+        .accessibilityHint(opensModel(item) ? Text("Opens the model") : Text("Opens the details"))
+        .accessibilityAction(named: Text("Details")) { details = DetailsTarget(id: item.id) }
+        .accessibilityAction(named: Text("Rename")) { renaming = item }
+        .accessibilityAction(named: Text("Delete")) { deleting = item }
+    }
+
+    @ViewBuilder
+    private func menu(for item: LibraryItem) -> some View {
+        if let url = item.modelURL {
+            Button {
+                previewURL = url
+            } label: {
+                Label { Text("Open model") } icon: { Image(systemName: "cube") }
+            }
+        }
+        Button {
+            details = DetailsTarget(id: item.id)
+        } label: {
+            Label { Text("Details") } icon: { Image(systemName: "info.circle") }
+        }
+        Button {
+            renaming = item
+        } label: {
+            Label { Text("Rename") } icon: { Image(systemName: "pencil") }
+        }
+        Divider()
+        Button(role: .destructive) {
+            deleting = item
+        } label: {
+            Label { Text("Delete") } icon: { Image(systemName: "trash") }
+        }
+    }
+
+    /// A ready scan opens its model (the interim viewer, Quick Look, until step 5); others open details.
+    private func opensModel(_ item: LibraryItem) -> Bool {
+        item.manifest.status == .ready && item.modelURL != nil
+    }
+
+    private func open(_ item: LibraryItem) {
+        if opensModel(item), let url = item.modelURL {
+            previewURL = url
+        } else {
+            details = DetailsTarget(id: item.id)
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if probe.canScan {
+            EmptyState(
+                title: Text("Make your first scan"),
+                message: Text("Put an object on a table and walk around it. About 5 minutes."))
+        } else {
+            EmptyState(
+                title: Text("Your models will be here"),
+                message: Text("Opening model files arrives in a later version."))
+        }
+    }
+
+    private var noResults: some View {
+        VStack(spacing: Spacing.x2) {
+            Text("Nothing found")
+                .font(Typography.title3)
+                .foregroundStyle(.token(.fgPrimary))
+            Text("Try another name or filter.")
+                .font(Typography.body)
+                .foregroundStyle(.token(.fgSecondary))
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, Spacing.x8)
+        .padding(.horizontal, Spacing.screenMarginWide)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Navigation
+
+    @ViewBuilder
+    private func destination(_ route: LibraryRoute) -> some View {
+        switch route {
+        case .settings: SettingsScreen()
+        case .storage: StorageScreen(library: model.library)
+        case .capabilities: CapabilitiesView(probe: probe)
+        case .tips: TipsScreen()
+        case .about: AboutScreen()
+        case .license: LicenseScreen()
+        }
+    }
+}
+
+/// The toolbar's theme switch (sheet 3, the sun button): Automatic · Light · Dark.
+struct AppearanceMenu: View {
+    @AppStorage(AppSettings.Key.appearance) private var appearance = AppSettings.Default.appearance
+
+    var body: some View {
+        let current = AppearanceSetting(stored: appearance)
+        Menu {
+            Picker(selection: $appearance) {
+                ForEach(AppearanceSetting.allCases) { option in
+                    Label { Text(option.title) } icon: { Image(systemName: option.symbol) }
+                        .tag(option.rawValue)
+                }
+            } label: {
+                Text("Appearance")
+            }
+        } label: {
+            Image(systemName: current.symbol)
+        }
+        .accessibilityLabel(Text("Appearance"))
+        .accessibilityValue(Text(current.title))
+    }
+}
+
+/// S27 «Сумісні пристрої»: where scanning works.
+struct CompatibleDevicesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Label { Text("iPhone 12 Pro and newer Pro and Pro Max models") } icon: { Image(systemName: "iphone") }
+                        .groupedListRow()
+                    Label { Text("iPad Pro from 2020 on: 11″, 12.9″ and 13″") } icon: { Image(systemName: "ipad") }
+                        .groupedListRow()
+                } footer: {
+                    Text("Scanning uses the LiDAR scanner next to the cameras. Without it you can still view models.")
+                        .font(Typography.footnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                }
+            }
+            .groupedListStyle()
+            .navigationTitle(Text("Compatible devices"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel(Text("Close"))
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
