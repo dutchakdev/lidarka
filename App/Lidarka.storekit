@@ -20,13 +20,13 @@
       "internalID" : "6A3D5E10",
       "localizations" : [
         {
-          "description" : "A one-time contribution. It unlocks nothing: it supports development.",
-          "displayName" : "Lidarka Supporter",
+          "description" : "A tip for the project. Unlocks nothing.",
+          "displayName" : "Support Lidarka",
           "locale" : "en_US"
         },
         {
-          "description" : "Разова підтримка. Нічого не відкриває, лише підтримує розробку.",
-          "displayName" : "Підтримка Lidarka",
+          "description" : "Підтримка проєкту. Нічого не відкриває.",
+          "displayName" : "Підтримати Lidarka",
           "locale" : "uk"
         }
       ],

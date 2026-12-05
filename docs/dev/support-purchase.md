@@ -144,9 +144,9 @@ sequenceDiagram
 1. **Paid Applications Agreement** підписано, а **банківські й податкові дані** заповнено (Business). Без цього продукт не завантажується навіть у sandbox.
 2. **In-App Purchase → Non-Consumable** з Product ID `com.dutchakdev.lidarka.supporter` і Reference Name, наприклад «Supporter (lifetime)».
 3. **Ціна:** $4.99 (інші країни — автоматично).
-4. **Локалізації:** en — «Lidarka Supporter» / «A one-time contribution. It unlocks nothing: it supports development.»; uk — «Підтримка Lidarka» / «Разова підтримка. Нічого не відкриває, лише підтримує розробку.»
+4. **Локалізації** (назва ≤ 30, опис ≤ 45 символів): en — «Support Lidarka» / «A tip for the project. Unlocks nothing.»; uk — «Підтримати Lidarka» / «Підтримка проєкту. Нічого не відкриває.» Ті самі тексти в `Lidarka.storekit`; джерело — таблиця в [app-store.md](../release/app-store.md#покупка-в-застосунку-підтримати-проєкт).
 5. **Family Sharing** — вимкнено (як у `Lidarka.storekit`). Це не обов'язково, але так простіше пояснювати.
-6. **Review screenshot:** знімок екрана «Підтримати проєкт» з кнопкою «Підтримати · 4,99 $» і **Review notes**, наприклад: «Voluntary tip. Unlocks nothing; every feature is free. Settings › Support the project. Restore purchases is on the same screen.»
+6. **Review screenshot:** екран «Підтримати проєкт» з кнопкою й ціною; **Review notes** — з таблиці в app-store.md.
 7. **Перший IAP подається разом із версією застосунку:** на сторінці версії в розділі «In-App Purchases and Subscriptions» додайте продукт, і він піде на рев'ю разом зі збіркою.
 8. **App Privacy** лишається «Data Not Collected»: дані покупки обробляє Apple, а застосунок нічого не передає з пристрою.
 
