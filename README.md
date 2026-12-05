@@ -21,6 +21,7 @@
 | [05 · Дизайн v1](docs/05-design-review.md) | рев'ю макетів ([PDF](design/lidarka-design-v1.pdf)): покриття ТЗ, токени, правки, порядок реалізації MVP |
 | [Розробка: віддалені збірки](docs/dev/remote-builds.md) | диспетчер збірок на Mac, задачі, перше встановлення |
 | [Розробка: версії й релізи](docs/dev/releasing.md) | semver з комітів, `CHANGELOG.md`, теги `vX.Y.Z` і `build/<N>`, TestFlight |
+| [Розробка: формати експорту](docs/dev/export-formats.md) | OBJ · PLY · GLB · 3MF · STL, одиниці й осі, пресети, оцінка розміру, спрощення (meshoptimizer); [сторонній код](THIRD_PARTY_NOTICES.md) |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
 
