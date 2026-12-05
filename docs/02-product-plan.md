@@ -217,7 +217,7 @@ flowchart LR
 | Mac-компаньйон | Network.framework (Bonjour + TLS з PIN-спарюванням), `PhotogrammetrySession` на macOS | безкоштовна максимальна якість, приватно, без хмари |
 | Сховище | файли + `scan.json`, індекс бібліотеки в SwiftData (кеш, перебудовується з файлів) | файли — джерело правди; індекс можна загубити без втрати даних |
 | Портабельне ядро | `ScanCore`, `MeshCore` — лише Foundation + C/C++, збирається на Linux | TDD на Linux без Mac (§9.2) |
-| Проєкт Xcode | XcodeGen (`project.yml`) | текстовий конфіг, зручний для агентів, без конфліктів у pbxproj |
+| Проєкт Xcode | XcodeGen (`project.yml`) | текстовий конфіг, зручний для рев'ю й злиття, без конфліктів у pbxproj |
 | Тести | Swift Testing; golden-file тести експорту; сирі бандли як регресійні фікстури; перф-тести в CI | якість і швидкість як контракт |
 
 **Не беремо:** CGAL (GPL), OpenSplat (AGPL), INRIA 3DGS (некомерційна ліцензія), ваги Apple SHARP (лише для досліджень). Додатково перевірити: модулі libigl, xatlas.
@@ -261,14 +261,14 @@ flowchart LR
 
 ### 9.2 Інфраструктура розробки: Linux-хост + build-Mac ✅
 
-- **Розробка — на Linux-хості.** Там лежать репозиторій і worktrees, працюють агенти, ганяються тести портабельного ядра, ведеться документація.
+- **Розробка — на Linux-хості.** Там лежать репозиторій і worktrees, ганяються тести портабельного ядра, ведеться документація.
 - **Усе, що потребує Xcode, робить build-Mac** (один чи кілька, з fallback). Задачу на нього відправляє диспетчер через SSH. Які саме Mac — задає git config кожного клону, не репозиторій ([remote-builds](dev/remote-builds.md)).
 - **Ключ App Store Connect зберігається лише на Mac.** На Linux-хості і в репозиторії його немає.
 
 ```mermaid
 flowchart LR
   subgraph linux["Linux-хост розробки"]
-    A[агенти · worktrees] --> T["swift test — портабельне ядро<br/>ScanCore · MeshCore · writers"]
+    A[розробка · worktrees] --> T["swift test — портабельне ядро<br/>ScanCore · MeshCore · writers"]
     A --> D[remote-xcode диспетчер]
   end
   D -- "ssh: probe · git push коміту · run" --> MM["build-Mac<br/>Xcode з config/xcode-version"]
@@ -285,7 +285,7 @@ flowchart LR
 |---|---|
 | Диспетчер | `scripts/remote-xcode/remote-xcode.sh`: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
 | На Mac | forced-command entry + LaunchAgent runner у консольній сесії, корінь `~/lk-build`, окремий build-ключ і LaunchAgent `com.dutchakdev.lidarka.build`; локи без Perl (`flock(1)` на Linux, `flock(2)` через Bun FFI на Mac). Деталі — [remote-builds](dev/remote-builds.md) |
-| Проєкт Xcode | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. Агенти на Linux редагують текстовий YAML, без конфліктів у `pbxproj` |
+| Проєкт Xcode | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. На Linux редагується текстовий YAML, без конфліктів у `pbxproj` |
 | Задачі | `build` (iOS + macOS-компаньйон), `test` (unit + UI snapshot на симуляторах), `testflight` (archive → export → upload, номер білда резервується під lock), пізніше `device-perf` (через `devicectl`, коли пристрій спарено з Mac) |
 | Підпис | cloud-managed через ASC API key |
 | Тулчейн | Xcode закріплений у `config/xcode-version`; на Mac — XcodeGen, Node і Bun (Homebrew); на Linux — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
@@ -346,7 +346,9 @@ flowchart LR
 
 ### Процес
 
-Великі фічі йдуть ланцюжком: **spec → план → реалізація (subagent-driven) → ревʼю → завершення гілки**.
+Великі фічі йдуть ланцюжком: **spec → план → реалізація → ревʼю → реліз**.
+- Код-ревʼю: якість коду й архітектурні рішення.
+- Security-ревʼю перед релізом, особливо для мережевого спарювання з Mac і парсерів файлів.
 
 ## 12. Рішення
 

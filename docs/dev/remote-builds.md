@@ -1,6 +1,6 @@
 # Віддалені збірки: диспетчер `remote-xcode`
 
-Lidarka розробляється на Linux-хості розробки: там репозиторій, worktrees, агенти й тести портабельного ядра (`scripts/swift-linux.sh test`). Усе, що потребує Xcode, — збірка застосунку, тести на симуляторі, TestFlight — виконує build-Mac (один чи кілька). Задачу туди відправляє диспетчер `scripts/remote-xcode/remote-xcode.sh` через SSH. Якщо ви працюєте прямо на Mac у Xcode, диспетчер вам не потрібен: див. [CONTRIBUTING](../../CONTRIBUTING.md).
+Lidarka розробляється на Linux-хості розробки: там репозиторій, worktrees і тести портабельного ядра (`scripts/swift-linux.sh test`). Усе, що потребує Xcode, — збірка застосунку, тести на симуляторі, TestFlight — виконує build-Mac (один чи кілька). Задачу туди відправляє диспетчер `scripts/remote-xcode/remote-xcode.sh` через SSH. Якщо ви працюєте прямо на Mac у Xcode, диспетчер вам не потрібен: див. [CONTRIBUTING](../../CONTRIBUTING.md).
 
 ```mermaid
 flowchart LR
