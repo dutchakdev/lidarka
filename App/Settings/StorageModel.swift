@@ -18,7 +18,7 @@ final class StorageModel {
     private(set) var cacheBytes: Int64 = 0
     private(set) var device: DeviceStorage?
     private(set) var rawCleanup = RawCleanupPlan(olderThanDays: StorageModel.rawDataAgeDays, cutoff: .distantPast, entries: [])
-    private(set) var largest: [LibraryItem] = []
+    private(set) var largest: [LibraryScan] = []
     /// The last cleanup's freed bytes, for the confirmation banner.
     private(set) var lastFreedBytes: Int64?
     private(set) var isWorking = false
@@ -88,7 +88,7 @@ final class StorageModel {
     }
 
     private struct Snapshot: Sendable {
-        var items: [LibraryItem]
+        var items: [LibraryScan]
         var cacheBytes: Int64
         var device: DeviceStorage?
     }

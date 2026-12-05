@@ -10,7 +10,7 @@ enum ScanFormat {
     }
 
     /// The card's meta line (sheet 3): «Сьогодні 14:32 · 2,1 ГБ», «18 лист · 86 МБ».
-    static func cardMeta(_ item: LibraryItem, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func cardMeta(_ item: LibraryScan, now: Date = .now, calendar: Calendar = .current) -> String {
         "\(shortDate(item.manifest.createdAt, now: now, calendar: calendar)) · \(bytes(item.usage.total))"
     }
 
@@ -53,7 +53,7 @@ enum ScanFormat {
     }
 }
 
-extension LibraryItem {
+extension LibraryScan {
     /// The card's badge (sheets 3, 5). A ready scan shows a badge only for «Максимум · Mac».
     var badge: StatusBadge.Status? {
         switch manifest.status {

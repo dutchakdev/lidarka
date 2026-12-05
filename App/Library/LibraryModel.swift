@@ -18,7 +18,7 @@ final class LibraryModel {
     let library: ScanLibrary
     private(set) var phase: Phase = .loading
     /// Newest first.
-    private(set) var items: [LibraryItem] = []
+    private(set) var items: [LibraryScan] = []
     private(set) var unreadable: [UnreadableScan] = []
     private(set) var deviceStorage: DeviceStorage?
     var filter: LibraryFilter = .all
@@ -40,7 +40,7 @@ final class LibraryModel {
     // MARK: Derived
 
     /// What the grid shows: the filter and the search applied.
-    var visibleItems: [LibraryItem] {
+    var visibleItems: [LibraryScan] {
         ScanLibrary.filter(items, by: filter, search: search)
     }
 
@@ -59,7 +59,7 @@ final class LibraryModel {
     }
 
     /// Captures kept after a crash, not yet acknowledged (the «Відновили» banner).
-    var recovered: [LibraryItem] {
+    var recovered: [LibraryScan] {
         items.filter(\.wasRecovered)
     }
 
@@ -71,7 +71,7 @@ final class LibraryModel {
         !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func item(_ id: UUID) -> LibraryItem? {
+    func item(_ id: UUID) -> LibraryScan? {
         items.first { $0.id == id }
     }
 

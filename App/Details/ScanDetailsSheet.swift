@@ -14,8 +14,8 @@ struct ScanDetailsSheet: View {
     @AppStorage(AppSettings.Key.units) private var units = AppSettings.Default.units
 
     @State private var previewURL: URL?
-    @State private var renaming: LibraryItem?
-    @State private var deleting: LibraryItem?
+    @State private var renaming: LibraryScan?
+    @State private var deleting: LibraryScan?
     @State private var confirmsRawDeletion = false
     @State private var showsAccuracyInfo = false
     @State private var failure: ScanEditFailure?
@@ -59,7 +59,7 @@ struct ScanDetailsSheet: View {
         }
     }
 
-    private func content(_ item: LibraryItem) -> some View {
+    private func content(_ item: LibraryScan) -> some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: Spacing.x2) {
@@ -106,7 +106,7 @@ struct ScanDetailsSheet: View {
 
     // MARK: Sections
 
-    private func captureSection(_ item: LibraryItem) -> some View {
+    private func captureSection(_ item: LibraryScan) -> some View {
         let manifest = item.manifest
         return Section {
             row(Text("Mode"), value: Text(manifest.mode.title))
@@ -152,7 +152,7 @@ struct ScanDetailsSheet: View {
         }
     }
 
-    private func failureSection(_ failure: ScanFailure, item: LibraryItem) -> some View {
+    private func failureSection(_ failure: ScanFailure, item: LibraryScan) -> some View {
         Section {
             Label {
                 VStack(alignment: .leading, spacing: Spacing.x1) {
@@ -174,7 +174,7 @@ struct ScanDetailsSheet: View {
         }
     }
 
-    private func storageSection(_ item: LibraryItem) -> some View {
+    private func storageSection(_ item: LibraryScan) -> some View {
         Section {
             StorageMeter(
                 segments: [
@@ -190,7 +190,7 @@ struct ScanDetailsSheet: View {
         }
     }
 
-    private func actionsSection(_ item: LibraryItem) -> some View {
+    private func actionsSection(_ item: LibraryScan) -> some View {
         Section {
             if let url = item.modelURL {
                 actionRow(Text("Open model"), systemImage: "cube") { previewURL = url }
@@ -243,7 +243,7 @@ struct ScanDetailsSheet: View {
 
     // MARK: Actions
 
-    private func reprocess(_ item: LibraryItem) {
+    private func reprocess(_ item: LibraryScan) {
         Task {
             do {
                 try await model.reprocess(item.id)
@@ -254,7 +254,7 @@ struct ScanDetailsSheet: View {
         }
     }
 
-    private func deleteRawData(_ item: LibraryItem) {
+    private func deleteRawData(_ item: LibraryScan) {
         Task {
             do {
                 let freed = try await model.deleteRawData(of: item.id)

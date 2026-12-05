@@ -5,8 +5,8 @@ import SwiftUI
 /// The rename prompt and the delete confirmation for a scan, shared by the library (context menu,
 /// VoiceOver actions) and the details sheet. Set `renaming` or `deleting` to show one.
 struct ScanEditPrompts: ViewModifier {
-    @Binding var renaming: LibraryItem?
-    @Binding var deleting: LibraryItem?
+    @Binding var renaming: LibraryScan?
+    @Binding var deleting: LibraryScan?
     var onDeleted: () -> Void = {}
 
     @Environment(LibraryModel.self) private var model
@@ -65,7 +65,7 @@ struct ScanEditPrompts: ViewModifier {
         showsFailure = true
     }
 
-    private func rename(_ item: LibraryItem) {
+    private func rename(_ item: LibraryScan) {
         let name = draft
         Task {
             do {
@@ -76,7 +76,7 @@ struct ScanEditPrompts: ViewModifier {
         }
     }
 
-    private func delete(_ item: LibraryItem) {
+    private func delete(_ item: LibraryScan) {
         Task {
             do {
                 try await model.delete(item.id)
@@ -92,7 +92,7 @@ struct ScanEditPrompts: ViewModifier {
 
 extension View {
     func scanEditPrompts(
-        renaming: Binding<LibraryItem?>, deleting: Binding<LibraryItem?>, onDeleted: @escaping () -> Void = {}
+        renaming: Binding<LibraryScan?>, deleting: Binding<LibraryScan?>, onDeleted: @escaping () -> Void = {}
     ) -> some View {
         modifier(ScanEditPrompts(renaming: renaming, deleting: deleting, onDeleted: onDeleted))
     }

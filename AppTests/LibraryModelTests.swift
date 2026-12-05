@@ -19,7 +19,7 @@ struct LibraryModelTests {
         })
     }
 
-    static func names(_ items: [LibraryItem]) -> [String] {
+    static func names(_ items: [LibraryScan]) -> [String] {
         items.map(\.manifest.name)
     }
 

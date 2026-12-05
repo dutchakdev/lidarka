@@ -172,7 +172,7 @@ struct ScanLibraryListingTests {
 
 @Suite("Scan library: filter, search, counts, usage")
 struct ScanLibraryQueryTests {
-    static func items() throws -> ([LibraryItem], LibraryFixture) {
+    static func items() throws -> ([LibraryScan], LibraryFixture) {
         let fixture = try LibraryFixture()
         try fixture.scan("Керамічна ваза", mode: .object, daysAgo: 1, frames: 2, model: .onDevice)
         try fixture.scan("Голова, етюд", mode: .object, daysAgo: 2, frames: 1)

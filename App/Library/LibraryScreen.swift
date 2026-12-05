@@ -28,8 +28,8 @@ struct LibraryScreen: View {
     @State private var isCapturing = false
     @State private var details: DetailsTarget?
     @State private var previewURL: URL?
-    @State private var renaming: LibraryItem?
-    @State private var deleting: LibraryItem?
+    @State private var renaming: LibraryScan?
+    @State private var deleting: LibraryScan?
     @State private var showsCompatibleDevices = false
 
     var body: some View {
@@ -161,7 +161,7 @@ struct LibraryScreen: View {
         }
     }
 
-    private func recoveredMessage(_ items: [LibraryItem]) -> Text {
+    private func recoveredMessage(_ items: [LibraryScan]) -> Text {
         if items.count == 1, let item = items.first {
             return Text("“\(item.manifest.name)” kept its frames. Process it when it suits you.")
         }
@@ -219,7 +219,7 @@ struct LibraryScreen: View {
         }
     }
 
-    private func tile(_ item: LibraryItem) -> some View {
+    private func tile(_ item: LibraryScan) -> some View {
         Button {
             open(item)
         } label: {
@@ -241,7 +241,7 @@ struct LibraryScreen: View {
     }
 
     @ViewBuilder
-    private func menu(for item: LibraryItem) -> some View {
+    private func menu(for item: LibraryScan) -> some View {
         if let url = item.modelURL {
             Button {
                 previewURL = url
@@ -268,11 +268,11 @@ struct LibraryScreen: View {
     }
 
     /// A ready scan opens its model (the interim viewer, Quick Look, until step 5); others open details.
-    private func opensModel(_ item: LibraryItem) -> Bool {
+    private func opensModel(_ item: LibraryScan) -> Bool {
         item.manifest.status == .ready && item.modelURL != nil
     }
 
-    private func open(_ item: LibraryItem) {
+    private func open(_ item: LibraryScan) {
         if opensModel(item), let url = item.modelURL {
             previewURL = url
         } else {

@@ -27,7 +27,7 @@ public struct ScanLibrary: Sendable {
     /// folder when it is missing (first launch).
     public func load(fileManager: FileManager = .default) throws -> LibrarySnapshot {
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
-        var items: [LibraryItem] = []
+        var items: [LibraryScan] = []
         var unreadable: [UnreadableScan] = []
         for folder in try bundleFolders(fileManager: fileManager) {
             let bundle = ScanBundle(root: folder)
@@ -43,7 +43,7 @@ public struct ScanLibrary: Sendable {
     }
 
     /// One scan, read fresh from its folder.
-    public func item(_ id: UUID, fileManager: FileManager = .default) throws -> LibraryItem {
+    public func item(_ id: UUID, fileManager: FileManager = .default) throws -> LibraryScan {
         try Self.item(of: existingBundle(id, fileManager: fileManager), fileManager: fileManager)
     }
 
@@ -57,14 +57,14 @@ public struct ScanLibrary: Sendable {
         }
     }
 
-    static func item(of bundle: ScanBundle, fileManager: FileManager) throws -> LibraryItem {
+    static func item(of bundle: ScanBundle, fileManager: FileManager) throws -> LibraryScan {
         let manifest = try bundle.readManifest()
         let available = manifest.models
             .enumerated()
             .filter { fileManager.fileExists(atPath: bundle.url(of: $0.element).path) }
             .max { ($0.element.quality.rank, $0.offset) < ($1.element.quality.rank, $1.offset) }?
             .element
-        return LibraryItem(
+        return LibraryScan(
             bundle: bundle,
             manifest: manifest,
             usage: bundle.usage(fileManager: fileManager),
@@ -82,7 +82,7 @@ public struct ScanLibrary: Sendable {
         return files.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }.count
     }
 
-    static func newestFirst(_ lhs: LibraryItem, _ rhs: LibraryItem) -> Bool {
+    static func newestFirst(_ lhs: LibraryScan, _ rhs: LibraryScan) -> Bool {
         if lhs.manifest.createdAt != rhs.manifest.createdAt { return lhs.manifest.createdAt > rhs.manifest.createdAt }
         if lhs.manifest.name != rhs.manifest.name { return lhs.manifest.name < rhs.manifest.name }
         return lhs.id.uuidString < rhs.id.uuidString
@@ -98,7 +98,7 @@ public struct ScanLibrary: Sendable {
 
     /// The items of one mode (or all) whose name contains `search`, ignoring case and diacritics.
     /// Blank search matches everything. Order is kept.
-    public static func filter(_ items: [LibraryItem], by filter: LibraryFilter, search: String) -> [LibraryItem] {
+    public static func filter(_ items: [LibraryScan], by filter: LibraryFilter, search: String) -> [LibraryScan] {
         let query = fold(search.trimmingCharacters(in: .whitespacesAndNewlines))
         return items.filter { item in
             if case .mode(let mode) = filter, item.manifest.mode != mode { return false }
@@ -107,17 +107,17 @@ public struct ScanLibrary: Sendable {
     }
 
     /// How many scans each mode has; modes without scans are absent.
-    public static func counts(_ items: [LibraryItem]) -> [CaptureMode: Int] {
+    public static func counts(_ items: [LibraryScan]) -> [CaptureMode: Int] {
         items.reduce(into: [:]) { $0[$1.manifest.mode, default: 0] += 1 }
     }
 
     /// Bytes on disk by part, summed over the items.
-    public static func totalUsage(_ items: [LibraryItem]) -> ScanUsage {
+    public static func totalUsage(_ items: [LibraryScan]) -> ScanUsage {
         items.reduce(.zero) { $0 + $1.usage }
     }
 
     /// The biggest scans first (ties: newest first).
-    public static func largest(_ items: [LibraryItem], limit: Int) -> [LibraryItem] {
+    public static func largest(_ items: [LibraryScan], limit: Int) -> [LibraryScan] {
         Array(items.sorted { lhs, rhs in
             lhs.usage.total != rhs.usage.total ? lhs.usage.total > rhs.usage.total : newestFirst(lhs, rhs)
         }.prefix(max(limit, 0)))
@@ -165,7 +165,7 @@ public struct ScanLibrary: Sendable {
 }
 
 /// A scan as the library lists it: its manifest plus what is on disk.
-public struct LibraryItem: Identifiable, Equatable, Sendable {
+public struct LibraryScan: Identifiable, Equatable, Sendable {
     public var bundle: ScanBundle
     public var manifest: ScanManifest
     public var usage: ScanUsage
@@ -222,10 +222,10 @@ public struct UnreadableScan: Equatable, Sendable {
 
 public struct LibrarySnapshot: Equatable, Sendable {
     /// Newest first.
-    public var items: [LibraryItem]
+    public var items: [LibraryScan]
     public var unreadable: [UnreadableScan]
 
-    public init(items: [LibraryItem], unreadable: [UnreadableScan]) {
+    public init(items: [LibraryScan], unreadable: [UnreadableScan]) {
         self.items = items
         self.unreadable = unreadable
     }

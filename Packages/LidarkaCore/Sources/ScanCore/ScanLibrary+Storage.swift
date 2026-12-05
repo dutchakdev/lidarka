@@ -50,7 +50,7 @@ public struct RawCleanupResult: Equatable, Sendable {
 extension ScanLibrary {
     /// The dry run: scans older than `days` whose raw data can go (a model file stays, nothing is
     /// working on them), with the bytes each would free.
-    public static func rawCleanupPlan(for items: [LibraryItem], olderThanDays days: Int, now: Date) -> RawCleanupPlan {
+    public static func rawCleanupPlan(for items: [LibraryScan], olderThanDays days: Int, now: Date) -> RawCleanupPlan {
         let cutoff = now.addingTimeInterval(-Double(max(days, 0)) * 86_400)
         let entries = items
             .filter { $0.canDeleteRawData && $0.manifest.createdAt < cutoff }
@@ -93,7 +93,7 @@ extension ScanLibrary {
         return try Self.removeRawData(of: item, fileManager: fileManager)
     }
 
-    static func removeRawData(of item: LibraryItem, fileManager: FileManager) throws -> Int64 {
+    static func removeRawData(of item: LibraryScan, fileManager: FileManager) throws -> Int64 {
         let bytes = ScanBundle.bytes(under: item.bundle.captureURL, fileManager: fileManager)
         try fileManager.removeItem(at: item.bundle.captureURL)
         return bytes
