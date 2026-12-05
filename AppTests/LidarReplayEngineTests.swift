@@ -52,8 +52,8 @@ struct LidarReplayEngineTests {
         }
 
         #expect(result == .completed)
-        let size = try request.output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        #expect(size > 10_000)
+        let bytes = try request.output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        #expect(bytes > 10_000)
         #expect(updates.withLock { $0.contains(.inputComplete) })
         #expect(updates.withLock { $0.contains(.progress(1)) })
         // The texture is in the package at the normal detail's atlas size…
