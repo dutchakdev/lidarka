@@ -6,6 +6,27 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.5.0] - 2026-12-05
+
+### Added
+
+- **fusioncore:** TSDF fusion reference with voxel blocks and marching cubes (87c7e38)
+- **fusioncore:** projective texture atlas from keyframes (2acec84)
+- **fusioncore:** raw LiDAR capture format, replay and camera export (0d44ff8)
+- **scancore:** offer Quick LiDAR and let it finish ready with its model (e07a6a3)
+- **capture:** Metal TSDF fusion and the live mesh for Quick LiDAR (71b7e48)
+- **capture:** ARKit LiDAR camera for Quick LiDAR (f95849d)
+- **processing:** write the Quick LiDAR model and rebuild it from raw data (f927861)
+- **capture:** Quick LiDAR screen (S12) and the mode hand-off (ba12459)
+- **export:** Quick LiDAR raw data with COLMAP and Nerfstudio cameras (519dd43)
+
+### Fixed
+
+- **capture:** metallic literal, scene-limit string and unused result (c8a4f14)
+- **capture:** isolate the capture engine enum to the main actor (1a2640f)
+- **capture:** a late Quick LiDAR start loses to a cancel (c260c44)
+- **fusion:** keep the object when the model is simplified (7d86b02)
+
 ## [0.4.0] - 2026-12-05
 
 ### Added
