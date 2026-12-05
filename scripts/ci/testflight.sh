@@ -12,7 +12,8 @@
 #   kept out of children's environments (xcodebuild gets them as flags) and masked in all output.
 # - Before building: the App Store Connect record for LK_BUNDLE_ID must exist (asc.cjs app-id).
 #   Before uploading: the archived Info.plist must carry that bundle id, VERSION's version, this build
-#   number, ITSAppUsesNonExemptEncryption=false and an icon.
+#   number, ITSAppUsesNonExemptEncryption=false and an icon, and the app its PrivacyInfo.xcprivacy;
+#   the log says whether the internal tools (LIDARKA_INTERNAL) are in it.
 # - Output: build/testflight/<n>/ (git-ignored): the masked logs and ExportOptions.plist; the
 #   DerivedData and the archive are removed on exit.
 set -euo pipefail
@@ -141,6 +142,15 @@ lk_log "archived $bundle_id $version ($archived_build), ITSAppUsesNonExemptEncry
 if [ "$bundle_id" != "$LK_BUNDLE_ID" ] || [ "$version" != "$LK_VERSION" ] || [ "$archived_build" != "$build" ] ||
   [ "$encryption" != false ] || [ "$icon" = "<missing>" ]; then
   lk_die "the archive does not match (want $LK_BUNDLE_ID, version $LK_VERSION from VERSION, build $build, encryption false, an icon): nothing uploaded"
+fi
+[ -f "$(dirname "$plist")/PrivacyInfo.xcprivacy" ] ||
+  lk_die "the archived app has no PrivacyInfo.xcprivacy (App/PrivacyInfo.xcprivacy): nothing uploaded"
+# The internal tools' menu (App/Internal) ships when LIDARKA_INTERNAL is set; an App Store candidate
+# must say "excluded" here (docs/release/app-store.md, submission checklist).
+if grep -q LIDARKA_INTERNAL Lidarka.xcodeproj/project.pbxproj; then
+  lk_log "internal tools: included (LIDARKA_INTERNAL): TestFlight only, not for App Store review"
+else
+  lk_log "internal tools: excluded"
 fi
 
 printf '%s\n' \
