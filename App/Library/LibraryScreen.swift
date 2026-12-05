@@ -34,6 +34,8 @@ struct LibraryScreen: View {
     @State private var renaming: LibraryScan?
     @State private var deleting: LibraryScan?
     @State private var showsCompatibleDevices = false
+    /// The grid's width between the margins: how many columns fit on iPad.
+    @State private var gridWidth: CGFloat = 0
     /// Where it opens (`AppStart`): the bare library unless the screenshot mode says otherwise.
     private let start: AppStart
 
@@ -59,6 +61,7 @@ struct LibraryScreen: View {
                 .padding(.bottom, Spacing.x6)
             }
             .scrollDismissesKeyboard(.immediately)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Spacing.screenMargin } action: { gridWidth = $0 }
             .background(.token(.bgPrimary))
             .navigationTitle(probe.canScan ? Text("Scans") : Text("Models"))
             .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
@@ -232,11 +235,16 @@ struct LibraryScreen: View {
         }
     }
 
-    /// Two columns on iPhone (one at accessibility sizes), adaptive on iPad.
+    /// Two columns on iPhone (one at accessibility sizes). On iPad as many cards of at least
+    /// `cardMinWidth` as fit, up to `gridMaxColumns`: 3–4 (an 11″ in portrait has 3).
     private var columns: [GridItem] {
         if sizeClass == .regular {
             let minimum = typeSize.isAccessibilitySize ? LayoutMetrics.cardMinWidthAccessibility : LayoutMetrics.cardMinWidth
-            return [GridItem(.adaptive(minimum: minimum), spacing: Spacing.gridGap, alignment: .top)]
+            guard gridWidth > 0 else {
+                return [GridItem(.adaptive(minimum: minimum), spacing: Spacing.gridGap, alignment: .top)]
+            }
+            let count = LayoutMetrics.gridColumns(width: gridWidth, minimum: minimum, spacing: Spacing.gridGap)
+            return Array(repeating: GridItem(.flexible(), spacing: Spacing.gridGap, alignment: .top), count: count)
         }
         if typeSize.isAccessibilitySize {
             return [GridItem(.flexible(), alignment: .top)]
