@@ -19,7 +19,7 @@
 | [03 · ТЗ на дизайн](docs/03-design-brief.md) | бренд, принципи, IA, флоу, специфікація 29 екранів + Mac, компоненти, візуальна система, доступність, копірайтинг, формат здачі |
 | [04 · Назва](docs/04-naming.md) | шортлист і рішення: **Lidarka** |
 | [05 · Дизайн v1](docs/05-design-review.md) | рев'ю макетів ([PDF](design/lidarka-design-v1.pdf)): покриття ТЗ, токени, правки, порядок реалізації MVP |
-| [Розробка: віддалені збірки](docs/dev/remote-builds.md) | диспетчер збірок на Mac, задачі, перше встановлення |
+| [Розробка: віддалені збірки](docs/dev/remote-builds.md) | диспетчер збірок на build-Mac, хости в git config, задачі, перше встановлення |
 | [Розробка: версії й релізи](docs/dev/releasing.md) | semver з комітів, `CHANGELOG.md`, теги `vX.Y.Z` і `build/<N>`, TestFlight |
 | [Розробка: формати експорту](docs/dev/export-formats.md) | OBJ · PLY · GLB · 3MF · STL, одиниці й осі, пресети, оцінка розміру, спрощення (meshoptimizer); [сторонній код](THIRD_PARTY_NOTICES.md) |
 | [Розробка: структура застосунку](docs/dev/app-structure.md) | екрани, модулі, потік даних, як додати екран |
@@ -29,6 +29,7 @@
 | [Розробка: операції над мешем](docs/dev/mesh-editing.md) | обрізка, підлога, масштаб, демо-модель, читачі форматів |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
 | [Реліз в App Store](docs/release/app-store.md) | лістинг en/uk, приватність (privacy manifest, nutrition label), нотатки для App Review, чекліст сабміту |
+| [Розробка: сайт](docs/dev/website.md) | статичний сайт на GitHub Pages (`site/`, en/uk): головна, приватність, підтримка; деплой і базова адреса |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
 
 ## Як ми розробляємо
@@ -45,10 +46,14 @@ bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача н
 - **Код і тести** живуть на Linux-хості розробки. Портабельне ядро (`ScanCore`, `MeshCore`) збирається і тестується там через `swift test`.
 - **Усе, що потребує Xcode** (збірка застосунку, тести на симуляторах, TestFlight), виконує віддалений Mac. Задачу туди відправляє SSH-диспетчер, який бере тільки закомічений код.
 - **Зйомку й реконструкцію** перевіряємо лише на фізичних LiDAR-пристроях через TestFlight: симулятор не має камери й LiDAR.
-- **Контриб'ютори** працюють у звичайному Xcode на Mac (Apple Silicon, Xcode 27+). PR перевіряє GitHub Actions.
+- **Контриб'ютори** працюють у звичайному Xcode на Mac (Apple Silicon, Xcode з `config/xcode-version`): [CONTRIBUTING](CONTRIBUTING.md) (англійською).
 
-Детально — [план, §9.2](docs/02-product-plan.md#92-інфраструктура-розробки--за-схемою-nailsmade-app-).
+Детально — [план, §9.2](docs/02-product-plan.md#92-інфраструктура-розробки-linux-хост--build-mac-).
 
 ## Ліцензія
 
-**Apache-2.0** для коду. Назва й іконка мають окрему trademark-політику (див. план, §9.1).
+**Apache-2.0** для коду ([LICENSE](LICENSE), [NOTICE](NOTICE), [сторонній код](THIRD_PARTY_NOTICES.md)). Назва «Lidarka», іконка й лого не ліцензуються разом із кодом: [TRADEMARKS](TRADEMARKS.md).
+
+## Участь
+
+[CONTRIBUTING](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [вразливості — приватно](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)

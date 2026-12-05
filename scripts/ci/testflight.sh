@@ -2,7 +2,6 @@
 # Job `testflight`: archives the app (Release) with cloud-managed signing through the App Store
 # Connect API key, uploads it to App Store Connect and waits until the build is VALID. Internal
 # testing only: it never submits for review, adds testers or changes App Store metadata.
-# (Adapted from nailsmade-app's testflight-ios.sh.)
 #   bash scripts/ci/testflight.sh [--build-number <n>] [--no-wait]
 # - Build number (CFBundleVersion): --build-number (the remote dispatcher reserves one, above every
 #   number issued), else the UTC minute as YYYYMMDDHHmm. Version (CFBundleShortVersionString): VERSION

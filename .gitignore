@@ -22,3 +22,6 @@ config/*.local.conf
 .idea/
 .vscode/
 
+
+# Owner-only notes (infrastructure, publication checklist): never committed
+private/

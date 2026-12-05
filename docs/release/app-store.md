@@ -108,7 +108,8 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 - **App Privacy (nutrition label): «Data Not Collected».** Застосунок не має мережевого коду, аналітики, крешрепортера чи SDK третіх сторін. Звіти про збої, які користувач сам дозволив ділити з розробниками, збирає Apple, а не застосунок, тож у label їх не вказуємо.
 - **Privacy manifest:** `App/PrivacyInfo.xcprivacy`. Tracking — ні, зібраних даних — немає. Required-reason API: UserDefaults (`CA92.1`), вільне місце (`E174.1` перевірка перед записом, `85F4.1` показ користувачу). Новий виклик такого API — нова причина в тій самій зміні.
 - **Export compliance:** `ITSAppUsesNonExemptEncryption = false` в Info.plist (`project.yml`). Застосунок не шифрує нічого понад те, що робить сама iOS, тож ASC анкету не показує. `testflight.sh` перевіряє цей ключ у кожному архіві.
-- **Privacy Policy URL** — обов'язкове поле. Текст нижче, сторінку треба опублікувати.
+- **Privacy Policy URL** — обов'язкове поле: **`<base>/privacy/`** (`<base>` — у [website](../dev/website.md#базова-адреса)). Сторінка — `site/privacy/index.html` (і `site/uk/privacy/`), текст нижче; міняються разом.
+- **Support URL** — обов'язкове поле: **`<base>/support/`** (FAQ: пристрої, де скани, експорт, як повідомити про проблему). **Marketing URL** (необов'язкове): `<base>/`.
 
 ### Політика приватності (текст для сторінки)
 
@@ -124,9 +125,10 @@ Files app). They leave the device only when you export, share or AirDrop them yo
 The camera and the LiDAR scanner are used only while you scan. Their frames are processed on the
 device.
 
-If you contact us (by email or on GitHub), we see only what you send, and use it only to answer you.
+If you contact us on GitHub, we see only what you send, and use it only to answer you. GitHub issues
+are public: please don't post anything private there.
 
-Contact: <contact address>
+Contact: GitHub issues, https://github.com/dutchakdev/lidarka/issues
 ```
 
 ## Нотатки для App Review
@@ -156,11 +158,11 @@ Sign-in required: **No**. Contact information: ім'я, телефон, email в
 2. **Пристрої:** пройдено чеклісти [захоплення](../dev/capture.md) і [обробки](../dev/processing.md) на iPhone з LiDAR. Спайк [S1](../spikes/s1-object-capture.md) закрито. Обмежений режим перевірено на пристрої або симуляторі без LiDAR.
 3. **Внутрішні інструменти вимкнено.** Прибрати `LIDARKA_INTERNAL` з `SWIFT_ACTIVE_COMPILATION_CONDITIONS` у `project.yml` у коміті перед релізом, інакше в App Store потрапить меню з галереєю й лабораторією. Наступним TestFlight-білдам прапорець можна повернути.
 4. **Версія:** `bash scripts/release/release.sh major --testflight` → `v1.0.0`, білд VALID, тег `build/<N>`.
-5. **ASC › App Information:** Name, Subtitle, категорії, Content Rights («не містить контенту третіх сторін»), Age Rating 4+, Privacy Policy URL.
+5. **ASC › App Information:** Name, Subtitle, категорії, Content Rights («не містить контенту третіх сторін»), Age Rating 4+, Privacy Policy URL (`<base>/privacy/`).
 6. **ASC › App Privacy:** Data Not Collected → Publish.
 7. **ASC › Pricing and Availability:** Free, усі території.
-8. **ASC › версія 1.0:** скріншоти iPhone 6.9″ та iPad 13″ (обидві локалі), Promotional Text, Description, Keywords, Support URL, білд, App Review Information, Version Release — **Manually release this version**.
+8. **ASC › версія 1.0:** скріншоти iPhone 6.9″ та iPad 13″ (обидві локалі), Promotional Text, Description, Keywords, Support URL (`<base>/support/`), Marketing URL (`<base>/`), білд, App Review Information, Version Release — **Manually release this version**.
 9. **Accessibility (необов'язково):** у Accessibility Nutrition Labels заявляємо лише те, що перевірено на пристрої: VoiceOver, Larger Text, Dark Interface, Sufficient Contrast, Reduced Motion.
 10. **Submit for Review**, після Approve — **Release**.
 
-**Відкриті питання перед сабмітом:** публічні адреси для Privacy Policy URL і Support URL (обидва поля обов'язкові); контактна адреса в політиці приватності.
+**Перед сабмітом:** сайт опубліковано, і `<base>/privacy/` та `<base>/support/` відкриваються ([website](../dev/website.md#деплой)). Контакт у політиці приватності — GitHub issues, без email.
