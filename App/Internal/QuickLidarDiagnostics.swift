@@ -24,8 +24,11 @@ struct QuickLidarDiagnosticsView: View {
         var lines: [String] = []
         let stats = model.stats
         if model.isRecording {
-            lines.append(String(
-                format: "fuse %.0f Hz · mesh %.0f Hz", stats.fusionRate, model.previewRate))
+            var rates = String(format: "fuse %.0f Hz · mesh %.0f Hz", stats.fusionRate, model.previewRate)
+            if let preview = model.preview {
+                rates += " · " + triangles(preview.triangles, capacity: preview.capacity)
+            }
+            lines.append(rates)
             let used = stats.capacity > 0 ? Double(stats.blocks) / Double(stats.capacity) : 0
             lines.append(String(
                 format: "blocks %d / %d (%.0f%%) · frames %d · kf %d", stats.blocks, stats.capacity, used * 100,
@@ -36,6 +39,17 @@ struct QuickLidarDiagnosticsView: View {
                 format: "last finalize %.1f s · %d tri · %d kf", last.seconds, last.triangles, last.keyframes))
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The live mesh's buffer: `tri 312k / 400k`; once it is full, how much is left out
+    /// (`tri 400k / 400k FULL +212k`).
+    static func triangles(_ counts: MetalFusionEngine.PreviewCounts, capacity: Int) -> String {
+        let line = "tri \(thousands(counts.shown)) / \(thousands(capacity))"
+        return counts.isFull ? line + " FULL +\(thousands(counts.dropped))" : line
+    }
+
+    private static func thousands(_ count: Int) -> String {
+        count >= 1000 ? "\(count / 1000)k" : "\(count)"
     }
 }
 #endif

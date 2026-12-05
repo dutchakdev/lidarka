@@ -1,6 +1,7 @@
 import Foundation
 import FusionCore
 import Metal
+import simd
 import Testing
 @testable import Lidarka
 
@@ -31,17 +32,26 @@ struct QuickLidarMetalTests {
         return (engine, volume)
     }
 
-    /// The live mesh's triangle counts and its vertices (position, normal; 6 floats a vertex).
-    static func preview(_ engine: MetalFusionEngine, capacity: Int = 400_000) throws -> (good: Int, partial: Int, vertices: [Float]) {
+    /// The live mesh's triangle counts (and every triangle the volume has), the kernel's raw
+    /// counters and its vertices (position, normal; 6 floats a vertex).
+    static func preview(_ engine: MetalFusionEngine, capacity: Int = 400_000) throws
+        -> (good: Int, partial: Int, wanted: Int, raw: [UInt32], vertices: [Float]) {
         let vertices = try #require(engine.device.makeBuffer(length: capacity * 72, options: .storageModeShared))
-        let counters = try #require(engine.device.makeBuffer(length: 8, options: .storageModeShared))
+        let length = MetalFusionEngine.previewCountersLength
+        let counters = try #require(engine.device.makeBuffer(length: length, options: .storageModeShared))
         let commandBuffer = try #require(engine.queue.makeCommandBuffer())
         engine.encodePreview(into: commandBuffer, vertices: vertices, capacity: capacity, counters: counters)
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
-        let (good, partial) = MetalFusionEngine.previewCounts(counters, capacity: capacity)
+        let counts = MetalFusionEngine.previewCounts(counters, capacity: capacity)
+        let raw = Array(UnsafeBufferPointer(start: counters.contents().assumingMemoryBound(to: UInt32.self), count: length / 4))
         let floats = vertices.contents().assumingMemoryBound(to: Float.self)
-        return (good, partial, Array(UnsafeBufferPointer(start: floats, count: capacity * 18)))
+        return (counts.good, counts.partial, counts.wanted, raw, Array(UnsafeBufferPointer(start: floats, count: capacity * 18)))
+    }
+
+    /// The triangles in `slots` of a preview's vertices: 9 floats each (three positions).
+    static func triangles(_ vertices: [Float], in slots: Range<Int>) -> [[Float]] {
+        slots.map { t in (0..<3).flatMap { k in vertices[(t * 18 + k * 6)..<(t * 18 + k * 6 + 3)] } }
     }
 
     @Test func theKernelFusesLikeTheReference() throws {
@@ -105,6 +115,53 @@ struct QuickLidarMetalTests {
         let mesh = try Self.preview(engine)
         #expect(mesh.good > 0)
         #expect(mesh.good > mesh.partial)
+    }
+
+    /// A room has more triangles than the live mesh's buffer. What does not fit is left out; what
+    /// is drawn is whole marching-cubes triangles, each in its own part. The two parts fill the
+    /// buffer from opposite ends, so together they must never claim more slots than it has:
+    /// otherwise a «знято» and a «частково» triangle write the same slot at once, and the slot
+    /// draws a sliver stitched from two cubes metres apart.
+    @Test(.timeLimit(.minutes(1)))
+    func aFullLiveMeshDrawsOnlyWholeTriangles() throws {
+        let engine = try MetalFusionEngine(parameters: Self.parameters)
+        // Eight looks around («частково») and a long steady one at the first view («знято»).
+        let still = Self.frames(1, noise: 0)[0]
+        for frame in Self.frames() + Array(repeating: still, count: 24) { engine.integrate(frame) }
+        engine.waitUntilIdle()
+        let all = try Self.preview(engine)
+        // Both parts are well over the small buffers below.
+        try #require(all.good > 512 && all.partial > 512, "good \(all.good), partial \(all.partial)")
+        #expect(all.wanted == all.good + all.partial)
+        let good = Set(Self.triangles(all.vertices, in: 0..<all.good))
+        let partial = Set(Self.triangles(all.vertices, in: (400_000 - all.partial)..<400_000))
+        // A marching-cubes triangle never leaves its cube.
+        let longest = Float(3).squareRoot() * Self.parameters.voxelSize * 1.001
+
+        var runs = 0, overlapping = 0, drawn = 0, slivers = 0, wrongPart = 0
+        for capacity in [64, 256] {
+            for _ in 0..<10 {
+                let mesh = try Self.preview(engine, capacity: capacity)
+                runs += 1
+                let front = min(Int(mesh.raw[0]), capacity), back = min(Int(mesh.raw[1]), capacity)
+                if front + back > capacity { overlapping += 1 }
+                // Full: every slot used, the rest counted as left out.
+                #expect(mesh.good + mesh.partial == capacity)
+                #expect(mesh.wanted == all.good + all.partial)
+                for (slots, part) in [(0..<mesh.good, good), ((capacity - mesh.partial)..<capacity, partial)] {
+                    for triangle in Self.triangles(mesh.vertices, in: slots) {
+                        drawn += 1
+                        let p = (0..<3).map { SIMD3(triangle[$0 * 3], triangle[$0 * 3 + 1], triangle[$0 * 3 + 2]) }
+                        let edges = [simd_distance(p[0], p[1]), simd_distance(p[1], p[2]), simd_distance(p[2], p[0])]
+                        if !edges.allSatisfy({ $0.isFinite && $0 <= longest }) { slivers += 1 }
+                        if !part.contains(triangle) { wrongPart += 1 }
+                    }
+                }
+            }
+        }
+        #expect(overlapping == 0, "\(overlapping) of \(runs) extractions wrote both parts into the same slots")
+        #expect(slivers == 0, "\(slivers) of \(drawn) drawn triangles have an edge over √3 voxels")
+        #expect(wrongPart == 0, "\(wrongPart) of \(drawn) drawn triangles are not their part's")
     }
 
     @Test func theBoxCutsTheLiveMeshAndTheField() throws {
