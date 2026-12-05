@@ -134,7 +134,7 @@ struct DiagnosticsTests {
         #expect(!String(decoding: data, as: UTF8.self).contains("Кухня"))
         let report = try JSONDecoder().decode(DiagnosticsReportDocument.self, from: ZipReader.contents(of: entries[0], in: data))
         #expect(report.rawScan?.id == manifest.id.uuidString)
-        #expect(report.rawScan?.mode == "quickLidar")
+        #expect(report.rawScan?.mode == CaptureMode.quickLidar.rawValue)
     }
 
     @Test func theRawScanCapLeavesFilesOutAndSaysSo() throws {
