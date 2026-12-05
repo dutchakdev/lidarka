@@ -84,7 +84,7 @@ final class LibraryModel {
         didPrepare = true
         let library = library
         await Task.detached(priority: .userInitiated) {
-            library.recoverInterruptedCaptures()
+            _ = library.recoverInterruptedCaptures()
         }.value
         await refresh()
     }
@@ -141,6 +141,7 @@ final class LibraryModel {
         await run { $0.acknowledgeRecovery(ids) }
     }
 
+    @discardableResult
     private func perform<Value: Sendable>(_ work: @escaping @Sendable (ScanLibrary) throws -> Value) async throws -> Value {
         let library = library
         let result = await Task.detached(priority: .userInitiated) {
