@@ -22,7 +22,7 @@ private struct CaptureGlass<S: Shape>: ViewModifier {
     }
 
     private var glass: Glass {
-        // The tint keeps white text readable over a bright scene; the tests pin the solid fallback.
+        // The tint keeps white text readable over a bright scene.
         let tinted = Glass.regular.tint(Color(.bgElevated, theme: .capture).opacity(0.5))
         return interactive ? tinted.interactive() : tinted
     }
