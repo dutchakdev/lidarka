@@ -78,6 +78,9 @@ struct LidarCaptureFormatTests {
         #expect(keyframes[0].image.lastPathComponent == "kf-000001.jpg")
         #expect(keyframes[0].keyframe.intrinsics == .wideColor)
         #expect(keyframes[0].keyframe.depth != nil)
+        let images = reader.keyframeImages
+        #expect(images.map(\.image.lastPathComponent) == ["kf-000001.jpg", "kf-000002.jpg", "kf-000003.jpg"])
+        #expect(images.map(\.cameraToWorld) == [poses[0], poses[3], poses[6]])
     }
 
     @Test func appendingResumesAfterReopening() throws {

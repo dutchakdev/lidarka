@@ -1,6 +1,5 @@
 import Foundation
 import FusionCore
-import ImageIO
 import Observation
 import ScanCore
 import SwiftUI
@@ -520,14 +519,12 @@ final class QuickLidarModel {
         step = .failed(.finalize(message))
     }
 
-    /// The library card's picture: the fourth keyframe (as Object Capture's), upright for the portrait camera.
+    /// The library card's picture: the fourth keyframe, upright the way the device was held.
     private func writeThumbnail(bundle: ScanBundle) async {
-        let images = CaptureFrames.imageFiles(in: bundle.imagesURL)
-        guard let index = CaptureFrames.thumbnailIndex(frameCount: images.count) else { return }
-        let source = images[index]
+        let capture = bundle.captureURL
         let destination = bundle.thumbnailURL
         _ = await Task.detached(priority: .utility) {
-            QuickLidarModelWriter.writeThumbnail(from: source, to: destination, orientation: .right)
+            QuickLidarModelWriter.writeThumbnail(capture: capture, to: destination)
         }.value
     }
 

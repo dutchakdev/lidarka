@@ -108,6 +108,16 @@ enum QuickLidarModelWriter {
         return ImageCoding.rgba(image)
     }
 
+    /// The library card's picture of a capture: the fourth keyframe (as Object Capture's), turned
+    /// the way its pose says the device was held (`KeyframeOrientation`). False without keyframes.
+    @discardableResult
+    static func writeThumbnail(capture: URL, to destination: URL) -> Bool {
+        let keyframes = (try? LidarCaptureReader(captureDirectory: capture))?.keyframeImages ?? []
+        guard let index = CaptureFrames.thumbnailIndex(frameCount: keyframes.count) else { return false }
+        let orientation = KeyframeOrientation.thumbnail(poses: keyframes.map(\.cameraToWorld), index: index)
+        return writeThumbnail(from: keyframes[index].image, to: destination, orientation: CGImagePropertyOrientation(orientation))
+    }
+
     /// The library card's picture from a keyframe, turned upright (keyframes keep the sensor's
     /// landscape orientation, which the intrinsics describe).
     @discardableResult
@@ -142,9 +152,16 @@ enum QuickLidarModelWriter {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         context.translateBy(x: CGFloat(outW) / 2, y: CGFloat(outH) / 2)
-        // EXIF "right": the picture's top is on the right; turning it clockwise makes it upright.
+        // EXIF "right": the picture's top is the image's left edge; a quarter turn clockwise makes it upright.
         context.rotate(by: -CGFloat(quarter) * .pi / 2)
         context.draw(image, in: CGRect(x: -CGFloat(w) / 2, y: -CGFloat(h) / 2, width: CGFloat(w), height: CGFloat(h)))
         return context.makeImage()
+    }
+}
+
+extension CGImagePropertyOrientation {
+    /// The same EXIF orientation.
+    init(_ orientation: KeyframeOrientation) {
+        self = CGImagePropertyOrientation(rawValue: orientation.rawValue) ?? .up
     }
 }
