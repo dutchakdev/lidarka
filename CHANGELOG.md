@@ -6,6 +6,35 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- **scancore:** scan bundle layout, scan status, capture stats and model metrics (b5f4244)
+- **app:** shared settings keys and the capture flow's contract placeholder (6c1473d)
+- **scancore:** scan library over the bundles on disk (05e63cf)
+- **scancore:** capture decisions as plain types (94e1017)
+- **ui:** InterruptState with a screen's own content; public captureGlass (f925924)
+- **ui:** queued status badge and layout widths for iPhone and iPad (61a3d1a)
+- **app:** app shell with onboarding, library, details, settings, storage and about (e2ce14b)
+- **meshcore:** vendor meshoptimizer 1.3 as a C target (b046106)
+- **meshcore:** portable export core — OBJ, PLY, GLB, 3MF, options, sizes, decimation (57a032b)
+- **capture:** capture model on Object Capture with device monitors (d39f286)
+- **capture:** camera permission, HUD, tips, passes and review screens (ea36f48)
+
+### Changed
+
+- **scancore:** rename LibraryItem to LibraryScan (b2d0961)
+
+### Fixed
+
+- **app:** drop unused-result warnings in the library model (bd567fa)
+- **meshcore:** GLB type identifier as found on macOS; test only system UTIs (18af781)
+- **scancore:** stable reasons for unreadable scans (d4cd075)
+- **capture:** plural strings show their number, as Xcode requires (96cfcfc)
+- **capture:** split the failure and banner expressions for the type checker (b0ed497)
+- **capture:** the review's stat word helper is nonisolated (25593e6)
+
 ## [0.1.0] - 2026-12-05
 
 The first internal version, on TestFlight as builds 202612051332 (at edf3f16) and 202612051437
