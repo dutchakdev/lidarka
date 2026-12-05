@@ -1,16 +1,31 @@
+import FusionCore
 import LidarkaUI
 import ScanCore
 import SwiftUI
 import UIKit
 
-/// The camera and everything over it: S06–S11 and the S29 interruptions. Owns the model, the
-/// device monitors, the idle timer and the haptics.
+/// The model behind the camera: Object Capture (object, area) or Quick LiDAR (its own ARKit camera).
+enum CaptureEngine {
+    case objectCapture(CaptureModel)
+    case quickLidar(QuickLidarModel)
+
+    var mode: CaptureMode {
+        switch self {
+        case .objectCapture(let model): model.mode
+        case .quickLidar(let model): model.mode
+        }
+    }
+}
+
+/// The camera and everything over it: S06–S12 and the S29 interruptions. Owns the model, the
+/// device monitors, the idle timer and the haptics. The mode switcher hands over between the two
+/// engines: the old one stops its camera (and drops its empty bundle), the new one starts.
 struct CaptureScreen: View {
     let libraryRoot: URL
     let environment: CaptureEnvironment
     let onClose: (UUID?) -> Void
 
-    @State private var model: CaptureModel?
+    @State private var engine: CaptureEngine?
     @State private var monitors: CaptureMonitors?
     @Environment(\.scenePhase) private var scenePhase
 
@@ -19,57 +34,117 @@ struct CaptureScreen: View {
     @AppStorage(AppSettings.Key.captureTipsDismissed) private var tipsDismissed = false
     @AppStorage(AppSettings.Key.processingQuality) private var processingQuality: String?
     @AppStorage(CaptureFlowKeys.lastMode) private var lastMode: String?
+    @AppStorage(CaptureFlowKeys.quickLidarDetail) private var quickLidarDetail: String?
 
     var body: some View {
         ZStack {
             Rectangle().fill(.token(.bgCapture)).ignoresSafeArea()
-            if let model {
+            switch engine {
+            case .objectCapture(let model):
                 CaptureStageView(model: model, onTipsDismissedForever: { tipsDismissed = true })
+            case .quickLidar(let model):
+                QuickLidarStageView(model: model)
+            case nil:
+                EmptyView()
             }
         }
         .onAppear(perform: start)
         .onDisappear {
-            model?.tearDown()
+            tearDown()
             monitors?.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
-        .onChange(of: scenePhase) { _, phase in model?.scenePhaseChanged(phase) }
-        .onChange(of: model?.mode) { _, mode in
+        .onChange(of: scenePhase) { _, phase in
+            switch engine {
+            case .objectCapture(let model): model.scenePhaseChanged(phase)
+            case .quickLidar(let model): model.scenePhaseChanged(phase)
+            case nil: break
+            }
+        }
+        .onChange(of: engine?.mode) { _, mode in
             if let mode { lastMode = mode.rawValue }
+        }
+        .onChange(of: quickLidarModel?.detail) { _, detail in
+            if let detail { quickLidarDetail = detail.rawValue }
         }
     }
 
+    private var quickLidarModel: QuickLidarModel? {
+        if case .quickLidar(let model) = engine { return model }
+        return nil
+    }
+
     private func start() {
-        guard model == nil else { return }
+        guard engine == nil else { return }
         let modes = environment.modes
-        guard let initial = CaptureModeMenu.initial(remembered: lastMode, in: modes),
-              let driver = environment.makeDriver()
-        else {
+        guard let initial = CaptureModeMenu.initial(remembered: lastMode, in: modes), open(initial, modes: modes) else {
             onClose(nil)
             return
         }
-        let root = libraryRoot
-        let model = CaptureModel(
-            libraryRoot: root,
-            modes: modes,
-            initialMode: initial,
-            device: environment.device,
-            settings: CaptureSettings(
-                autoCapture: autoCapture,
-                shotHaptics: shotHaptics,
-                tipsDismissed: tipsDismissed,
-                reviewDefault: CaptureReviewChoice(settingValue: processingQuality)),
-            driver: driver,
-            freeBytes: { CaptureMonitors.freeBytes(at: root) },
-            announce: environment.announce,
-            onClose: onClose)
-        self.model = model
         UIApplication.shared.isIdleTimerDisabled = true
-        model.start()
-        if environment.monitorsDevice {
-            let monitors = CaptureMonitors(libraryRoot: root)
-            monitors.start(reportingTo: model)
-            self.monitors = monitors
+    }
+
+    /// Starts a mode's engine; false when its camera cannot be made.
+    @discardableResult
+    private func open(_ mode: CaptureMode, modes: [CaptureMode]) -> Bool {
+        let root = libraryRoot
+        let handOff: (CaptureMode) -> Void = { next in
+            tearDown()
+            if !open(next, modes: modes) { onClose(nil) }
+        }
+        if mode == .quickLidar {
+            guard let session = environment.makeQuickLidarSession() else { return false }
+            let model = QuickLidarModel(
+                libraryRoot: root,
+                modes: modes,
+                device: environment.device,
+                detail: quickLidarDetail.flatMap(QuickLidarDetail.init(rawValue:)) ?? .normal,
+                session: session,
+                freeBytes: { CaptureMonitors.freeBytes(at: root) },
+                announce: environment.announce,
+                onHandOff: handOff,
+                onClose: onClose)
+            engine = .quickLidar(model)
+            model.start()
+            watch(model)
+        } else {
+            guard let driver = environment.makeDriver() else { return false }
+            let model = CaptureModel(
+                libraryRoot: root,
+                modes: modes,
+                initialMode: mode,
+                device: environment.device,
+                settings: CaptureSettings(
+                    autoCapture: autoCapture,
+                    shotHaptics: shotHaptics,
+                    tipsDismissed: tipsDismissed,
+                    reviewDefault: CaptureReviewChoice(settingValue: processingQuality)),
+                driver: driver,
+                freeBytes: { CaptureMonitors.freeBytes(at: root) },
+                announce: environment.announce,
+                onHandOff: handOff,
+                onClose: onClose)
+            engine = .objectCapture(model)
+            model.start()
+            watch(model)
+        }
+        return true
+    }
+
+    private func watch(_ model: any CaptureMonitorReporting) {
+        monitors?.stop()
+        monitors = nil
+        guard environment.monitorsDevice else { return }
+        let monitors = CaptureMonitors(libraryRoot: libraryRoot)
+        monitors.start(reportingTo: model)
+        self.monitors = monitors
+    }
+
+    private func tearDown() {
+        switch engine {
+        case .objectCapture(let model): model.tearDown()
+        case .quickLidar(let model): model.tearDown()
+        case nil: break
         }
     }
 }

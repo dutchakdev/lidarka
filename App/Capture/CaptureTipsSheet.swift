@@ -20,8 +20,17 @@ struct CaptureTipsSheet: View {
             title: CaptureL10n.tipFlipTitle, message: CaptureL10n.tipFlipMessage),
     ]
 
+    /// S12's «?»: the same sheet with Quick LiDAR's three tips (and no «Більше не показувати»:
+    /// it never opens on its own).
+    static let quickLidarTips: [Tip] = [
+        Tip(id: 1, symbol: "ruler", title: CaptureL10n.tipRangeTitle, message: CaptureL10n.tipRangeMessage),
+        Tip(id: 2, symbol: "figure.walk.circle", title: CaptureL10n.tipSweepTitle, message: CaptureL10n.tipSweepMessage),
+        Tip(id: 3, symbol: "square.grid.3x3.square", title: CaptureL10n.tipCoverageTitle, message: CaptureL10n.tipCoverageMessage),
+    ]
+
+    var tips: [Tip] = CaptureTipsSheet.tips
     let onDone: () -> Void
-    let onDontShowAgain: () -> Void
+    var onDontShowAgain: (() -> Void)?
 
     @State private var page = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,21 +38,23 @@ struct CaptureTipsSheet: View {
     var body: some View {
         VStack(spacing: Spacing.x4) {
             TabView(selection: $page) {
-                ForEach(Self.tips) { tip in
-                    CaptureTipPage(tip: tip, count: Self.tips.count)
+                ForEach(tips) { tip in
+                    CaptureTipPage(tip: tip, count: tips.count)
                         .tag(tip.id)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
 
-            PageDots(count: Self.tips.count, current: page)
+            PageDots(count: tips.count, current: page)
                 .animation(reduceMotion ? nil : Motion.snappy, value: page)
 
             VStack(spacing: Spacing.x1) {
                 Button(action: onDone) { Text(CaptureL10n.gotIt) }
                     .buttonStyle(.primary)
-                Button(action: onDontShowAgain) { Text(CaptureL10n.dontShowAgain) }
-                    .buttonStyle(.text)
+                if let onDontShowAgain {
+                    Button(action: onDontShowAgain) { Text(CaptureL10n.dontShowAgain) }
+                        .buttonStyle(.text)
+                }
             }
         }
         .padding(.horizontal, Spacing.screenMargin + Spacing.x1)

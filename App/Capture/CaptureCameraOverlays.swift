@@ -300,11 +300,15 @@ struct CaptureModeCard: View {
     }
 
     private var examples: [String] {
-        mode == .area ? ["tree", "leaf", "square.split.2x2"] : ["mug", "cube", "paintbrush.pointed"]
+        switch mode {
+        case .area: ["tree", "leaf", "square.split.2x2"]
+        case .quickLidar: ["sofa", "figure.stand", "car"]
+        case .object, .room: ["mug", "cube", "paintbrush.pointed"]
+        }
     }
 }
 
-/// «Об'єкт · Ділянка» under the shutter; the selected mode is white with a dot (sheet 7).
+/// «Об'єкт · Швидкий LiDAR · Ділянка» under the shutter; the selected mode is white with a dot (sheet 7).
 struct CaptureModeSwitcher: View {
     let modes: [CaptureMode]
     let selection: CaptureMode

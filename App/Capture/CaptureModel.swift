@@ -96,6 +96,7 @@ final class CaptureModel {
     private let now: () -> Date
     private let freeBytes: () -> Int64?
     private let announce: @MainActor (String, Bool) -> Void
+    private let onHandOff: (CaptureMode) -> Void
     private let onClose: (UUID?) -> Void
 
     @ObservationIgnored private var sessionIssues: Set<CaptureIssue> = []
@@ -128,6 +129,7 @@ final class CaptureModel {
         now: @escaping () -> Date = Date.init,
         freeBytes: @escaping () -> Int64? = { nil },
         announce: @escaping @MainActor (String, Bool) -> Void = { _, _ in },
+        onHandOff: @escaping (CaptureMode) -> Void = { _ in },
         onClose: @escaping (UUID?) -> Void
     ) {
         self.libraryRoot = libraryRoot
@@ -138,6 +140,7 @@ final class CaptureModel {
         self.now = now
         self.freeBytes = freeBytes
         self.announce = announce
+        self.onHandOff = onHandOff
         self.onClose = onClose
         mode = initialMode
         passes = CapturePasses(mode: initialMode)
@@ -384,6 +387,10 @@ final class CaptureModel {
     /// S06 switcher (also the swipe): only before the first shot.
     func selectMode(_ newMode: CaptureMode) {
         guard step == .aiming, !isModeLocked, modes.contains(newMode), newMode != mode else { return }
+        if newMode == .quickLidar {
+            handOff(to: newMode)
+            return
+        }
         mode = newMode
         passes = CapturePasses(mode: newMode)
         hint = newMode == .area ? .areaOverlap : nil
@@ -778,6 +785,23 @@ final class CaptureModel {
         let choice = reviewChoice
         updateManifest { try $0.finishCapture(as: choice, name: name, stats: stats, failure: failure) }
         close(manifest.id)
+    }
+
+    /// Quick LiDAR runs its own camera (ARKit, not Object Capture): this session stops, its empty
+    /// bundle goes, and the screen opens the other model. Not a close: `onClose` is not called.
+    private func handOff(to newMode: CaptureMode) {
+        emit(.selection)
+        isCancelling = true
+        if isSessionAlive { driver.cancel() }
+        if let bundle {
+            try? FileManager.default.removeItem(at: bundle.root)
+        }
+        bundle = nil
+        manifest = nil
+        isSessionAlive = false
+        step = .closed
+        tearDown()
+        onHandOff(newMode)
     }
 
     private func discardBundle() {

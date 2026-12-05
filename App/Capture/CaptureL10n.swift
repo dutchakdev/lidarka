@@ -160,6 +160,53 @@ enum CaptureL10n {
     static var failureNoFrames: LocalizedStringResource { LocalizedStringResource("Nothing was captured yet. Try again in a moment.", table: "Capture") }
     static var saveWhatWasCaptured: LocalizedStringResource { LocalizedStringResource("Save what was captured", table: "Capture") }
 
+    // Quick LiDAR (S12)
+    static var modeQuickLidar: LocalizedStringResource { LocalizedStringResource("Quick LiDAR", table: "Capture") }
+    static var modeQuickLidarSummary: LocalizedStringResource { LocalizedStringResource("Rooms, furniture, people, cars — a live mesh", table: "Capture") }
+    static var detail: LocalizedStringResource { LocalizedStringResource("Detail", table: "Capture") }
+    static var detailNormal: LocalizedStringResource { LocalizedStringResource("Normal", table: "Capture") }
+    static var detailHigh: LocalizedStringResource { LocalizedStringResource("High", table: "Capture") }
+    static var detailLockedHint: LocalizedStringResource { LocalizedStringResource("Chosen before recording", table: "Capture") }
+    static var limitArea: LocalizedStringResource { LocalizedStringResource("Limit", table: "Capture") }
+    static var limitAreaHint: LocalizedStringResource {
+        LocalizedStringResource("Keeps the scan inside a 2 m box around what you aim at", table: "Capture")
+    }
+    static func distanceGood(_ metres: String) -> LocalizedStringResource { LocalizedStringResource("\(metres) m · good", table: "Capture") }
+    static func distanceTooClose(_ metres: String) -> LocalizedStringResource { LocalizedStringResource("\(metres) m · move back", table: "Capture") }
+    static func distanceTooFar(_ metres: String) -> LocalizedStringResource { LocalizedStringResource("\(metres) m · move closer", table: "Capture") }
+    static var distanceUnknown: LocalizedStringResource { LocalizedStringResource("No depth here", table: "Capture") }
+    static func sceneExtent(_ x: String, _ y: String, _ z: String) -> LocalizedStringResource {
+        LocalizedStringResource("\(x) × \(y) × \(z) m", table: "Capture")
+    }
+    static var sceneSize: LocalizedStringResource { LocalizedStringResource("Scene size", table: "Capture") }
+    static var coverage: LocalizedStringResource { LocalizedStringResource("Coverage", table: "Capture") }
+    static var coverageGood: LocalizedStringResource { LocalizedStringResource("captured", table: "Capture") }
+    static var coveragePartial: LocalizedStringResource { LocalizedStringResource("partly", table: "Capture") }
+    static var coverageNone: LocalizedStringResource { LocalizedStringResource("missing", table: "Capture") }
+    static var issueSceneLimit: LocalizedStringResource { LocalizedStringResource("Scene limit reached", table: "Capture") }
+    static var issueAimAtSurface: LocalizedStringResource { LocalizedStringResource("Aim at a surface", table: "Capture") }
+    static var buildingModel: LocalizedStringResource { LocalizedStringResource("Building the model…", table: "Capture") }
+    static var modelNotBuiltTitle: LocalizedStringResource { LocalizedStringResource("Model not built", table: "Capture") }
+    static var modelNotBuiltMessage: LocalizedStringResource {
+        LocalizedStringResource("The raw data is saved. Process it again from the library.", table: "Capture")
+    }
+    static var recordingWillBeDeleted: LocalizedStringResource {
+        LocalizedStringResource("The recording and its data will be deleted.", table: "Capture")
+    }
+    static var quickLidarTips: LocalizedStringResource { LocalizedStringResource("Quick LiDAR tips", table: "Capture") }
+    static var tipRangeTitle: LocalizedStringResource { LocalizedStringResource("0.3–3 m from the surface", table: "Capture") }
+    static var tipRangeMessage: LocalizedStringResource {
+        LocalizedStringResource("The LiDAR sees best at this distance. The chip at the top left shows it.", table: "Capture")
+    }
+    static var tipSweepTitle: LocalizedStringResource { LocalizedStringResource("Move slowly, sweep every side", table: "Capture") }
+    static var tipSweepMessage: LocalizedStringResource {
+        LocalizedStringResource("Walk around and look at each surface from more than one angle.", table: "Capture")
+    }
+    static var tipCoverageTitle: LocalizedStringResource { LocalizedStringResource("Fill in the grey", table: "Capture") }
+    static var tipCoverageMessage: LocalizedStringResource {
+        LocalizedStringResource("White is captured. Grey and hatched places need another look.", table: "Capture")
+    }
+
     // VoiceOver
     static func progressAnnouncement(_ percent: Int) -> LocalizedStringResource { LocalizedStringResource("Progress \(percent)%", table: "Capture") }
     static var capturePaused: LocalizedStringResource { LocalizedStringResource("Capture paused", table: "Capture") }
@@ -188,17 +235,31 @@ enum CaptureL10n {
             interruptedTitle, cameraStoppedTitle, trackingLostTitle, failureKeptFrames(84), failureNoFrames,
             saveWhatWasCaptured,
             progressAnnouncement(50), capturePaused, captureResumed,
+            modeQuickLidar, modeQuickLidarSummary, detail, detailNormal, detailHigh, detailLockedHint, limitArea,
+            limitAreaHint, distanceGood("1.8"), distanceTooClose("0.2"), distanceTooFar("3.4"), distanceUnknown,
+            sceneExtent("4.2", "3.1", "2.6"), sceneSize, coverage, coverageGood, coveragePartial, coverageNone,
+            issueSceneLimit, issueAimAtSurface, buildingModel, modelNotBuiltTitle, modelNotBuiltMessage,
+            recordingWillBeDeleted, quickLidarTips, tipRangeTitle, tipRangeMessage, tipSweepTitle, tipSweepMessage,
+            tipCoverageTitle, tipCoverageMessage,
         ]
     }
 }
 
 extension CaptureL10n {
     static func title(of mode: CaptureMode) -> LocalizedStringResource {
-        mode == .area ? modeArea : modeObject
+        switch mode {
+        case .area: modeArea
+        case .quickLidar: modeQuickLidar
+        case .object, .room: modeObject
+        }
     }
 
     static func summary(of mode: CaptureMode) -> LocalizedStringResource {
-        mode == .area ? modeAreaSummary : modeObjectSummary
+        switch mode {
+        case .area: modeAreaSummary
+        case .quickLidar: modeQuickLidarSummary
+        case .object, .room: modeObjectSummary
+        }
     }
 
     static func title(of issue: CaptureIssue) -> LocalizedStringResource {

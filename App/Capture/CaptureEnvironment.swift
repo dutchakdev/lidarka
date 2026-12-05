@@ -43,10 +43,16 @@ struct CaptureEnvironment {
     /// Watch heat, battery, storage, calls and camera interruptions (off in tests).
     var monitorsDevice: Bool
     var announce: @MainActor (String, Bool) -> Void
+    /// Quick LiDAR runs here: ARKit scene depth and Metal (never in the Simulator).
+    var isQuickLidarSupported = false
+    var makeQuickLidarSession: @MainActor () -> (any QuickLidarSessionDriving)? = { nil }
 
-    /// The modes the switcher offers; none means the unsupported state.
+    /// The modes the switcher offers; none means the unsupported state. Object and Area need
+    /// Object Capture, Quick LiDAR its own camera — on iPad Pro 2020 it is the only one.
     var modes: [CaptureMode] {
-        isObjectCaptureSupported ? CaptureModeMenu.modes(for: capabilities) : []
+        CaptureModeMenu.modes(for: capabilities).filter { mode in
+            mode == .quickLidar ? isQuickLidarSupported : isObjectCaptureSupported
+        }
     }
 
     @MainActor
@@ -59,7 +65,9 @@ struct CaptureEnvironment {
             camera: .live,
             makeDriver: { ObjectCaptureAvailability.makeDriver() },
             monitorsDevice: true,
-            announce: { text, isImportant in CaptureAnnouncer.post(text, isImportant: isImportant) })
+            announce: { text, isImportant in CaptureAnnouncer.post(text, isImportant: isImportant) },
+            isQuickLidarSupported: QuickLidarAvailability.isSupported,
+            makeQuickLidarSession: { QuickLidarAvailability.makeSession() })
     }
 }
 
