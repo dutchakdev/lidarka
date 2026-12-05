@@ -70,6 +70,37 @@ struct CaptureBundleTests {
         #expect(manifest.failure?.code == "capture-interrupted")
     }
 
+    @Test func quickLidarEndsReadyWithItsModel() throws {
+        var manifest = Self.newCapture(mode: .quickLidar)
+        let model = ModelEntry(
+            path: "models/on-device.usdz", quality: .onDevice, pipelineVersion: "lidar-tsdf-1", createdAt: Self.start,
+            triangles: 120_000, dimensionsMillimetres: Dimensions(x: 420, y: 310, z: 260), textureSize: 2048)
+        try manifest.finishQuickLidarCapture(name: "Крісло", stats: CaptureStats(frames: 42, passes: 1, durationSeconds: 32), model: model)
+        #expect(manifest.status == .ready)
+        #expect(manifest.name == "Крісло")
+        #expect(manifest.models == [model])
+        #expect(manifest.bestModel == model)
+        #expect(manifest.capture?.frames == 42)
+        #expect(throws: CaptureTransitionError.notCapturing(.ready)) {
+            try manifest.finishQuickLidarCapture(name: "x", stats: CaptureStats(frames: 1, passes: 1), model: model)
+        }
+        var unsafe = Self.newCapture(mode: .quickLidar)
+        var bad = model
+        bad.path = "../elsewhere.usdz"
+        #expect(throws: ScanManifestError.invalidModelPath("../elsewhere.usdz")) {
+            try unsafe.finishQuickLidarCapture(name: "x", stats: CaptureStats(frames: 1, passes: 1), model: bad)
+        }
+        #expect(unsafe.status == .capturing)
+    }
+
+    @Test func aQuickLidarFinalizeFailureKeepsTheRawData() throws {
+        var manifest = Self.newCapture(mode: .quickLidar)
+        let failure = ScanFailure(code: CaptureFailureCode.quickLidarFinalizeFailed, message: "empty mesh", at: Self.start)
+        try manifest.finishCapture(as: .later, name: "x", stats: CaptureStats(frames: 12, passes: 1), failure: failure)
+        #expect(manifest.status == .captured)
+        #expect(manifest.failure?.code == "quick-lidar-finalize-failed")
+    }
+
     @Test func theManifestSurvivesTheRoundTripWhileCapturing() throws {
         var manifest = Self.newCapture()
         try manifest.recordCaptureProgress(CaptureStats(frames: 12, passes: 1, durationSeconds: 9))
