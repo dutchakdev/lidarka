@@ -340,7 +340,7 @@ struct StatColumn: View {
     let value: Int
     let text: LocalizedStringResource
 
-    static func word(of count: String, value: Int) -> String {
+    nonisolated static func word(of count: String, value: Int) -> String {
         count.replacingOccurrences(of: String(value), with: "").trimmingCharacters(in: .whitespaces)
     }
 
