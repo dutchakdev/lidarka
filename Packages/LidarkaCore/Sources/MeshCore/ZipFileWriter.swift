@@ -46,7 +46,9 @@ public enum ZipFileWriter {
     ) throws -> Int {
         let limit = UInt64(UInt32.max) - 1
         let totalSource = entries.reduce(Int64(0)) { total, entry in
-            total + Int64((try? fileManager.attributesOfItem(atPath: entry.source.path)[.size] as? NSNumber)?.int64Value ?? 0)
+            // The size alone, through a resource value: `attributesOfItem` also reads timestamps, a
+            // required-reason API for the privacy manifest (App/PrivacyInfo.xcprivacy).
+            total + Int64((try? entry.source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
         }
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
