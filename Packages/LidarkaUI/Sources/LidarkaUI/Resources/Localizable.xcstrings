@@ -1,0 +1,676 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ free — capture will stop soon.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вільно %@ — зйомка скоро зупиниться."
+          }
+        }
+      }
+    },
+    "%lld%%": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %%"
+          }
+        }
+      }
+    },
+    "<1 min": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<1 хв"
+          }
+        }
+      }
+    },
+    "Accuracy": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Точність"
+          }
+        }
+      }
+    },
+    "Another app is using the camera. Close it and capture continues from the same spot.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інший застосунок зараз знімає. Закрий його — зйомка продовжиться з того ж місця."
+          }
+        }
+      }
+    },
+    "Available": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступно"
+          }
+        }
+      }
+    },
+    "Battery %lld%%": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заряд %lld %%"
+          }
+        }
+      }
+    },
+    "Cache": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кеш"
+          }
+        }
+      }
+    },
+    "Calibration": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Калібрування"
+          }
+        }
+      }
+    },
+    "Call": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дзвінок"
+          }
+        }
+      }
+    },
+    "Camera in use": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера зайнята"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити"
+          }
+        }
+      }
+    },
+    "Demo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Демо"
+          }
+        }
+      }
+    },
+    "Device is hot": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пристрій нагрівся"
+          }
+        }
+      }
+    },
+    "Error": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помилка"
+          }
+        }
+      }
+    },
+    "Finish": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершити"
+          }
+        }
+      }
+    },
+    "Finish the pass or plug in.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заверши прохід або підключи живлення."
+          }
+        }
+      }
+    },
+    "Frames": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри"
+          }
+        }
+      }
+    },
+    "Frames: %lld of %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри: %1$lld з %2$lld"
+          }
+        }
+      }
+    },
+    "Free up": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звільнити"
+          }
+        }
+      }
+    },
+    "Go back to where you stopped.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернись туди, де зупинився."
+          }
+        }
+      }
+    },
+    "Go to library": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До бібліотеки"
+          }
+        }
+      }
+    },
+    "Got it": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зрозуміло"
+          }
+        }
+      }
+    },
+    "Import": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпортувати"
+          }
+        }
+      }
+    },
+    "Imported": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Імпорт"
+          }
+        }
+      }
+    },
+    "Let the device cool down": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дай пристрою охолонути"
+          }
+        }
+      }
+    },
+    "LiDAR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LiDAR"
+          }
+        }
+      }
+    },
+    "LiDAR + Mac": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LiDAR + Mac"
+          }
+        }
+      }
+    },
+    "Loading": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження"
+          }
+        }
+      }
+    },
+    "Low storage": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мало місця"
+          }
+        }
+      }
+    },
+    "Mac": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac"
+          }
+        }
+      }
+    },
+    "Maximum · Mac": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум · Mac"
+          }
+        }
+      }
+    },
+    "Model file is damaged": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл моделі пошкоджено"
+          }
+        }
+      }
+    },
+    "Models": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моделі"
+          }
+        }
+      }
+    },
+    "More info": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Докладніше"
+          }
+        }
+      }
+    },
+    "No camera access": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає доступу до камери"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити Налаштування"
+          }
+        }
+      }
+    },
+    "Partial": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "частково"
+          }
+        }
+      }
+    },
+    "Pass %lld of %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прохід %1$lld з %2$lld"
+          }
+        }
+      }
+    },
+    "Preview quality is reduced.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якість прев'ю знижено."
+          }
+        }
+      }
+    },
+    "Processing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка"
+          }
+        }
+      }
+    },
+    "Processing %lld%%": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробляється %lld %%"
+          }
+        }
+      }
+    },
+    "Processing interrupted": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробку перервано"
+          }
+        }
+      }
+    },
+    "Progress": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прогрес"
+          }
+        }
+      }
+    },
+    "Raw data": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані"
+          }
+        }
+      }
+    },
+    "Raw data is intact.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані цілі."
+          }
+        }
+      }
+    },
+    "Raw data only": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тільки сирі дані"
+          }
+        }
+      }
+    },
+    "Reconstruction": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Реконструкція"
+          }
+        }
+      }
+    },
+    "Recording": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запис"
+          }
+        }
+      }
+    },
+    "Reprocess": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переобробити"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити"
+          }
+        }
+      }
+    },
+    "Saving": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збереження"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканувати"
+          }
+        }
+      }
+    },
+    "Stage %lld of %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Етап %1$lld з %2$lld"
+          }
+        }
+      }
+    },
+    "Start capture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почати зйомку"
+          }
+        }
+      }
+    },
+    "Stop capture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зупинити зйомку"
+          }
+        }
+      }
+    },
+    "Textures": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текстури"
+          }
+        }
+      }
+    },
+    "Tracking lost": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трекінг втрачено"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробувати знову"
+          }
+        }
+      }
+    },
+    "Turn on Camera for Lidarka in iOS Settings. The library and export work without it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкни «Камеру» для Lidarka в Налаштуваннях iOS. Бібліотека й експорт працюють і без неї."
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недоступно"
+          }
+        }
+      }
+    },
+    "We'll bring you back to the same spot.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернемо в той самий стан."
+          }
+        }
+      }
+    },
+    "We'll resume from the last stage.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжимо з останнього етапу."
+          }
+        }
+      }
+    },
+    "Your capture is saved. We'll continue once the device cools down.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зйомку збережено. Продовжимо, щойно пристрій охолоне."
+          }
+        }
+      }
+    },
+    "~%lld min": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "~%lld хв"
+          }
+        }
+      }
+    },
+    "±%@ mm": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "±%@ мм"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -90,4 +90,11 @@ flowchart LR
 
 ## План
 
-Заповнює виконавець перед реалізацією: кроки TDD і порядок компонентів.
+1. **`DesignTokens`, TDD на Linux.** Спершу тести, потім код:
+   - `Contrast`: відомі пари (чорне/біле = 21:1, однакові = 1:1, `#767676` на білому ≈ 4.54:1);
+   - матриця пар текст/фон і UI/фон для light, dark і capture → палітра (значення з PDF, решта виведена до AA);
+   - сітка: кратність 4 pt, тач-цілі ≥ 44 / 56 pt, радіуси карток 20–24 pt.
+2. **Каркас `LidarkaUI`.** `Package.swift` (лише iOS), мапінг токенів (`.token(_:)` як `ShapeStyle`, `Color`, `Typography`, `captureTheme()`), String Catalog (`en` → `uk`) і тест покриття `uk`.
+3. **Компоненти в порядку залежностей:** кнопки → `StatusBadge` → `ScanCard` / `SkeletonCard` → `FilterChipBar` → `ScanButton` → `Banner` → `EmptyState` → `InterruptKind` / `InterruptState` → `StorageMeter` → `ProgressStages` → `DeviceCapabilityRow` → `AccuracyBadge` → `PillPicker` → `FeedbackChip` / `HUDCounter` → `ProgressRing` → `ShutterButton` → стиль груп списків. Кожен — з `#Preview` і секцією галереї.
+4. **`ComponentGallery`** і тест рендеру: кожна секція × light / dark / capture × default / AX5. `ComponentGalleryScreen` у застосунку відкриває галерею.
+5. **Інтеграція.** `project.yml`, [`docs/dev/design-system.md`](../dev/design-system.md), grep-перевірка (ще й тестом), Mac `run build` і `run test`.
