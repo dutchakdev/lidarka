@@ -25,6 +25,8 @@ settings:
 packages:
   LidarkaCore:
     path: Packages/LidarkaCore
+  LidarkaUI:
+    path: Packages/LidarkaUI
 
 targets:
   Lidarka:
@@ -39,6 +41,8 @@ targets:
         product: ScanCore
       - package: LidarkaCore
         product: MeshCore
+      - package: LidarkaUI
+        product: LidarkaUI
     # Apple frameworks (ARKit, RealityKit, RoomPlan, Metal) are auto-linked from their imports;
     # RoomPlan and Object Capture are imported only outside the Simulator.
     info:
@@ -93,5 +97,7 @@ schemes:
         - LidarkaTests
         - package: LidarkaCore/ScanCoreTests
         - package: LidarkaCore/MeshCoreTests
+        - package: LidarkaCore/DesignTokensTests
+        - package: LidarkaUI/LidarkaUITests
     archive:
       config: Release

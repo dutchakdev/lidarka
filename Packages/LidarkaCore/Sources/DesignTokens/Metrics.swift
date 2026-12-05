@@ -40,7 +40,7 @@ public enum Radius {
 }
 
 /// Control sizes, in points.
-public enum ControlSize {
+public enum ControlMetrics {
     /// Minimum touch target (HIG; brief §10.3).
     public static let touchTarget = 44.0
     /// Minimum for primary actions in the camera (brief §10.3).
@@ -58,6 +58,10 @@ public enum ControlSize {
     /// The capture progress ring (sheet 8: ≈ 76 pt) and its small toolbar variant (sheet 3).
     public static let progressRing = 76.0
     public static let progressRingSmall = 36.0
+    /// The circled icon of a full-screen state (sheets 2, 17: ≈ 72 pt).
+    public static let heroIcon = 72.0
+    /// The width of an empty state's illustration (sheet 5: ≈ 120 pt with its shadow).
+    public static let illustration = 120.0
     /// Line weights.
     public static let progressBar = 4.0
     public static let storageBar = 12.0

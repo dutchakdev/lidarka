@@ -19,15 +19,15 @@ struct MetricsTests {
     }
 
     @Test func touchTargetsAreLargeEnough() {
-        #expect(ControlSize.touchTarget >= 44)
-        #expect(ControlSize.captureTouchTarget >= 56)
-        #expect(ControlSize.circleIcon >= ControlSize.touchTarget)
-        #expect(ControlSize.buttonHeight >= ControlSize.touchTarget)
-        #expect(ControlSize.scanButtonHeight >= 64)
-        #expect((72...80).contains(ControlSize.shutter))
-        #expect(ControlSize.progressRing >= ControlSize.captureTouchTarget)
+        #expect(ControlMetrics.touchTarget >= 44)
+        #expect(ControlMetrics.captureTouchTarget >= 56)
+        #expect(ControlMetrics.circleIcon >= ControlMetrics.touchTarget)
+        #expect(ControlMetrics.buttonHeight >= ControlMetrics.touchTarget)
+        #expect(ControlMetrics.scanButtonHeight >= 64)
+        #expect((72...80).contains(ControlMetrics.shutter))
+        #expect(ControlMetrics.progressRing >= ControlMetrics.captureTouchTarget)
         // Visually compact controls get their 44 pt from invisible padding: the gap must be even.
-        #expect((ControlSize.touchTarget - ControlSize.compactHeight).truncatingRemainder(dividingBy: 2) == 0)
+        #expect((ControlMetrics.touchTarget - ControlMetrics.compactHeight).truncatingRemainder(dividingBy: 2) == 0)
     }
 
     @Test func shadowsAreSubtle() {
