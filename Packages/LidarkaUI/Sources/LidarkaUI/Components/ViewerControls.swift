@@ -152,7 +152,8 @@ public struct AxisBadge: View {
         if filled {
             Text(verbatim: axis.letter)
                 .font(Typography.captionEmphasized)
-                .foregroundStyle(.token(.fgPrimary))
+                // Sheet 14: the letter is dark on the light green Y (white on it is 2:1), white on X and Z.
+                .foregroundStyle(.token(axis == .y ? .fgOnAccent : .fgPrimary))
                 .frame(minWidth: Spacing.x6, minHeight: Spacing.x6)
                 .background(.token(axis.token), in: .circle)
                 .accessibilityLabel(Text(verbatim: axis.letter))
@@ -229,43 +230,39 @@ public struct ChoiceChips<Value: Hashable>: View {
     }
 }
 
-/// A large preset card of the export sheet (sheet 15): icon, title, the formats in mono. The
-/// selected card has an `accent` outline; a disabled one says why in its subtitle.
+/// A preset card of the export sheet (sheet 15). `.tile`: icon above the title, the formats in
+/// mono (the 2 × 2 grid). `.row`: icon beside the title, a plain subtitle (the full-width «Сирі
+/// дані»). The selected card has an `accent` outline; a disabled one says why in its subtitle.
 public struct PresetCard: View {
+    public enum Style: Sendable {
+        case tile
+        case row
+    }
+
     let title: Text
     let detail: Text
     let systemImage: String
     let isSelected: Bool
+    let style: Style
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(title: Text, detail: Text, systemImage: String, isSelected: Bool, action: @escaping () -> Void) {
+    public init(
+        title: Text, detail: Text, systemImage: String, isSelected: Bool, style: Style = .tile,
+        action: @escaping () -> Void
+    ) {
         self.title = title
         self.detail = detail
         self.systemImage = systemImage
         self.isSelected = isSelected
+        self.style = style
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: Spacing.x2) {
-                Image(systemName: systemImage)
-                    .font(Typography.title3)
-                    .foregroundStyle(.token(isEnabled ? .fgPrimary : .fgTertiary))
-                    .accessibilityHidden(true)
-                Spacer(minLength: 0)
-                title
-                    .font(Typography.headline)
-                    .foregroundStyle(.token(isEnabled ? .fgPrimary : .fgTertiary))
-                    .multilineTextAlignment(.leading)
-                detail
-                    .font(Typography.monoFootnote)
-                    .foregroundStyle(.token(.fgSecondary))
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+            content
             .padding(Spacing.x4)
             .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.card, style: .continuous))
             .overlay {
@@ -279,6 +276,49 @@ public struct PresetCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch style {
+        case .tile:
+            VStack(alignment: .leading, spacing: Spacing.x2) {
+                icon
+                Spacer(minLength: 0)
+                titleText
+                detail
+                    .font(Typography.monoFootnote)
+                    .foregroundStyle(.token(.fgSecondary))
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
+        case .row:
+            HStack(spacing: Spacing.x3) {
+                icon
+                VStack(alignment: .leading, spacing: Spacing.x1) {
+                    titleText
+                    detail
+                        .font(Typography.footnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var icon: some View {
+        Image(systemName: systemImage)
+            .font(Typography.title3)
+            .foregroundStyle(.token(isEnabled ? .fgPrimary : .fgTertiary))
+            .accessibilityHidden(true)
+    }
+
+    private var titleText: some View {
+        title
+            .font(Typography.headline)
+            .foregroundStyle(.token(isEnabled ? .fgPrimary : .fgTertiary))
+            .multilineTextAlignment(.leading)
     }
 }
 

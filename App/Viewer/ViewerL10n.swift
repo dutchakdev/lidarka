@@ -181,7 +181,7 @@ enum ViewerL10n {
         LocalizedStringResource("Check free space and try again.", table: "Viewer")
     }
     static var pointCloudFormatsNote: LocalizedStringResource {
-        LocalizedStringResource("STL, 3MF and the others need a mesh: a point cloud goes out as PLY.", table: "Viewer")
+        LocalizedStringResource("STL isn't available for a point cloud: process it into a mesh first.", table: "Viewer")
     }
     static var rawDataNote: LocalizedStringResource {
         LocalizedStringResource("The ZIP holds the frames. Camera poses for COLMAP and Nerfstudio aren't recorded yet.", table: "Viewer")
@@ -194,7 +194,7 @@ enum ViewerL10n {
     }
     static var fromFiles: LocalizedStringResource { LocalizedStringResource("from Files", table: "Viewer") }
     static func importProgress(_ percent: Int) -> LocalizedStringResource {
-        LocalizedStringResource("Import · \(percent)% · the viewer opens next", table: "Viewer")
+        LocalizedStringResource("Import · \(percent)% · the viewer opens after the import", table: "Viewer")
     }
     static var imported: LocalizedStringResource { LocalizedStringResource("Model imported", table: "Viewer") }
     static var unsupportedTitle: LocalizedStringResource {

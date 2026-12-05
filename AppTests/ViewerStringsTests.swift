@@ -103,7 +103,8 @@ struct ViewerStringsTests {
     @Test func ukrainianCopyFromTheDesign() {
         #expect(Self.uk(ViewerL10n.unsupportedMessage("model.fbx")) == "model.fbx — відкрий у USDZ, OBJ (+ZIP), GLB, PLY або STL.")
         #expect(Self.uk(ViewerL10n.shareWithSize("11,2 МБ")) == "Поділитися · 11,2 МБ")
-        #expect(Self.uk(ViewerL10n.importProgress(68)) == "Імпорт · 68 % · далі відкриється переглядач")
+        #expect(Self.uk(ViewerL10n.importProgress(68)) == "Імпорт · 68 % · після імпорту відкриється переглядач")
+        #expect(Self.uk(ViewerL10n.pointCloudFormatsNote) == "STL недоступний для хмари точок — спершу обробка в меш.")
     }
 
     @Test func helpersPickTheirStrings() {

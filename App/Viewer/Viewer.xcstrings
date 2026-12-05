@@ -635,12 +635,12 @@
         }
       }
     },
-    "Import · %lld%% · the viewer opens next": {
+    "Import · %lld%% · the viewer opens after the import": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Імпорт · %lld %% · далі відкриється переглядач"
+            "value": "Імпорт · %lld %% · після імпорту відкриється переглядач"
           }
         }
       }
@@ -935,12 +935,12 @@
         }
       }
     },
-    "STL, 3MF and the others need a mesh: a point cloud goes out as PLY.": {
+    "STL isn't available for a point cloud: process it into a mesh first.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "STL, 3MF та інші потребують меша: хмара точок виходить у PLY."
+            "value": "STL недоступний для хмари точок — спершу обробка в меш."
           }
         }
       }

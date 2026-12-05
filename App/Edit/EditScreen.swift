@@ -192,7 +192,7 @@ struct EditScreen: View {
     static func symbol(of tool: EditModel.Tool) -> String {
         switch tool {
         case .crop: "crop"
-        case .floor: "square.bottomhalf.filled"
+        case .floor: "mountain.2"
         case .scale: "arrow.up.left.and.arrow.down.right"
         }
     }

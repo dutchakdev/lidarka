@@ -52,9 +52,10 @@ enum CropFace: String, CaseIterable, Identifiable {
     }
 }
 
-/// What the editor draws over the model (sheet 14): the crop box with a handle per face (axis
-/// colour and letter, dragged along its axis), or the floor plane. Positions come from the same
-/// projection as the RealityKit camera, so they sit on the model.
+/// What the editor draws over the model (sheet 14): the crop box (hidden edges dashed) with a
+/// handle on each face turned to the camera — a grip in the axis colour, an arrow, the axis letter
+/// on a disc, dragged along its axis — or the floor plane. Orbiting brings the other faces round.
+/// Positions come from the same projection as the RealityKit camera, so they sit on the model.
 struct EditOverlay: View {
     let model: EditModel
     let units: UnitsSetting
@@ -72,7 +73,7 @@ struct EditOverlay: View {
             .accessibilityHidden(true)
 
             if model.tool == .crop, !model.isWorking {
-                ForEach(CropFace.allCases) { face in
+                ForEach(CropFace.allCases.filter { Self.faces(camera: projection.pose.eye, $0, of: model.box) }) { face in
                     handle(face, projection: projection)
                 }
             }
@@ -83,29 +84,58 @@ struct EditOverlay: View {
 
     /// Lines and shapes in view coordinates, computed outside the canvas.
     struct Drawing {
-        var edges: [(CGPoint, CGPoint)] = []
+        /// Box edges; `hidden` ones (behind the box) are dashed.
+        var edges: [(from: CGPoint, to: CGPoint, hidden: Bool)] = []
+        /// All edges dashed (the scale tool's outline).
         var dashed = false
+        /// From the face's grip to its badge.
         var arrows: [(from: CGPoint, to: CGPoint, color: Color)] = []
         var floor: [CGPoint] = []
         var lineColor = Color(.fgPrimary, theme: .capture)
         var floorColor = Color(.axisY, theme: .capture)
 
+        static let badgeRadius: CGFloat = 12
+        static let gripLength: CGFloat = 22
+        static let gripWidth: CGFloat = 9
+
         func draw(in context: inout GraphicsContext) {
-            var path = Path()
-            for (from, to) in edges {
-                path.move(to: from)
-                path.addLine(to: to)
+            var solid = Path()
+            var hidden = Path()
+            for edge in edges {
+                if edge.hidden || dashed {
+                    hidden.move(to: edge.from)
+                    hidden.addLine(to: edge.to)
+                } else {
+                    solid.move(to: edge.from)
+                    solid.addLine(to: edge.to)
+                }
             }
-            context.stroke(
-                path, with: .color(lineColor.opacity(dashed ? 0.5 : 0.9)),
-                style: StrokeStyle(lineWidth: 1.5, dash: dashed ? [4, 4] : []))
+            context.stroke(solid, with: .color(lineColor.opacity(0.9)), lineWidth: 1.5)
+            context.stroke(hidden, with: .color(lineColor.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+
             for arrow in arrows {
+                let dx = arrow.to.x - arrow.from.x, dy = arrow.to.y - arrow.from.y
+                let length = max(hypot(dx, dy), 0.001)
+                let direction = CGPoint(x: dx / length, y: dy / length)
+                let normal = CGPoint(x: -direction.y, y: direction.x)
+                // The grip: a capsule across the arrow, on the face.
+                var grip = Path()
+                grip.move(to: CGPoint(x: arrow.from.x - normal.x * Self.gripLength / 2, y: arrow.from.y - normal.y * Self.gripLength / 2))
+                grip.addLine(to: CGPoint(x: arrow.from.x + normal.x * Self.gripLength / 2, y: arrow.from.y + normal.y * Self.gripLength / 2))
+                context.stroke(grip, with: .color(arrow.color), style: StrokeStyle(lineWidth: Self.gripWidth, lineCap: .round))
+                // The arrow, ending at the badge's edge.
+                let tip = CGPoint(x: arrow.to.x - direction.x * (Self.badgeRadius + 2), y: arrow.to.y - direction.y * (Self.badgeRadius + 2))
                 var line = Path()
                 line.move(to: arrow.from)
-                line.addLine(to: arrow.to)
-                context.stroke(line, with: .color(arrow.color), lineWidth: 2.5)
-                let grip = CGRect(x: arrow.from.x - 5, y: arrow.from.y - 5, width: 10, height: 10)
-                context.fill(Path(ellipseIn: grip), with: .color(arrow.color))
+                line.addLine(to: tip)
+                let head: CGFloat = 8
+                for side in [-1.0, 1.0] {
+                    line.move(to: tip)
+                    line.addLine(to: CGPoint(
+                        x: tip.x - direction.x * head + normal.x * head * 0.7 * side,
+                        y: tip.y - direction.y * head + normal.y * head * 0.7 * side))
+                }
+                context.stroke(line, with: .color(arrow.color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
             if floor.count == 4 {
                 var plane = Path()
@@ -117,13 +147,18 @@ struct EditOverlay: View {
         }
     }
 
+    /// A face's handle shows when the face is turned to the camera.
+    static func faces(camera eye: SIMD3<Float>, _ face: CropFace, of box: MeshCore.BoundingBox) -> Bool {
+        simd_dot(face.direction, eye - face.center(of: box)) > 0
+    }
+
     private func drawing(projection: OrbitProjection) -> Drawing {
         var drawing = Drawing()
         switch model.tool {
         case .crop:
             drawing.edges = edges(of: model.box, projection: projection)
             let box = model.box
-            for face in CropFace.allCases {
+            for face in CropFace.allCases where Self.faces(camera: projection.pose.eye, face, of: box) {
                 let start = face.center(of: box)
                 guard let from = projection.project(start),
                       let to = projection.project(start + face.direction * arrowLength(box))
@@ -147,18 +182,23 @@ struct EditOverlay: View {
         return drawing
     }
 
-    private func edges(of box: MeshCore.BoundingBox, projection: OrbitProjection) -> [(CGPoint, CGPoint)] {
-        let corners = (0..<8).map { index -> CGPoint? in
-            let point = SIMD3<Float>(
+    /// The box's twelve edges on screen. Seen from outside, the three edges at the corner farthest
+    /// from the camera are the hidden ones.
+    private func edges(of box: MeshCore.BoundingBox, projection: OrbitProjection) -> [(from: CGPoint, to: CGPoint, hidden: Bool)] {
+        let points = (0..<8).map { index in
+            SIMD3<Float>(
                 index & 1 == 0 ? box.min.x : box.max.x,
                 index & 2 == 0 ? box.min.y : box.max.y,
                 index & 4 == 0 ? box.min.z : box.max.z)
-            return projection.project(point)
         }
+        let eye = projection.pose.eye
+        let inside = (0..<3).allSatisfy { eye[$0] >= box.min[$0] && eye[$0] <= box.max[$0] }
+        let farthest = inside ? nil : points.indices.max { simd_distance(points[$0], eye) < simd_distance(points[$1], eye) }
+        let corners = points.map { projection.project($0) }
         let pairs = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)]
         return pairs.compactMap { a, b in
             guard let from = corners[a], let to = corners[b] else { return nil }
-            return (from, to)
+            return (from, to, a == farthest || b == farthest)
         }
     }
 

@@ -563,8 +563,11 @@ private struct ViewerControlSamples: View {
                 PresetCard(title: Text(verbatim: "AR і сайти"), detail: Text(verbatim: "USDZ + GLB"), systemImage: "arkit", isSelected: true) {}
             }
             PresetCard(
-                title: Text(verbatim: "Сирі дані"), detail: Text(verbatim: "Кадри · ZIP"), systemImage: "doc.text",
-                isSelected: false) {}
+                title: Text(verbatim: "Сирі дані"), detail: Text(verbatim: "Кадри + пози · COLMAP, Nerfstudio"),
+                systemImage: "doc.text", isSelected: false, style: .row) {}
+            PresetCard(
+                title: Text(verbatim: "Сирі дані"), detail: Text(verbatim: "Сирих даних немає"), systemImage: "doc.text",
+                isSelected: false, style: .row) {}
                 .disabled(true)
             ProgressBar(value: 0.68)
         }

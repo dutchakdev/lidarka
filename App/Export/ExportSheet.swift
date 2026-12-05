@@ -3,9 +3,10 @@ import MeshCore
 import ScanCore
 import SwiftUI
 
-/// S20 · export (sheet 15): five presets as large cards, «Розширено» with every option and a live
-/// size, then «Поділитися · N МБ» (share sheet, AirDrop) or the folder button («Зберегти у Files»).
-/// No locks, no «Pro», no limits.
+/// S20 · export (sheet 15). Left page: «Експорт» with five preset cards (the 2 × 2 grid and the
+/// full-width «Сирі дані»), the «Розширено» row, the sizes («USDZ 18,4 МБ · GLB 16,9 МБ», «1:1, мм»),
+/// «Поділитися» and the folder button («Зберегти у Files»). Right page: «Розширено» with every
+/// option and «Поділитися · 11,2 МБ». No locks, no «Pro», no limits.
 struct ExportSheet: View {
     let item: LibraryScan
     let viewer: ViewerModel
@@ -18,7 +19,8 @@ struct ExportSheet: View {
     @State private var failed = false
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            header
             Group {
                 if let model {
                     switch model.phase {
@@ -35,22 +37,12 @@ struct ExportSheet: View {
                     case .ready, .exporting:
                         content(model)
                     }
-                }
-            }
-            .background(.token(.bgPrimary))
-            .navigationTitle(Text(ViewerL10n.export))
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel(Text(ViewerL10n.close))
+                } else {
+                    Color.clear
                 }
             }
         }
+        .background(.token(.bgPrimary))
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task {
@@ -69,16 +61,51 @@ struct ExportSheet: View {
         }
     }
 
+    private var showsAdvanced: Bool { model?.showsAdvanced == true }
+
+    /// «Експорт» with the close button, or «Розширено» with the button that folds it back.
+    private var header: some View {
+        HStack(alignment: .center, spacing: Spacing.x3) {
+            Text(showsAdvanced ? ViewerL10n.advanced : ViewerL10n.export)
+                .font(Typography.title2)
+                .foregroundStyle(.token(.fgPrimary))
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if showsAdvanced, let model {
+                Button {
+                    withAnimation(reduceMotion ? nil : Motion.standard) { model.showsAdvanced = false }
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .buttonStyle(.circleIcon)
+                .accessibilityLabel(Text(ViewerL10n.advanced))
+                .accessibilityValue(Text(ViewerL10n.expanded))
+            } else {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.circleIcon)
+                .accessibilityLabel(Text(ViewerL10n.close))
+            }
+        }
+        .padding(.horizontal, Spacing.screenMargin)
+        .padding(.top, Spacing.x6)
+        .padding(.bottom, Spacing.x3)
+    }
+
     private func content(_ model: ExportModel) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x4) {
-                presets(model)
-                advancedToggle(model)
                 if model.showsAdvanced {
                     AdvancedExportOptions(model: model)
-                        .transition(.opacity)
+                    notes(model)
+                } else {
+                    presets(model)
+                    advancedToggle(model)
+                    notes(model)
                 }
-                notes(model)
             }
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.bottom, Spacing.x6)
@@ -101,11 +128,11 @@ struct ExportSheet: View {
                     card(preset, model: model)
                 }
             }
-            card(.rawData, model: model)
+            card(.rawData, model: model, style: .row)
         }
     }
 
-    private func card(_ preset: ExportPreset, model: ExportModel) -> some View {
+    private func card(_ preset: ExportPreset, model: ExportModel, style: PresetCard.Style = .tile) -> some View {
         let available = model.isAvailable(preset)
         let detail = available
             ? ViewerL10n.presetDetail(preset)
@@ -114,7 +141,8 @@ struct ExportSheet: View {
             title: Text(ExportPresetSetting(stored: preset.rawValue).title),
             detail: Text(verbatim: detail),
             systemImage: Self.symbol(of: preset),
-            isSelected: model.preset == preset && !model.isCustomFormat
+            isSelected: model.preset == preset && !model.isCustomFormat,
+            style: style
         ) {
             withAnimation(reduceMotion ? nil : Motion.snappy) { model.select(preset) }
             storedPreset = preset.rawValue
@@ -127,30 +155,31 @@ struct ExportSheet: View {
         case .print3D: "printer"
         case .arWeb: "arkit"
         case .gameEditor: "gamecontroller"
-        case .pointCloud: "circle.hexagongrid"
-        case .rawData: "photo.stack"
+        case .pointCloud: "aqi.medium"
+        case .rawData: "doc.text"
         }
     }
 
+    /// «Розширено ⌄»: opens the options page.
     private func advancedToggle(_ model: ExportModel) -> some View {
         Button {
-            withAnimation(reduceMotion ? nil : Motion.standard) { model.showsAdvanced.toggle() }
+            withAnimation(reduceMotion ? nil : Motion.standard) { model.showsAdvanced = true }
         } label: {
             HStack {
                 Text(ViewerL10n.advanced)
-                    .font(Typography.headline)
+                    .font(Typography.body)
                     .foregroundStyle(.token(.fgPrimary))
                 Spacer()
                 Image(systemName: "chevron.down")
                     .font(Typography.subheadlineEmphasized)
                     .foregroundStyle(.token(.fgSecondary))
-                    .rotationEffect(.degrees(model.showsAdvanced ? 180 : 0))
             }
+            .padding(.horizontal, Spacing.x1)
             .frame(minHeight: ControlMetrics.touchTarget)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityValue(Text(model.showsAdvanced ? ViewerL10n.expanded : ViewerL10n.collapsed))
+        .accessibilityValue(Text(ViewerL10n.collapsed))
     }
 
     @ViewBuilder
@@ -178,6 +207,7 @@ struct ExportSheet: View {
 
     // MARK: Footer
 
+    /// Presets page: the sizes over «Поділитися» and the folder; options page: «Поділитися · N МБ».
     private func footer(_ model: ExportModel) -> some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
             if case .exporting(let fraction) = model.phase, let fraction {
@@ -185,43 +215,57 @@ struct ExportSheet: View {
                     .accessibilityLabel(Text(ViewerL10n.preparingFiles))
                     .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
             }
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: sizes(model))
-                    .font(Typography.footnote.monospacedDigit())
-                    .foregroundStyle(.token(.fgSecondary))
-                Spacer(minLength: Spacing.x2)
-                if let unit = unitLabel(model) {
-                    Text(verbatim: unit)
-                        .font(Typography.footnote)
+            if model.showsAdvanced {
+                shareButton(model, label: model.totalBytes > 0
+                    ? ViewerL10n.shareWithSize(ScanFormat.bytes(model.totalBytes)) : ViewerL10n.share)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: sizes(model))
+                        .font(Typography.footnote.monospacedDigit())
                         .foregroundStyle(.token(.fgSecondary))
-                }
-            }
-            .accessibilityElement(children: .combine)
-            HStack(spacing: Spacing.x3) {
-                Button {
-                    Task { await hand(model, to: .share) }
-                } label: {
-                    Label {
-                        Text(model.totalBytes > 0 ? ViewerL10n.shareWithSize(ScanFormat.bytes(model.totalBytes)) : ViewerL10n.share)
-                    } icon: {
-                        Image(systemName: "square.and.arrow.up")
+                    Spacer(minLength: Spacing.x2)
+                    if let unit = unitLabel(model) {
+                        Text(verbatim: unit)
+                            .font(Typography.footnote)
+                            .foregroundStyle(.token(.fgSecondary))
                     }
                 }
-                .buttonStyle(.primary(isLoading: isExporting(model)))
-                Button {
-                    Task { await hand(model, to: .files) }
-                } label: {
-                    Image(systemName: "folder")
+                .accessibilityElement(children: .combine)
+                HStack(spacing: Spacing.x3) {
+                    shareButton(model, label: ViewerL10n.share)
+                    Button {
+                        Task { await hand(model, to: .files) }
+                    } label: {
+                        Image(systemName: "folder")
+                    }
+                    .buttonStyle(.circleIcon)
+                    .accessibilityLabel(Text(ViewerL10n.saveToFiles))
+                    .disabled(!canExport(model))
                 }
-                .buttonStyle(.circleIcon)
-                .accessibilityLabel(Text(ViewerL10n.saveToFiles))
             }
-            .disabled(model.phase != .ready || model.formats.isEmpty && model.preset != .rawData)
         }
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.top, Spacing.x3)
         .padding(.bottom, Spacing.x2)
         .background(.token(.bgPrimary))
+    }
+
+    private func shareButton(_ model: ExportModel, label: LocalizedStringResource) -> some View {
+        Button {
+            Task { await hand(model, to: .share) }
+        } label: {
+            Label {
+                Text(label)
+            } icon: {
+                Image(systemName: "square.and.arrow.up")
+            }
+        }
+        .buttonStyle(.primary(isLoading: isExporting(model)))
+        .disabled(!canExport(model))
+    }
+
+    private func canExport(_ model: ExportModel) -> Bool {
+        model.phase == .ready && (!model.formats.isEmpty || model.preset == .rawData)
     }
 
     private func isExporting(_ model: ExportModel) -> Bool {
@@ -239,11 +283,11 @@ struct ExportSheet: View {
             .joined(separator: " · ")
     }
 
-    /// «1:1 · мм»: the model keeps its real size, in the file's unit.
+    /// «1:1, мм»: the model keeps its real size, in the file's unit.
     private func unitLabel(_ model: ExportModel) -> String? {
         guard model.preset != .rawData || model.isCustomFormat else { return nil }
         let unit = model.fixedUnit ?? model.options.unit
-        return "1:1 · " + UnitsSetting(stored: unit.rawValue).symbol
+        return "1:1, " + UnitsSetting(stored: unit.rawValue).symbol
     }
 
     private func hand(_ model: ExportModel, to destination: ExportModel.Destination) async {
@@ -286,10 +330,11 @@ private struct AdvancedExportOptions: View {
                             .accessibilityValue(Text(ViewerL10n.trianglesCount(model.shownTriangles)))
                         HStack {
                             Text(verbatim: "\(ScanFormat.count(model.shownTriangles)) ▲")
+                                .font(Typography.mono.weight(.semibold))
                             Spacer()
                             Text(verbatim: ScanFormat.bytes(model.totalBytes))
+                                .font(Typography.headline)
                         }
-                        .font(Typography.mono.weight(.semibold))
                         .foregroundStyle(.token(.fgPrimary))
                         .accessibilityHidden(true)
                     }
@@ -298,15 +343,15 @@ private struct AdvancedExportOptions: View {
                 }
             }
             VStack(spacing: 0) {
-                if model.carriesTexture {
-                    row(ViewerL10n.texture) {
-                        ChoiceChips(
-                            selection: $model.options.textureSize,
-                            chips: TextureSize.allCases.map { ChoiceChip($0, title: Text(ViewerL10n.title(of: $0))) })
-                            .fixedSize()
-                    }
-                    Divider()
+                row(ViewerL10n.texture) {
+                    ChoiceChips(
+                        selection: $model.options.textureSize,
+                        chips: TextureSize.allCases.map {
+                            ChoiceChip($0, title: Text(ViewerL10n.title(of: $0)), isEnabled: model.carriesTexture)
+                        })
+                        .fixedSize()
                 }
+                Divider()
                 row(ViewerL10n.units) {
                     let fixed = model.fixedUnit
                     Menu {
@@ -320,7 +365,7 @@ private struct AdvancedExportOptions: View {
                     } label: {
                         Text(verbatim: UnitsSetting(stored: (fixed ?? model.options.unit).rawValue).symbol)
                             .font(Typography.body)
-                            .foregroundStyle(.token(fixed == nil ? .fgPrimary : .fgTertiary))
+                            .foregroundStyle(.token(fixed == nil ? .fgSecondary : .fgTertiary))
                             .frame(minHeight: ControlMetrics.touchTarget)
                     }
                     .disabled(fixed != nil)
@@ -345,13 +390,19 @@ private struct AdvancedExportOptions: View {
                 .frame(minHeight: ControlMetrics.touchTarget + Spacing.x2)
                 Divider()
                 row(ViewerL10n.fileName) {
-                    TextField(text: $model.fileName) { Text(ViewerL10n.fileName) }
-                        .font(Typography.monoFootnote)
-                        .multilineTextAlignment(.trailing)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .foregroundStyle(.token(.fgSecondary))
-                        .accessibilityHint(Text(ViewerL10n.fileNameHint(fileExtension)))
+                    HStack(spacing: 0) {
+                        TextField(text: $model.fileName) { Text(ViewerL10n.fileName) }
+                            .multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityHint(Text(ViewerL10n.fileNameHint(fileExtension)))
+                        if !fileExtension.isEmpty {
+                            Text(verbatim: "." + fileExtension)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .font(Typography.monoFootnote)
+                    .foregroundStyle(.token(.fgSecondary))
                 }
             }
             .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.card, style: .continuous))

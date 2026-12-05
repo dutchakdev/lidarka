@@ -51,13 +51,14 @@ struct AboutScreen: View {
                     }
                 }
                 .groupedListRow()
-                NavigationLink(value: LibraryRoute.thirdPartyLicenses) {
-                    Label { Text(ViewerL10n.thirdPartyLicenses) } icon: { Image(systemName: "doc.plaintext") }
-                }
-                .groupedListRow()
                 if let url = links.sourceCode {
                     linkRow(Text("Open source on GitHub"), systemImage: "chevron.left.forwardslash.chevron.right", url: url)
                 }
+                // Sheet 16: after «Відкритий код на GitHub», before «Контриб'ютори».
+                NavigationLink(value: LibraryRoute.thirdPartyLicenses) {
+                    Label { Text(ViewerL10n.thirdPartyLicenses) } icon: { Image(systemName: "doc.text") }
+                }
+                .groupedListRow()
                 if let url = links.contributors {
                     linkRow(Text("Contributors"), systemImage: "heart", url: url)
                 }

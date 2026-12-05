@@ -2,7 +2,7 @@ import LidarkaUI
 import SwiftUI
 
 /// S28 · the import in progress (sheet 17, left): the file, what is in it, the progress, and that
-/// the viewer opens next.
+/// the viewer opens next. Both cards are flat, white on the list's grey, as on the sheet.
 struct ImportProgressCard: View {
     let progress: ImportModel.Progress
 
@@ -17,7 +17,7 @@ struct ImportProgressCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.x1) {
                     Text(verbatim: progress.fileName)
-                        .font(Typography.headline)
+                        .font(Typography.body)
                         .foregroundStyle(.token(.fgPrimary))
                         .lineLimit(2)
                     if let summary = progress.summary {
@@ -35,7 +35,6 @@ struct ImportProgressCard: View {
         .padding(Spacing.cardPadding + Spacing.x1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .elevation(Elevation.raised)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
     }
@@ -68,7 +67,6 @@ struct ImportProblemCard: View {
         .padding(Spacing.cardPadding + Spacing.x1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .elevation(Elevation.raised)
         .accessibilityElement(children: .contain)
     }
 }
