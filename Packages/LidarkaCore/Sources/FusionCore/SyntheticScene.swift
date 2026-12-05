@@ -1,4 +1,5 @@
 import Foundation
+import MeshCore
 
 /// Analytic scenes rendered into depth maps and colour images: ground truth for the fusion tests on
 /// Linux, the Metal-versus-CPU tests in the Simulator (which has no LiDAR) and the S2 lab.
@@ -103,15 +104,15 @@ public struct SyntheticScene: Sendable {
         intrinsics: CameraIntrinsics, cameraToWorld pose: RigidTransform,
         background: SIMD3<UInt8> = SIMD3(0, 0, 0),
         paint: (SIMD3<Float>) -> SIMD3<UInt8> = SyntheticScene.checker(cell: 0.05)
-    ) -> AtlasImage {
-        var image = AtlasImage(width: intrinsics.width, height: intrinsics.height)
+    ) -> RGBAImage {
+        var image = RGBAImage(width: intrinsics.width, height: intrinsics.height, fill: background)
         for v in 0..<intrinsics.height {
             for u in 0..<intrinsics.width {
                 let local = intrinsics.unproject(u: Float(u), v: Float(v), depth: 1)
                 let direction = normalized(pose.rotate(local))
                 let colour = hit(origin: pose.translation, direction: direction)
                     .map { paint(pose.translation + direction * $0) } ?? background
-                image.set(u, v, colour)
+                image.setTexel(u, v, colour)
             }
         }
         return image

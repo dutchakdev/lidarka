@@ -31,7 +31,7 @@ public enum QuickLidarPolicy {
     /// a quarter of it, at most 384 MB, at least 8 192 blocks (16 MB). 6 GB devices get roughly
     /// 300–380 MB, enough for ~150–190 thousand blocks (hundreds of square metres at 1 cm).
     public static func blockCapacity(availableMemory: UInt64?) -> Int {
-        let available = availableMemory.map(Double.init) ?? 1_500_000_000
+        let available = availableMemory.map { Double($0) } ?? 1_500_000_000
         let budget = min(available * 0.25, 384 * 1_048_576)
         return max(8_192, Int(budget) / bytesPerBlock)
     }
