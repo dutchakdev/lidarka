@@ -214,8 +214,13 @@ struct QuickLidarModelTests {
         #expect(model.limit == nil)
         #expect(model.issue == .aimAtSurface)
         harness.clock.now += .seconds(4)
-        try await harness.send(model, [QuickLidarFixtures.frame(3)])
-        #expect(await eventually { model.stats.focus != nil })
+        // Back on the box: the jump from the sky reads as fast motion until the average settles.
+        var index = 3
+        repeat {
+            try await harness.send(model, [QuickLidarFixtures.frame(index)])
+            index += 1
+        } while model.issue != nil && index < 60
+        #expect(model.stats.focus != nil)
         #expect(model.issue == nil)
         model.toggleLimit()
         let limit = try #require(model.limit)
