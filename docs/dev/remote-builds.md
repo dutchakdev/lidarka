@@ -47,7 +47,7 @@ bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-1849634
 |---|---|
 | `build` | `bash scripts/ci/build.sh`: ядро для macOS і застосунок для generic iOS (Debug, без підпису) |
 | `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту) |
-| `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче) |
+| `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)) |
 
 Налаштування через змінні середовища на omarchy:
 
@@ -65,6 +65,7 @@ bash scripts/remote-xcode/remote-xcode.sh stop mac-mini 20261205T120651Z-1849634
 4. **Push:** `git push <mac>:lk-build/lidarka <sha>:refs/lk-build/<sha>` тим самим ключем.
 5. **Номер білда** (лише `testflight`, під lock). Номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий (`~/.lk-build/testflight-last-build`). Файл перезаписується **до** запуску, тож номер невдалого запуску теж вважається використаним. Два білди ніколи не матимуть однаковий `CFBundleVersion`, хоч би на якому Mac вони збирались. Якщо файл не містить 12 цифр, запуск відхиляється: впишіть туди найбільший номер білда, який уже є в App Store Connect.
 6. **Запуск:** `ssh <mac> run <job> <sha> [N]`. Вивід Mac іде в термінал і в лог. Код виходу збігається з кодом задачі. Після успіху в `~/.lk-build/history.tsv` додається рядок `host<TAB>job<TAB>seconds`.
+7. **Тег білда** (лише `testflight`, лише exit 0 і `testflight: OK: build <N>`, тобто VALID). На зібраний коміт ставиться локальний annotated-тег `build/<N>` з повідомленням `TestFlight <версія> (<N>)`. Версію беруть з рядка `testflight: archived …`. Тег нікуди не пушиться. Якщо тег створити не вдалося, це лише попередження.
 
 **Ctrl-C / TERM / HUP** (exit 130 / 143 / 129) зупиняє запуск на Mac. Диспетчер надсилає `stop <run-id>`, Mac вбиває групу процесів задачі, прибирає, звільняє lock і записує exit. Диспетчер чекає на це до 30 с. **Смерть диспетчера** (навіть `kill -9`) теж зупиняє запуск: stdin ssh — це FIFO, єдиний кінець запису якого тримає диспетчер. Коли диспетчера не стає, entry на Mac бачить EOF і зупиняє запуск. Після `kill -9` у `/tmp` лишається тека `lk-remote-xcode.*`, її можна видалити.
 
@@ -206,7 +207,7 @@ command="/Users/<you>/lk-build/bin/remote-xcode-entry.sh",restrict ssh-ed25519 A
 1. **Запис в App Store Connect** (робить власник): Apps → + → New App, платформа iOS, Name `Lidarka`, Bundle ID `com.dutchakdev.lidarka`, SKU, наприклад `lidarka`. Поки запису немає, `testflight.sh` зупиняється з повідомленням «create the App Store Connect app record for com.dutchakdev.lidarka first». Нічого не збирається й не завантажується.
 2. **Bundle ID.** Архів з `-allowProvisioningUpdates` (так архівує `testflight.sh`) сам реєструє bundle id, якщо його немає. Але форма New App пропонує лише вже зареєстровані ID, а `testflight.sh` перевіряє запис **до** архіву. Тому, якщо `com.dutchakdev.lidarka` немає у списку, зареєструйте його вручну: developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → + → App IDs → App, Explicit `com.dutchakdev.lidarka`.
 3. **Ключ API** повинен мати роль Admin: інакше хмарні дистрибутивні сертифікати недоступні (403, «Cloud signing permission error»).
-4. Запуск: `bash scripts/remote-xcode/remote-xcode.sh run testflight`. Скрипт резервує номер, архівує (Release), перевіряє архів (bundle id, номер, `ITSAppUsesNonExemptEncryption=false`, іконку), завантажує й чекає стану VALID до 1 год. Тестерів і групу internal testing налаштовуйте в App Store Connect самі: скрипт їх не чіпає й нічого не подає на рев'ю.
+4. Запуск: `bash scripts/remote-xcode/remote-xcode.sh run testflight`. Скрипт резервує номер, архівує (Release) з версією з `VERSION`, перевіряє архів (bundle id, версію, номер, `ITSAppUsesNonExemptEncryption=false`, іконку), завантажує й чекає стану VALID до 1 год. Після VALID диспетчер ставить тег `build/<N>`. Новий реліз (версію, changelog, тег `vX.Y.Z`) робить `release.sh --testflight` ([релізи й версії](releasing.md)). Тестерів і групу internal testing налаштовуйте в App Store Connect самі: скрипт їх не чіпає й нічого не подає на рев'ю.
 
 ## Якщо щось не так
 
