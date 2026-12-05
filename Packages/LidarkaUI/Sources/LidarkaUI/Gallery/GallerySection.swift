@@ -281,6 +281,9 @@ private struct BannerSamples: View {
                    message: Text(verbatim: "model.fbx — відкрий у USDZ, OBJ (+ZIP), GLB, PLY, STL або .scan."),
                    actionTitle: Text(verbatim: "Зрозуміло")) {}
             Banner(.success, title: Text(verbatim: "Збережено у Files"))
+            Caption("Dismissible: the library's support prompt")
+            Banner(.info, title: Text(verbatim: "Подобається Lidarka? Підтримайте проєкт"), systemImage: "heart",
+                   actionTitle: Text(verbatim: "Детальніше"), action: {}, onClose: {})
             Caption("Over the camera: the serious thermal banner")
             CaptureStage {
                 Banner(.warning, title: Text(InterruptKind.thermalSerious.title),

@@ -37,7 +37,7 @@ struct ThirdPartyLicensesScreen: View {
             Section {
                 NavigationLink(value: LibraryRoute.license) {
                     LabeledContent {
-                        Text(verbatim: "Apache-2.0")
+                        Text(verbatim: LidarkaLicense.name)
                     } label: {
                         Text(verbatim: "Lidarka")
                     }

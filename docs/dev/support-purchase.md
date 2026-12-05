@@ -1,0 +1,169 @@
+# Підтримка проєкту: добровільна покупка й код підтримки
+
+Усі функції Lidarka безкоштовні для всіх. Є одна **добровільна** разова покупка «Підтримати проєкт» (non-consumable, близько 4,99 $). Вона **нічого не відкриває і нічого не змінює**, лише допомагає проєкту рости: нові режими, AI-обробка моделей. Той самий статус «Ви підтримуєте Lidarka ♥» можна отримати **кодом підтримки**, який власник видає поза застосунком. Код перевіряється офлайн підписом Ed25519. Ні власного мережевого коду, ні сервера чеків немає.
+
+Рішення власника від 2026-12-05.
+
+## Де що лежить
+
+| Що | Файл |
+|---|---|
+| Id продукту (`<bundle id>.supporter`), StoreKit 2: завантаження, покупка, `Transaction.updates`, entitlements, відновлення, коди | `App/Support/SupportStore.swift` |
+| Таблиця публічних ключів кодів (`keyID → Ed25519`), перевірка CryptoKit, збережений код | `App/Support/SupportCodeKeys.swift` |
+| Екран «Підтримати проєкт», рядок у Налаштуваннях і «Про застосунок» | `App/Support/SupportScreen.swift` |
+| Банер-підказка в бібліотеці, лічильник запусків (`AppSession`) | `App/Support/SupportPromptBanner.swift` |
+| Тексти (`en` → `uk`, таблиця `Support`) | `App/Support/SupportL10n.swift`, `App/Support/Support.xcstrings` |
+| Правило підказки (чиста логіка) | `Packages/LidarkaCore/Sources/ScanCore/SupportPrompt.swift` |
+| Формат коду, base32, посилання `lidarka://support/redeem` | `Packages/LidarkaCore/Sources/ScanCore/SupportCode.swift` |
+| Видача кодів (інструмент власника) | `scripts/support/support-code.cjs` |
+| Локальна конфігурація StoreKit (⌘R у Xcode, тести) | `App/Lidarka.storekit`; схема `run.storeKitConfiguration` у `project.yml` |
+| Ключі `AppSettings` | `support.prompt.*`, `support.redeemedCode`, `app.launches` |
+
+Id продукту виводиться з bundle id під час роботи: офіційна збірка має `com.dutchakdev.lidarka.supporter`. Форк із власним `LK_BUNDLE_ID` (`config/app-ids.local.conf`) отримує `<свій id>.supporter` без змін у коді. Форку треба лише створити такий продукт у своєму App Store Connect і замінити `productID` в `App/Lidarka.storekit`.
+
+## Стани
+
+`isSupporter = покупка в entitlements || активований код`. `hasPurchase` завжди береться з `Transaction.currentEntitlements`, куди не потрапляють повернуті (refund) і відкликані транзакції.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Loading: start() при запуску
+  Loading --> Unavailable: немає мережі / продукт не налаштований
+  Unavailable --> Loading: «Спробувати ще раз» або відкриття екрана
+  Loading --> Available: Product.products(for:)
+  Available --> Purchasing: «Підтримати · ціна»
+  Purchasing --> Available: userCancelled
+  Purchasing --> Failed: помилка або unverified
+  Failed --> Purchasing: «Спробувати ще раз»
+  Purchasing --> Pending: Ask to Buy
+  Pending --> Supporter: схвалено (Transaction.updates)
+  Purchasing --> Supporter: success, verified → finish()
+  Available --> Supporter: «Відновити покупки» (AppStore.sync) або код
+  Supporter --> Available: refund / revocation (revocationDate), якщо коду немає
+  Supporter: Дякуємо! Ви підтримуєте Lidarka.
+```
+
+- **Слухач `Transaction.updates`** стартує в `LidarkaApp.init`. Він ловить схвалення Ask to Buy, покупки з інших пристроїв, повернення й відкликання.
+- **`finish()`** викликається для кожної транзакції одразу: доставляти нічого. Непідтверджена (unverified) транзакція теж закривається, але підтримувачем не робить.
+- **Ціна** береться лише з `Product.displayPrice` і ніколи не зашивається в код.
+- **Недоступний продукт** (немає мережі, продукт ще не створено в App Store Connect) показує спокійне повідомлення «Підтримка зараз недоступна». Банер-підказка тоді не з'являється.
+
+## Код підтримки
+
+Код — альтернативний шлях до того самого статусу. У застосунку є лише нейтральний рядок «Маєте код підтримки?» на екрані «Підтримати проєкт». Він відкриває поле й кнопку «Активувати». Про те, де код взяти, застосунок **нічого не каже** (див. [App Review](#відповідність-app-review)).
+
+```mermaid
+sequenceDiagram
+  actor P as Підтримувач
+  participant W as Сайт / Patreon
+  actor O as Власник
+  participant T as support-code.cjs
+  participant A as Lidarka (iPhone)
+  P->>W: підтримує проєкт
+  W-->>O: повідомлення про підтримку
+  O->>T: issue --key-id 1 --channel patreon --note …
+  T-->>O: код і lidarka://support/redeem?code=…
+  T->>T: рядок у ~/.config/lidarka/issued-codes.tsv (без ключа)
+  O->>P: лист із посиланням
+  P->>A: тапає посилання на iPhone
+  A->>A: екран «Підтримати проєкт», код уже в полі
+  P->>A: «Активувати»
+  A->>A: base32 → підпис Ed25519 → таблиця ключів (офлайн)
+  A-->>P: «Дякуємо! Ви підтримуєте Lidarka.»
+```
+
+**Формат.** Payload має 11 байт: версія `1`, id ключа, канал (`1` = Patreon), день видачі (`UInt16` big-endian, днів від 2026-01-01 UTC), 6 випадкових байт id коду. Після нього йде підпис Ed25519 над payload, 64 байти. Разом 75 байт, тобто 120 символів Crockford base32 без padding, згрупованих по 5 через дефіс:
+
+```
+07402-0AJM6-SC7N7-5YR0N-6HK8Z-…-07XGC        (24 групи)
+```
+
+Розбір ігнорує регістр, пробіли й дефіси, а `O` читає як `0`, `I`/`L` як `1`. Окремої контрольної суми немає: перевіркою слугує підпис. Помилки мають спокійні тексти:
+
+| `SupportCodeError` | Коли | Текст |
+|---|---|---|
+| `damaged` | не та довжина, символ поза алфавітом, невідома версія | «Код виглядає неповним» |
+| `unknownKey` | id ключа немає в таблиці цієї збірки | «Цей код не розпізнано» (оновіть застосунок) |
+| `invalid` | підпис не сходиться (одрук чи вигаданий код) | «Цей код недійсний» |
+
+**Перевірка.** Застосунок містить таблицю `keyID → публічний ключ` (`SupportCodeKeys`). Коди не мають терміну дії. Поки таблиця порожня, **відхиляється кожен код (fail closed)**. Публічний ключ власника туди ще не внесено: це `TODO(owner)` у `SupportCodeKeys.key1`.
+
+**Зберігання — UserDefaults, не Keychain.** Код не секрет і нічого не відкриває. UserDefaults уже задекларовано в privacy manifest (CA92.1), а збережений код перевіряється заново при кожному запуску: якщо ключа в таблиці немає, код не рахується. Перевстановлення застосунку його забуває, і тоді код просто вставляють знову. Один код працює на будь-якій кількості пристроїв, і це нормально, бо нічого не відкривається. Зберігаються сам код, id коду, канал, id ключа й дата активації.
+
+**Посилання** `lidarka://support/redeem?code=<код>` (схема `lidarka` у `CFBundleURLTypes`, `project.yml`) відкриває екран «Підтримати проєкт» з кодом у полі. Активує код лише тап «Активувати», мовчки він не застосовується ніколи.
+
+### Ранбук власника
+
+1. **Один раз:** `node scripts/support/support-code.cjs keygen --key-id 1`. Приватний ключ записується в `~/.config/lidarka/support-signing-1.pem` (0600, перезапис заборонено), а в stdout виводиться **лише** публічний ключ (base64, 32 байти).
+2. Вставити цей рядок у `SupportCodeKeys.key1` (`App/Support/SupportCodeKeys.swift`) і випустити збірку. Коди працюють лише в збірках, які вже мають цей ключ.
+3. **Резервна копія:** `support-signing-1.pem` зберігайте офлайн (менеджер паролів або зашифрований носій). У репозиторій, логи й чати він не потрапляє ніколи. Без нього нові коди цим ключем видати не вийде, хоча старі працюватимуть і далі.
+4. **На кожного підтримувача:** `node scripts/support/support-code.cjs issue --key-id 1 --channel patreon --note "<хто/коли>"`. Інструмент виводить код і посилання `lidarka://…`, а рядок (дата, id ключа, канал, id коду, нотатка) дописує в `~/.config/lidarka/issued-codes.tsv`. Посилання з кодом надсилайте листом.
+5. **Ротація** (ключ скомпрометовано або просто час): `keygen --key-id 2`, додати `2:` у таблицю, нові коди видавати з `--key-id 2`. Старий id лишається в таблиці, щоб видані коди працювали. Скомпрометований ключ можна прибрати з таблиці: тоді всі його коди перестануть рахуватися в нових збірках.
+
+`LIDARKA_SUPPORT_DIR` змінює теку `~/.config/lidarka`, і тести інструмента цим користуються.
+
+## Правило підказки
+
+У бібліотеці один раз з'являється неблокуючий банер «Подобається Lidarka? Підтримайте проєкт» з кнопкою «Детальніше» (відкриває екран підтримки) і ×. Він показується, лише якщо виконано **все** з переліку:
+
+1. є щонайменше **3 готові моделі, зняті на цьому пристрої**. Демо й імпорт не рахуються (`origin == nil`, статус `ready`, файл моделі на місці);
+2. це **не перший запуск** застосунку (`app.launches > 1`), тобто не сесія онбордингу й перших сканів;
+3. зараз **не йде зйомка й не працює черга обробки**;
+4. продукт завантажено, і людина **ще не підтримувач** (`canOffer`);
+5. людина **ніколи не купувала** (`support.prompt.supported`; навіть після повернення коштів банер більше не з'являється);
+6. банер ще **жодного разу не закривали**, **або** його закрили один раз, відтоді минуло **≥ 60 днів** і з'явилось **більше власних готових моделей**, ніж було в момент закриття.
+
+× і «Детальніше» однаково рахуються як закриття. Після другого закриття банер не з'являється вже ніколи. Пам'ять: `support.prompt.dismissals`, `support.prompt.lastDismissedAt`, `support.prompt.readyModelsAtDismissal`, `support.prompt.supported`. Тести: `ScanCoreTests/SupportPromptTests.swift`.
+
+## Тестування
+
+| Що | Де | Команда |
+|---|---|---|
+| Правило підказки, формат коду, base32, посилання, таблиця ключів (замість підпису підставлено заглушку) | `ScanCoreTests/SupportPromptTests.swift`, `SupportCodeTests.swift` | `scripts/swift-linux.sh test` |
+| Інструмент видачі: keygen (0600, без перезапису, друкує лише публічний ключ), issue, журнал, тестовий вектор | `scripts/support/support-code.test.cjs` | `node --test scripts/support/support-code.test.cjs` |
+| StoreKit Test (`SKTestSession` з `App/Lidarka.storekit`): покупка, скасування, помилка й повтор, Ask to Buy (схвалення / відмова), refund, відновлення, немає мережі, немає продукту | `AppTests/SupportStoreTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Ed25519 (CryptoKit) на векторі, підписаному Node-інструментом; підміна байта; чужий ключ; fail closed; статус від коду | `AppTests/SupportCodeVerificationTests.swift` | те саме |
+| Рядки `en`/`uk`, текст власника дослівно, жодних «open source» / «Apache» у каталогах | `AppTests/SupportStringsTests.swift` | те саме |
+
+**Тестовий вектор** (`scripts/support/test-vector.json`) підписано одноразовим ключем, приватну частину якого ніде не збережено. Його id `200` ніколи не буде виробничим, і тест перевіряє, що в таблиці збірки його немає.
+
+**Локально в Xcode.** Схема `Lidarka` запускає застосунок із `App/Lidarka.storekit` (`run.storeKitConfiguration`), тож покупка йде без App Store Connect. Транзакції видно в Debug › StoreKit › Manage Transactions: звідти їх можна повернути (refund), видалити, а також схвалити чи відхилити Ask to Buy. У Simulator і в TestFlight сирий код теж можна вставити вручну.
+
+**TestFlight (sandbox).** Покупки в TestFlight ідуть через sandbox App Store і не списують гроші. Перевіряється лише там:
+
+- що продукт справді приходить з App Store Connect (id, ціна в локальній валюті, локалізовані назва й опис);
+- реальний лист оплати, вхід в Apple Account, Face ID;
+- `AppStore.sync()` з реальним обліковим записом;
+- покупка на одному пристрої з'являється на іншому через `Transaction.updates`;
+- повернення коштів (refund) у sandbox: `revocationDate` має прийти в `Transaction.updates`, і статус зникає. Спосіб ініціювати повернення в sandbox звіряйте з актуальною документацією Apple («Testing refund requests»); локально те саме робить Xcode › Manage Transactions або `SKTestSession.refundTransaction`;
+- Ask to Buy з реальною родиною Family Sharing;
+- deep link `lidarka://support/redeem?code=…` з листа на реальному iPhone.
+
+## Що має бути в App Store Connect
+
+1. **Paid Applications Agreement** підписано, а **банківські й податкові дані** заповнено (Business). Без цього продукт не завантажується навіть у sandbox.
+2. **In-App Purchase → Non-Consumable** з Product ID `com.dutchakdev.lidarka.supporter` і Reference Name, наприклад «Supporter (lifetime)».
+3. **Ціна:** $4.99 (інші країни — автоматично).
+4. **Локалізації:** en — «Lidarka Supporter» / «A one-time contribution. It unlocks nothing: it supports development.»; uk — «Підтримка Lidarka» / «Разова підтримка. Нічого не відкриває, лише підтримує розробку.»
+5. **Family Sharing** — вимкнено (як у `Lidarka.storekit`). Це не обов'язково, але так простіше пояснювати.
+6. **Review screenshot:** знімок екрана «Підтримати проєкт» з кнопкою «Підтримати · 4,99 $» і **Review notes**, наприклад: «Voluntary tip. Unlocks nothing; every feature is free. Settings › Support the project. Restore purchases is on the same screen.»
+7. **Перший IAP подається разом із версією застосунку:** на сторінці версії в розділі «In-App Purchases and Subscriptions» додайте продукт, і він піде на рев'ю разом зі збіркою.
+8. **App Privacy** лишається «Data Not Collected»: дані покупки обробляє Apple, а застосунок нічого не передає з пристрою.
+
+Ключ підпису кодів до App Store Connect не має стосунку і нікуди не завантажується.
+
+## Відповідність App Review
+
+Прочитано 2026-12-05 на https://developer.apple.com/app-store/review/guidelines/ (розділи 3.1.1, 3.1.1(a), 3.1.3, 3.1.3(b), 3.2.2).
+
+- **3.1.1:** «Apps may use in-app purchase currencies to enable customers to "tip" the developer or digital content providers in the app.» Наша покупка за своєю суттю чайові: вона йде через IAP і нічого не відкриває. Вимогу «If you want to unlock features or functionality within your app, … you must use in-app purchase» вона не зачіпає, бо функціональності за нею немає.
+- **3.1.1, відновлення:** «…you should make sure you have a restore mechanism for any restorable in-app purchases.» Кнопка «Відновити покупки» (`AppStore.sync()` лише після тапу) розташована на тому ж екрані.
+- **3.1.3(b) Multiplatform Services:** «Apps that operate across multiple platforms may allow users to access content, subscriptions, or features they have acquired in your app on other platforms or your web site, … provided those items are also available as in-app purchases within the app.» Статус «підтримувач», отриманий на сайті чи в Patreon (код), той самий, що продається в застосунку як IAP. Код теж нічого не відкриває.
+- **3.1.3, вступ (anti-steering):** «Apps in this section cannot, within the app, encourage users to use a purchasing method other than in-app purchase, … Developers can send communications outside of the app to their user base about purchasing methods other than in-app purchase.» Тому в застосунку немає ні слова про Patreon, сайт чи інші способи оплати, ні посилань на них. Є лише нейтральне «Маєте код підтримки?». Patreon рекламується тільки на сайті й у README, а коди приходять листом.
+- **3.1.1(a):** поза США застосунки «may not include buttons, external links, or other calls to action that direct customers to purchasing mechanisms other than in-app purchase». У нас таких елементів немає в жодній країні.
+- **3.2.2(x):** не можна змушувати людину до дій, пов'язаних зі стором, «in order to access functionality». Банер-підказку можна закрити, вона з'являється максимум двічі й нічого не блокує.
+
+## Експорт і приватність
+
+- **`ITSAppUsesNonExemptEncryption = false` лишається правильним.** Ed25519 тут використовується лише для перевірки підпису, тобто для автентифікації. Шифрування для конфіденційності тут немає. За документацією Apple ([Complying with encryption export regulations](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations), прочитано 2026-12-05) значення `NO` ставлять, якщо застосунок «only uses forms of encryption that are exempt from export compliance documentation requirements». BIS ([Cryptography for data confidentiality](https://www.bis.gov/learn-support/encryption-controls/cryptography-for-data-confidentiality); [Authentication and other uses of encryption that are not controlled](https://www.bis.doc.gov/index.php/all-articles/223-new-encryption/1229-authentication)) зазначає, що автентифікація й цифровий підпис не належать до «cryptography for data confidentiality» з Cat. 5 Part 2. Криптографію надає ОС (CryptoKit), а власної немає.
+- **Privacy manifest** (`App/PrivacyInfo.xcprivacy`) не змінюється. StoreKit не належить до required-reason API, а UserDefaults (CA92.1) уже задекларовано. Нових даних, що залишають пристрій, немає, тому «Data Not Collected» лишається.

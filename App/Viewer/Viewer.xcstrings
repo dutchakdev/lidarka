@@ -705,12 +705,12 @@
         }
       }
     },
-    "Lidarka is free and open source. Code from others inside it keeps its own licence.": {
+    "Lidarka's own code is under PolyForm Perimeter 1.0.1; the libraries below keep their own licences.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lidarka — вільний і відкритий код. Чужий код усередині має власні ліцензії."
+            "value": "Власний код Lidarka — за ліцензією PolyForm Perimeter 1.0.1; бібліотеки нижче зберігають власні ліцензії."
           }
         }
       }

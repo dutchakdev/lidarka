@@ -863,6 +863,16 @@
         }
       }
     },
+    "Everything works without paying, and Lidarka collects nothing.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усе працює без оплати, і Lidarka нічого не збирає."
+          }
+        }
+      }
+    },
     "Export": {
       "localizations": {
         "uk": {
@@ -973,16 +983,6 @@
         }
       }
     },
-    "GitHub Sponsors · website. No in-app purchases.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub Sponsors · сайт. Без покупок у застосунку."
-          }
-        }
-      }
-    },
     "Gloss and glass confuse the camera. Dull them with talc, dry shampoo or masking tape.": {
       "localizations": {
         "uk": {
@@ -1089,26 +1089,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ліцензія"
-          }
-        }
-      }
-    },
-    "Lidarka is free and open source, under the Apache License 2.0.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lidarka — безкоштовний відкритий застосунок за ліцензією Apache 2.0."
-          }
-        }
-      }
-    },
-    "Lidarka sells nothing and collects nothing.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lidarka нічого не продає і нічого не збирає."
           }
         }
       }
@@ -1379,26 +1359,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Відкрити модель"
-          }
-        }
-      }
-    },
-    "Open source": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкритий код"
-          }
-        }
-      }
-    },
-    "Open source on GitHub": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкритий код на GitHub"
           }
         }
       }
@@ -2053,6 +2013,16 @@
         }
       }
     },
+    "Source on GitHub": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код на GitHub"
+          }
+        }
+      }
+    },
     "Start": {
       "localizations": {
         "uk": {
@@ -2079,16 +2049,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сховище"
-          }
-        }
-      }
-    },
-    "Support the project": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Підтримати проєкт"
           }
         }
       }
@@ -2189,6 +2149,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скан зараз знімається або обробляється. Спробуй, коли закінчиться."
+          }
+        }
+      }
+    },
+    "The source code is public under the PolyForm Perimeter licence.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код публічний, за ліцензією PolyForm Perimeter."
           }
         }
       }

@@ -5,6 +5,8 @@ import SwiftUI
 /// Screens pushed on the library's navigation stack.
 enum LibraryRoute: Hashable {
     case settings, storage, capabilities, tips, about, license, thirdPartyLicenses, processing
+    /// The voluntary supporter purchase (Settings, About, the library's prompt).
+    case support
     /// S16 · the model viewer of a scan.
     case viewer(UUID)
 }
@@ -24,6 +26,7 @@ struct LibraryScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(SupportStore.self) private var support: SupportStore?
     @AppStorage(AppSettings.Key.openCameraOnLaunch) private var openCameraOnLaunch = AppSettings.Default.openCameraOnLaunch
 
     @State private var path: [LibraryRoute] = []
@@ -138,6 +141,12 @@ struct LibraryScreen: View {
             }
         }
         .onOpenURL { url in
+            // A supporter code's link: the Support screen with the code filled in, never activated here.
+            if let code = SupportLink.code(from: url) {
+                support?.offeredCode = code
+                path = [.support]
+                return
+            }
             // «Відкрити в Lidarka» from Files or another app (S28).
             guard url.isFileURL else { return }
             startImport(url)
@@ -215,6 +224,7 @@ struct LibraryScreen: View {
                 message: Text("They stay in Files › Lidarka › Scans.")
             )
         }
+        SupportPromptBanner(isCapturing: isCapturing) { path.append(.support) }
     }
 
     private func recoveredMessage(_ items: [LibraryScan]) -> Text {
@@ -425,6 +435,7 @@ struct LibraryScreen: View {
         case .thirdPartyLicenses: ThirdPartyLicensesScreen()
         case .viewer(let id): ModelViewerScreen(id: id, opensExport: start.export == id, turntable: start.turntable)
         case .processing: ProcessingScreen { isCapturing = true }
+        case .support: SupportScreen()
         }
     }
 }

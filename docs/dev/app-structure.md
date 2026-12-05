@@ -36,7 +36,7 @@ flowchart LR
 |---|---|
 | `Packages/LidarkaCore/Sources/ScanCore` | формат скану на диску (`ScanBundle`, `ScanManifest`) і `ScanLibrary`: список, фільтр, пошук, перейменування, видалення, переобробка, очищення сирих даних, відновлення зйомки. Без Apple-фреймворків, тести на Linux |
 | `Packages/LidarkaCore/Sources/ScanCore/Processing*.swift`, `USDZArchive.swift` | логіка черги обробки: журнал FIFO, паузи, коди помилок, ETA, переходи маніфесту, вміст USDZ ([processing](processing.md)) |
-| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
+| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner`, `SupportStore` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
 | `App/Library/` | S04/S27: `LibraryScreen`, `LibraryModel`, мініатюри, промпти перейменування й видалення |
 | `App/Details/` | S05: `ScanDetailsSheet` («Відкрити модель» веде в переглядач) |
 | `App/Viewer/` | S16 `ModelViewerScreen` + `ViewerModel`, `ModelViewport` (RealityView, orbit-камера, жести), `SceneFactory` (entity, матеріали, світло), S21 `ARQuickLook`, рядки `ViewerL10n` / `Viewer.xcstrings`. Деталі — [viewer-export.md](viewer-export.md) |
@@ -76,6 +76,9 @@ flowchart TD
   SET --> TIPS["S26 Поради"]
   SET --> ABT["S25 Про застосунок"] --> LIC["Ліцензія PolyForm Perimeter"]
   ABT --> TPL["Ліцензії бібліотек"]
+  SET --> SUP["Підтримати проєкт<br/>(добровільна покупка, код підтримки)"]
+  ABT --> SUP
+  LIB -->|банер-підказка «Детальніше» · lidarka://support/redeem| SUP
   SET -->|Знайомство| ON
   STO -->|Найбільші| DET
   DET -->|Відкрити модель| VW
@@ -171,5 +174,5 @@ sequenceDiagram
 
 - **Обробка:** дозйомка в той самий скан (зараз «Доснімати» відкриває нову зйомку), власна Live Activity, deep link зі сповіщення. Див. [processing](processing.md).
 - **Mac-компаньйон** — дії «Обробити на Mac» сховані, рядок «Максимум на Mac» чесно показує «Недоступно».
-- **Посилання в «Про застосунок»** (GitHub, контриб'ютори, повідомити про проблему, підтримати) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`.
+- **Посилання в «Про застосунок»** («Код на GitHub», контриб'ютори, повідомити про проблему) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`. «Підтримати проєкт» уже є: це добровільна покупка ([support-purchase](support-purchase.md)).
 - **Сортування й multi-select** бібліотеки, iPad sidebar / inspector. Обмеження переглядача, експорту й імпорту описані в [viewer-export.md](viewer-export.md#обмеження).

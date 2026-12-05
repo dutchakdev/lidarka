@@ -156,6 +156,8 @@ enum ScreenshotFixture {
         defaults.set(request.appearance.rawValue, forKey: AppSettings.Key.appearance)
         // The stand-in queue never asks; this keeps a live notifier from asking too.
         defaults.set(true, forKey: LocalNotifier.askedKey)
+        // The library's support prompt stays out of the screenshots: closed for good.
+        defaults.set(SupportPrompt.maxDismissals, forKey: AppSettings.Key.supportPromptDismissals)
     }
 }
 #endif

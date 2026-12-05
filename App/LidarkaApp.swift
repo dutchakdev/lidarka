@@ -5,9 +5,15 @@ struct LidarkaApp: App {
     @State private var library: LibraryModel
     @State private var probe: DeviceProbe
     @State private var processing: ProcessingRunner
+    @State private var support: SupportStore
     private let start: AppStart
 
     init() {
+        AppSession.begin()
+        // The supporter purchase listens to Transaction.updates from launch (docs/dev/support-purchase.md).
+        let support = SupportStore()
+        support.start()
+        _support = State(initialValue: support)
         #if DEBUG || LIDARKA_INTERNAL
         // Internal builds only: the screenshot mode's fixture library and start screen.
         if let fixture = ScreenshotFixture.launch() {
@@ -26,7 +32,7 @@ struct LidarkaApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(library: library, probe: probe, processing: processing, start: start)
+            RootView(library: library, probe: probe, processing: processing, support: support, start: start)
         }
     }
 }

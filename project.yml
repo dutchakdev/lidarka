@@ -39,6 +39,11 @@ targets:
       - path: App
         excludes:
           - Info.plist
+          - Lidarka.storekit
+      # Local StoreKit testing only (scheme run action, AppTests' SKTestSession): in the project, not
+      # in the app bundle. docs/dev/support-purchase.md.
+      - path: App/Lidarka.storekit
+        buildPhase: none
     dependencies:
       - package: LidarkaCore
         product: ScanCore
@@ -100,6 +105,11 @@ targets:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
         UIApplicationSupportsIndirectInputEvents: true
+        # Supporter codes arrive as lidarka://support/redeem?code=… (docs/dev/support-purchase.md).
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).support
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [lidarka]
         # On-device processing runs each queue drain in a BGContinuedProcessingTask; its ids are
         # `<bundle id>.processing.<n>` (docs/dev/processing.md).
         BGTaskSchedulerPermittedIdentifiers:
@@ -158,6 +168,9 @@ schemes:
       targets:
         Lidarka: all
         LidarkaTests: [test]
+    run:
+      # ⌘R in Xcode buys the supporter product from this file, not from App Store Connect.
+      storeKitConfiguration: App/Lidarka.storekit
     test:
       gatherCoverageData: false
       targets:

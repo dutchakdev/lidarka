@@ -123,7 +123,9 @@ private struct WelcomeCard: View {
     }
 }
 
-/// Card 2 «Твоє — назавжди».
+/// Card 2 «Твоє — назавжди». Every promise is true with the voluntary supporter purchase too: it
+/// unlocks nothing. The last row was «Відкритий код · Apache-2.0»; the code is source-available
+/// (PolyForm Perimeter), so it says «Код на GitHub» with no licence note.
 private struct PromiseCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -134,7 +136,7 @@ private struct PromiseCard: View {
                     .font(Typography.title2)
                     .foregroundStyle(.token(.fgPrimary))
                     .accessibilityAddTraits(.isHeader)
-                Text("Lidarka sells nothing and collects nothing.")
+                Text("Everything works without paying, and Lidarka collects nothing.")
                     .font(Typography.subheadline)
                     .foregroundStyle(.token(.fgSecondary))
             }
@@ -143,12 +145,12 @@ private struct PromiseCard: View {
                 promise(Text("No account"), note: Text("no sign-in"))
                 promise(Text("No ads"), note: Text("ever"))
                 promise(Text("On device"), note: Text("frames never go to a cloud"))
-                promise(Text("Open source"), note: Text(verbatim: "Apache-2.0"))
+                promise(Text("Source on GitHub"), note: nil)
             }
         }
     }
 
-    private func promise(_ title: Text, note: Text) -> some View {
+    private func promise(_ title: Text, note: Text?) -> some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x1))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x3))
@@ -161,9 +163,11 @@ private struct PromiseCard: View {
                     .font(Typography.title2)
                     .foregroundStyle(.token(.fgPrimary))
                 if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.x2) }
-                note
-                    .font(Typography.caption)
-                    .foregroundStyle(.token(.fgSecondary))
+                if let note {
+                    note
+                        .font(Typography.caption)
+                        .foregroundStyle(.token(.fgSecondary))
+                }
             }
             .padding(.vertical, Spacing.x4)
             .accessibilityElement(children: .combine)

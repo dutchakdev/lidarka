@@ -1,0 +1,59 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "4C1DA7A5",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6A3D5E10",
+      "localizations" : [
+        {
+          "description" : "A one-time contribution. It unlocks nothing: it supports development.",
+          "displayName" : "Lidarka Supporter",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Разова підтримка. Нічого не відкриває, лише підтримує розробку.",
+          "displayName" : "Підтримка Lidarka",
+          "locale" : "uk"
+        }
+      ],
+      "productID" : "com.dutchakdev.lidarka.supporter",
+      "referenceName" : "Supporter (lifetime)",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ],
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 5,
+    "minor" : 0
+  }
+}

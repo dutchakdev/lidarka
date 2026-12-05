@@ -4,13 +4,15 @@ import SwiftUI
 import UIKit
 
 /// S23 · Settings (sheet 16), pushed from the library. Toggles and pickers write the
-/// `AppSettings` keys the capture flow and export read. No account, no sign-in, no «rate us».
+/// `AppSettings` keys the capture flow and export read. No account, no sign-in, no «rate us». The
+/// last row opens the voluntary supporter purchase («Підтримати проєкт»; «Ви підтримуєте Lidarka ♥»).
 /// The scanning section and the processing quality are hidden without LiDAR (S27); the Mac
 /// companion row appears when it exists.
 struct SettingsScreen: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.deviceProbe) private var probe
     @Environment(\.openURL) private var openURL
+    @Environment(SupportStore.self) private var support: SupportStore?
 
     @AppStorage(AppSettings.Key.autoCapture) private var autoCapture = AppSettings.Default.autoCapture
     @AppStorage(AppSettings.Key.shotHaptics) private var shotHaptics = AppSettings.Default.shotHaptics
@@ -104,6 +106,10 @@ struct SettingsScreen: View {
                     Label { Text("About") } icon: { Image(systemName: "chevron.left.forwardslash.chevron.right") }
                 }
                 .groupedListRow()
+            }
+
+            Section {
+                SupportRow(isSupporter: support?.isSupporter == true)
             }
         }
         .groupedListStyle()

@@ -137,7 +137,7 @@ CaptureScreen().captureTheme()
 | `ScanButton(.scan / .importModels)` — плаваюча капсула | 3 | S04 |
 | `FilterChipBar(selection:chips:)` + `FilterChip(id:title:count:)` | 3 | S04 |
 | `ScanCard(title:meta:status:progress:preview:)` + `StatusBadge` + `SkeletonCard` | 3, 5 | S04, S27 |
-| `Banner(.info / .warning / .success / .danger, title:message:…)` | 5, 9 | S04, S27, S29 |
+| `Banner(.info / .warning / .success / .danger, title:message:…, onClose:)` — з `onClose` має × («Закрити») | 5, 9 | S04, S27, S29, «Підтримати проєкт» |
 | `EmptyState(title:message:illustration:actions:)`, `LidarDotsIllustration` | 5 | S04, S27 |
 | `InterruptState(_ kind:, style: .fullScreen / .row, …)` + каталог `InterruptKind` | 2, 9, 17 | S03, S29 |
 | `StorageMeter(segments:capacity:legend:)` — сирі дані заштриховані (`HatchPattern`) | 6, 16 | S05, S24 |

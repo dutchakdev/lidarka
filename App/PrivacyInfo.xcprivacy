@@ -4,7 +4,9 @@
   Lidarka's privacy manifest (docs/release/app-store.md, «Privacy»). Lidarka collects nothing and tracks
   nobody: scans stay on the device. Only the required-reason APIs it calls are declared here; add a reason
   in the same change that adds a call (Apple's list: "Describing use of required reason API").
-  - UserDefaults (CA92.1): the app's own settings (@AppStorage, the processing notifier).
+  - UserDefaults (CA92.1): the app's own settings (@AppStorage, the processing notifier, the support
+    prompt's memory, an activated supporter code). The supporter purchase (StoreKit) is not a
+    required-reason API and sends nothing of ours off the device: still Data Not Collected.
   - Disk space (E174.1): capture checks there is room before writing frames (CaptureMonitors);
     (85F4.1): the library's low-space banner and Settings › Storage show the free space (LibraryLocation).
 -->
