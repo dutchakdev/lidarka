@@ -8,7 +8,7 @@
 - **Усі LiDAR-пристрої:** iPhone 12 Pro і новіші, iPad Pro 2020 і новіші (iOS/iPadOS 26+).
 - **Відкриті формати:** USDZ · OBJ · STL · 3MF · GLB · PLY + сирі дані (COLMAP / Nerfstudio).
 
-> **Статус:** MVP у роботі (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Готово: дизайн-система, бібліотека, захоплення Object/Area, обробка на пристрої, переглядач, редагування, експорт, AR, імпорт. Далі — Швидкий LiDAR і підготовка до App Store ([05 · Дизайн v1](docs/05-design-review.md)).
+> **Статус:** MVP у роботі (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Готово: дизайн-система, бібліотека, захоплення Object/Area, обробка на пристрої, переглядач, редагування, експорт, AR, імпорт, Швидкий LiDAR (чекає перевірки на пристрої — [спайк S2](docs/spikes/s2-metal-tsdf.md)). Далі — підготовка до App Store ([05 · Дизайн v1](docs/05-design-review.md)).
 
 ## Документація
 
@@ -23,7 +23,8 @@
 | [Розробка: версії й релізи](docs/dev/releasing.md) | semver з комітів, `CHANGELOG.md`, теги `vX.Y.Z` і `build/<N>`, TestFlight |
 | [Розробка: формати експорту](docs/dev/export-formats.md) | OBJ · PLY · GLB · 3MF · STL, одиниці й осі, пресети, оцінка розміру, спрощення (meshoptimizer); [сторонній код](THIRD_PARTY_NOTICES.md) |
 | [Розробка: структура застосунку](docs/dev/app-structure.md) | екрани, модулі, потік даних, як додати екран |
-| [Розробка: захоплення](docs/dev/capture.md) | режими Object/Area, стани сесії, бандл скану, чекліст на пристрої |
+| [Розробка: захоплення](docs/dev/capture.md) | режими Object/Area/Швидкий LiDAR, світчер і hand-off, тири, стани сесії, бандл скану, чекліст на пристрої |
+| [Розробка: Швидкий LiDAR](docs/dev/quick-lidar.md) | S12: Metal TSDF, живий меш, фіналізація, сирі дані (формат, COLMAP / Nerfstudio), пам'ять і нагрів, обмеження; відхилення від дизайну |
 | [Розробка: обробка на пристрої](docs/dev/processing.md) | черга реконструкції, фонові задачі й їхні межі, GPU-entitlement, коди збоїв |
 | [Розробка: переглядач, експорт, імпорт](docs/dev/viewer-export.md) | S16 переглядач, S17 редагування, S20 експорт, S21 AR, S28 імпорт, ліцензії бібліотек; відхилення від дизайну |
 | [Розробка: операції над мешем](docs/dev/mesh-editing.md) | обрізка, підлога, масштаб, демо-модель, читачі форматів |
@@ -31,6 +32,7 @@
 | [Реліз в App Store](docs/release/app-store.md) | лістинг en/uk, приватність (privacy manifest, nutrition label), нотатки для App Review, чекліст сабміту |
 | [Розробка: сайт](docs/dev/website.md) | статичний сайт на GitHub Pages (`site/`, en/uk): головна, приватність, підтримка; деплой і базова адреса |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
+| [Спайк S2 · Metal TSDF](docs/spikes/s2-metal-tsdf.md) | Швидкий LiDAR на пристрої: частоти, фіналізація, похибка розміру, пам'ять; протокол і таблиця результатів |
 
 ## Як ми розробляємо
 

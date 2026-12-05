@@ -78,6 +78,20 @@ struct ProcessingTransitionsTests {
         #expect(try fixture.library.item(id).availableModel == model)
     }
 
+    @Test func anotherEngineNamesItsPipeline() throws {
+        let fixture = try LibraryFixture()
+        defer { fixture.cleanUp() }
+        let bundle = try fixture.scan("Chair", status: .processing, frames: 3)
+        let id = try bundle.readManifest().id
+        let spec = try fixture.library.prepareProcessing(id)
+        #expect(spec.captureURL == bundle.captureURL)
+        try Data(count: 64).write(to: spec.outputURL)
+        let manifest = try fixture.library.completeProcessing(
+            id, modelPath: spec.outputPath, metrics: ProcessedModelMetrics(), systemMajorVersion: 27,
+            pipelineVersion: "lidar-tsdf-1", now: LibraryFixture.now)
+        #expect(manifest.models.last?.pipelineVersion == "lidar-tsdf-1")
+    }
+
     @Test func failureKeepsRawDataAndDropsThePartialModel() throws {
         let fixture = try LibraryFixture()
         defer { fixture.cleanUp() }

@@ -4,6 +4,19 @@ import Foundation
 import ScanCore
 import UIKit
 
+/// What the monitors report to: the Object Capture model and the Quick LiDAR one.
+@MainActor
+protocol CaptureMonitorReporting: AnyObject {
+    func thermalStateChanged(_ state: CaptureThermalState)
+    func cameraInterrupted(byOtherApp: Bool, bySystemPressure: Bool)
+    func cameraInterruptionEnded()
+    func callChanged(isActive: Bool)
+    func batteryChanged(level: Double, isCharging: Bool)
+    func freeSpaceChanged(_ bytes: Int64?)
+}
+
+extension CaptureModel: CaptureMonitorReporting {}
+
 /// Watches the device for S29 while the camera screen is up and reports to the model: heat
 /// (`ProcessInfo.thermalState`), battery and free space (sampled every 5 s), phone calls (CallKit)
 /// and camera interruptions (`AVCaptureSession.wasInterruptedNotification`, which the capture
@@ -13,7 +26,7 @@ final class CaptureMonitors {
     static let sampleInterval: Duration = .seconds(5)
 
     private let libraryRoot: URL
-    private weak var model: CaptureModel?
+    private weak var model: (any CaptureMonitorReporting)?
     private var tokens: [any NSObjectProtocol] = []
     private var sampling: Task<Void, Never>?
     private let callObserver = CXCallObserver()
@@ -24,7 +37,7 @@ final class CaptureMonitors {
         self.libraryRoot = libraryRoot
     }
 
-    func start(reportingTo model: CaptureModel) {
+    func start(reportingTo model: any CaptureMonitorReporting) {
         guard tokens.isEmpty else { return }
         self.model = model
         let center = NotificationCenter.default

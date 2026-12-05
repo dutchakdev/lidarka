@@ -98,10 +98,12 @@ struct CaptureModeMenuTests {
             supportsNativeSplatRendering: true)
     }
 
-    @Test func onlyObjectAndAreaAndOnlyWhenProcessedHere() {
-        #expect(CaptureModeMenu.modes(for: Self.capabilities()) == [.object, .area])
-        // iPad Pro 2020: capture-only (Mac) modes are not offered until the companion exists.
-        #expect(CaptureModeMenu.modes(for: Self.capabilities(objectCapture: false)) == [])
+    @Test func objectQuickLidarAreaAndOnlyWhenProcessedHere() {
+        #expect(CaptureModeMenu.implemented == [.object, .quickLidar, .area])
+        #expect(CaptureModeMenu.modes(for: Self.capabilities()) == [.object, .quickLidar, .area])
+        // iPad Pro 2020: capture-only (Mac) modes are not offered until the companion exists;
+        // Quick LiDAR is its fallback (product plan §5).
+        #expect(CaptureModeMenu.modes(for: Self.capabilities(objectCapture: false)) == [.quickLidar])
         #expect(CaptureModeMenu.modes(for: Self.capabilities(lidar: false, objectCapture: false)) == [])
     }
 

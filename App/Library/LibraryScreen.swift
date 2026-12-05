@@ -102,9 +102,15 @@ struct LibraryScreen: View {
             }
         }
         .fullScreenCover(isPresented: $isCapturing) {
-            CaptureFlowView(libraryRoot: model.root) { _ in
+            CaptureFlowView(libraryRoot: model.root) { id in
                 isCapturing = false
-                Task { await model.refresh() }
+                Task {
+                    await model.refresh()
+                    // Quick LiDAR finishes with its model (S12: «Стоп → одразу Переглядач»).
+                    if let id, model.item(id)?.manifest.status == .ready, model.item(id)?.modelURL != nil {
+                        path = [.viewer(id)]
+                    }
+                }
             }
         }
         .sheet(item: $details) { target in

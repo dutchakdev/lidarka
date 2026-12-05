@@ -1,6 +1,46 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ m · good": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ м · добре"
+          }
+        }
+      }
+    },
+    "%@ m · move back": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ м · відійди"
+          }
+        }
+      }
+    },
+    "%@ m · move closer": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ м · ближче"
+          }
+        }
+      }
+    },
+    "%@ × %@ × %@ m": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ × %@ × %@ м"
+          }
+        }
+      }
+    },
     "%lld frames": {
       "localizations": {
         "en": {
@@ -261,6 +301,16 @@
         }
       }
     },
+    "0.3–3 m from the surface": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0,3–3 м від поверхні"
+          }
+        }
+      }
+    },
     "A piece of a surface: a wall, a trunk, a flower bed": {
       "localizations": {
         "uk": {
@@ -297,6 +347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Після першого кола поклади предмет на бік — модель матиме закрите дно."
+          }
+        }
+      }
+    },
+    "Aim at a surface": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наведи на поверхню"
           }
         }
       }
@@ -367,6 +427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "До бібліотеки"
+          }
+        }
+      }
+    },
+    "Building the model…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будую модель…"
           }
         }
       }
@@ -543,6 +613,16 @@
         }
       }
     },
+    "Chosen before recording": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обирається до запису"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "uk": {
@@ -563,12 +643,32 @@
         }
       }
     },
+    "Coverage": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покриття"
+          }
+        }
+      }
+    },
     "Delete capture": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Видалити зйомку"
+          }
+        }
+      }
+    },
+    "Detail": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деталізація"
           }
         }
       }
@@ -629,6 +729,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мало кадрів: модель може вийти неповною"
+          }
+        }
+      }
+    },
+    "Fill in the grey": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доснімай сіре"
           }
         }
       }
@@ -713,12 +823,32 @@
         }
       }
     },
+    "High": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Висока"
+          }
+        }
+      }
+    },
     "Keep capturing": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Знімати далі"
+          }
+        }
+      }
+    },
+    "Keeps the scan inside a 2 m box around what you aim at": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримає скан у кубі 2 м навколо того, на що наведено"
           }
         }
       }
@@ -763,6 +893,16 @@
         }
       }
     },
+    "Limit": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмежити"
+          }
+        }
+      }
+    },
     "Manual": {
       "localizations": {
         "uk": {
@@ -779,6 +919,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Матова контрастна поверхня"
+          }
+        }
+      }
+    },
+    "Model not built": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель не вийшла"
           }
         }
       }
@@ -813,6 +963,16 @@
         }
       }
     },
+    "Move slowly, sweep every side": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повільно, з усіх боків"
+          }
+        }
+      }
+    },
     "Needed to capture. Frames don't leave your device.": {
       "localizations": {
         "uk": {
@@ -843,12 +1003,32 @@
         }
       }
     },
+    "No depth here": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає глибини"
+          }
+        }
+      }
+    },
     "No harsh shadows or glare. A cloudy day by a window is ideal.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Без різких тіней і відблисків. Хмарний день біля вікна — ідеально."
+          }
+        }
+      }
+    },
+    "Normal": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звичайна"
           }
         }
       }
@@ -1033,6 +1213,26 @@
         }
       }
     },
+    "Quick LiDAR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Швидкий LiDAR"
+          }
+        }
+      }
+    },
+    "Quick LiDAR tips": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поради: Швидкий LiDAR"
+          }
+        }
+      }
+    },
     "Recommended": {
       "localizations": {
         "uk": {
@@ -1091,6 +1291,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Rooms, furniture, people, cars — a live mesh": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кімнати, меблі, люди, авто — меш наживо"
           }
         }
       }
@@ -1155,6 +1365,26 @@
         }
       }
     },
+    "Scene limit reached": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Межа сцени"
+          }
+        }
+      }
+    },
+    "Scene size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір сцени"
+          }
+        }
+      }
+    },
     "Several angles, ~%lld%% overlap": {
       "localizations": {
         "uk": {
@@ -1195,12 +1425,42 @@
         }
       }
     },
+    "The LiDAR sees best at this distance. The chip at the top left shows it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З такої відстані LiDAR бачить найкраще. Її показує чип угорі ліворуч."
+          }
+        }
+      }
+    },
     "The object stays put, you move in a circle. Keep it in the frame.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Предмет стоїть на місці, ти рухаєшся по колу. Тримай його в кадрі."
+          }
+        }
+      }
+    },
+    "The raw data is saved. Process it again from the library.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані збережено. Обробити знову можна в бібліотеці."
+          }
+        }
+      }
+    },
+    "The recording and its data will be deleted.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запис і його дані буде видалено."
           }
         }
       }
@@ -1305,6 +1565,16 @@
         }
       }
     },
+    "Walk around and look at each surface from more than one angle.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обходь і дивись на кожну поверхню під кількома кутами."
+          }
+        }
+      }
+    },
     "Walk around slowly": {
       "localizations": {
         "uk": {
@@ -1325,12 +1595,52 @@
         }
       }
     },
+    "White is captured. Grey and hatched places need another look.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Біле — знято. На сіре й заштриховане подивись ще раз."
+          }
+        }
+      }
+    },
+    "captured": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "знято"
+          }
+        }
+      }
+    },
+    "missing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "немає"
+          }
+        }
+      }
+    },
     "name": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "назва"
+          }
+        }
+      }
+    },
+    "partly": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "частково"
           }
         }
       }

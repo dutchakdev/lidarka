@@ -47,6 +47,8 @@ enum CaptureFlowKeys {
     static let lastMode = "capture.lastMode"
     /// Modes whose «what this mode is for» card was closed, comma-separated raw values.
     static let dismissedModeCards = "capture.modeCardsDismissed"
+    /// Quick LiDAR's detail, «Звичайна» or «Висока» (`QuickLidarDetail` raw value).
+    static let quickLidarDetail = "capture.quickLidarDetail"
 }
 
 /// Unsupported device → S03 permission → the camera.

@@ -1,4 +1,5 @@
 import Foundation
+import FusionCore
 import MeshCore
 import ScanCore
 
@@ -69,27 +70,70 @@ enum ExportPipeline {
     }
 
     /// «Сирі дані»: the capture's frames as `<name>-frames.zip` (stored, streamed from the files,
-    /// so hundreds of megabytes never sit in memory). Camera poses are not recorded yet.
+    /// so hundreds of megabytes never sit in memory). Object Capture records no camera poses: its
+    /// ZIP is the frames alone. A Quick LiDAR scan's ZIP is ready for desktop tools:
+    ///
+    ///     <name>-frames/images/kf-000001.jpg …   the keyframes
+    ///     <name>-frames/transforms.json          Nerfstudio cameras
+    ///     <name>-frames/sparse/0/*.txt           COLMAP text model (cameras, images, empty points)
+    ///     <name>-frames/lidar/…                  the raw depth (docs/dev/quick-lidar.md)
     static func exportRawData(
         of bundle: ScanBundle, fileBaseName: String, to folder: URL, progress: (@Sendable (Double) -> Void)? = nil
     ) throws -> URL {
         let fileManager = FileManager.default
         let images = bundle.imagesURL
-        let names = ((try? fileManager.contentsOfDirectory(atPath: images.path)) ?? [])
-            .filter { !$0.hasPrefix(".") }
-            .sorted()
+        let names = Self.files(in: images)
         guard !names.isEmpty else { throw ExportPipelineError.noRawData }
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = ExportFileName.make(from: fileBaseName)
-        let entries = names.map { ZipFileWriter.Entry(name: "\(base)-frames/\($0)", source: images.appending(path: $0)) }
         let destination = folder.appending(path: "\(base)-frames.zip")
+
+        guard let reader = try? LidarCaptureReader(captureDirectory: bundle.captureURL) else {
+            let entries = names.map { ZipFileWriter.Entry(name: "\(base)-frames/\($0)", source: images.appending(path: $0)) }
+            try ZipFileWriter.write(entries, to: destination, progress: progress)
+            return destination
+        }
+
+        // The cameras are written beside the ZIP first (the writer streams files), then removed.
+        let cameras = folder.appending(path: ".cameras-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? fileManager.removeItem(at: cameras) }
+        let sparse = cameras.appending(path: "sparse/0", directoryHint: .isDirectory)
+        try fileManager.createDirectory(at: sparse, withIntermediateDirectories: true)
+        let transforms = cameras.appending(path: LidarCaptureFormat.transformsFile)
+        try CameraExport.nerfstudioTransforms(reader).write(to: transforms, options: .atomic)
+        var entries = names.map { ZipFileWriter.Entry(name: "\(base)-frames/images/\($0)", source: images.appending(path: $0)) }
+        entries.append(ZipFileWriter.Entry(name: "\(base)-frames/\(LidarCaptureFormat.transformsFile)", source: transforms))
+        for file in CameraExport.colmapText(reader) {
+            let url = sparse.appending(path: file.name)
+            try Data(file.contents.utf8).write(to: url, options: .atomic)
+            entries.append(ZipFileWriter.Entry(name: "\(base)-frames/sparse/0/\(file.name)", source: url))
+        }
+        let lidar = bundle.captureURL.appending(path: LidarCaptureFormat.folder, directoryHint: .isDirectory)
+        for name in Self.files(in: lidar) {
+            entries.append(ZipFileWriter.Entry(name: "\(base)-frames/lidar/\(name)", source: lidar.appending(path: name)))
+        }
         try ZipFileWriter.write(entries, to: destination, progress: progress)
         return destination
     }
 
-    /// The frames' total size, for the sheet's estimate.
+    /// The frames' total size (and a Quick LiDAR scan's raw depth), for the sheet's estimate.
     static func rawDataBytes(of bundle: ScanBundle) -> Int64 {
-        ScanLibrary.bytes(under: bundle.imagesURL)
+        let lidar = bundle.captureURL.appending(path: LidarCaptureFormat.folder, directoryHint: .isDirectory)
+        return ScanLibrary.bytes(under: bundle.imagesURL) + ScanLibrary.bytes(under: lidar)
+    }
+
+    /// Whether the raw ZIP carries camera poses (a Quick LiDAR scan's).
+    static func rawDataHasCameraPoses(_ bundle: ScanBundle) -> Bool {
+        let session = bundle.captureURL
+            .appending(path: LidarCaptureFormat.folder, directoryHint: .isDirectory)
+            .appending(path: LidarCaptureFormat.sessionFile)
+        return FileManager.default.fileExists(atPath: session.path)
+    }
+
+    private static func files(in directory: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])
+            .filter { !$0.hasPrefix(".") }
+            .sorted()
     }
 
     /// The mesh's vertices with colours from its texture (decoded at up to 4K).

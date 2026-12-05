@@ -1,4 +1,5 @@
 import Foundation
+import FusionCore
 import Observation
 import ScanCore
 import UIKit
@@ -61,6 +62,8 @@ final class ProcessingRunner {
     var announce: (@MainActor (String) -> Void)?
 
     private let engine: any ReconstructionEngine
+    /// Quick LiDAR scans are rebuilt from their depth, not by photogrammetry.
+    private let lidarEngine: any ReconstructionEngine
     private let inspector: any ModelInspecting
     private let background: any BackgroundProcessingHost
     private let notifier: any ProcessingNotifying
@@ -95,6 +98,7 @@ final class ProcessingRunner {
     init(
         root: URL,
         engine: any ReconstructionEngine,
+        lidarEngine: any ReconstructionEngine = LidarReplayEngine(),
         inspector: any ModelInspecting,
         background: any BackgroundProcessingHost,
         notifier: any ProcessingNotifying,
@@ -105,6 +109,7 @@ final class ProcessingRunner {
     ) {
         library = ScanLibrary(root: root)
         self.engine = engine
+        self.lidarEngine = lidarEngine
         self.inspector = inspector
         self.background = background
         self.notifier = notifier
@@ -323,7 +328,10 @@ final class ProcessingRunner {
         }
         self.spec = spec
         diagnostics.frames = spec.frames
-        if spec.frames < ProcessingPolicy.minimumFrames {
+        let isLidar = spec.mode == .quickLidar
+        let engine = isLidar ? lidarEngine : self.engine
+        // Quick LiDAR rebuilds from capture/lidar; its engine says when that holds too little.
+        if !isLidar, spec.frames < ProcessingPolicy.minimumFrames {
             await fail(id, spec: spec, code: .notEnoughImages, message: "no frames in capture/images")
             return
         }
@@ -341,7 +349,7 @@ final class ProcessingRunner {
         updateActivity(force: true)
         let request = ReconstructionRequest(
             images: spec.imagesURL, checkpoint: spec.checkpointURL, output: spec.outputURL,
-            objectMasking: spec.usesObjectMasking)
+            objectMasking: spec.usesObjectMasking, capture: spec.captureURL, name: spec.name)
         let result = await engine.reconstruct(request) { [weak self] event in
             await self?.handle(event, for: id)
         }
@@ -449,8 +457,10 @@ final class ProcessingRunner {
         }
         let metrics = await inspector.inspect(spec.outputURL)
         let major = systemMajorVersion
+        let pipeline: String? = spec.mode == .quickLidar ? QuickLidarPolicy.pipelineVersion : nil
         let written = await write {
-            try $0.completeProcessing(id, modelPath: spec.outputPath, metrics: metrics, systemMajorVersion: major)
+            try $0.completeProcessing(
+                id, modelPath: spec.outputPath, metrics: metrics, systemMajorVersion: major, pipelineVersion: pipeline)
         }
         journal.remove(id)
         if written {

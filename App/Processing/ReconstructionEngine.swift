@@ -10,6 +10,10 @@ struct ReconstructionRequest: Equatable, Sendable {
     var checkpoint: URL
     var output: URL
     var objectMasking: Bool
+    /// `capture/`, for engines that read more than the images (Quick LiDAR's depth and poses).
+    var capture: URL? = nil
+    /// The scan's name, for the model's metadata.
+    var name: String? = nil
 }
 
 /// What a run reports while it works (all `Sendable`; the session itself is not).

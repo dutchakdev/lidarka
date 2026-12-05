@@ -30,6 +30,9 @@ public enum CaptureReviewChoice: String, CaseIterable, Sendable {
 public enum CaptureFailureCode {
     /// The session failed (sensor, tracking, storage); the frames taken so far were kept.
     public static let interrupted = "capture-interrupted"
+    /// Quick LiDAR: the model could not be made when recording stopped (nothing fused, no memory,
+    /// the file could not be written). The raw data stays; «Обробити знову» rebuilds it.
+    public static let quickLidarFinalizeFailed = "quick-lidar-finalize-failed"
 }
 
 public enum CaptureTransitionError: Error, Equatable {
@@ -68,6 +71,20 @@ extension ScanManifest {
         capture = stats
         self.failure = failure
         status = choice.status
+    }
+}
+
+extension ScanManifest {
+    /// Quick LiDAR finished with its model: the capture ends `ready` straight away (no queue), the
+    /// model is the scan's first. `model.path` must be a safe path inside the bundle.
+    public mutating func finishQuickLidarCapture(name: String, stats: CaptureStats, model: ModelEntry) throws {
+        guard status == .capturing else { throw CaptureTransitionError.notCapturing(status) }
+        guard ScanManifest.isSafeRelativePath(model.path) else { throw ScanManifestError.invalidModelPath(model.path) }
+        self.name = name
+        capture = stats
+        failure = nil
+        models.append(model)
+        status = .ready
     }
 }
 

@@ -37,6 +37,8 @@ public struct ProcessingJobSpec: Equatable, Sendable {
     public var outputPath: String
     public var outputURL: URL
     public var thumbnailURL: URL?
+    /// `capture/`: Quick LiDAR keeps its depth and poses in `capture/lidar` (FusionCore's format).
+    public var captureURL: URL
 
     /// Object Capture's object masking keeps the object and drops the table; an area has no
     /// object to keep (spike S1).
@@ -81,19 +83,21 @@ extension ScanLibrary {
             frames: Self.frameCount(in: bundle, fileManager: fileManager),
             imagesURL: bundle.imagesURL, checkpointURL: bundle.checkpointURL,
             outputPath: path, outputURL: output,
-            thumbnailURL: fileManager.fileExists(atPath: bundle.thumbnailURL.path) ? bundle.thumbnailURL : nil)
+            thumbnailURL: fileManager.fileExists(atPath: bundle.thumbnailURL.path) ? bundle.thumbnailURL : nil,
+            captureURL: bundle.captureURL)
     }
 
     /// Success: the model joins the manifest (newest last), `status = .ready`, the failure goes.
+    /// `pipelineVersion` names the engine that made it; nil means Object Capture on this system.
     @discardableResult
     public func completeProcessing(
-        _ id: UUID, modelPath: String, metrics: ProcessedModelMetrics, systemMajorVersion: Int, now: Date = Date(),
-        fileManager: FileManager = .default
+        _ id: UUID, modelPath: String, metrics: ProcessedModelMetrics, systemMajorVersion: Int,
+        pipelineVersion: String? = nil, now: Date = Date(), fileManager: FileManager = .default
     ) throws -> ScanManifest {
         try changeQueued(id, fileManager: fileManager) { manifest in
             manifest.models.append(ModelEntry(
                 path: modelPath, quality: .onDevice,
-                pipelineVersion: ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion),
+                pipelineVersion: pipelineVersion ?? ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion),
                 createdAt: now, triangles: metrics.triangles, dimensionsMillimetres: metrics.dimensionsMillimetres,
                 textureSize: metrics.largestTextureSide))
             manifest.status = .ready

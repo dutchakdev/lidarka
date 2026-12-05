@@ -1,16 +1,19 @@
-# Зйомка: об'єкт і ділянка (`App/Capture`)
+# Зйомка: об'єкт, ділянка, швидкий LiDAR (`App/Capture`)
 
-Флоу від кнопки «Сканувати» до пакета скану на `ObjectCaptureSession` (RealityKit). Він охоплює екрани S03, S06–S11 і переривання S29. Режимів два: **Об'єкт** і **Ділянка**. Спека: [2026-12-05-capture-flow](../specs/2026-12-05-capture-flow.md). Дизайн: [03 §8](../03-design-brief.md) і [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), аркуші 2, 7–10, 17. API звірено зі [спайком S1](../spikes/s1-object-capture.md).
+Флоу від кнопки «Сканувати» до пакета скану. Він охоплює екрани S03, S06–S12 і переривання S29. Режимів три: **Об'єкт** і **Ділянка** на `ObjectCaptureSession` (RealityKit) і **Швидкий LiDAR** на ARKit + Metal. Цей документ описує спільний флоу й Object Capture; Швидкий LiDAR (S12, злиття, сирі дані) — у [quick-lidar](quick-lidar.md). Спека: [2026-12-05-capture-flow](../specs/2026-12-05-capture-flow.md). Дизайн: [03 §8](../03-design-brief.md) і [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), аркуші 2, 7–10, 17. API звірено зі [спайком S1](../spikes/s1-object-capture.md).
 
 ```mermaid
 flowchart LR
   LIB["Бібліотека<br/>кнопка «Сканувати»"] -->|"CaptureFlowView(libraryRoot:onClose:)"| GATE
-  GATE["CaptureGate<br/>недоступно · S03 дозвіл · камера"] --> SCREEN["CaptureScreen<br/>модель · монітори · idle timer · гаптика"]
-  SCREEN --> MODEL["CaptureModel<br/>кроки · паузи · чип · пакет"]
+  GATE["CaptureGate<br/>недоступно · S03 дозвіл · камера"] --> SCREEN["CaptureScreen<br/>рушій режиму · монітори · idle timer · гаптика"]
+  SCREEN --> MODEL["CaptureModel<br/>Об'єкт · Ділянка<br/>кроки · паузи · чип · пакет"]
+  SCREEN --> QL["QuickLidarModel<br/>Швидкий LiDAR (quick-lidar.md)"]
+  MODEL <-->|"hand-off у світчері"| QL
   MODEL --> DRIVER["CaptureSessionDriving<br/>ObjectCaptureDriver (пристрій)<br/>FakeCaptureSession (тести)"]
   MODEL --> CORE["ScanCore Capture*<br/>пріоритет чипів · проходи · пороги · назви · статуси"]
   MODEL -->|"&lt;UUID&gt;.scan"| BUNDLE[("пакет скану")]
   MON["CaptureMonitors<br/>нагрів · заряд · місце · дзвінок · камера"] --> MODEL
+  MON --> QL
 ```
 
 ## Де що лежить
@@ -18,24 +21,57 @@ flowchart LR
 | Файл | Що робить |
 |---|---|
 | `CaptureFlowView.swift` | Вхідна точка й контракт для бібліотеки. Містить `CaptureGate` (недоступно → S03 → камера), екран дозволу S03 і стан «Зйомка недоступна». |
-| `CaptureScreen.swift` | Створює модель і монітори. Відповідає за idle timer, гаптику, Magic Tap, діалог скасування, екрани пауз і збою. |
+| `CaptureScreen.swift` | Вибирає рушій режиму (`CaptureEngine`: Object Capture або Швидкий LiDAR), створює модель і монітори, передає камеру між рушіями. Відповідає за idle timer, гаптику, Magic Tap, діалог скасування, екрани пауз і збою. |
 | `CaptureCameraOverlays.swift` | Елементи поверх камери: S06 (світчер, картка режиму, затвор, Авто/Ручна), S08 (рамка), S09 (HUD), чип, банери. |
 | `CaptureTipsSheet.swift` | S07, чотири поради. |
 | `CaptureReviewViews.swift` | S10 «між проходами» і S11 «огляд». |
 | `CaptureModel.swift` | Машина станів флоу (`@MainActor @Observable`). |
 | `CaptureSessionDriving.swift` | Протокол сесії, її стани, збої й події. |
 | `ObjectCaptureDriver.swift` | Адаптер `ObjectCaptureSession`. Лише для пристрою: у Simulator його немає. |
-| `CaptureMonitors.swift` | Стежить за нагрівом, зарядом, вільним місцем, дзвінками й перериваннями камери. |
-| `CaptureEnvironment.swift` | Пристрій, дозвіл камери, VoiceOver, гаптика, мініатюра. |
+| `CaptureMonitors.swift` | Стежить за нагрівом, зарядом, вільним місцем, дзвінками й перериваннями камери. Звітує будь-якій моделі через `CaptureMonitorReporting`. |
+| `QuickLidar/` | Швидкий LiDAR: ARKit-камера, Metal-злиття, конвеєр, модель і екран S12 ([quick-lidar](quick-lidar.md)). |
+| `CaptureEnvironment.swift` | Пристрій, які режими доступні (Object Capture, ARKit-глибина), дозвіл камери, VoiceOver, гаптика, мініатюра. |
 | `CaptureL10n.swift`, `Capture.xcstrings` | Рядки: таблиця `Capture`, source `en`, переклад `uk`. |
 | `Packages/LidarkaCore/Sources/ScanCore/Capture*.swift` | Рішення без UI, тести на Linux. |
+
+## Режими й рушії
+
+Світчер S06 (аркуш 7) показує лише режими, які пристрій справді вміє. Об'єкт і Ділянка працюють на одній сесії Object Capture, а Швидкий LiDAR має власну ARKit-сесію.
+
+| Пристрій | Світчер | Перший режим |
+|---|---|---|
+| Тир A: LiDAR + Object Capture (A14+) | «Об'єкт · Швидкий LiDAR · Ділянка» | останній використаний (`capture.lastMode`), інакше «Об'єкт» |
+| Тир B: LiDAR без Object Capture (iPad Pro 2020, A12Z) | немає, лише Швидкий LiDAR | Швидкий LiDAR |
+| Без LiDAR, Simulator | — | «Зйомка недоступна» |
+
+Перемкнути режим можна тапом у світчері або свайпом по камері, але тільки до початку зйомки: в Object Capture — у кроці `aiming`, у Швидкому LiDAR — у `ready`. Об'єкт ↔ Ділянка лишаються в тій самій сесії. Перехід на інший рушій — це **hand-off**:
+
+```mermaid
+sequenceDiagram
+  actor U as Людина
+  participant OC as CaptureModel (Object Capture)
+  participant S as CaptureScreen
+  participant QL as QuickLidarModel (ARKit)
+  U->>OC: світчер «Швидкий LiDAR»
+  OC->>OC: cancel() сесії, видалити порожній пакет, step = closed
+  OC->>S: onHandOff(.quickLidar)
+  S->>S: tearDown(): монітори, idle timer
+  S->>QL: open(.quickLidar): нова модель, start()
+  Note over QL: пакет з'явиться лише на «Запис»
+  U->>QL: світчер «Об'єкт» / «Ділянка»
+  QL->>QL: stop() ARKit
+  QL->>S: onHandOff(.object)
+  S->>OC: open(.object): нова сесія Object Capture
+```
+
+Дві камери ніколи не працюють разом: стара сесія зупиняється до старту нової. Hand-off не закриває флоу (`onClose` не викликається), а `capture.lastMode` запам'ятовує новий режим.
 
 ## Стани
 
 ```mermaid
 stateDiagram-v2
   [*] --> Gate
-  Gate --> Unsupported: немає Object Capture (Simulator, без LiDAR, до A14)
+  Gate --> Unsupported: жодного режиму (Simulator, без LiDAR)
   Gate --> Permission: камера не дозволена
   Permission --> Gate: дозволено / повернення з Налаштувань
   Gate --> starting: камера дозволена
@@ -117,7 +153,7 @@ stateDiagram-v2
 - Пакет без жодного кадру нічого не зберігає. Якщо закрити камеру до першого кадру, пакет видаляється без питань. Порожні `.capturing`-залишки після крешу прибираються під час наступного старту флоу (`CaptureLeftovers`).
 - Назва за замовчуванням записується на старті, підставляється в поле S11 як підказка й обрізається до 80 символів.
 - Значення в S11 за замовчуванням береться з `AppSettings.Key.processingQuality`: `on-device` / `later`. Якщо налаштування немає, це «На пристрої».
-- Власні ключі флоу (`CaptureFlowKeys`): `capture.lastMode` — режим, з якого почнеться наступна зйомка; `capture.modeCardsDismissed` — режими, для яких закрито картку «для чого режим». Спільні ключі з `AppSettings`: `capture.auto`, `capture.shotHaptics`, `capture.tipsDismissed`.
+- Власні ключі флоу (`CaptureFlowKeys`): `capture.lastMode` — режим, з якого почнеться наступна зйомка; `capture.modeCardsDismissed` — режими, для яких закрито картку «для чого режим»; `capture.quickLidarDetail` — остання деталізація Швидкого LiDAR («Звичайна» / «Висока»). Спільні ключі з `AppSettings`: `capture.auto`, `capture.shotHaptics`, `capture.tipsDismissed`.
 
 ## Відхилення від дизайну
 
@@ -138,6 +174,7 @@ stateDiagram-v2
   - на Simulator — стан «недоступно»;
   - String Catalog: `uk`-покриття, плюралі, ключі коду = ключі каталогу;
   - мініатюра 512 px.
+- Швидкий LiDAR і hand-off між рушіями — набори `QuickLidar*`, `LidarReplayEngineTests` ([quick-lidar § Перевірка](quick-lidar.md#перевірка)).
 
 ### Чекліст на пристрої (iPhone з LiDAR, iOS 26)
 
@@ -145,7 +182,7 @@ Simulator цього не перевірить: Object Capture там немає
 
 1. **Дозвіл.** Чиста установка → «Сканувати» → S03 → «Продовжити» → системний запит → камера. Відмовити → «Немає доступу до камери» → «Відкрити Налаштування» → увімкнути → повернутися: камера відкрилась.
 2. **Поради.** Перший вхід: S07 відкрились самі, камера стоїть. «Більше не показувати» → наступна зйомка без порад; «?» відкриває їх.
-3. **Режими.** Світчер «Об'єкт · Ділянка», свайп по камері міняє режим (selection-тік). Картка «для чого режим» закривається хрестиком і більше не з'являється. Закрити й відкрити камеру: режим запам'ятався.
+3. **Режими.** Світчер «Об'єкт · Швидкий LiDAR · Ділянка», свайп по камері міняє режим (selection-тік). Картка «для чого режим» закривається хрестиком і більше не з'являється. Закрити й відкрити камеру: режим запам'ятався. Об'єкт → Швидкий LiDAR → Об'єкт: камера перемикається, а в бібліотеці не з'являється порожній скан. Перевірка самого S12 — [спайк S2](../spikes/s2-metal-tsdf.md).
 4. **Об'єкт.** Затвор → рамка (S08) → «Почати зйомку» → чипи «Повільніше», «Більше світла», «Ближче»/«Далі» з'являються по одному. Тік на кадр (і без нього, якщо вимкнено в Налаштуваннях). Коло → success-гаптика → S10 → «Перевернути» → нова рамка → коло → «Не перевертається» → коло → S11 з хмарою точок. «Обробити» → у бібліотеці скан `processing` з мініатюрою.
 5. **Не перевертається.** Глянцевий або однотонний предмет: після кола «Перевернути» приглушено, рекомендовано «Не перевертається».
 6. **Ділянка.** «Без рамки — це ділянка» з S08 → підказка про перекриття 70 % → затвор → зйомка → «Завершити» → S11 → «Пізніше» → скан `captured`.
