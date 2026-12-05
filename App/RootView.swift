@@ -14,19 +14,21 @@ struct RootView: View {
     @State private var library: LibraryModel
     @State private var probe: DeviceProbe
     @State private var processing: ProcessingRunner
+    private let start: AppStart
 
-    init(library: LibraryModel, probe: DeviceProbe, processing: ProcessingRunner) {
+    init(library: LibraryModel, probe: DeviceProbe, processing: ProcessingRunner, start: AppStart = AppStart()) {
         _library = State(initialValue: library)
         _probe = State(initialValue: probe)
         _processing = State(initialValue: processing)
+        self.start = start
     }
 
     var body: some View {
         Group {
             if onboardingDone {
-                LibraryScreen()
+                LibraryScreen(start: start)
             } else {
-                OnboardingView(probe: probe) {
+                OnboardingView(probe: probe, startPage: start.onboardingPage) {
                     onboardingDone = true
                 }
             }

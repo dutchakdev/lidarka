@@ -34,6 +34,14 @@ struct LibraryScreen: View {
     @State private var renaming: LibraryScan?
     @State private var deleting: LibraryScan?
     @State private var showsCompatibleDevices = false
+    /// Where it opens (`AppStart`): the bare library unless the screenshot mode says otherwise.
+    private let start: AppStart
+
+    init(start: AppStart = AppStart()) {
+        self.start = start
+        _path = State(initialValue: start.path)
+        _details = State(initialValue: start.details.map { DetailsTarget(id: $0) })
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -407,7 +415,7 @@ struct LibraryScreen: View {
         case .about: AboutScreen()
         case .license: LicenseScreen()
         case .thirdPartyLicenses: ThirdPartyLicensesScreen()
-        case .viewer(let id): ModelViewerScreen(id: id)
+        case .viewer(let id): ModelViewerScreen(id: id, opensExport: start.export == id, turntable: start.turntable)
         case .processing: ProcessingScreen { isCapturing = true }
         }
     }

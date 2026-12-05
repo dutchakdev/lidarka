@@ -1,0 +1,28 @@
+import Foundation
+
+/// Where the app opens. Normally the library (or onboarding the first time): the default value.
+/// The internal screenshot mode (`App/Internal/ScreenshotFixture.swift`, docs/dev/screenshots.md)
+/// starts it straight on a screen instead, so no test has to tap its way there.
+struct AppStart: Equatable {
+    /// The onboarding card shown first (0-based), when onboarding shows.
+    var onboardingPage = 0
+    /// The library's navigation path at launch.
+    var path: [LibraryRoute] = []
+    /// The scan whose details sheet is open at launch.
+    var details: UUID?
+    /// The viewer of this scan opens its export sheet as soon as its model is shown.
+    var export: UUID?
+    /// The viewer turns the model once when it first shows it (S16); a still start for screenshots.
+    var turntable = true
+}
+
+/// The current time, for what the screens show («Сьогодні 14:32»). The screenshot mode pins it,
+/// so the same fixture reads the same on every run.
+enum AppClock {
+    static var now: Date {
+        #if DEBUG || LIDARKA_INTERNAL
+        if let pinned = ScreenshotFixture.pinnedNow { return pinned }
+        #endif
+        return Date()
+    }
+}

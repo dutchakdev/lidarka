@@ -40,7 +40,7 @@ final class StorageModel {
     /// Everything Lidarka keeps: scans and cache.
     var totalBytes: Int64 { usage.total + cacheBytes }
 
-    func refresh(now: Date = .now) async {
+    func refresh(now: Date = AppClock.now) async {
         let library = library
         let cacheURL = cacheURL
         let readDeviceStorage = readDeviceStorage
@@ -60,7 +60,7 @@ final class StorageModel {
 
     /// Deletes the raw data the current plan lists (each scan re-checked first).
     @discardableResult
-    func deleteOldRawData(now: Date = .now) async -> RawCleanupResult {
+    func deleteOldRawData(now: Date = AppClock.now) async -> RawCleanupResult {
         isWorking = true
         defer { isWorking = false }
         let library = library
@@ -75,7 +75,7 @@ final class StorageModel {
 
     /// «Очистити кеш»: empties the Caches folder. Returns the bytes freed.
     @discardableResult
-    func clearCache(now: Date = .now) async -> Int64 {
+    func clearCache(now: Date = AppClock.now) async -> Int64 {
         isWorking = true
         defer { isWorking = false }
         let cacheURL = cacheURL
