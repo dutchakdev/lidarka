@@ -21,7 +21,7 @@ bash scripts/remote-xcode/remote-xcode.sh fetch mac-mini <run-id>  # забра�
 bash scripts/ci/screens.sh                                       # прямо на Mac: build/screens/<UTC>/
 ```
 
-Задача триває ~27 хв на mac-mini: 108 запусків застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
+Задача триває ~25 хв на mac-mini: 108 запусків застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
 
 В Xcode: схема **LidarkaScreenshots** → Test, або запустіть застосунок з аргументами (Edit Scheme → Arguments):
 
