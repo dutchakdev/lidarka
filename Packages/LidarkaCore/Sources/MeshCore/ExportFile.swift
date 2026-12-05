@@ -18,7 +18,8 @@ public enum ExportError: Error, Equatable {
     case emptyMesh
     /// The format holds only meshes, and a point cloud was given (e.g. STL).
     case formatNeedsMesh(ExportFormat)
-    /// MeshCore has no writer for the format; the Apple layer writes it (USDZ).
+    /// MeshCore has no writer for the format. Every format has one now (USDZ since `USDZWriter`);
+    /// kept so callers that handle it keep compiling.
     case noPortableWriter(ExportFormat)
     /// A GLB, a ZIP entry or a whole ZIP would pass 4 GiB (their 32-bit size fields; ZIP64 is not
     /// written), or a ZIP would have more than 65 535 entries.

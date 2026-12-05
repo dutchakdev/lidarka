@@ -200,7 +200,7 @@ flowchart LR
 | Фонова обробка | `BGContinuedProcessingTask` (iOS 26) + checkpoints | користувач може вийти із застосунку, не втрачаючи прогресу |
 | Mac-компаньйон | Network.framework (Bonjour + TLS з PIN-спарюванням), `PhotogrammetrySession` на macOS | безкоштовна максимальна якість, приватно, без хмари |
 | Сховище | файли + `scan.json`, індекс бібліотеки в SwiftData (кеш, перебудовується з файлів) | файли — джерело правди; індекс можна загубити без втрати даних |
-| Портабельне ядро | `ScanCore`, `MeshCore` — лише Foundation + C/C++, збирається на Linux | TDD на omarchy без Mac (§9.2) |
+| Портабельне ядро | `ScanCore`, `MeshCore` — лише Foundation + C/C++, збирається на Linux | TDD на Linux без Mac (§9.2) |
 | Проєкт Xcode | XcodeGen (`project.yml`) | текстовий конфіг, зручний для агентів, без конфліктів у pbxproj |
 | Тести | Swift Testing; golden-file тести експорту; сирі бандли як регресійні фікстури; перф-тести в CI | якість і швидкість як контракт |
 
@@ -238,54 +238,53 @@ flowchart LR
 
 ### 9.1 Open source
 - **Ліцензія коду — Apache-2.0** ✅ *(рішення 2026-12-05)*. Вона містить патентний грант і сумісна з App Store. GPL з умовами App Store конфліктує (прецедент VLC, 2011).
-- **Бренд (назва, іконка, лого) не ліцензується разом із кодом.** Окрема trademark-політика, щоб форки не публікувались в App Store під нашим ім'ям (так роблять Firefox, Signal).
-- **Публічний репозиторій GitHub:** `README`, `CONTRIBUTING`, `CODE_OF_CONDUCT`, `SECURITY`, шаблони issue/PR, `docs/` (користувацька дока + цей план).
+- **Бренд (назва, іконка, лого) не ліцензується разом із кодом.** Окрема trademark-політика ([TRADEMARKS](../TRADEMARKS.md)), щоб форки не публікувались в App Store під нашим ім'ям (так роблять Firefox, Signal).
+- **Публічний репозиторій GitHub** ✅: `README`, [`CONTRIBUTING`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT`](../CODE_OF_CONDUCT.md), [`SECURITY`](../SECURITY.md), [`TRADEMARKS`](../TRADEMARKS.md), шаблони issue/PR, `docs/` (користувацька дока + цей план), сайт на GitHub Pages ([website](dev/website.md)).
 - **Фінансування:** у застосунку — нічого. Посилання на GitHub Sponsors лише в README і на сайті: донат у застосунку потребує IAP, а це суперечить P1.
 - **Публікація** — через наявний акаунт Apple Developer ✅.
 
-### 9.2 Інфраструктура розробки — за схемою nailsmade-app ✅
+### 9.2 Інфраструктура розробки: Linux-хост + build-Mac ✅
 
-Працюємо так само, як nailsmade-app (`~/dev/hellogel/nailsmade-app`, README → «Development server and remote builds»):
-- **Розробка — на omarchy (Linux).** Там лежать репозиторій і worktrees, працюють Paseo-агенти, ганяються тести портабельного ядра, ведеться документація.
-- **Усе, що потребує Xcode, робить Mac mini.** Задачу на нього відправляє диспетчер через SSH.
-- **Ключ App Store Connect зберігається лише на Mac.** На omarchy і в репозиторії його немає.
+- **Розробка — на Linux-хості.** Там лежать репозиторій і worktrees, працюють агенти, ганяються тести портабельного ядра, ведеться документація.
+- **Усе, що потребує Xcode, робить build-Mac** (один чи кілька, з fallback). Задачу на нього відправляє диспетчер через SSH. Які саме Mac — задає git config кожного клону, не репозиторій ([remote-builds](dev/remote-builds.md)).
+- **Ключ App Store Connect зберігається лише на Mac.** На Linux-хості і в репозиторії його немає.
 
 ```mermaid
 flowchart LR
-  subgraph omarchy["omarchy (Linux) — основний dev-сервер"]
-    A[Paseo-агенти · worktrees] --> T["swift test — портабельне ядро<br/>ScanCore · MeshCore · writers"]
+  subgraph linux["Linux-хост розробки"]
+    A[агенти · worktrees] --> T["swift test — портабельне ядро<br/>ScanCore · MeshCore · writers"]
     A --> D[remote-xcode диспетчер]
   end
-  D -- "ssh: probe · git push коміту · run" --> MM["mac-mini<br/>M2 · 8 ГБ · macOS 27.2.1 · Xcode 27.2"]
-  D -. fallback .-> MB[macbook-m1]
-  MM --> SIM["build + test<br/>симулятори iOS 26.5 / 27.2"]
+  D -- "ssh: probe · git push коміту · run" --> MM["build-Mac<br/>Xcode з config/xcode-version"]
+  D -. fallback .-> MB[інший build-Mac]
+  MM --> SIM["build + test<br/>симулятори iOS"]
   MM --> TF[(TestFlight)]
   TF --> DEV["фізичні LiDAR-пристрої<br/>нижня межа + флагман"]
   GH["GitHub Actions — для контриб'юторів<br/>macOS: build/test · Linux: ядро"] -.-> PR[(Pull requests)]
 ```
 
-**Як адаптуємо схему під нативний Swift:**
+**Складники:**
 
-| Елемент | nailsmade-app (Expo) | Lidarka (native) |
-|---|---|---|
-| Диспетчер | `apps/mobile/scripts/remote-ios.sh` | `scripts/remote-xcode/remote-xcode.sh` — та сама модель: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
-| На Mac | forced-command entry + LaunchAgent runner у консольній сесії, `~/nm-build` | той самий підхід, **окремий** корінь `~/lk-build`, окремий build-ключ і LaunchAgent `com.dutchakdev.lidarka.build`; локи без Perl (`flock(1)` на omarchy, `flock(2)` через Bun FFI на Mac). Деталі — [remote-builds](dev/remote-builds.md) |
-| Проєкт Xcode | Expo prebuild генерує `ios/` | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. Агенти на Linux редагують текстовий YAML, без конфліктів у `pbxproj` |
-| Задачі | `testflight-*`, `sim-build`, `e2e-ios`, `visual-ios` | `build` (iOS + macOS-компаньйон), `test` (unit + UI snapshot на симуляторах), `testflight` (archive → export → upload, номер білда резервується під lock), пізніше `device-perf` (через `devicectl`, коли пристрій спарено з Mac) |
-| Підпис | cloud-managed через ASC API key | так само |
-| Тулчейн | Xcode 27.2 закріплений, `mise.toml` | Xcode 27.2 закріплений у `config/xcode-version`; на Mac — XcodeGen, Node і Bun (Homebrew); на omarchy — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
+| Елемент | Lidarka |
+|---|---|
+| Диспетчер | `scripts/remote-xcode/remote-xcode.sh`: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
+| На Mac | forced-command entry + LaunchAgent runner у консольній сесії, корінь `~/lk-build`, окремий build-ключ і LaunchAgent `com.dutchakdev.lidarka.build`; локи без Perl (`flock(1)` на Linux, `flock(2)` через Bun FFI на Mac). Деталі — [remote-builds](dev/remote-builds.md) |
+| Проєкт Xcode | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. Агенти на Linux редагують текстовий YAML, без конфліктів у `pbxproj` |
+| Задачі | `build` (iOS + macOS-компаньйон), `test` (unit + UI snapshot на симуляторах), `testflight` (archive → export → upload, номер білда резервується під lock), пізніше `device-perf` (через `devicectl`, коли пристрій спарено з Mac) |
+| Підпис | cloud-managed через ASC API key |
+| Тулчейн | Xcode закріплений у `config/xcode-version`; на Mac — XcodeGen, Node і Bun (Homebrew); на Linux — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
 
-**Портабельне ядро на Linux** — головна зміна архітектури під цю схему. Пакети, що залежать лише від Foundation і C/C++ бібліотек, збираються й тестуються на omarchy без Mac: `scripts/swift-linux.sh test` (Docker `swift:6.4.2`; офіційний Linux-тулчейн через mise на Arch не запускається через відсутні системні бібліотеки):
+**Портабельне ядро на Linux** — головна зміна архітектури під цю схему. Пакети, що залежать лише від Foundation і C/C++ бібліотек, збираються й тестуються на Linux без Mac: `scripts/swift-linux.sh test` (Docker `swift:6.4.2`; офіційний Linux-тулчейн через mise на Arch не запускається через відсутні системні бібліотеки):
 - `ScanCore`: формат ScanBundle, схема `scan.json`, міграції;
 - `MeshCore`: Swift–C++ interop з meshoptimizer, manifold, xatlas, а також writers PLY / STL / OBJ / 3MF / GLB (через cgltf).
 
 Шари на Apple-фреймворках (RealityKit, ARKit, Metal, USD) живуть в окремих пакетах і тестуються лише на Mac. TDD для більшої частини геометрії та експорту проходить без Mac — швидко і паралельно.
 
 **Обмеження й нотатки:**
-- **Mac mini має 8 ГБ RAM.** Цього достатньо для збірки і симуляторів, але для тестів Mac-компаньйона (`.full/.raw` реконструкція) може бракувати: перевірити в спайку S6, за потреби ганяти на macbook-m1.
-- **Mac mini спільний з nailsmade-app.** Lock кожного проєкту окремий, тому одночасні збірки конкурують за CPU і пам'ять. Вибір хоста вже враховує load і memory pressure. Якщо заважатиме — один спільний Mac-lock на обидва проєкти.
+- **Пам'ять build-Mac.** 8 ГБ достатньо для збірки і симуляторів, але для тестів Mac-компаньйона (`.full/.raw` реконструкція) може бракувати: перевірити в спайку S6, за потреби ганяти на Mac з більшою пам'яттю.
+- **Спільний Mac.** Build-Mac можна ділити з іншими проєктами: Lidarka не чіпає нічого поза `~/lk-build`, а вибір хоста враховує load і memory pressure.
 - **Симулятор не має камери й LiDAR.** Зйомку і реконструкцію перевіряємо **лише на фізичних пристроях** через TestFlight (internal group). Сирі ScanBundle з реальних пристроїв стають фікстурами для регресійних тестів обробки на Mac.
-- **Конфігурація хостів** (імена, шлях до ключа) зберігається в git-ignored локальному файлі або env. Репозиторій публічний, тож інфраструктурних деталей у ньому немає.
+- **Конфігурація хостів** (SSH-аліаси Mac, ноутбуки серед них) — у git config клону (`lidarka.remote.hosts`, `lidarka.remote.laptops`) або env; шлях до ключа — env. Репозиторій публічний, тож інфраструктурних деталей у ньому немає.
 - **Шлях для контриб'юторів:** звичайний Xcode локально + GitHub Actions (macOS-runner для build/test, Linux-runner для ядра; для публічних репозиторіїв безкоштовно).
 
 ## 10. Ризики
@@ -320,7 +319,7 @@ flowchart LR
 
 | # | Спайк | Критерій успіху |
 |---|---|---|
-| S0 | Інфраструктура: git-репо, XcodeGen-каркас, диспетчер `remote-xcode` + встановлення на mac-mini, Swift на omarchy, перший TestFlight-білд | `run testflight` з omarchy доходить до TestFlight; тести ядра проходять на omarchy. **Статус:** ✅ виконано 2026-12-05 — каркас, ядро, диспетчер на mac-mini; перший білд `202612051332` з omarchy пройшов у TestFlight (VALID) |
+| S0 | Інфраструктура: git-репо, XcodeGen-каркас, диспетчер `remote-xcode` + встановлення на build-Mac, Swift на Linux, перший TestFlight-білд | `run testflight` з Linux-хоста доходить до TestFlight; тести ядра проходять на Linux. **Статус:** ✅ виконано 2026-12-05 — каркас, ядро, диспетчер на build-Mac; перший білд `202612051332` з Linux-хоста пройшов у TestFlight (VALID) |
 | S1 | Object Capture на iPhone 17/18 Pro з iOS 27 + замір часу `.reduced` на A14 / A17 / A19 | працює стабільно; час відомий |
 | S2 | Metal TSDF-фьюжн на A12Z і A14 | ≥ 10 Гц, меш об'єкта 1 м з похибкою ≤ 1 см |
 | S3 | Ланцюжок експорту USDZ → OBJ / STL / GLB / PLY / 3MF; manifold на мешах Object Capture | валідні файли відкриваються в Blender, PrusaSlicer, Bambu Studio |
@@ -342,6 +341,6 @@ flowchart LR
 | D4 | Mac-компаньйон | **v1.0**, бо це головний якісний диференціатор без хмари (рекомендація) |
 | D5 | Мови на старті | **UK + EN**, далі спільнота через String Catalogs (рекомендація) |
 | D6 | Обсяг MVP | Об'єкт + Швидкий LiDAR + експорт; Приміщення — у v1.0 (рекомендація) |
-| D7 | Збірка й реліз | ✅ схема nailsmade-app: omarchy + диспетчер → **mac-mini** (fallback macbook-m1) → TestFlight |
+| D7 | Збірка й реліз | ✅ Linux-хост + диспетчер → **build-Mac** (з fallback) → TestFlight |
 | D8 | Тестові LiDAR-пристрої | ✅ флагман: **iPhone 18 Pro Max**. ⚠ Пристрою нижньої межі (iPhone 12 Pro / iPad Pro 2020) немає: тіри B і 6 ГБ-бюджет пам'яті не перевірені — дістати вживаний до публічної бети |
-| D9 | Перед відкриттям репозиторію | внутрішні деталі інфраструктури з §9.2 (хости, характеристики, посилання на внутрішні проєкти) винести в приватну нотатку; у публічному репо лишити загальний опис і шлях для контриб'юторів |
+| D9 | Перед відкриттям репозиторію | ✅ хости — у git config клону, не в коді; внутрішні деталі інфраструктури — у git-ignored приватній нотатці; у репо — загальний опис, [CONTRIBUTING](../CONTRIBUTING.md), [SECURITY](../SECURITY.md), [TRADEMARKS](../TRADEMARKS.md), шаблони issue/PR, [сайт](dev/website.md). Історію не переписуємо |

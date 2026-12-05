@@ -7,7 +7,7 @@
 /// Texture resizing (`options.textureSize`) is the caller's job: resize the material's image
 /// before calling (MeshCore never decodes pixels).
 public enum MeshExporter {
-    /// `title` is the scan's name: it goes into GLB and 3MF metadata, and `fileBaseName` (default:
+    /// `title` is the scan's name: it goes into GLB, 3MF and USDZ metadata, and `fileBaseName` (default:
     /// the transliterated title) names the files.
     public static func export(
         _ mesh: TriangleMesh,
@@ -43,7 +43,8 @@ public enum MeshExporter {
                 unchecked: model.positions, indices: model.indices, normals: nil, uvs: nil, material: nil))
             return [ExportFile(name: "\(base).3mf", data: try ThreeMFWriter.archive(geometry, unit: options.unit, title: title))]
         case .usdz:
-            throw ExportError.noPortableWriter(format)
+            // Meters and Y up (fixed by the format): AR Quick Look shows the model 1:1.
+            return [ExportFile(name: "\(base).usdz", data: try USDZWriter.archive(model, name: title, baseName: base))]
         }
     }
 

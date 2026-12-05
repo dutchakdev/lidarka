@@ -149,8 +149,12 @@ CaptureScreen().captureTheme()
 | `ProgressRing(_ fraction:diameter:label:)` | 8, 9 | S09 |
 | `ShutterButton(.idle / .recording / .processing / .disabled, action:)` | 7, 11 | S06, S09, S12 |
 | `.groupedListStyle()` · `.groupedListRow()` · `ListSectionHeader` | 6, 16 | S05, S23–S25 |
+| `ActionBar` + `ActionBarItem` (glass-панель дій, AX: лише іконки + Large Content Viewer) · `glassPanel(in:)` | 13, 14 | S16, S17 |
+| `AxisBadge(_ axis:filled:)` — колір осі завжди з літерою X / Y / Z (`ModelAxis`); на заливці літера біла, на світло-зеленій Y — темна (`fg.onAccent`) | 14 | S17 |
+| `ChoiceChips(selection:chips:monospaced:)` + `ChoiceChip` | 14, 15 | S17, S20 |
+| `PresetCard(title:detail:systemImage:isSelected:style:action:)` — `.tile` для сітки 2 × 2, `.row` на всю ширину («Сирі дані») · `ProgressBar(value:)` | 15, 17 | S20, S28 |
 
-Кожен компонент має `#Preview` і секцію в галереї (`GallerySection`, 19 секцій).
+Кожен компонент має `#Preview` і секцію в галереї (`GallerySection`, 20 секцій).
 
 ## Правила використання
 

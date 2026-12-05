@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The remote Xcode dispatcher, run on the Linux dev host (omarchy): every job that needs Xcode goes
-# over SSH to whichever build Mac is better at that moment and runs there in the Mac's console
-# session. Adapted from nailsmade-app's remote-ios.sh (docs/dev/remote-builds.md).
+# The remote Xcode dispatcher, run on the Linux dev host: every job that needs Xcode goes over SSH to
+# whichever build Mac is better at that moment and runs there in the Mac's console session
+# (docs/dev/remote-builds.md).
 #   bash scripts/remote-xcode/remote-xcode.sh probe
 #   bash scripts/remote-xcode/remote-xcode.sh choose <job> [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh run <job> [--sha <sha>] [--host <host>]
@@ -10,12 +10,16 @@
 #   build       bash scripts/ci/build.sh
 #   test        bash scripts/ci/test.sh
 #   testflight  bash scripts/ci/testflight.sh --build-number <N> (N reserved here, below)
-# Hosts: LK_REMOTE_HOSTS (space-separated SSH aliases, tie order), default "mac-mini macbook-m1".
+# Hosts, per clone (git config is shared by every worktree of the clone and never committed):
+#   git config lidarka.remote.hosts   "<ssh alias> …"   the build Macs, space-separated, in tie order
+#   git config lidarka.remote.laptops "<ssh alias> …"   those of them on battery (optional)
+# LK_REMOTE_HOSTS / LK_REMOTE_LAPTOPS in the environment, when set, win over git config. No hosts at
+# all is a usage error (exit 2) that says how to set them.
 # On a Mac, ~/lk-build/bin/remote-xcode-entry.sh (the build key's forced command) answers, and
 # remote-xcode-runner.sh (a LaunchAgent) runs the job.
 # - probe: asks every Mac at once, `ssh -o ConnectTimeout=8 -o BatchMode=yes <host> probe`, and prints
 #   one JSON probe per host on stdout, in host order (the shape: remote-xcode-choose.cjs). Each ssh
-#   gets 8 s in all, enforced here: a Mac that is asleep, off the tailnet, refuses the key or answers
+#   gets 8 s in all, enforced here: a Mac that is asleep, off the network, refuses the key or answers
 #   no probe is `{"host":…,"reachable":false}`, named on stderr. It never waits longer than that.
 # - choose: checks the job and --host before any ssh, probes, then prints the chosen host. Exit 1 when
 #   no Mac is eligible (or the --host one is not), with one `  <host>: <reason>` line per host on
@@ -75,17 +79,35 @@ LK_RUN_ID_RE='^[0-9]{8}T[0-9]{6}Z-[0-9]{1,10}$'
 LK_HOST_RE='^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$'
 LK_STATE="${LK_BUILD_HOME:-$HOME/.lk-build}"
 
-# The Macs, in remote-xcode-choose.cjs's order (tie order). The chooser reads LK_REMOTE_HOSTS from the
-# environment too (left as it is: an array would not be exported).
-read -r -a LK_HOSTS <<<"${LK_REMOTE_HOSTS-mac-mini macbook-m1}"
-lk_hosts_ok() {
+# lk_setting <env name> <git config key>: the environment's value when the variable is set (even
+# empty), else this clone's git config value, else nothing (status 1).
+lk_setting() {
+  if [ -n "${!1+set}" ]; then
+    printf '%s' "${!1}"
+    return 0
+  fi
+  git -C "$LK_REMOTE_ROOT" config --get "$2" 2>/dev/null
+}
+
+# The Macs, in remote-xcode-choose.cjs's order (tie order), and the laptops among them. Both are
+# exported as resolved, so the chooser sees what this script sees.
+LK_HOSTS_SET=1
+LK_REMOTE_HOSTS="$(lk_setting LK_REMOTE_HOSTS lidarka.remote.hosts)" || LK_HOSTS_SET=""
+LK_REMOTE_LAPTOPS="$(lk_setting LK_REMOTE_LAPTOPS lidarka.remote.laptops)" || LK_REMOTE_LAPTOPS=""
+export LK_REMOTE_HOSTS LK_REMOTE_LAPTOPS
+read -r -a LK_HOSTS <<<"$LK_REMOTE_HOSTS"
+read -r -a LK_LAPTOPS <<<"$LK_REMOTE_LAPTOPS"
+# lk_names_ok <name…>: every name an SSH alias, none repeated.
+lk_names_ok() {
   local host seen=" "
-  [ "${#LK_HOSTS[@]}" -gt 0 ] || return 1
-  for host in "${LK_HOSTS[@]}"; do
+  for host in "$@"; do
     [[ $host =~ $LK_HOST_RE ]] || return 1
     case "$seen" in *" $host "*) return 1 ;; esac
     seen="$seen$host "
   done
+}
+lk_hosts_ok() {
+  [ "${#LK_HOSTS[@]}" -gt 0 ] && lk_names_ok "${LK_HOSTS[@]}"
 }
 
 lk_usage() {
@@ -641,8 +663,19 @@ lk_remote_stop() {
 
 lk_remote_main() {
   local command="${1:-}" rc=0
+  if [ -z "$LK_HOSTS_SET" ]; then
+    echo "remote-xcode: no build Macs configured. Name them once per clone (shared by its worktrees):" >&2
+    echo "  git config lidarka.remote.hosts \"<ssh alias> …\"      # tie order: the first one wins a tie" >&2
+    echo "  git config lidarka.remote.laptops \"<ssh alias> …\"    # optional: those on battery" >&2
+    echo "or set LK_REMOTE_HOSTS (and LK_REMOTE_LAPTOPS) for one run. See docs/dev/remote-builds.md." >&2
+    return 2
+  fi
   if ! lk_hosts_ok; then
-    echo "remote-xcode: LK_REMOTE_HOSTS: not a space-separated list of distinct SSH aliases ([A-Za-z0-9][A-Za-z0-9.-]*)" >&2
+    echo "remote-xcode: LK_REMOTE_HOSTS / lidarka.remote.hosts: not a space-separated list of distinct SSH aliases ([A-Za-z0-9][A-Za-z0-9.-]*)" >&2
+    return 2
+  fi
+  if [ "${#LK_LAPTOPS[@]}" -gt 0 ] && ! lk_names_ok "${LK_LAPTOPS[@]}"; then
+    echo "remote-xcode: LK_REMOTE_LAPTOPS / lidarka.remote.laptops: not a space-separated list of distinct SSH aliases ([A-Za-z0-9][A-Za-z0-9.-]*)" >&2
     return 2
   fi
   case "$command" in

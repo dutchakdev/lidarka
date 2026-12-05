@@ -26,6 +26,8 @@ public struct ScanManifest: Codable, Equatable, Sendable {
     public var failure: ScanFailure?
     /// Processed models, newest last. Paths are relative to the bundle root.
     public var models: [ModelEntry]
+    /// Not captured here: imported from a file or the demo. Absent (nil) for captured scans.
+    public var origin: ScanOrigin?
 
     public init(
         id: UUID = UUID(),
@@ -36,7 +38,8 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         status: ScanStatus = .captured,
         capture: CaptureStats? = nil,
         failure: ScanFailure? = nil,
-        models: [ModelEntry] = []
+        models: [ModelEntry] = [],
+        origin: ScanOrigin? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.id = id
@@ -48,10 +51,11 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         self.capture = capture
         self.failure = failure
         self.models = models
+        self.origin = origin
     }
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, name, createdAt, mode, device, status, capture, failure, models
+        case schemaVersion, id, name, createdAt, mode, device, status, capture, failure, models, origin
     }
 
     public init(from decoder: any Decoder) throws {
@@ -66,6 +70,7 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         capture = try container.decodeIfPresent(CaptureStats.self, forKey: .capture)
         failure = try container.decodeIfPresent(ScanFailure.self, forKey: .failure)
         models = try container.decodeIfPresent([ModelEntry].self, forKey: .models) ?? []
+        origin = try container.decodeIfPresent(ScanOrigin.self, forKey: .origin)
     }
 
     /// The newest model of the best quality available: `max` over `on-device` over `preview`.

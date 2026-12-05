@@ -50,9 +50,9 @@ public struct MeshStatistics: Equatable, Sendable {
 /// Estimates export sizes for the export sheet's live label («120 000 ▲ · 11,2 МБ»).
 ///
 /// Binary layouts (STL, PLY, GLB) are computed from the same constants the writers use; GLB's
-/// JSON is approximated. Text formats (OBJ, 3MF) assume coordinates spread evenly over the
-/// bounds (exact for a sphere, close for scanned objects) to count digits. Within ±10 % of the
-/// writers for typical scans (tested); USDZ, written by Apple's code, is only a rough guide.
+/// JSON is approximated. Text formats (OBJ, 3MF, the USDA layer of USDZ) assume coordinates
+/// spread evenly over the bounds (exact for a sphere, close for scanned objects) to count digits.
+/// Within ±10 % of the writers for typical scans (tested).
 public enum ExportSizeEstimator {
     /// The bytes the export of a mesh with `statistics` would take, all files together.
     /// `options.targetTriangleCount` (the slider) is applied.
@@ -84,9 +84,7 @@ public enum ExportSizeEstimator {
         case .threeMF:
             return threeMFBytes(stats, options: options, title: title)
         case .usdz:
-            // Apple's USD crate: float arrays like GLB, compressed index arrays, the texture, and
-            // the package; a rough guide only.
-            return 8_000 + v * (12 + (stats.hasNormals ? 12 : 0) + (stats.hasUVs ? 8 : 0)) + t * 8 + texture
+            return usdzBytes(stats, options: options, base: base, title: title, texture: texture)
         }
     }
 
@@ -121,6 +119,33 @@ public enum ExportSizeEstimator {
             if texture > 0 { bytes += 20 + base.utf8.count + texture }  // map_Kd line, the image
         }
         return bytes + Int(total.rounded())
+    }
+
+    private static func usdzBytes(_ stats: MeshStatistics, options: ExportOptions, base: String, title: String, texture: Int) -> Int {
+        let v = Double(stats.vertexCount), t = Double(stats.triangleCount)
+        let names = USDZWriter.Names(title: title, materialName: stats.materialName)
+        let textureName: String? = texture > 0 ? "\(base)-texture.png" : nil  // .jpg is as long
+        var fixed = USDZWriter.prologue(names).utf8.count + USDZWriter.binding(names).utf8.count
+            + USDZWriter.epilogue(names, textureName: textureName).utf8.count
+        for part in [USDZWriter.Part.counts, USDZWriter.Part.indices, USDZWriter.Part.points, USDZWriter.Part.pointsEnd] {
+            fixed += part.utf8.count
+        }
+        if stats.hasNormals { fixed += USDZWriter.Part.normals.utf8.count + USDZWriter.Part.perVertex.utf8.count }
+        if stats.hasUVs { fixed += USDZWriter.Part.st.utf8.count + 1 + USDZWriter.Part.perVertex.utf8.count }
+
+        let axes = averageCoordinateLengths(stats, options: options)
+        let point = 4 + axes.x + axes.y + axes.z  // ",(x,y,z)"
+        var total = 2 * point + 1  // the extent
+        total += v * point + 1  // points
+        total += 2 * t  // faceVertexCounts: ",3"
+        total += 3 * t * (1 + averageDigits(upTo: stats.vertexCount - 1, from: 0))  // faceVertexIndices
+        if stats.hasNormals { total += v * (4 + 3 * fractionLength(places: USDZWriter.normalPlaces, negativeShare: 0.5)) + 1 }
+        if stats.hasUVs { total += v * (3 + 2 * fractionLength(places: USDZWriter.uvPlaces, negativeShare: 0)) }
+
+        // The package: local header, padding to 64 (about half of it on average), central header.
+        let entries = ["\(base).usda"] + (textureName.map { [$0] } ?? [])
+        let zip = 22 + entries.reduce(0) { $0 + 30 + 46 + 2 * $1.utf8.count + 36 }
+        return zip + fixed + texture + Int(total.rounded())
     }
 
     private static func threeMFBytes(_ stats: MeshStatistics, options: ExportOptions, title: String) -> Int {

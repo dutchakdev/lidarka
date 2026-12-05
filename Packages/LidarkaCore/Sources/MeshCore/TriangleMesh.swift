@@ -78,7 +78,8 @@ public struct TriangleMesh: Equatable, Sendable {
     }
 }
 
-public struct BoundingBox: Equatable, Sendable {
+/// Codable as `{"min": [x, y, z], "max": [x, y, z]}` (edit history, crop boxes).
+public struct BoundingBox: Equatable, Sendable, Codable {
     public var min: SIMD3<Float>
     public var max: SIMD3<Float>
 

@@ -21,6 +21,7 @@ flowchart LR
     SH["Shared/"]
     C["Capture/ (агент зйомки)"]
     P["Processing/ (черга, S15)"]
+    V["Viewer/ · Edit/ · Export/ · Import/ · Model/"]
     I["Internal/ · Lab/ (лише internal-збірки)"]
   end
   DT --> UI
@@ -34,9 +35,14 @@ flowchart LR
 | `Packages/LidarkaCore/Sources/ScanCore/Processing*.swift`, `USDZArchive.swift` | логіка черги обробки: журнал FIFO, паузи, коди помилок, ETA, переходи маніфесту, вміст USDZ ([processing](processing.md)) |
 | `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
 | `App/Library/` | S04/S27: `LibraryScreen`, `LibraryModel`, мініатюри, промпти перейменування й видалення |
-| `App/Details/` | S05: `ScanDetailsSheet` (і тимчасовий переглядач — Quick Look) |
+| `App/Details/` | S05: `ScanDetailsSheet` («Відкрити модель» веде в переглядач) |
+| `App/Viewer/` | S16 `ModelViewerScreen` + `ViewerModel`, `ModelViewport` (RealityView, orbit-камера, жести), `SceneFactory` (entity, матеріали, світло), S21 `ARQuickLook`, рядки `ViewerL10n` / `Viewer.xcstrings`. Деталі — [viewer-export.md](viewer-export.md) |
+| `App/Edit/` | S17: `EditScreen`, `EditModel` (правки й нова версія моделі), `EditOverlay` (ручки X/Y/Z) |
+| `App/Export/` | S20: `ExportSheet`, `ExportModel`, `ExportPipeline` (файли, ZIP, сирі дані), `FileHandoff` (share sheet, «Файли») |
+| `App/Import/` | S28: `ImportModel`, `ModelImporter` (файл → бандл), картки прогресу й помилки |
+| `App/Model/` | файл моделі → `TriangleMesh`: `ModelFileLoader` (усі формати, ZIP), `ModelIOLoader` (USDZ / OBJ), `ImageCoding` (текстури, мініатюри) |
 | `App/Onboarding/` | S02: три картки, рядки можливостей пристрою |
-| `App/Settings/` | S23 налаштування, S24 сховище (`StorageModel`), S25 про застосунок і ліцензія, S26 поради |
+| `App/Settings/` | S23 налаштування, S24 сховище (`StorageModel`), S25 про застосунок, ліцензія й «Ліцензії бібліотек», S26 поради |
 | `App/CapabilitiesView.swift` | Налаштування › «Можливості пристрою» і назви режимів / рівнів |
 | `App/Shared/` | `AppSettings` (ключі), значення налаштувань, форматування, місця на диску, оголошення VoiceOver |
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
@@ -50,7 +56,11 @@ flowchart TD
   Root{"onboarding.done?"} -->|ні| ON["S02 Онбординг"]
   ON -->|Почати / Пропустити| LIB
   Root -->|так| LIB["S04 Бібліотека<br/>(S27 без LiDAR)"]
-  LIB -->|tap: готовий скан| QL["Quick Look<br/>(тимчасовий переглядач)"]
+  LIB -->|tap: готовий скан| VW["S16 Переглядач"]
+  VW --> ED["S17 Редагування (full screen)"]
+  VW --> EX["S20 Експорт (sheet)"]
+  VW --> AR["S21 AR Quick Look"]
+  LIB -->|Імпортувати · «Відкрити в Lidarka»| IMP["S28 Імпорт"] --> VW
   LIB -->|tap: інший · long-press › Деталі| DET["S05 Деталі (sheet)"]
   LIB -->|Сканувати| CAP["CaptureFlowView<br/>(full screen)"]
   LIB -->|шестерня| SET["S23 Налаштування"]
@@ -61,13 +71,15 @@ flowchart TD
   SET --> CAPS["Можливості пристрою"]
   SET --> TIPS["S26 Поради"]
   SET --> ABT["S25 Про застосунок"] --> LIC["Ліцензія Apache-2.0"]
+  ABT --> TPL["Ліцензії бібліотек"]
   SET -->|Знайомство| ON
   STO -->|Найбільші| DET
-  DET --> QL
+  DET -->|Відкрити модель| VW
 ```
 
 - **Один `NavigationStack`** у бібліотеці, шлях — `[LibraryRoute]`. Налаштування й усе, що з них відкривається, — це `NavigationLink(value: LibraryRoute.…)` у тому ж стеку. Банер «Звільнити» додає `.storage` у шлях напряму.
-- **Sheets:** деталі (`DetailsTarget`), «Сумісні пристрої». **Full screen:** зйомка, онбординг із Налаштувань.
+- **Переглядач** — `LibraryRoute.viewer(id)` у тому ж стеку (системна кнопка «назад», свайп). Імпорт і демо після завершення ставлять шлях `[.viewer(id)]`.
+- **Sheets:** деталі (`DetailsTarget`), «Сумісні пристрої», експорт. **Full screen:** зйомка, онбординг із Налаштувань, редагування.
 - **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`).
 - **iPad:** та сама навігація; сітка адаптивна (`LayoutMetrics.cardMinWidth`, 3–5 колонок), онбординг обмежено `LayoutMetrics.readableWidth`. Окремого iPad-дизайну (sidebar, inspector) ще немає.
 
@@ -93,7 +105,7 @@ sequenceDiagram
 ```
 
 - **Зміни** (перейменування, видалення, переобробка, видалення сирих даних, «OK» на банері відновлення) йдуть у `ScanLibrary`, після чого модель перечитує бібліотеку.
-- **Статус → бейдж:** `capturing` / `captured` → «Тільки сирі дані», `processing` → «У черзі», `failed` → «Помилка», `ready` з моделлю `max` → «Максимум · Mac», інакше без бейджа.
+- **Статус → бейдж:** `capturing` / `captured` → «Тільки сирі дані», `processing` → «У черзі», `failed` → «Помилка». Для `ready` бейдж залежить від походження: `origin` = demo → «Демо», imported → «Імпортовано», модель `max` → «Максимум · Mac», інакше бейджа немає.
 - **Переобробити** ставить `status = .processing` і знімає `failure`. Обробку підхоплює черга ([processing](processing.md)). Без кадрів дія недоступна.
 - **Черга обробки** (`ProcessingRunner`) отримує список сканів після кожного перечитування бібліотеки, а після кожної своєї зміни маніфестів перечитує бібліотеку. Картка скану в обробці показує живий %, тулбар — кільце з кількістю сканів у черзі.
 - **Сирі дані** можна видалити, лише коли файл моделі лишається, а скан не зайнятий. «Старші за 30 днів» (S24) спершу рахує dry run: кількість і байти йдуть у текст підтвердження. Під час видалення кожен скан перевіряється ще раз.
@@ -131,11 +143,11 @@ sequenceDiagram
 | `LibraryModel`, `StorageModel` на зразковій бібліотеці | `AppTests/LibraryModelTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 | Форматування, значення налаштувань, рядки `en` / `uk` | `AppTests/AppShellTests.swift` | те саме |
 | Черга обробки: журнал, паузи, коди, ETA, переходи (Linux) і `ProcessingRunner` з фейковим рушієм (Simulator) | `ScanCoreTests/Processing*Tests.swift`, `AppTests/ProcessingRunnerTests.swift` | обидві команди вище |
+| Переглядач, експорт, імпорт, рядки `Viewer` | `AppTests/ViewerExportTests.swift`, `AppTests/ViewerStringsTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 
 ## Ще не зроблено
 
-- **Переглядач, експорт, імпорт** (крок 5). До того готовий скан відкривається в Quick Look, а в обмеженому режимі немає кнопки імпорту.
 - **Обробка:** дозйомка в той самий скан (зараз «Доснімати» відкриває нову зйомку), власна Live Activity, deep link зі сповіщення. Див. [processing](processing.md).
 - **Mac-компаньйон** — дії «Обробити на Mac» сховані, рядок «Максимум на Mac» чесно показує «Недоступно».
 - **Посилання в «Про застосунок»** (GitHub, контриб'ютори, повідомити про проблему, підтримати) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`.
-- **Демо-модель** «Спробуй переглядач» з порожнього стану, сортування й multi-select бібліотеки, iPad sidebar / inspector.
+- **Сортування й multi-select** бібліотеки, iPad sidebar / inspector. Обмеження переглядача, експорту й імпорту описані в [viewer-export.md](viewer-export.md#обмеження).

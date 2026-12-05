@@ -54,6 +54,11 @@ struct AboutScreen: View {
                 if let url = links.sourceCode {
                     linkRow(Text("Open source on GitHub"), systemImage: "chevron.left.forwardslash.chevron.right", url: url)
                 }
+                // Sheet 16: after «Відкритий код на GitHub», before «Контриб'ютори».
+                NavigationLink(value: LibraryRoute.thirdPartyLicenses) {
+                    Label { Text(ViewerL10n.thirdPartyLicenses) } icon: { Image(systemName: "doc.text") }
+                }
+                .groupedListRow()
                 if let url = links.contributors {
                     linkRow(Text("Contributors"), systemImage: "heart", url: url)
                 }
@@ -144,8 +149,8 @@ struct AboutScreen: View {
     }
 }
 
-/// The licence Lidarka is published under, in full (S25 «Ліцензія»). No third-party libraries
-/// ship yet; their licences join here when they do.
+/// The licence Lidarka is published under, in full (S25 «Ліцензія»). Third-party code and its
+/// licences: `ThirdPartyLicensesScreen`.
 struct LicenseScreen: View {
     private static let text: String = {
         guard let url = Bundle.main.url(forResource: "Apache-2.0", withExtension: "txt"),

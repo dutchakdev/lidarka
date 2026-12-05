@@ -1413,16 +1413,6 @@
         }
       }
     },
-    "Opening model files arrives in a later version.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкривати файли моделей можна буде в наступній версії."
-          }
-        }
-      }
-    },
     "Opens the details": {
       "localizations": {
         "uk": {

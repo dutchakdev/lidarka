@@ -1,5 +1,5 @@
 #!/bin/bash
-# The LaunchAgent job com.dutchakdev.lidarka.build (adapted from nailsmade-app's remote-ios-runner.sh):
+# The LaunchAgent job com.dutchakdev.lidarka.build:
 # it runs the queued Xcode runs in the Mac's console (GUI) session, where the login keychain is
 # unlocked (signing) and the Simulator has a window server. remote-xcode-install.sh installs a copy as
 # ~/lk-build/bin/remote-xcode-runner.sh; launchd starts it when ~/lk-build/queue changes (WatchPaths),
@@ -40,7 +40,7 @@
 #        with LK_DERIVED_DATA=~/lk-build/DerivedData:
 #          build       bash scripts/ci/build.sh
 #          test        bash scripts/ci/test.sh
-#          testflight  bash scripts/ci/testflight.sh --build-number <N> (reserved on omarchy)
+#          testflight  bash scripts/ci/testflight.sh --build-number <N> (reserved by the dispatcher)
 #    - <id>.stop (the entry's stop, or its lost connection) stops it: TERM to its process group, KILL
 #      after 10 s, checked gone. The run's exit is then 130.
 #    - THE FINALIZE PHASE, under the lock, with signals held until it ends: what is left of the job's

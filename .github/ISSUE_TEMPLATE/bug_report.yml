@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in Lidarka does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Security problems go through private reporting instead (see SECURITY.md), never here.
+        Please don't attach scans of people or private places you would not want to be public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Tap + in the library, choose Object
+        2. …
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: iPhone 15 Pro, iPad Pro 11-inch (M4), …
+    validations:
+      required: true
+  - type: input
+    id: ios
+    attributes:
+      label: iOS / iPadOS version
+      placeholder: "26.5"
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Lidarka version and build number
+      description: In the app, Settings › About. Tap the build number to copy it.
+      placeholder: 0.3.0 (202612051432)
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Installed from
+      options:
+        - App Store
+        - TestFlight
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, screen recordings, logs
+      description: Anything else that helps. A small sample scan or model is welcome if it is fine to share publicly.
+    validations:
+      required: false
