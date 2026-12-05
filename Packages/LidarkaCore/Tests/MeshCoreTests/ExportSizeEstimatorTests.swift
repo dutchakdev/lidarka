@@ -19,7 +19,7 @@ struct ExportSizeEstimatorTests {
         ExportOptions(unit: .inches, upAxis: .z, centerAtOrigin: false),
     ]
 
-    @Test(arguments: [ExportFormat.stl, .ply, .glb, .obj, .threeMF])
+    @Test(arguments: [ExportFormat.stl, .ply, .glb, .obj, .threeMF, .usdz])
     func fullDetailWithinTenPercent(_ format: ExportFormat) throws {
         let mesh = try Self.scan.get()
         let statistics = MeshStatistics(mesh)
@@ -31,7 +31,7 @@ struct ExportSizeEstimatorTests {
         }
     }
 
-    @Test(arguments: [ExportFormat.stl, .ply, .glb, .obj, .threeMF])
+    @Test(arguments: [ExportFormat.stl, .ply, .glb, .obj, .threeMF, .usdz])
     func detailSliderWithinTenPercent(_ format: ExportFormat) throws {
         let mesh = try Self.scan.get()
         let statistics = MeshStatistics(mesh)

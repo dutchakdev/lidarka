@@ -60,10 +60,6 @@ struct MeshExporterTests {
     }
 
     @Test func refusals() throws {
-        let cube = try Fixtures.cube()
-        #expect(throws: ExportError.noPortableWriter(.usdz)) {
-            try MeshExporter.export(cube, format: .usdz, options: ExportOptions(), title: "x")
-        }
         #expect(throws: ExportError.emptyMesh) {
             try MeshExporter.export(try TriangleMesh(positions: [], indices: []), format: .stl, options: ExportOptions(), title: "x")
         }

@@ -9,11 +9,12 @@ import Testing
 ///     (or on a Mac: LK_UPDATE_GOLDEN=1 swift test --package-path Packages/LidarkaCore --filter GoldenFileTests)
 ///
 /// With LK_EXPORT_SAMPLES=<folder>, a textured sphere is also written there in every format, for
-/// external validators (Khronos glTF-Validator, `unzip -t`, slicers, Blender).
+/// external validators (Khronos glTF-Validator, Pixar's usdchecker, `unzip -t`, slicers, Blender).
 @Suite("Golden files: the cube in every format")
 struct GoldenFileTests {
     static let cases: [(ExportFormat, ExportPreset)] = [
         (.obj, .gameEditor), (.glb, .gameEditor), (.stl, .print3D), (.threeMF, .print3D), (.ply, .pointCloud),
+        (.usdz, .arWeb),
     ]
 
     private static var sourceFolder: URL {
@@ -58,6 +59,10 @@ struct GoldenFileTests {
                 }
             }
             for file in try MeshExporter.export(try Fixtures.cube(), format: format, options: preset.defaultOptions, title: "Cube") {
+                try file.data.write(to: folder.appendingPathComponent(file.name))
+            }
+            // The demo vase: 31 000 triangles and a real (encoder-made) PNG texture.
+            for file in try MeshExporter.export(DemoModel.vase(), format: format, options: preset.defaultOptions, title: "Demo vase") {
                 try file.data.write(to: folder.appendingPathComponent(file.name))
             }
         }

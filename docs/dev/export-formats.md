@@ -1,6 +1,6 @@
 # Експорт: формати, одиниці, пресети (`MeshCore`)
 
-Портабельне ядро експорту живе в `Packages/LidarkaCore/Sources/MeshCore`. Воно залежить лише від Foundation і вендореного meshoptimizer, тому збирається й тестується на Linux (`scripts/swift-linux.sh test`). Apple-шар (крок 5, аркуш 15 дизайну, екран S20) робить три речі: завантажує USDZ скану в `TriangleMesh`, за потреби зменшує текстуру, викликає `MeshExporter.export` і віддає файли в share sheet або Files. USDZ пише сам Apple-шар (RealityKit / Model I/O): портабельного writer-а для нього немає.
+Портабельне ядро експорту живе в `Packages/LidarkaCore/Sources/MeshCore`. Воно залежить лише від Foundation і вендореного meshoptimizer, тому збирається й тестується на Linux (`scripts/swift-linux.sh test`). Apple-шар (крок 5, аркуш 15 дизайну, екран S20) робить три речі: завантажує USDZ скану в `TriangleMesh`, за потреби зменшує текстуру, викликає `MeshExporter.export` і віддає файли в share sheet або Files. Усі шість форматів, зокрема USDZ, пише MeshCore, тож вихід однаковий на iOS 26 і 27 і перевіряється на Linux. Редагування меша перед експортом (обрізка, зріз підлоги, масштаб) описане в [mesh-editing.md](mesh-editing.md).
 
 ```mermaid
 flowchart LR
@@ -10,7 +10,7 @@ flowchart LR
   E -->|"targetTriangleCount"| S["MeshSimplifier<br/>(meshoptimizer)"]
   S --> T["ExportTransform<br/>центр → вісь → одиниці"]
   E -->|"без спрощення"| T
-  T --> F["OBJ · PLY · GLB · 3MF · STL"]
+  T --> F["OBJ · PLY · GLB · 3MF · STL · USDZ"]
   F --> X["[ExportFile]: ім'я + байти"]
   X -->|"Apple-шар"| SH["Поділитися · Files · AirDrop"]
   W -.->|"MeshStatistics"| EST["ExportSizeEstimator<br/>«120 000 ▲ · 11,2 МБ»"]
@@ -66,11 +66,11 @@ let files = try MeshExporter.export(mesh, format: .threeMF, options: options, ti
 | **GLB** | `<ім'я>.glb` | glTF 2.0 binary: POSITION (з min/max), NORMAL, TEXCOORD_0, індекси UInt32, `pbrMetallicRoughness` (metallic 0, roughness 1) із вбудованою `baseColorTexture`, `asset.generator = "Lidarka"` | усі bufferView вирівняні на 4 байти; JSON доповнений пробілами, BIN нулями. Ім'я вузла — назва скану (UTF-8) |
 | **3MF** | `<ім'я>.3mf` | ZIP (OPC): `[Content_Types].xml`, `_rels/.rels`, `3D/3dmodel.model` з `unit`, одним об'єктом і одним build item | core-специфікація: лише геометрія, без кольору й текстур. Перед записом вершини зварюються за позицією, тож закритий скан приходить у слайсер manifold. Трикутники з повтором вершини відкидаються (їх забороняє специфікація) |
 | **STL** | `<ім'я>.stl` | binary: 80-байтний заголовок, лічильник, 50 байт на трикутник | нормаль грані рахується з позицій. Для хмари точок недоступний |
-| **USDZ** | — | пише Apple-шар | `ExportError.noPortableWriter(.usdz)` |
+| **USDZ** | `<ім'я>.usdz` | ZIP зі stored-записів, дані кожного вирівняні на 64 байти: `<ім'я>.usda` (кореневий шар, перший у пакеті) + `<ім'я>-texture.png/jpg`. Шар: `metersPerUnit = 1`, `upAxis = "Y"`, `defaultPrim`; `Xform` (kind `component`) → `Mesh` (points, faceVertexCounts/Indices, normals і `primvars:st` per vertex, extent, `subdivisionScheme = "none"`) → `Materials/<матеріал>`: `UsdPreviewSurface` (metallic 0, roughness 1) ← `UsdUVTexture` (sRGB, repeat) ← `UsdPrimvarReader_float2` (`st`) | `USDZWriter`, без фреймворків Apple. Назва скану йде в `doc`, імена примів — санітизовані ідентифікатори (`keramichna_vaza`). Без текстури — сірий `diffuseColor` (0,75). Числа як в OBJ: ~1 мкм, детерміновано. Padding — extra-поле `0x1986`, як у OpenUSD |
 
 Хмара точок (`PointCloud`: позиції, необов'язкові sRGB-кольори й нормалі) експортується лише в PLY. Для решти форматів `MeshExporter` кидає `ExportError.formatNeedsMesh(format)`, а UI показує «STL недоступний для хмари точок — спершу обробка в меш».
 
-`ZipArchive.stored(_:)` (stored-записи + CRC-32, детерміновані дати 1980-01-01) доступний і напряму: так можна віддати OBJ+MTL+текстуру одним файлом.
+`ZipArchive.stored(_:alignment:)` (stored-записи + CRC-32, детерміновані дати 1980-01-01; `alignment: 64` для USDZ, за замовчуванням без вирівнювання) доступний і напряму: так можна віддати OBJ+MTL+текстуру одним файлом.
 
 ### Типи файлів (UTI)
 
@@ -113,9 +113,8 @@ Raw values пресетів (`print`, `ar-web`, `game`, `point-cloud`, `raw`) з
 
 - **STL, PLY** — точний розрахунок з тих самих констант, що й у writer-ів.
 - **GLB** — точний бінарний буфер плюс наближений JSON (±сотні байтів).
-- **OBJ, 3MF** — довжина чисел рахується з bbox у цільових одиницях: вважається, що координати рівномірно розподілені в межах bbox. Для поверхні сфери це точно (теорема Архімеда), для сканів близько до того. Для 3MF враховано зварювання за позицією (`V ≈ T/2 + 2`).
+- **OBJ, 3MF, USDZ** — довжина чисел рахується з bbox у цільових одиницях: вважається, що координати рівномірно розподілені в межах bbox. Для поверхні сфери це точно (теорема Архімеда), для сканів близько до того. Для 3MF враховано зварювання за позицією (`V ≈ T/2 + 2`). Для USDZ незмінний текст шару береться з тих самих шаблонів, що й у `USDZWriter`, плюс заголовки ZIP і середній padding.
 - **Текстура** — розмір закодованого файлу. Для меншого `textureSize` він масштабується за площею.
-- **USDZ** — лише орієнтир: його пише код Apple.
 
 Точність на тестовому «скані» (горбкувата сфера, 39 600 ▲, 20 301 вершина, нормалі, UV зі швом, текстура 1,5 МБ):
 
@@ -126,6 +125,7 @@ Raw values пресетів (`print`, `ar-web`, `game`, `point-cloud`, `raw`) з
 | GLB | 0 % | −0,3 % | −0,7 % |
 | OBJ | +3,3…+3,4 % | +2,3 % | +0,1 % |
 | 3MF | −0,1…+0,2 % | +0,1 % | +0,4 % |
+| USDZ | +2,8…+3,1 % | +1,6 % | −0,3 % |
 
 Тест вимагає ±10 %. Для PLY і GLB оцінка при сильному спрощенні трохи занижує розмір: шви UV спрощуються гірше за решту поверхні, тож вершин лишається відносно більше. 3MF цього не має, бо зварює вершини за позицією. Golden-тести проходять і на Linux x86_64, і на симуляторі iOS (arm64), тобто вихід однаковий до байта на обох платформах.
 
@@ -171,7 +171,7 @@ Binary STL на 250 000 трикутників читається менш ні�
 
 ## Перевірка
 
-- **Тести MeshCore** (Swift Testing, `scripts/swift-linux.sh test`, а на Mac `remote-xcode run test`) розбирають вихід кожного writer-а незалежними читачами з `Tests/MeshCoreTests/Readers.swift`: OBJ построково; PLY — заголовок і бінарні дані; GLB — заголовок, JSON-чанк через `JSONSerialization`, BIN-чанк, min/max, вирівнювання; 3MF — центральний каталог ZIP, CRC кожного запису, XML через `XMLParser`.
+- **Тести MeshCore** (Swift Testing, `scripts/swift-linux.sh test`, а на Mac `remote-xcode run test`) розбирають вихід кожного writer-а незалежними читачами з `Tests/MeshCoreTests/Readers.swift`: OBJ построково; PLY — заголовок і бінарні дані; GLB — заголовок, JSON-чанк через `JSONSerialization`, BIN-чанк, min/max, вирівнювання; 3MF — центральний каталог ZIP, CRC кожного запису, XML через `XMLParser`; USDZ — порядок записів (`.usda` перший), зсув даних кожного запису кратний 64 (за локальними заголовками), CRC, приміти й атрибути шару, масиви, прочитані назад у меш, текстура є лише з UV. PNG-енкодер перевіряє власний незалежний декодер (чанки, CRC, zlib-заголовок, stored-блоки, Adler-32).
 - **Golden-файли**: куб у кожному форматі (`Tests/MeshCoreTests/Golden/`) звіряється побайтово. Якщо зміна виходу навмисна, golden-файли перегенеровують і переглядають diff:
 
   ```sh
@@ -180,7 +180,7 @@ Binary STL на 250 000 трикутників читається менш ні�
     swift test --scratch-path /work/.build/linux --filter GoldenFileTests
   ```
 
-- **Зовнішні валідатори.** З `LK_EXPORT_SAMPLES=/work/.build/samples` тести пишуть зразки (куб і текстурована сфера, повна й спрощена до 2000 ▲) у `Packages/LidarkaCore/.build/samples`. Результати на 2026-12-05:
+- **Зовнішні валідатори.** З `LK_EXPORT_SAMPLES=/work/.build/samples` тести пишуть зразки (куб, текстурована сфера, повна й спрощена до 2000 ▲, і демо-ваза) у `Packages/LidarkaCore/.build/samples`. Результати на 2026-12-05:
 
   | Перевірка | Результат |
   |---|---|
@@ -188,10 +188,36 @@ Binary STL на 250 000 трикутників читається менш ні�
   | `unzip -t` на всіх `.3mf` | No errors |
   | lib3mf 2.5.0, strict mode, на всіх `.3mf` | читається без попереджень; одиниці правильні; `IsManifoldAndOriented` = true |
   | trimesh: OBJ, PLY, STL, GLB | читаються; розміри збігаються; текстура OBJ і GLB підхоплюється |
+  | Pixar `UsdUtils.ComplianceChecker(arkit=True)` (те, що запускає `usdchecker --arkit`) на `cube.usdz`, `sphere-full.usdz`, `sphere-2000.usdz`, `demo-vase.usdz` | 0 errors, 0 warnings, 0 failed checks |
+  | OpenUSD UsdValidation (usd-core 26.11): усі валідатори груп Core, Geom, Shade (зокрема `ShaderSdrCompliance`), Utils/Usdz (`UsdzPackageValidator`, `RootPackageValidator`, `FileExtensionValidator`), Skel, Lux, Media | 0 issues |
+  | `Usd.Stage.Open` + читання назад | `metersPerUnit` 1, `upAxis` Y, `kind` component, усі грані — трикутники, `extent` = обчисленому, матеріал прив'язаний, текстура розв'язується всередині пакета |
+  | Негативний контроль: той самий куб, перепакований Python `zipfile` (stored, без вирівнювання) | обидва чекери ловлять `ByteAlignment` / `ByteMisalignment` — тобто перевірка справжня |
+  | Python `zlib` на `demo-vase-texture.png` (вихід `PNGEncoder`) | CRC усіх чанків і Adler-32 збігаються; 512 × 256 RGB, 393 472 байти рядків |
+
+  Як відтворити USDZ-перевірку. Колесо usd-core 24.11 ще має `ComplianceChecker`, але не має плагіна `usdShaders`, тож правило `ShaderPropertyTypeConformanceChecker` там завжди падає з «invalid shader node». У 26.11 плагін є, а `ComplianceChecker` прибрали на користь UsdValidation. Тому чекер 24.11 (чистий Python, `pxr/UsdUtils/complianceChecker.py`) запускається на бібліотеці 26.11 із двома шимами перейменувань: `Usd.ZipFile` → `Sdf.ZipFile`, `Sdr.ShaderNode.GetInputNames` / `GetInput` → `GetShaderInputNames` / `GetShaderInput`:
+
+  ```python
+  # pip install usd-core==26.11; complianceChecker.py скопійований з usd-core==24.11
+  from pxr import Usd, Sdf, Sdr, UsdValidation
+  Usd.ZipFile = Sdf.ZipFile
+  Sdr.ShaderNode.GetInputNames = Sdr.ShaderNode.GetShaderInputNames
+  Sdr.ShaderNode.GetInput = Sdr.ShaderNode.GetShaderInput
+  from complianceChecker import ComplianceChecker
+  checker = ComplianceChecker(arkit=True)
+  checker.CheckCompliance("cube.usdz")          # GetErrors(), GetWarnings(), GetFailedChecks()
+  context = UsdValidation.ValidationContext(keywords=["UsdCoreValidators", "UsdGeomValidators",
+      "UsdShadeValidators", "UsdUtilsValidators", "UsdzValidators", "UsdSkelValidators",
+      "UsdLuxValidators", "UsdMediaValidators"])
+  errors = context.Validate(Usd.Stage.Open("cube.usdz"))
+  ```
+
+  Остаточна перевірка — AR Quick Look на пристрої (крок 5).
 
 ## Обмеження
 
 - Один матеріал на меш і лише base colour. Normal/roughness-карти не пишуться.
+- USDZ містить текстовий шар (USDA), а не бінарний USDC: ≈ 55 Б на трикутник без текстури (демо-ваза, 31 104 ▲ → 1,7 МБ шару), за оцінкою приблизно вдвічі більше за USDC, і текст розбирається повільніше за бінарний формат. Для сканів у сотні тисяч трикутників варто спростити (слайдер) або згодом додати USDC-writer. ZIP без стиснення, як того вимагає USDZ.
+- USDZ: `doubleSided = 0` — відкриті краї (зріз без кришки) зсередини не видно. Колір без текстури — сірий 0,75; кольори вершин (хмара точок) у USDZ не пишуться.
 - 3MF — core-специфікація без розширення Materials, тож кольору й текстури немає. ZIP складається зі stored-записів без стиснення, тому 3MF приблизно в 3–5 разів більший, ніж міг би бути (≈ 65 Б на трикутник). Рішення на потім — вендорити deflate (miniz, MIT).
 - OBJ з текстурою — це три файли. Share sheet має віддати їх разом, або Apple-шар пакує їх через `ZipArchive.stored`.
 - PLY-меш не містить UV і текстури.
