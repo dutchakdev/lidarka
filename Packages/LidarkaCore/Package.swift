@@ -1,7 +1,7 @@
 // swift-tools-version: 6.2
 //
-// LidarkaCore — the portable core. Its targets depend only on Foundation (and, later, C/C++
-// libraries), so they build and test on Linux as well as on Apple platforms:
+// LidarkaCore — the portable core. Its targets depend only on Foundation and vendored, permissively
+// licensed C/C++ code, so they build and test on Linux as well as on Apple platforms:
 //   swift test --package-path Packages/LidarkaCore          # on a Mac
 //   scripts/swift-linux.sh test                              # on the Linux dev host (Docker)
 // Apple-framework code (ARKit, RealityKit, Metal, USD) never goes here.
@@ -19,6 +19,15 @@ let package = Package(
     ],
     targets: [
         .target(name: "ScanCore"),
+        // meshoptimizer 1.3 (MIT, github.com/zeux/meshoptimizer), vendored verbatim in
+        // Sources/CMeshOptimizer/src. Swift imports its C interface (no Swift–C++ interop, so
+        // importers of MeshCore need no interop settings). Provenance: Sources/CMeshOptimizer/VENDORED.md.
+        .target(
+            name: "CMeshOptimizer",
+            exclude: ["LICENSE.md", "VENDORED.md"],
+            sources: ["src"],
+            publicHeadersPath: "src"
+        ),
         .target(name: "MeshCore"),
         .target(name: "DesignTokens"),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
