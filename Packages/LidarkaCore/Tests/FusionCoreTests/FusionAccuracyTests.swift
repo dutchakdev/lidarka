@@ -65,4 +65,25 @@ struct FusionAccuracyTests {
             #expect(length(p - centre) < 0.25)
         }
     }
+
+    @Test func anObjectOnAWideFloorSurvivesTheBudget() {
+        // A 30 cm box on a floor seen out to the LiDAR's range: far away the floor breaks into many
+        // small pieces with open borders. With the borders locked, the box was the only thing left
+        // to collapse and vanished from the model (the reprocess test caught it).
+        let scene = SyntheticScene([
+            .box(min: SIMD3(-0.15, 0.85, -0.15), max: SIMD3(0.15, 1.15, 0.15)),
+            .floor(height: 0.85),
+        ])
+        let poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.7, height: 0.35, count: 12)
+        let volume = Self.fuse(scene, poses: poses, voxelSize: 0.01, noise: 0)
+        let target = QuickLidarPolicy.targetTriangles(.normal)
+        let (mesh, report) = QuickLidarReconstruction.geometry(from: volume.field, options: .for(.normal))
+        #expect(report.extractedTriangles > target * 2)
+        #expect(report.finalTriangles <= target + target / 20)
+        let size = mesh.bounds!.size
+        #expect(size.y > 0.27, "size \(size)")
+        // The box's top face is still there, flat.
+        let top = mesh.positions.filter { abs($0.y - 1.15) < 0.02 && abs($0.x) < 0.17 && abs($0.z) < 0.17 }
+        #expect(top.count >= 4, "\(top.count) vertices on the top")
+    }
 }

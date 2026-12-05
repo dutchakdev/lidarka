@@ -41,7 +41,9 @@ public enum QuickLidarReconstruction {
         report.removedComponents = cleaned.removedComponents
         var mesh = cleaned.mesh
         if mesh.triangleCount > options.targetTriangles {
-            let simplified = MeshSimplifier.simplify(mesh, targetTriangles: options.targetTriangles, options: .init(lockBorder: true))
+            // Borders stay free: a scan's far surface is many small pieces, nearly all border; locked,
+            // they leave only the object itself to collapse and it vanishes (a box on a wide floor did).
+            let simplified = MeshSimplifier.simplify(mesh, targetTriangles: options.targetTriangles, options: .init(lockBorder: false))
             mesh = simplified.mesh
             report.simplificationError = simplified.relativeError
         }
