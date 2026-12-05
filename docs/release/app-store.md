@@ -148,7 +148,9 @@ The camera and the LiDAR scanner are used only while you scan. Their frames are 
 device.
 
 The optional "Support Lidarka" purchase is processed by Apple. We don't receive your payment
-details or your identity; the app checks the purchase on your device only.
+details or your identity; the app checks the purchase on your device only. A supporter code is
+also checked on your device, without contacting any server. If you support Lidarka on Patreon,
+Patreon's own privacy policy applies to that.
 
 If you contact us on GitHub, we see only what you send, and use it only to answer you. GitHub issues
 are public: please don't post anything private there.
