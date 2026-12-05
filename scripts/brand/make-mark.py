@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draws the Lidarka mark (design v1, 2026-12-05) with ImageMagick: a silver hemisphere over a
-LiDAR dot grid, split by a laser line. A stand-in until the designer's Icon Composer `.icon`.
+"""Draws the launch-screen mark (design v1, sheet 1 · S01) with ImageMagick: a silver hemisphere
+over a LiDAR dot grid, split by a laser line, on transparency. The app icon itself is the
+designer's Icon Composer file, App/AppIcon.icon; this script only makes LaunchMark.png.
 
-  python3 scripts/brand/make-mark.py icon   <out.png>   1024 px app icon, opaque, square
-  python3 scripts/brand/make-mark.py launch <out.png>   the mark alone on transparency (launch screen)
+  python3 scripts/brand/make-mark.py launch App/Assets.xcassets/LaunchMark.imageset/LaunchMark.png
 
 Needs `magick` (ImageMagick 7) on PATH. Deterministic: same input, same pixels.
 """
@@ -65,18 +65,11 @@ def draw(size, cx, cy, r, out, background, line_w):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("icon", "launch"):
+    if len(sys.argv) < 3 or sys.argv[1] != "launch":
         sys.exit(__doc__)
-    kind, out = sys.argv[1], sys.argv[2]
-    if kind == "icon":
-        s = 1024
-        bg = ["-size", f"{s}x{s}", "gradient:#2A2A29-#121212"]
-        draw(s, 512, 492, 300, out, bg, line_w=380)
-        subprocess.run(["magick", out, "-alpha", "off", f"PNG24:{out}"], check=True)
-    else:
-        s = 360  # 120 pt @3x
-        bg = ["-size", f"{s}x{s}", "xc:none"]
-        draw(s, 180, 180, 150, out, bg, line_w=150)
+    out = sys.argv[2]
+    s = 360  # 120 pt @3x
+    draw(s, 180, 180, 150, out, ["-size", f"{s}x{s}", "xc:none"], line_w=150)
 
 
 if __name__ == "__main__":

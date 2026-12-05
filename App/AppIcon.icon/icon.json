@@ -1,0 +1,66 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.09020,0.09020,0.09020,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.03922,0.03922,0.03922,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Scan line",
+      "layers": [
+        {
+          "image-name": "3-scanline.svg",
+          "name": "3-scanline"
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      }
+    },
+    {
+      "name": "Sphere",
+      "layers": [
+        {
+          "image-name": "2-sphere.svg",
+          "name": "2-sphere"
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.15
+      }
+    },
+    {
+      "name": "Point cloud",
+      "layers": [
+        {
+          "image-name": "1-dots.svg",
+          "name": "1-dots"
+        }
+      ],
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
