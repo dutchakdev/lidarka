@@ -29,7 +29,7 @@ struct SupportProductTests {
 @MainActor
 @Suite("Supporter purchase with StoreKit Test", .serialized)
 struct SupportStoreTests {
-    static let configuration = CaptureStringsTests.Sources.repository.appending(path: "App/Lidarka.storekit")
+    nonisolated static let configuration = CaptureStringsTests.Sources.repository.appending(path: "App/Lidarka.storekit")
 
     let session: SKTestSession
 
