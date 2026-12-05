@@ -13,6 +13,10 @@ let package = Package(
     products: [
         .library(name: "ScanCore", targets: ["ScanCore"]),
         .library(name: "MeshCore", targets: ["MeshCore"]),
+        // Quick LiDAR's portable half: TSDF fusion (the CPU reference the Metal kernels are tested
+        // against), voxel-block hashing, marching cubes, mesh cleanup, keyframes, the texture atlas
+        // and the raw capture format. docs/dev/quick-lidar.md.
+        .library(name: "FusionCore", targets: ["FusionCore"]),
         // Design tokens as data (sRGB colours per theme, spacing, radii, WCAG contrast). The SwiftUI
         // mapping lives in Packages/LidarkaUI; docs/dev/design-system.md lists every value's source.
         .library(name: "DesignTokens", targets: ["DesignTokens"]),
@@ -36,10 +40,12 @@ let package = Package(
             publicHeadersPath: "src"
         ),
         .target(name: "MeshCore", dependencies: ["CMeshOptimizer"]),
+        .target(name: "FusionCore", dependencies: ["MeshCore"]),
         .target(name: "DesignTokens"),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
         // Golden/: the cube in every portable format (see GoldenFileTests).
         .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"], resources: [.copy("Golden")]),
         .testTarget(name: "DesignTokensTests", dependencies: ["DesignTokens"]),
+        .testTarget(name: "FusionCoreTests", dependencies: ["FusionCore", "MeshCore"]),
     ]
 )

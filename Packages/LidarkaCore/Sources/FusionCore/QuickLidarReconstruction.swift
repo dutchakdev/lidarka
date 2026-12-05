@@ -1,0 +1,59 @@
+import Foundation
+import MeshCore
+
+/// Quick LiDAR's finalize, the portable steps: fused voxels → welded surface → clean → simplified →
+/// smooth normals → texture plan. The app adds the decoding and encoding of images and the file.
+public enum QuickLidarReconstruction {
+    public struct GeometryOptions: Sendable {
+        public var minWeight: Float
+        public var targetTriangles: Int
+        public var cleanup: MeshCleanup.Options
+
+        public init(minWeight: Float = QuickLidarPolicy.minExtractionWeight, targetTriangles: Int = 150_000, cleanup: MeshCleanup.Options = .init()) {
+            self.minWeight = minWeight
+            self.targetTriangles = targetTriangles
+            self.cleanup = cleanup
+        }
+
+        public static func `for`(_ detail: QuickLidarDetail) -> GeometryOptions {
+            GeometryOptions(targetTriangles: QuickLidarPolicy.targetTriangles(detail))
+        }
+    }
+
+    /// What geometry produced, for the logs and the S2 report.
+    public struct GeometryReport: Equatable, Sendable {
+        public var extractedTriangles = 0
+        public var removedComponents = 0
+        public var finalTriangles = 0
+        public var simplificationError: Float = 0
+
+        public init() {}
+    }
+
+    /// The final surface: metres, world axes (Y up), welded, with vertex normals. Empty when nothing
+    /// was fused.
+    public static func geometry(from field: VoxelField, options: GeometryOptions) -> (mesh: TriangleMesh, report: GeometryReport) {
+        var report = GeometryReport()
+        let extracted = MarchingCubes.extract(field, options: .init(minWeight: options.minWeight))
+        report.extractedTriangles = extracted.triangleCount
+        guard extracted.triangleCount > 0 else { return (extracted, report) }
+        let cleaned = MeshCleanup.clean(extracted, options: options.cleanup)
+        report.removedComponents = cleaned.removedComponents
+        var mesh = cleaned.mesh
+        if mesh.triangleCount > options.targetTriangles {
+            let simplified = MeshSimplifier.simplify(mesh, targetTriangles: options.targetTriangles, options: .init(lockBorder: true))
+            mesh = simplified.mesh
+            report.simplificationError = simplified.relativeError
+        }
+        mesh = MeshCleanup.withVertexNormals(mesh)
+        report.finalTriangles = mesh.triangleCount
+        return (mesh, report)
+    }
+
+    /// The mesh's size in millimetres (x, y, z), for the manifest.
+    public static func dimensionsMillimetres(_ mesh: TriangleMesh) -> SIMD3<Double>? {
+        guard let bounds = mesh.bounds else { return nil }
+        let size = bounds.size
+        return SIMD3(Double(size.x), Double(size.y), Double(size.z)) * 1000
+    }
+}
