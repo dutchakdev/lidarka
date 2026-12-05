@@ -11,7 +11,7 @@ import Testing
 @Suite("Quick LiDAR: reprocess from raw data")
 struct LidarReplayEngineTests {
     /// Twelve depth frames around the box, every third with a JPEG keyframe.
-    static func writeCapture(into capture: URL, frames: Int = 12) throws {
+    nonisolated static func writeCapture(into capture: URL, frames: Int = 12) throws {
         let colour = QuickLidarFixtures.colour
         let info = LidarSessionInfo(
             depthWidth: 256, depthHeight: 192, imageWidth: colour.width, imageHeight: colour.height,
