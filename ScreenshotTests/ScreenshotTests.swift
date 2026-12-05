@@ -84,7 +84,10 @@ final class ScreenshotTests: XCTestCase {
                 return
             }
             Thread.sleep(forTimeInterval: route.settle)
-            let attachment = XCTAttachment(screenshot: Self.stableScreenshot())
+            let shot = Self.stableScreenshot()
+            let attachment = orientation.isLandscape
+                ? XCTAttachment(uniformTypeIdentifier: "public.png", name: name, payload: Self.upright(shot.image), userInfo: nil)
+                : XCTAttachment(screenshot: shot)
             attachment.name = name
             attachment.lifetime = .keepAlways
             activity.add(attachment)
@@ -108,6 +111,19 @@ final class ScreenshotTests: XCTestCase {
             lastData = data
         }
         return last
+    }
+
+    /// A landscape shot comes as portrait pixels with an EXIF turn (orientation 8); this draws it
+    /// the right way round, 8-bit sRGB, so its PNG is 2752 × 2064 for any viewer or script.
+    @MainActor
+    private static func upright(_ image: UIImage) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        format.opaque = true
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: image.size, format: format).pngData { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
     }
 
     @MainActor

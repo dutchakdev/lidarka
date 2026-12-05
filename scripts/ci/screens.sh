@@ -119,7 +119,7 @@ node -e '
     const device = name.split("-")[0];
     const landscape = name.startsWith(`${device}-landscape-`);
     const want = sizes[device];
-    const ok = !!want && (landscape ? (w === want[1] && h === want[0]) || (w === want[0] && h === want[1]) : w === want[0] && h === want[1]);
+    const ok = !!want && (landscape ? w === want[1] && h === want[0] : w === want[0] && h === want[1]);
     if (!ok) bad += 1;
     counts[device] = (counts[device] ?? 0) + 1;
     rows.push(`${name}\t${w}\t${h}\t${ok ? "yes" : "NO"}`);
