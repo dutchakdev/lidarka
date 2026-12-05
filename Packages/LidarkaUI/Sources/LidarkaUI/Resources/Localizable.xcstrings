@@ -2,7 +2,6 @@
   "sourceLanguage": "en",
   "strings": {
     "%@ free — capture will stop soon.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -13,7 +12,6 @@
       }
     },
     "%lld%%": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -24,7 +22,6 @@
       }
     },
     "<1 min": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -35,7 +32,6 @@
       }
     },
     "Accuracy": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -46,7 +42,6 @@
       }
     },
     "Another app is using the camera. Close it and capture continues from the same spot.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -57,7 +52,6 @@
       }
     },
     "Available": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -68,7 +62,6 @@
       }
     },
     "Battery %lld%%": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -79,7 +72,6 @@
       }
     },
     "Cache": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -90,7 +82,6 @@
       }
     },
     "Calibration": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -101,7 +92,6 @@
       }
     },
     "Call": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -112,7 +102,6 @@
       }
     },
     "Camera in use": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -123,7 +112,6 @@
       }
     },
     "Close": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -134,7 +122,6 @@
       }
     },
     "Continue": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -145,7 +132,6 @@
       }
     },
     "Demo": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -156,7 +142,6 @@
       }
     },
     "Device is hot": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -167,7 +152,6 @@
       }
     },
     "Error": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -178,7 +162,6 @@
       }
     },
     "Finish": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -189,7 +172,6 @@
       }
     },
     "Finish the pass or plug in.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -200,7 +182,6 @@
       }
     },
     "Frames": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -211,7 +192,6 @@
       }
     },
     "Frames: %lld of %lld": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -222,7 +202,6 @@
       }
     },
     "Free up": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -233,7 +212,6 @@
       }
     },
     "Go back to where you stopped.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -244,7 +222,6 @@
       }
     },
     "Go to library": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -255,7 +232,6 @@
       }
     },
     "Got it": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -266,7 +242,6 @@
       }
     },
     "Import": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -277,7 +252,6 @@
       }
     },
     "Imported": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -288,7 +262,6 @@
       }
     },
     "Let the device cool down": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -299,7 +272,6 @@
       }
     },
     "LiDAR": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -310,7 +282,6 @@
       }
     },
     "LiDAR + Mac": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -321,7 +292,6 @@
       }
     },
     "Loading": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -332,7 +302,6 @@
       }
     },
     "Low storage": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -343,7 +312,6 @@
       }
     },
     "Mac": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -354,7 +322,6 @@
       }
     },
     "Maximum · Mac": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -365,7 +332,6 @@
       }
     },
     "Model file is damaged": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -376,7 +342,6 @@
       }
     },
     "Models": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -387,7 +352,6 @@
       }
     },
     "More info": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -398,7 +362,6 @@
       }
     },
     "No camera access": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -409,7 +372,6 @@
       }
     },
     "Open Settings": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -420,7 +382,6 @@
       }
     },
     "Partial": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -431,7 +392,6 @@
       }
     },
     "Pass %lld of %lld": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -442,7 +402,6 @@
       }
     },
     "Preview quality is reduced.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -453,7 +412,6 @@
       }
     },
     "Processing": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -464,7 +422,6 @@
       }
     },
     "Processing %lld%%": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -475,7 +432,6 @@
       }
     },
     "Processing interrupted": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -486,7 +442,6 @@
       }
     },
     "Progress": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -497,7 +452,6 @@
       }
     },
     "Raw data": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -508,7 +462,6 @@
       }
     },
     "Raw data is intact.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -519,7 +472,6 @@
       }
     },
     "Raw data only": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -530,7 +482,6 @@
       }
     },
     "Reconstruction": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -541,7 +492,6 @@
       }
     },
     "Recording": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -552,7 +502,6 @@
       }
     },
     "Reprocess": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -563,7 +512,6 @@
       }
     },
     "Resume": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -574,7 +522,6 @@
       }
     },
     "Saving": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -585,7 +532,6 @@
       }
     },
     "Scan": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -596,7 +542,6 @@
       }
     },
     "Stage %lld of %lld": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -607,7 +552,6 @@
       }
     },
     "Start capture": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -618,7 +562,6 @@
       }
     },
     "Stop capture": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -629,7 +572,6 @@
       }
     },
     "Textures": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -640,7 +582,6 @@
       }
     },
     "Tracking lost": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -651,7 +592,6 @@
       }
     },
     "Try again": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -662,7 +602,6 @@
       }
     },
     "Turn on Camera for Lidarka in iOS Settings. The library and export work without it.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -673,7 +612,6 @@
       }
     },
     "Unavailable": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -684,7 +622,6 @@
       }
     },
     "We'll bring you back to the same spot.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -695,7 +632,6 @@
       }
     },
     "We'll resume from the last stage.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -706,7 +642,6 @@
       }
     },
     "Your capture is saved. We'll continue once the device cools down.": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -717,7 +652,6 @@
       }
     },
     "~%lld min": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
@@ -728,7 +662,6 @@
       }
     },
     "±%@ mm": {
-      "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
