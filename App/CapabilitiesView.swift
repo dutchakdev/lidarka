@@ -1,61 +1,55 @@
+import LidarkaUI
 import ScanCore
 import SwiftUI
 
-/// The S0 shell: what this device can do in Lidarka. It is replaced by the library (S04) once
-/// capture lands; the probe and the rules stay.
+/// Settings › «Можливості пристрою»: what this device can do in Lidarka, per scan mode, with the
+/// tier and the probe's raw facts. Onboarding card 3 shows the same rows (`DeviceCapabilityList`).
 struct CapabilitiesView: View {
     let probe: DeviceProbe
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    LabeledContent("Model", value: probe.model)
-                    LabeledContent("System", value: "iOS \(probe.systemVersion)")
-                    LabeledContent("Tier") {
-                        Text(probe.capabilities.tier.title)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.tint)
-                    }
-                } header: {
-                    Text("This device")
-                } footer: {
-                    Text(probe.capabilities.tier.summary)
-                }
-
-                Section {
-                    ForEach(CaptureMode.allCases, id: \.self) { mode in
-                        ModeRow(mode: mode, availability: probe.capabilities.availability(of: mode))
-                    }
-                } header: {
-                    Text("Scan modes")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Free · No account · Nothing leaves your device")
-                        Text("Version \(Bundle.main.marketingVersion) (\(Bundle.main.buildNumber))")
-                            .monospacedDigit()
-                    }
-                }
+        List {
+            Section {
+                DeviceCapabilityList(probe: probe)
+                    .groupedListRow()
+            } header: {
+                ListSectionHeader(Text("Scan modes"))
+            } footer: {
+                Text(probe.capabilities.tier.summary)
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
             }
-            .navigationTitle(Text(verbatim: "Lidarka"))
-            .internalToolsMenu()
-        }
-    }
-}
 
-private struct ModeRow: View {
-    let mode: CaptureMode
-    let availability: ModeAvailability
-
-    var body: some View {
-        LabeledContent {
-            Label(availability.title, systemImage: availability.symbol)
-                .labelStyle(.titleAndIcon)
-                .foregroundStyle(availability.isUsableHere ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-        } label: {
-            Label(mode.title, systemImage: mode.symbol)
+            Section {
+                LabeledContent {
+                    Text(verbatim: probe.model)
+                        .font(Typography.monoFootnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                } label: {
+                    Text("Model")
+                }
+                .groupedListRow()
+                LabeledContent {
+                    Text(verbatim: "iOS \(probe.systemVersion)")
+                        .foregroundStyle(.token(.fgSecondary))
+                } label: {
+                    Text("System")
+                }
+                .groupedListRow()
+                LabeledContent {
+                    Text(probe.capabilities.tier.title)
+                        .font(Typography.headline)
+                } label: {
+                    Text("Tier")
+                }
+                .groupedListRow()
+            } header: {
+                ListSectionHeader(Text("This device"))
+            }
         }
-        .accessibilityElement(children: .combine)
+        .groupedListStyle()
+        .navigationTitle(Text("Device capabilities"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -121,6 +115,25 @@ extension ModeAvailability {
         case .unavailable: false
         }
     }
+
+    /// `DeviceCapabilityRow`'s ✓ / «частково» / «Недоступно».
+    var rowStatus: DeviceCapabilityRow.Status {
+        switch self {
+        case .available: .available
+        case .captureOnly: .partial
+        case .unavailable: .unavailable
+        }
+    }
+
+    /// The row's plain-words reason; none when the mode simply works.
+    var explanation: Text? {
+        switch self {
+        case .available: nil
+        case .captureOnly: Text("Capture here; processing needs the Mac app, which is in development.")
+        case .unavailable(.noLiDAR): Text("Needs LiDAR")
+        case .unavailable(.noRoomPlan): Text("This device doesn't support RoomPlan.")
+        }
+    }
 }
 
 extension Bundle {
@@ -129,15 +142,19 @@ extension Bundle {
 }
 
 #Preview("Full tier") {
-    CapabilitiesView(probe: DeviceProbe(
-        model: "iPhone19,2", systemVersion: "27.2",
-        capabilities: DeviceCapabilities(
-            hasLiDAR: true, supportsObjectCapture: true, supportsRoomPlan: true, supportsNativeSplatRendering: true)))
+    NavigationStack {
+        CapabilitiesView(probe: DeviceProbe(
+            model: "iPhone19,2", systemVersion: "27.2",
+            capabilities: DeviceCapabilities(
+                hasLiDAR: true, supportsObjectCapture: true, supportsRoomPlan: true, supportsNativeSplatRendering: true)))
+    }
 }
 
 #Preview("Limited tier") {
-    CapabilitiesView(probe: DeviceProbe(
-        model: "iPhone18,4", systemVersion: "27.2",
-        capabilities: DeviceCapabilities(
-            hasLiDAR: false, supportsObjectCapture: false, supportsRoomPlan: false, supportsNativeSplatRendering: true)))
+    NavigationStack {
+        CapabilitiesView(probe: DeviceProbe(
+            model: "iPhone18,4", systemVersion: "27.2",
+            capabilities: DeviceCapabilities(
+                hasLiDAR: false, supportsObjectCapture: false, supportsRoomPlan: false, supportsNativeSplatRendering: true)))
+    }
 }

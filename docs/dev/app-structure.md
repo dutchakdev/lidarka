@@ -1,0 +1,134 @@
+# Структура застосунку: модулі, екрани, дані
+
+Як влаштований застосунок Lidarka після кроку 2 MVP (каркас). Спека: [2026-12-05-app-shell](../specs/2026-12-05-app-shell.md). Екрани збираються з токенів і компонентів [дизайн-системи](design-system.md).
+
+## Модулі
+
+```mermaid
+flowchart LR
+  subgraph Core["Packages/LidarkaCore (Linux + iOS)"]
+    SC["ScanCore<br/>ScanBundle · ScanManifest · ScanLibrary · DeviceCapabilities"]
+    MC["MeshCore"]
+    DT["DesignTokens"]
+  end
+  UI["Packages/LidarkaUI<br/>токени у SwiftUI · компоненти · галерея"]
+  subgraph App["App/ (Lidarka, iOS)"]
+    R["RootView"]
+    L["Library/"]
+    D["Details/"]
+    O["Onboarding/"]
+    S["Settings/"]
+    SH["Shared/"]
+    C["Capture/ (агент зйомки)"]
+    I["Internal/ · Lab/ (лише internal-збірки)"]
+  end
+  DT --> UI
+  SC --> App
+  UI --> App
+```
+
+| Тека | Що там |
+|---|---|
+| `Packages/LidarkaCore/Sources/ScanCore` | формат скану на диску (`ScanBundle`, `ScanManifest`) і `ScanLibrary`: список, фільтр, пошук, перейменування, видалення, переобробка, очищення сирих даних, відновлення зйомки. Без Apple-фреймворків, тести на Linux |
+| `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel` і `DeviceProbe` в environment |
+| `App/Library/` | S04/S27: `LibraryScreen`, `LibraryModel`, мініатюри, промпти перейменування й видалення |
+| `App/Details/` | S05: `ScanDetailsSheet` (і тимчасовий переглядач — Quick Look) |
+| `App/Onboarding/` | S02: три картки, рядки можливостей пристрою |
+| `App/Settings/` | S23 налаштування, S24 сховище (`StorageModel`), S25 про застосунок і ліцензія, S26 поради |
+| `App/CapabilitiesView.swift` | Налаштування › «Можливості пристрою» і назви режимів / рівнів |
+| `App/Shared/` | `AppSettings` (ключі), значення налаштувань, форматування, місця на диску, оголошення VoiceOver |
+| `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
+| `App/Capture/` | флоу зйомки (окремий агент); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
+
+## Екрани й навігація
+
+```mermaid
+flowchart TD
+  Root{"onboarding.done?"} -->|ні| ON["S02 Онбординг"]
+  ON -->|Почати / Пропустити| LIB
+  Root -->|так| LIB["S04 Бібліотека<br/>(S27 без LiDAR)"]
+  LIB -->|tap: готовий скан| QL["Quick Look<br/>(тимчасовий переглядач)"]
+  LIB -->|tap: інший · long-press › Деталі| DET["S05 Деталі (sheet)"]
+  LIB -->|Сканувати| CAP["CaptureFlowView<br/>(full screen)"]
+  LIB -->|шестерня| SET["S23 Налаштування"]
+  LIB -->|банер «Звільнити»| STO
+  SET --> STO["S24 Сховище"]
+  SET --> CAPS["Можливості пристрою"]
+  SET --> TIPS["S26 Поради"]
+  SET --> ABT["S25 Про застосунок"] --> LIC["Ліцензія Apache-2.0"]
+  SET -->|Знайомство| ON
+  STO -->|Найбільші| DET
+  DET --> QL
+```
+
+- **Один `NavigationStack`** у бібліотеці, шлях — `[LibraryRoute]`. Налаштування й усе, що з них відкривається, — це `NavigationLink(value: LibraryRoute.…)` у тому ж стеку. Банер «Звільнити» додає `.storage` у шлях напряму.
+- **Sheets:** деталі (`DetailsTarget`), «Сумісні пристрої». **Full screen:** зйомка, онбординг із Налаштувань.
+- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`).
+- **iPad:** та сама навігація; сітка адаптивна (`LayoutMetrics.cardMinWidth`, 3–5 колонок), онбординг обмежено `LayoutMetrics.readableWidth`. Окремого iPad-дизайну (sidebar, inspector) ще немає.
+
+## Дані
+
+Файли — джерело правди. `ScanLibrary` нічого не кешує і щоразу читає теки заново. `LibraryModel` (`@MainActor @Observable`) запускає читання поза головним потоком і тримає результат для екранів.
+
+```mermaid
+sequenceDiagram
+  participant App as LibraryScreen
+  participant M as LibraryModel
+  participant L as ScanLibrary
+  participant FS as Documents/Scans
+  App->>M: prepare() — перша поява
+  M->>L: recoverInterruptedCaptures()
+  L->>FS: capturing + кадри → captured, failure = capture-interrupted<br/>capturing без кадрів → видалити теку
+  M->>L: load()
+  L->>FS: читає *.scan/scan.json, рахує usage() і кадри
+  L-->>M: items (новіші першими) + unreadable
+  M-->>App: phase = loaded → сітка, чипи, банери
+  App->>App: «Одразу камера при запуску» → CaptureFlowView
+  Note over App,M: onClose зйомки · повернення на передній план · повернення з Налаштувань → refresh()
+```
+
+- **Зміни** (перейменування, видалення, переобробка, видалення сирих даних, «OK» на банері відновлення) йдуть у `ScanLibrary`, після чого модель перечитує бібліотеку.
+- **Статус → бейдж:** `capturing` / `captured` → «Тільки сирі дані», `processing` → «У черзі», `failed` → «Помилка», `ready` з моделлю `max` → «Максимум · Mac», інакше без бейджа.
+- **Переобробити** ставить `status = .processing` і знімає `failure`. Обробку підхопить черга (крок 4). Без кадрів дія недоступна.
+- **Сирі дані** можна видалити, лише коли файл моделі лишається, а скан не зайнятий. «Старші за 30 днів» (S24) спершу рахує dry run: кількість і байти йдуть у текст підтвердження. Під час видалення кожен скан перевіряється ще раз.
+- **Мало місця:** банер з'являється, коли вільно < 2 ГБ (`volumeAvailableCapacityForImportantUsage`).
+- **Нечитабельний маніфест** (битий JSON, новіша схема, чужий id) не валить список: скан лишається на диску, бібліотека показує банер із кількістю.
+
+## Налаштування
+
+Ключі — `App/Shared/AppSettings.swift`, значення — `App/Shared/SettingsOptions.swift`. Збережені рядки — контракт зі зйомкою й експортом, змінювати їх не можна (це перевіряє тест `SettingsOptionsTests`).
+
+| Ключ | Значення | Пише | Читає |
+|---|---|---|---|
+| `onboarding.done` | `Bool` | онбординг | `RootView` |
+| `capture.auto` · `capture.shotHaptics` · `capture.coverageTones` | `Bool` | Налаштування | зйомка |
+| `launch.openCamera` | `Bool` | Налаштування | бібліотека (раз за запуск) |
+| `processing.quality` | `on-device` · `later` | Налаштування | зйомка (S11) |
+| `export.preset` | `print` · `ar-web` · `game` · `point-cloud` · `raw` | Налаштування | експорт (S20) |
+| `units` | `mm` · `cm` · `m` · `in` | Налаштування | деталі, експорт |
+| `appearance` | `system` · `light` · `dark` | меню теми в бібліотеці | `RootView` |
+
+## Як додати екран
+
+1. **Маршрут:** новий case у `LibraryRoute` і рядок у `LibraryScreen.destination(_:)`. Для модального екрана — `@State` і `.sheet` / `.fullScreenCover` там, звідки він відкривається.
+2. **Вигляд** — лише з токенів і компонентів `LidarkaUI`: `.token(.x)`, `Typography`, `Spacing`, `ControlMetrics`, `LayoutMetrics`. Списки — `.groupedListStyle()` + `.groupedListRow()` + `ListSectionHeader`. Бракує компонента — додай його в `LidarkaUI` (з `#Preview` і секцією галереї), не малюй у екрані.
+3. **Дані:** логіка над файлами — у `ScanCore` (тест на Linux), стан екрана — `@MainActor @Observable` модель, яка читає диск поза головним потоком.
+4. **Тексти:** `Text("English source")`, переклад `uk` — у `App/Localizable.xcstrings` (кількості — plural-варіанти `one` / `few` / `many` / `other`). Назви сканів і інші дані користувача — `Text(verbatim:)`. Тест `AppStringsTests` перевіряє, що кожен ключ перекладено.
+5. **Доступність:** Dynamic Type до AX5 (перевір `#Preview` з `.dynamicTypeSize(.accessibility5)`), VoiceOver-мітки й дії, Reduce Motion — анімації через `Motion` або `nil`.
+6. **Preview і тести:** `#Preview` на `SampleLibrary.model()`; модель — тест у `AppTests/`.
+
+## Тести
+
+| Що | Де | Команда |
+|---|---|---|
+| `ScanLibrary`: список, фільтр, пошук, лічильники, сховище, перейменування, видалення, переобробка, очищення, відновлення | `Packages/LidarkaCore/Tests/ScanCoreTests/ScanLibraryTests.swift` | `scripts/swift-linux.sh test` |
+| `LibraryModel`, `StorageModel` на зразковій бібліотеці | `AppTests/LibraryModelTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Форматування, значення налаштувань, рядки `en` / `uk` | `AppTests/AppShellTests.swift` | те саме |
+
+## Ще не зроблено
+
+- **Переглядач, експорт, імпорт** (крок 5). До того готовий скан відкривається в Quick Look, а в обмеженому режимі немає кнопки імпорту.
+- **Черга обробки** (крок 4) — індикатора в тулбарі ще немає. Скани зі статусом «У черзі» чекають на неї.
+- **Mac-компаньйон** — дії «Обробити на Mac» сховані, рядок «Максимум на Mac» чесно показує «Недоступно».
+- **Посилання в «Про застосунок»** (GitHub, контриб'ютори, повідомити про проблему, підтримати) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`.
+- **Демо-модель** «Спробуй переглядач» з порожнього стану, сортування й multi-select бібліотеки, iPad sidebar / inspector.

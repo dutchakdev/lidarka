@@ -1,12 +1,266 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ free": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вільно %@"
+          }
+        }
+      }
+    },
+    "%@ · LiDAR available": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · LiDAR є"
+          }
+        }
+      }
+    },
+    "%@ · no LiDAR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · без LiDAR"
+          }
+        }
+      }
+    },
+    "%lld captures kept their frames. Process them when it suits you.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld capture kept its frames. Process it when it suits you."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld captures kept their frames. Process them when it suits you."
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Кадри %lld зйомки збережено. Обробиш, коли зручно."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Кадри %lld зйомок збережено. Обробиш, коли зручно."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Кадри %lld зйомок збережено. Обробиш, коли зручно."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Кадри %lld зйомки збережено. Обробиш, коли зручно."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld scans couldn't be read": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scan couldn't be read"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scans couldn't be read"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Не вдалося прочитати %lld скан"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Не вдалося прочитати %lld скани"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Не вдалося прочитати %lld сканів"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Не вдалося прочитати %lld скану"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "3D printing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D-друк"
+          }
+        }
+      }
+    },
+    "A matte table with some texture that contrasts with the object. Clear everything else away.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Матовий стіл з легкою текстурою, що контрастує з предметом. Прибери все зайве."
+          }
+        }
+      }
+    },
+    "A plain surface": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проста поверхня"
+          }
+        }
+      }
+    },
+    "AR and web": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AR і сайти"
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Про застосунок"
+          }
+        }
+      }
+    },
+    "Accuracy": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Точність"
+          }
+        }
+      }
+    },
+    "After the first lap lay the object on its side and do another: the model gets its bottom.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Після першого кола поклади предмет на бік і зніми ще одне — модель отримає дно."
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усі"
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тема"
+          }
+        }
+      }
+    },
     "Area": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Ділянка"
+          }
+        }
+      }
+    },
+    "Areas": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ділянки"
+          }
+        }
+      }
+    },
+    "Auto capture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автозйомка"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як у системі"
           }
         }
       }
@@ -21,12 +275,448 @@
         }
       }
     },
+    "Build %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збірка %@"
+          }
+        }
+      }
+    },
+    "Build number copied": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Номер збірки скопійовано"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати"
+          }
+        }
+      }
+    },
+    "Capture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зйомка"
+          }
+        }
+      }
+    },
     "Capture here, process on Mac": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Зйомка тут, обробка на Mac"
+          }
+        }
+      }
+    },
+    "Capture here; processing needs the Mac app, which is in development.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зйомка тут; обробка — у застосунку для Mac, він ще в розробці."
+          }
+        }
+      }
+    },
+    "Clear cache · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистити кеш · %@"
+          }
+        }
+      }
+    },
+    "Clear the cache?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистити кеш?"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити"
+          }
+        }
+      }
+    },
+    "Compatible devices": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сумісні пристрої"
+          }
+        }
+      }
+    },
+    "Contributors": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контриб'ютори"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопійовано"
+          }
+        }
+      }
+    },
+    "Copies the build number": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копіює номер збірки"
+          }
+        }
+      }
+    },
+    "Couldn't change the scan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося змінити скан"
+          }
+        }
+      }
+    },
+    "Couldn't open the library": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося відкрити бібліотеку"
+          }
+        }
+      }
+    },
+    "Coverage tones": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тони покриття"
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Темна"
+          }
+        }
+      }
+    },
+    "Date": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дата"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити"
+          }
+        }
+      }
+    },
+    "Delete raw data": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити сирі дані"
+          }
+        }
+      }
+    },
+    "Delete raw data of %lld scans?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete raw data of %lld scan?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete raw data of %lld scans?"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані %lld скану?"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані %lld сканів?"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані %lld сканів?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані %lld скану?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete raw data older than %lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete raw data older than %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete raw data older than %lld days"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані старші за %lld день"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані старші за %lld дні"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані старші за %lld днів"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити сирі дані старші за %lld дня"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete raw data · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити сирі дані · %@"
+          }
+        }
+      }
+    },
+    "Delete scan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити скан"
+          }
+        }
+      }
+    },
+    "Delete the raw data?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити сирі дані?"
+          }
+        }
+      }
+    },
+    "Delete this scan?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити цей скан?"
+          }
+        }
+      }
+    },
+    "Delete · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити · %@"
+          }
+        }
+      }
+    },
+    "Delete · %lld scans": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete · %lld scan"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete · %lld scans"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити · %lld скан"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити · %lld скани"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити · %lld сканів"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Видалити · %lld скану"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деталі"
+          }
+        }
+      }
+    },
+    "Device": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пристрій"
+          }
+        }
+      }
+    },
+    "Device capabilities": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Можливості пристрою"
+          }
+        }
+      }
+    },
+    "Even light": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рівне світло"
           }
         }
       }
@@ -41,12 +731,92 @@
         }
       }
     },
-    "Free · No account · Nothing leaves your device": {
+    "Export": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Безкоштовно · Без акаунта · Нічого не залишає твій пристрій"
+            "value": "Експорт"
+          }
+        }
+      }
+    },
+    "Export preset": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пресет експорту"
+          }
+        }
+      }
+    },
+    "Frame haptics": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гаптика кадрів"
+          }
+        }
+      }
+    },
+    "Frames": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри"
+          }
+        }
+      }
+    },
+    "Frames · passes": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри · проходи"
+          }
+        }
+      }
+    },
+    "Free": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Безкоштовно"
+          }
+        }
+      }
+    },
+    "Free up": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звільнити"
+          }
+        }
+      }
+    },
+    "Freed %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звільнено %@"
+          }
+        }
+      }
+    },
+    "Frees %@. These scans can't be reprocessed after that.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звільнить %@. Ці скани вже не можна буде переобробити."
           }
         }
       }
@@ -61,12 +831,152 @@
         }
       }
     },
+    "Game, 3D editor": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гра, 3D-редактор"
+          }
+        }
+      }
+    },
+    "GitHub Sponsors · website. No in-app purchases.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Sponsors · сайт. Без покупок у застосунку."
+          }
+        }
+      }
+    },
+    "Gloss and glass confuse the camera. Dull them with talc, dry shampoo or masking tape.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блиск і скло плутають камеру. Приглуш їх тальком, сухим шампунем або малярним скотчем."
+          }
+        }
+      }
+    },
+    "How accuracy is estimated": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як оцінюємо точність"
+          }
+        }
+      }
+    },
+    "Introduction": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знайомство"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мова"
+          }
+        }
+      }
+    },
+    "Large": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Великі"
+          }
+        }
+      }
+    },
+    "Large objects and surfaces": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Великі об'єкти й поверхні"
+          }
+        }
+      }
+    },
+    "Largest": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найбільші"
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пізніше"
+          }
+        }
+      }
+    },
     "LiDAR": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "LiDAR"
+          }
+        }
+      }
+    },
+    "License": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ліцензія"
+          }
+        }
+      }
+    },
+    "Lidarka is free and open source, under the Apache License 2.0.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka — безкоштовний відкритий застосунок за ліцензією Apache 2.0."
+          }
+        }
+      }
+    },
+    "Lidarka sells nothing and collects nothing.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka нічого не продає і нічого не збирає."
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Світла"
           }
         }
       }
@@ -81,12 +991,72 @@
         }
       }
     },
+    "Make your first scan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зроби перший скан"
+          }
+        }
+      }
+    },
+    "Maximum": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум"
+          }
+        }
+      }
+    },
+    "Maximum on Mac": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум на Mac"
+          }
+        }
+      }
+    },
+    "Mode": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим"
+          }
+        }
+      }
+    },
     "Model": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Модель"
+          }
+        }
+      }
+    },
+    "Models": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моделі"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва"
           }
         }
       }
@@ -101,6 +1071,16 @@
         }
       }
     },
+    "Next": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далі"
+          }
+        }
+      }
+    },
     "No LiDAR: view, import and export models.": {
       "localizations": {
         "uk": {
@@ -111,12 +1091,282 @@
         }
       }
     },
+    "No account": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без акаунта"
+          }
+        }
+      }
+    },
+    "No ads": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без реклами"
+          }
+        }
+      }
+    },
+    "Nothing found": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нічого не знайдено"
+          }
+        }
+      }
+    },
+    "Nothing to delete: no scan with a model has raw data that old.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нічого видаляти: серед сканів з моделлю немає таких старих сирих даних."
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "Object": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Об'єкт"
+          }
+        }
+      }
+    },
+    "Objects": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Об'єкти"
+          }
+        }
+      }
+    },
+    "Objects from your desk, for printing and AR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмети зі столу — для друку й AR"
+          }
+        }
+      }
+    },
+    "On device": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На пристрої"
+          }
+        }
+      }
+    },
+    "On this device": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На пристрої"
+          }
+        }
+      }
+    },
+    "Open model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити модель"
+          }
+        }
+      }
+    },
+    "Open source": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкритий код"
+          }
+        }
+      }
+    },
+    "Open source on GitHub": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкритий код на GitHub"
+          }
+        }
+      }
+    },
+    "Open the camera at launch": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одразу камера при запуску"
+          }
+        }
+      }
+    },
+    "Opening model files arrives in a later version.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкривати файли моделей можна буде в наступній версії."
+          }
+        }
+      }
+    },
+    "Opens the details": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриває деталі"
+          }
+        }
+      }
+    },
+    "Opens the model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриває модель"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сторінка %lld з %lld"
+          }
+        }
+      }
+    },
+    "Pipeline": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пайплайн"
+          }
+        }
+      }
+    },
+    "Point cloud": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хмара точок"
+          }
+        }
+      }
+    },
+    "Preview": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прев'ю"
+          }
+        }
+      }
+    },
+    "Previews and temporary files. Lidarka rebuilds what it needs.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прев’ю й тимчасові файли. Потрібне Lidarka створить знову."
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приватність"
+          }
+        }
+      }
+    },
+    "Processing and export": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка та експорт"
+          }
+        }
+      }
+    },
+    "Processing failed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обробка не вдалася"
+          }
+        }
+      }
+    },
+    "Put an object on a table and walk around it. About 5 minutes.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Постав предмет на стіл і обійди його по колу. Близько 5 хвилин."
+          }
+        }
+      }
+    },
+    "Quality": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Якість"
+          }
+        }
+      }
+    },
+    "Queued for processing": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У черзі на обробку"
           }
         }
       }
@@ -141,6 +1391,96 @@
         }
       }
     },
+    "Raise them on a stand, such as an upturned mug, and keep the phone 30–50 cm away.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Постав їх на підставку, наприклад перевернуту чашку, і тримай телефон за 30–50 см."
+          }
+        }
+      }
+    },
+    "Raw data": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані"
+          }
+        }
+      }
+    },
+    "Raw data is deleted, so this scan can't be reprocessed.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані видалено, тож переобробити скан не вийде."
+          }
+        }
+      }
+    },
+    "Raw data takes %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані займають %@"
+          }
+        }
+      }
+    },
+    "Recovered an unfinished capture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відновили незавершену зйомку"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейменувати"
+          }
+        }
+      }
+    },
+    "Rename scan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейменувати скан"
+          }
+        }
+      }
+    },
+    "Report a problem": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повідомити про проблему"
+          }
+        }
+      }
+    },
+    "Reprocess": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переобробити"
+          }
+        }
+      }
+    },
     "Room": {
       "localizations": {
         "uk": {
@@ -161,12 +1501,232 @@
         }
       }
     },
+    "Rooms": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приміщення"
+          }
+        }
+      }
+    },
+    "Rooms with a floor plan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приміщення з планом"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти"
+          }
+        }
+      }
+    },
+    "Scan anything": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скануй що завгодно"
+          }
+        }
+      }
+    },
+    "Scan deleted": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан видалено"
+          }
+        }
+      }
+    },
+    "Scan details": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деталі скану"
+          }
+        }
+      }
+    },
     "Scan modes": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Режими сканування"
+          }
+        }
+      }
+    },
+    "Scanning": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканування"
+          }
+        }
+      }
+    },
+    "Scanning needs an iPhone Pro or iPad Pro with LiDAR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для сканування потрібен iPhone Pro або iPad Pro з LiDAR"
+          }
+        }
+      }
+    },
+    "Scanning tips": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поради зі сканування"
+          }
+        }
+      }
+    },
+    "Scanning uses the LiDAR scanner next to the cameras. Without it you can still view models.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканування використовує LiDAR-сканер поруч із камерами. Без нього моделі все одно можна переглядати."
+          }
+        }
+      }
+    },
+    "Scans": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скани"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пошук"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштування"
+          }
+        }
+      }
+    },
+    "Shiny and see-through things": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блискуче й прозоре"
+          }
+        }
+      }
+    },
+    "Size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розміри"
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустити"
+          }
+        }
+      }
+    },
+    "Slow, steady laps": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повільні рівні кола"
+          }
+        }
+      }
+    },
+    "Small objects": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дрібні предмети"
+          }
+        }
+      }
+    },
+    "Soft daylight without harsh shadows works best. Don't scan against a window.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найкраще — м’яке денне світло без різких тіней. Не знімай проти вікна."
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почати"
+          }
+        }
+      }
+    },
+    "Storage": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сховище"
+          }
+        }
+      }
+    },
+    "Support the project": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримати проєкт"
           }
         }
       }
@@ -181,12 +1741,172 @@
         }
       }
     },
+    "Texture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текстура"
+          }
+        }
+      }
+    },
+    "The capture was interrupted": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зйомку перервано"
+          }
+        }
+      }
+    },
+    "The expected error of the model's size, from the LiDAR depth and the reconstruction. A Mac run in full detail narrows it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очікувана похибка розмірів моделі за глибиною LiDAR і реконструкцією. Обробка на Mac у повній якості її зменшує."
+          }
+        }
+      }
+    },
+    "The frames are kept: you can process them again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри збережено: їх можна обробити знову."
+          }
+        }
+      }
+    },
+    "The free Mac app is in development.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Безкоштовний застосунок для Mac ще в розробці."
+          }
+        }
+      }
+    },
+    "The full list with explanations is in Settings.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний список і пояснення — у Налаштуваннях."
+          }
+        }
+      }
+    },
+    "The model stays. Reprocessing this scan won't be possible.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель лишиться. Переобробка стане неможливою."
+          }
+        }
+      }
+    },
+    "The name can't be empty.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва не може бути порожньою."
+          }
+        }
+      }
+    },
+    "The scan is being captured or processed. Try again when it's done.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан зараз знімається або обробляється. Спробуй, коли закінчиться."
+          }
+        }
+      }
+    },
+    "There are no frames to process again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадрів для повторної обробки немає."
+          }
+        }
+      }
+    },
+    "They stay in Files › Lidarka › Scans.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вони лишаються у Files › Lidarka › Scans."
+          }
+        }
+      }
+    },
     "This device": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Цей пристрій"
+          }
+        }
+      }
+    },
+    "This device doesn't support RoomPlan.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій не підтримує RoomPlan."
+          }
+        }
+      }
+    },
+    "This frees %@. The models stay, but these scans can't be reprocessed.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звільнить %@. Моделі лишаться, але ці скани вже не можна буде переобробити."
+          }
+        }
+      }
+    },
+    "This scan has no model yet, so its raw data is the only copy and stays.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цього скану ще немає моделі, тож сирі дані — єдина копія, і вони лишаються."
+          }
+        }
+      }
+    },
+    "This scan has no raw data left.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цього скану не лишилося сирих даних."
+          }
+        }
+      }
+    },
+    "This scan is no longer in the library.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цього скану вже немає в бібліотеці."
           }
         }
       }
@@ -201,12 +1921,242 @@
         }
       }
     },
-    "Version %@ (%@)": {
+    "Today %@": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Версія %1$@ (%2$@)"
+            "value": "Сьогодні %@"
+          }
+        }
+      }
+    },
+    "Triangles": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трикутники"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробувати ще"
+          }
+        }
+      }
+    },
+    "Try another name or filter.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробуй іншу назву або фільтр."
+          }
+        }
+      }
+    },
+    "Turn it over": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переверни"
+          }
+        }
+      }
+    },
+    "Units": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одиниці"
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версія %@"
+          }
+        }
+      }
+    },
+    "Walk around at an even pace and keep the object in the frame. “Slow down” means frames are blurring.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обходь предмет рівним кроком і тримай його в кадрі. «Повільніше» означає, що кадри розмиваються."
+          }
+        }
+      }
+    },
+    "We don't collect any data. Nothing leaves your device.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ми не збираємо жодних даних. Нічого не залишає твій пристрій."
+          }
+        }
+      }
+    },
+    "Yesterday %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Учора %@"
+          }
+        }
+      }
+    },
+    "You can still view models here.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переглядати моделі можна вже зараз."
+          }
+        }
+      }
+    },
+    "Your device": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Твій пристрій"
+          }
+        }
+      }
+    },
+    "Your models will be here": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут будуть твої моделі"
+          }
+        }
+      }
+    },
+    "Your scans stay in Files › Lidarka › Scans.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Твої скани лишаються у Files › Lidarka › Scans."
+          }
+        }
+      }
+    },
+    "Yours, for good": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Твоє — назавжди"
+          }
+        }
+      }
+    },
+    "ever": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ніколи"
+          }
+        }
+      }
+    },
+    "frames never go to a cloud": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "кадри не йдуть у хмару"
+          }
+        }
+      }
+    },
+    "iPad Pro from 2020 on: 11″, 12.9″ and 13″": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPad Pro від 2020 року: 11″, 12,9″ і 13″"
+          }
+        }
+      }
+    },
+    "iPhone 12 Pro and newer Pro and Pro Max models": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 12 Pro і новіші моделі Pro та Pro Max"
+          }
+        }
+      }
+    },
+    "no sign-in": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "жодних входів"
+          }
+        }
+      }
+    },
+    "no subscriptions": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "без підписок"
+          }
+        }
+      }
+    },
+    "of %@ on this device · %@ free": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "з %@ на пристрої · вільно %@"
+          }
+        }
+      }
+    },
+    "“%@” and all its files (%@) will be deleted. This can't be undone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» і всі його файли (%@) буде видалено. Цю дію не скасувати."
+          }
+        }
+      }
+    },
+    "“%@” kept its frames. Process it when it suits you.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри «%@» збережено. Обробиш, коли зручно."
           }
         }
       }

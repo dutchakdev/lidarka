@@ -18,6 +18,7 @@ enum L10n {
 
     // StatusBadge (sheets 3, 5)
     static func processing(_ percent: Int) -> LocalizedStringResource { string("Processing \(percent)%") }
+    static var queued: LocalizedStringResource { string("Queued") }
     static var maximumOnMac: LocalizedStringResource { string("Maximum · Mac") }
     static var rawOnly: LocalizedStringResource { string("Raw data only") }
     static var failed: LocalizedStringResource { string("Error") }
@@ -111,7 +112,7 @@ enum L10n {
         [
             loading, close, moreInfo, progress, percent(42),
             scan, importModels,
-            processing(42), maximumOnMac, rawOnly, failed, imported, demo,
+            processing(42), queued, maximumOnMac, rawOnly, failed, imported, demo,
             models, rawData, cache,
             stageFrames, stageReconstruction, stageTextures, stageSaving, stage(2, of: 4), minutesLeft(3), underAMinute,
             available, partial, unavailable,
