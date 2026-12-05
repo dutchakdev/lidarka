@@ -268,12 +268,12 @@ flowchart LR
 
 | Елемент | nailsmade-app (Expo) | Lidarka (native) |
 |---|---|---|
-| Диспетчер | `apps/mobile/scripts/remote-ios.sh` | `scripts/remote-xcode.sh` — та сама модель: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
-| На Mac | forced-command entry + LaunchAgent runner у консольній сесії, `~/nm-build` | той самий підхід, **окремий** корінь `~/f3d-build`, окремий build-ключ і окремий LaunchAgent label |
+| Диспетчер | `apps/mobile/scripts/remote-ios.sh` | `scripts/remote-xcode/remote-xcode.sh` — та сама модель: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
+| На Mac | forced-command entry + LaunchAgent runner у консольній сесії, `~/nm-build` | той самий підхід, **окремий** корінь `~/lk-build`, окремий build-ключ і LaunchAgent `com.dutchakdev.lidarka.build`; локи без Perl (`flock(1)` на omarchy, `flock(2)` через Bun FFI на Mac). Деталі — [remote-builds](dev/remote-builds.md) |
 | Проєкт Xcode | Expo prebuild генерує `ios/` | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. Агенти на Linux редагують текстовий YAML, без конфліктів у `pbxproj` |
 | Задачі | `testflight-*`, `sim-build`, `e2e-ios`, `visual-ios` | `build` (iOS + macOS-компаньйон), `test` (unit + UI snapshot на симуляторах), `testflight` (archive → export → upload, номер білда резервується під lock), пізніше `device-perf` (через `devicectl`, коли пристрій спарено з Mac) |
 | Підпис | cloud-managed через ASC API key | так само |
-| Тулчейн | Xcode 27.2 закріплений, `mise.toml` | Xcode 27.2 закріплений у `config/xcode-version`; на Mac — XcodeGen і Node (Homebrew); на omarchy — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
+| Тулчейн | Xcode 27.2 закріплений, `mise.toml` | Xcode 27.2 закріплений у `config/xcode-version`; на Mac — XcodeGen, Node і Bun (Homebrew); на omarchy — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
 
 **Портабельне ядро на Linux** — головна зміна архітектури під цю схему. Пакети, що залежать лише від Foundation і C/C++ бібліотек, збираються й тестуються на omarchy без Mac: `scripts/swift-linux.sh test` (Docker `swift:6.4.2`; офіційний Linux-тулчейн через mise на Arch не запускається через відсутні системні бібліотеки):
 - `ScanCore`: формат ScanBundle, схема `scan.json`, міграції;
@@ -320,7 +320,7 @@ flowchart LR
 
 | # | Спайк | Критерій успіху |
 |---|---|---|
-| S0 | Інфраструктура: git-репо, XcodeGen-каркас, `remote-xcode.sh` + встановлення на mac-mini, Swift на omarchy, перший TestFlight-білд | `run testflight` з omarchy доходить до TestFlight; тести ядра проходять на omarchy. **Статус:** каркас, ядро, `build`/`test` на Mac — ✅; диспетчер — в роботі; TestFlight — чекає запису в App Store Connect |
+| S0 | Інфраструктура: git-репо, XcodeGen-каркас, диспетчер `remote-xcode` + встановлення на mac-mini, Swift на omarchy, перший TestFlight-білд | `run testflight` з omarchy доходить до TestFlight; тести ядра проходять на omarchy. **Статус:** каркас, ядро, диспетчер (`probe`/`run build`/`run test`/`stop`, встановлено на mac-mini) — ✅; `run testflight` доходить до перевірки запису — чекає запису «Lidarka» в App Store Connect |
 | S1 | Object Capture на iPhone 17/18 Pro з iOS 27 + замір часу `.reduced` на A14 / A17 / A19 | працює стабільно; час відомий |
 | S2 | Metal TSDF-фьюжн на A12Z і A14 | ≥ 10 Гц, меш об'єкта 1 м з похибкою ≤ 1 см |
 | S3 | Ланцюжок експорту USDZ → OBJ / STL / GLB / PLY / 3MF; manifold на мешах Object Capture | валідні файли відкриваються в Blender, PrusaSlicer, Bambu Studio |
