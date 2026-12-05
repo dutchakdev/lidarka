@@ -36,7 +36,8 @@ final class SupportStore {
         case loading
         /// No network, or the product isn't set up in App Store Connect yet: a calm message.
         case unavailable
-        case available(Product)
+        /// The product is loaded (`product`): its price as the App Store shows it, `Product.displayPrice`.
+        case available(price: String)
     }
 
     /// What the store is doing for the person.
@@ -63,6 +64,8 @@ final class SupportStore {
 
     let productID: String
     private(set) var offer: Offer = .loading
+    /// The loaded product, while the offer is `available`.
+    private(set) var product: Product?
     /// The purchase is in the current entitlements (verified, not refunded or revoked).
     private(set) var hasPurchase = false
     /// A supporter code activated on this device.
@@ -101,10 +104,6 @@ final class SupportStore {
         listener?.cancel()
     }
 
-    var product: Product? {
-        if case .available(let product) = offer { product } else { nil }
-    }
-
     /// The library may show its prompt: the product is there and the person isn't a supporter.
     var canOffer: Bool { hasCheckedEntitlements && !isSupporter && product != nil }
 
@@ -132,16 +131,33 @@ final class SupportStore {
     }
 
     func loadProduct() async {
+        product = nil
         offer = .loading
         do {
             let products = try await Product.products(for: [productID])
-            offer = products.first { $0.id == productID }.map(Offer.available) ?? .unavailable
-            if offer == .unavailable { Log.support.warning("support_product_unavailable", "", ["found": .int(products.count)]) }
+            product = products.first { $0.id == productID }
+            offer = product.map { Offer.available(price: $0.displayPrice) } ?? .unavailable
+            if product == nil { Log.support.warning("support_product_unavailable", "", ["found": .int(products.count)]) }
         } catch {
             Log.support.warning("support_product_unavailable", "", ["error": .string(Log.describe(error))])
             offer = .unavailable
         }
     }
+
+    #if DEBUG || LIDARKA_INTERNAL
+    /// Screenshot mode only (`ScreenshotFixture.launch`, docs/dev/screenshots.md): the support
+    /// screen as a person who hasn't supported yet sees it, with the fixture's price, so the
+    /// In-App Purchase's review screenshot is reproducible. Called instead of `start()`: StoreKit
+    /// is never asked. There is no product, so the button buys nothing and the library never offers.
+    func showScreenshotOffer(price: String) {
+        hasPurchase = false
+        redeemedCode = nil
+        hasCheckedEntitlements = true
+        activity = .idle
+        product = nil
+        offer = .available(price: price)
+    }
+    #endif
 
     /// `hasPurchase` from the current entitlements: verified, this product, not revoked.
     func refreshEntitlements() async {

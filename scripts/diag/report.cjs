@@ -314,8 +314,12 @@ function anomalies(report, recordings) {
         .sort((a, b) => (b.translation_m || 0) - (a.translation_m || 0))[0];
       out.push(`${label}: ${capture.jumps.length} pose jump(s); largest ${fmt(worst.translation_m)} m, ${fmt(worst.rotation_deg)}° at t=${fmt(worst.t)} s (${worst.tracking || '?'})`);
     }
-    const full = ticks.filter((f) => f.tri_cap > 0 && f.tri >= PREVIEW_FULL * f.tri_cap);
-    if (full.length) out.push(`${label}: preview at capacity for ${full.length} s (from t=${fmt(full[0].t)} s, ${full[0].tri}/${full[0].tri_cap} triangles)`);
+    // Full: triangles left out (tri_wanted > tri), or at least 98 % of the buffer in use.
+    const full = ticks.filter((f) => f.tri_wanted > f.tri || (f.tri_cap > 0 && f.tri >= PREVIEW_FULL * f.tri_cap));
+    if (full.length) {
+      const leftOut = Math.max(0, ...full.map((f) => (f.tri_wanted || 0) - (f.tri || 0)));
+      out.push(`${label}: preview at capacity for ${full.length} s (from t=${fmt(full[0].t)} s, ${full[0].tri}/${full[0].tri_cap} triangles${leftOut ? `; up to ${leftOut} left out` : ''})`);
+    }
     const hot = ticks.filter((f) => f.thermal === 'serious' || f.thermal === 'critical');
     if (hot.length) out.push(`${label}: thermal ${hot.some((f) => f.thermal === 'critical') ? 'critical' : 'serious'} for ${hot.length} s`);
     const low = ticks.filter((f) => typeof f.mem_mb === 'number' && f.mem_mb < LOW_MEMORY_MB);
@@ -379,6 +383,7 @@ const TICK_COLUMNS = [
   ['drop', (f) => fmt(f.dropped)],
   ['tri', (f) => `${fmt(f.tri)}/${fmt(f.tri_cap)}`],
   ['tri%', (f) => (f.tri_cap > 0 ? `${Math.round((100 * f.tri) / f.tri_cap)}` : '-')],
+  ['want', (f) => fmt(f.tri_wanted)],
   ['frames', (f) => fmt(f.frames)],
   ['kf', (f) => fmt(f.keyframes)],
   ['jumps', (f) => fmt(f.jumps)],

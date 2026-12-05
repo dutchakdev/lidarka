@@ -194,9 +194,11 @@ struct DiagnosticsTests {
         stats.blocks = 10
         stats.capacity = 100
         stats.poseJumps = 1
-        recorder.sample(stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, isPaused: false)
+        recorder.sample(
+            stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, wantedTriangles: 1500, isPaused: false)
         // A second sample within the same second is not written.
-        recorder.sample(stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, isPaused: false)
+        recorder.sample(
+            stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, wantedTriangles: 1500, isPaused: false)
         recorder.discarded(isRecording: true)
         recorder.discarded(isRecording: true)
         await DiagnosticsSink.shared.flushed()
@@ -215,5 +217,6 @@ struct DiagnosticsTests {
         #expect(summary.fields["preview_full_s"] == 1)
         #expect(summary.fields["jumps"] == 1)
         #expect(summary.fields["tri_max"] == 990)
+        #expect(summary.fields["tri_wanted_max"] == 1500)
     }
 }

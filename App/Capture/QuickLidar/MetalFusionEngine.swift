@@ -254,14 +254,18 @@ final class MetalFusionEngine: @unchecked Sendable {
 
     // MARK: Live mesh (main actor)
 
+    /// The live mesh's counters: good written, partial written, every triangle the volume has.
+    static let previewCountersLength = 3 * MemoryLayout<UInt32>.stride
+
     /// Encodes the live mesh's extraction into `vertices`: up to `capacity` triangles of
     /// `PreviewVertex` (position, normal; 24 bytes a vertex). Well-observed triangles fill it from
-    /// the front, partly observed ones from the back; `counters` (two `UInt32`, zeroed here) get
-    /// how many of each.
+    /// the front, partly observed ones from the back, together never more than `capacity`: past
+    /// it the rest is left out. `counters` (`previewCountersLength` bytes, zeroed here) get the
+    /// counts for `previewCounts`.
     func encodePreview(into commandBuffer: any MTLCommandBuffer, vertices: any MTLBuffer, capacity: Int, counters: any MTLBuffer) {
         let count = UInt32(allocatedBlocks)
         guard let blit = commandBuffer.makeBlitCommandEncoder() else { return }
-        blit.fill(buffer: counters, range: 0..<8, value: 0)
+        blit.fill(buffer: counters, range: 0..<Self.previewCountersLength, value: 0)
         // Unused slots stay degenerate (all zero), so a stale part range draws nothing.
         blit.fill(buffer: vertices, range: 0..<min(vertices.length, capacity * 72), value: 0)
         blit.endEncoding()
@@ -288,11 +292,26 @@ final class MetalFusionEngine: @unchecked Sendable {
         encoder.endEncoding()
     }
 
-    /// How many good and partial triangles the last preview wrote, clamped to the capacity.
-    static func previewCounts(_ counters: any MTLBuffer, capacity: Int) -> (good: Int, partial: Int) {
+    /// What a live mesh extraction wrote.
+    struct PreviewCounts: Equatable, Sendable {
+        /// Triangles at the front («знято») and at the back («частково») of the buffer.
+        var good = 0
+        var partial = 0
+        /// Every triangle the volume has (inside the box), shown or not.
+        var wanted = 0
+
+        var shown: Int { good + partial }
+        /// Left out: the buffer is full.
+        var dropped: Int { max(0, wanted - shown) }
+        var isFull: Bool { dropped > 0 }
+    }
+
+    /// The last preview's counts (the kernel keeps good + partial within the capacity; clamped
+    /// here too, so a wrong buffer never draws outside it).
+    static func previewCounts(_ counters: any MTLBuffer, capacity: Int) -> PreviewCounts {
         let values = counters.contents().assumingMemoryBound(to: UInt32.self)
         let good = min(Int(values[0]), capacity)
         let partial = min(Int(values[1]), capacity - good)
-        return (good, partial)
+        return PreviewCounts(good: good, partial: partial, wanted: max(Int(values[2]), good + partial))
     }
 }

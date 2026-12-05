@@ -87,7 +87,7 @@ const journal = [
     t: 2.5, translation_m: 0.42, rotation_deg: 3, dt_ms: 33, tracking: 'limited',
   }),
   tick(3, { tri: 198000, thermal: 'serious', mem_mb: 350, dropped: 12 }),
-  tick(4, { tri: 199000 }),
+  tick(4, { tri: 199000, tri_wanted: 260000 }),
   line('2026-12-06T14:12:15.000Z', 25, 'error', 'fusion', 'ql_raw_write_failed', { error: 'NSCocoaErrorDomain 640' }),
   line('2026-12-06T14:12:16.000Z', 26, 'notice', 'quickLidar', 'ql_summary', { outcome: 'saved', seconds: 6 }),
   line('2026-12-06T14:12:20.000Z', 30, 'notice', 'quickLidar', 'ql_finalize', { final_tri: 180000, total_s: 3.2 }),
@@ -174,7 +174,7 @@ test('captures group the telemetry from record start to summary, and anomalies n
   assert.equal(recordings[0].finalize.fields.final_tri, 180000);
   const found = tool.anomalies(report, recordings).join('\n');
   assert.match(found, /1 pose jump\(s\); largest 0\.42 m/);
-  assert.match(found, /preview at capacity for 2 s \(from t=3 s/);
+  assert.match(found, /preview at capacity for 2 s \(from t=3 s, 198000\/200000 triangles; up to 61000 left out\)/);
   assert.match(found, /thermal serious for 1 s/);
   assert.match(found, /under 400 MB for 1 s \(min 350 MB\)/);
   assert.match(found, /12 block\(s\) dropped/);
