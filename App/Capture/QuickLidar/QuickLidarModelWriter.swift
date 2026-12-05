@@ -23,6 +23,8 @@ enum QuickLidarModelWriter {
         var keyframes = 0
         var unseenTriangles = 0
         var seconds: Double = 0
+        /// Seconds per step: `geometry`, `plan`, `bake`, `encode`, `write` (the flight recorder's `ql_finalize`).
+        var stageSeconds: [String: Double] = [:]
     }
 
     /// Writes `output` (USDZ). `progress` gets 0…1; `isCancelled` is polled between steps.
@@ -32,8 +34,17 @@ enum QuickLidarModelWriter {
     ) throws -> Report {
         let clock = ContinuousClock()
         let started = clock.now
+        var stageStart = started
+        var stageSeconds: [String: Double] = [:]
+        func endStage(_ name: String) {
+            let now = clock.now
+            let elapsed = now - stageStart
+            stageSeconds[name] = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
+            stageStart = now
+        }
         progress(0.02)
         let (geometry, geometryReport) = QuickLidarReconstruction.geometry(from: field, options: .for(detail))
+        endStage("geometry")
         guard geometry.triangleCount > 0 else { throw Failure.nothingFused }
         if isCancelled() { throw CancellationError() }
         progress(0.35)
@@ -46,6 +57,7 @@ enum QuickLidarModelWriter {
             let options = TextureAtlas.Options(atlasSize: QuickLidarPolicy.atlasSize(detail))
             let plan = TextureAtlas.plan(geometry, keyframes: keyframes.map(\.keyframe), options: options)
             report.unseenTriangles = plan.unseenTriangles
+            endStage("plan")
             if isCancelled() { throw CancellationError() }
             progress(0.6)
             var atlas = TextureAtlas.emptyAtlas(for: plan, options: options)
@@ -59,11 +71,13 @@ enum QuickLidarModelWriter {
                 progress(0.6 + 0.25 * Double(step + 1) / Double(max(used.count, 1)))
             }
             mesh = plan.mesh
+            endStage("bake")
             if let image = ImageCoding.cgImage(atlas), let data = ImageCoding.encode(image, as: .jpeg, quality: 0.85),
                let texture = try? MeshTexture(data: data, format: .jpeg, pixelWidth: atlas.width, pixelHeight: atlas.height) {
                 mesh.material = MeshMaterial(name: "scan", baseColorTexture: texture)
                 report.metrics.largestTextureSide = max(atlas.width, atlas.height)
             }
+            endStage("encode")
         }
         progress(0.88)
         if isCancelled() { throw CancellationError() }
@@ -75,6 +89,8 @@ enum QuickLidarModelWriter {
         } catch {
             throw Failure.unwritable(String(describing: error))
         }
+        endStage("write")
+        report.stageSeconds = stageSeconds
         report.metrics.triangles = mesh.triangleCount
         if let size = mesh.bounds?.size {
             report.metrics.extentsMetres = [Double(size.x), Double(size.y), Double(size.z)]

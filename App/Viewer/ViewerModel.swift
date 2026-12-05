@@ -79,9 +79,11 @@ final class ViewerModel {
         guard generation == loadGeneration else { return }
         item = fetched
         guard let fetched, let entry = fetched.availableModel, let url = fetched.modelURL else {
+            Log.viewer.warning("viewer_missing", "", ["scan": .string(id.uuidString), "found": .bool(fetched != nil)])
             phase = .missing
             return
         }
+        let started = ContinuousClock.now
 
         do {
             let visual: ModelVisual
@@ -110,9 +112,16 @@ final class ViewerModel {
             let aspect = camera.viewSize.height > 0 ? Float(camera.viewSize.width / camera.viewSize.height) : 0.5
             camera.frame(min: visual.bounds.min, max: visual.bounds.max, aspect: aspect)
             facts = Self.facts(entry: entry, url: url, bounds: visual.bounds, geometry: geometry)
+            Log.viewer.info("viewer_loaded", "", [
+                "scan": .string(id.uuidString), "ext": .string(url.pathExtension.lowercased()),
+                "point_cloud": .bool(isPointCloud), "seconds": .seconds(AppUptime.seconds(started.duration(to: .now))),
+            ])
             phase = .ready
         } catch {
             guard generation == loadGeneration else { return }
+            Log.viewer.error("viewer_load_failed", error: error, [
+                "scan": .string(id.uuidString), "ext": .string(url.pathExtension.lowercased()),
+            ])
             phase = .corrupted
         }
     }

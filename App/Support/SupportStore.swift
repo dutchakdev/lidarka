@@ -136,7 +136,9 @@ final class SupportStore {
         do {
             let products = try await Product.products(for: [productID])
             offer = products.first { $0.id == productID }.map(Offer.available) ?? .unavailable
+            if offer == .unavailable { Log.support.warning("support_product_unavailable", "", ["found": .int(products.count)]) }
         } catch {
+            Log.support.warning("support_product_unavailable", "", ["error": .string(Log.describe(error))])
             offer = .unavailable
         }
     }
@@ -190,18 +192,28 @@ final class SupportStore {
                 if transaction.productID == productID, transaction.revocationDate == nil {
                     hasPurchase = true
                 }
+                Log.support.notice("support_purchase", "", ["result": "success", "supporter": .bool(hasPurchase)])
                 activity = .idle
             case .success(.unverified(let transaction, _)):
                 await transaction.finish()
+                Log.support.error("support_purchase", "", ["result": "unverified"])
                 activity = .failed(.unverified)
             case .pending:
+                Log.support.info("support_purchase", "", ["result": "pending"])
                 activity = .pending
             case .userCancelled:
+                Log.support.info("support_purchase", "", ["result": "cancelled"])
                 activity = .idle
             @unknown default:
+                Log.support.warning("support_purchase", "", ["result": "unknown"])
                 activity = .idle
             }
         } catch {
+            if Self.isCancellation(error) {
+                Log.support.info("support_purchase", "", ["result": "cancelled"])
+            } else {
+                Log.support.error("support_purchase", error: error, ["result": "failed"])
+            }
             activity = Self.isCancellation(error) ? .idle : .failed(.purchase)
         }
     }
@@ -216,7 +228,13 @@ final class SupportStore {
             await refreshEntitlements()
             activity = .idle
             restoreFoundNothing = !hasPurchase
+            Log.support.info("support_restore", "", ["result": "success", "supporter": .bool(hasPurchase)])
         } catch {
+            if Self.isCancellation(error) {
+                Log.support.info("support_restore", "", ["result": "cancelled"])
+            } else {
+                Log.support.error("support_restore", error: error, ["result": "failed"])
+            }
             activity = Self.isCancellation(error) ? .idle : .failed(.restore)
         }
     }
@@ -230,7 +248,10 @@ final class SupportStore {
             redeemedCode = record
             codeFailure = nil
             offeredCode = nil
+            // Never the code itself: it may be one handed to a person.
+            Log.support.notice("support_code", "", ["result": "redeemed"])
         } catch {
+            Log.support.warning("support_code", "", ["result": .string(String(describing: error))])
             codeFailure = error
         }
     }

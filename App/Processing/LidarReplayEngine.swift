@@ -34,9 +34,17 @@ struct LidarReplayEngine: ReconstructionEngine {
                 let volume = try QuickLidarReplay.fuse(
                     reader, parameters: parameters, progress: { fraction.report($0 * 0.5) },
                     isCancelled: { Task.isCancelled })
-                _ = try QuickLidarModelWriter.write(
+                let report = try QuickLidarModelWriter.write(
                     field: volume.field, capture: capture, detail: reader.info.detail, name: name, to: request.output,
                     progress: { fraction.report(0.5 + $0 * 0.5) }, isCancelled: { Task.isCancelled })
+                var fields: Log.Fields = [
+                    "frames": .int(reader.records.count), "blocks": .int(volume.blocks.count),
+                    "voxel_mm": .double(Double(parameters.voxelSize) * 1000),
+                    "extracted_tri": .int(report.geometry.extractedTriangles), "final_tri": .int(report.geometry.finalTriangles),
+                    "keyframes": .int(report.keyframes), "writer_s": .seconds(report.seconds),
+                ]
+                for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
+                Log.processing.notice("lidar_replay_finalize", "", fields)
                 await fraction.flush()
                 return .completed
             } catch is CancellationError {

@@ -10,6 +10,8 @@ struct LidarkaApp: App {
 
     init() {
         AppSession.begin()
+        // The on-device journal and MetricKit (docs/dev/diagnostics.md), before anything logs.
+        AppDiagnostics.start()
         // The supporter purchase listens to Transaction.updates from launch (docs/dev/support-purchase.md).
         let support = SupportStore()
         support.start()

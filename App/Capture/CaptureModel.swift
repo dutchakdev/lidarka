@@ -118,6 +118,8 @@ final class CaptureModel {
     @ObservationIgnored private var isCancelling = false
     @ObservationIgnored private var finishWhenCapturing = false
     @ObservationIgnored private var failureRecord: ScanFailure?
+    /// Object Capture's records for the developer report (docs/dev/diagnostics.md).
+    @ObservationIgnored private let flight = ObjectCaptureFlightRecorder()
 
     init(
         libraryRoot: URL,
@@ -240,6 +242,7 @@ final class CaptureModel {
             self.manifest = manifest
         } catch {
             problem = String(describing: error)
+            Log.capture.error("capture_bundle_failed", error: error, ["mode": .string(mode.rawValue)])
             step = .failed(.other(String(describing: error)))
             return
         }
@@ -278,6 +281,7 @@ final class CaptureModel {
     // MARK: - Session events
 
     func handle(_ event: CaptureSessionEvent) {
+        flight.event(event)
         switch event {
         case .state(let state):
             handleState(state)

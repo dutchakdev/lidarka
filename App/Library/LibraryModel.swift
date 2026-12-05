@@ -83,10 +83,20 @@ final class LibraryModel {
         guard !didPrepare else { return }
         didPrepare = true
         let library = library
-        await Task.detached(priority: .userInitiated) {
-            _ = library.recoverInterruptedCaptures()
+        let recovery = await Task.detached(priority: .userInitiated) {
+            library.recoverInterruptedCaptures()
         }.value
+        if !recovery.isEmpty {
+            Log.library.warning("captures_recovered", "", [
+                "recovered": .int(recovery.recovered.count), "removed": .int(recovery.removed.count),
+                "scans": .string(recovery.recovered.map(\.uuidString).joined(separator: " ")),
+            ])
+        }
         await refresh()
+        Log.library.info("library_loaded", "", [
+            "scans": .int(items.count), "unreadable": .int(unreadable.count),
+            "raw_bytes": .int(Int(ScanLibrary.totalUsage(items).raw)), "models_bytes": .int(Int(ScanLibrary.totalUsage(items).models)),
+        ])
     }
 
     /// Reads the library again. Overlapping calls are fine: only the newest result lands.
@@ -109,6 +119,7 @@ final class LibraryModel {
                 filter = .all
             }
         case .failure(let error):
+            Log.library.error("library_load_failed", error: error)
             phase = .failed(String(describing: error))
         }
     }
