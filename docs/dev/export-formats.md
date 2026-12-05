@@ -141,6 +141,34 @@ Raw values пресетів (`print`, `ar-web`, `game`, `point-cloud`, `raw`) з
 
 **Чому C-інтерфейс, а не Swift–C++ interop.** Таргет `CMeshOptimizer` компілюється як C++, а Swift імпортує `meshoptimizer.h` як C-модуль (у header-і є `extern "C"`). C++ interop у Swift «заразний»: кожен модуль, що імпортує MeshCore, разом із застосунком мусив би вмикати interop. Через C-інтерфейс нічого вмикати не треба. SwiftPM і Xcode самі лінкують стандартну бібліотеку C++.
 
+## Читачі (імпорт)
+
+Портабельні читачі для імпорту (S28) і для переглядача: вони відкривають і наш експорт, і файли з інших програм. Числа повертаються такими, як у файлі. glTF за специфікацією зберігає метри й Y вгору, а STL, PLY і OBJ одиниць не мають, тож масштаб вирішує застосунок. USDZ і OBJ читає Apple-шар (Model I/O).
+
+| API | Що читає | Що повертає |
+|---|---|---|
+| `GLBReader.read(_:) -> TriangleMesh` | glTF 2.0 binary. Береться кожен трикутний примітив із дерева вузлів сцени за замовчуванням; якщо сцени немає, обхід іде від усіх кореневих вузлів. Трансформи вузлів (`matrix` або TRS, по всій ієрархії) запікаються в позиції, а в нормалі — через inverse-transpose. Дзеркальний трансформ повертає обхід трикутників проти годинникової стрілки. Режими 4 (трикутники), 5 (strip) і 6 (fan); індекси u8/u16/u32 або без індексів; `byteStride` і зсуви акесорів; `TEXCOORD_0` як float або normalized u8/u16, з v назад у конвенції OBJ. Буфери — BIN-чанк або `data:` URI (base64) | матеріал: коли всі примітиви мають один матеріал — його ім'я та base colour-текстура (PNG або JPEG з bufferView чи `data:` URI); коли матеріали різні — ім'я першого без текстури. Нормалі й UV лишаються, лише якщо вони є в усіх примітивах |
+| `STLReader.read(_:) -> TriangleMesh` | binary розпізнається за розміром (84 + 50 · n), навіть коли заголовок починається з `solid`; зайві байти після трикутників допускаються. ASCII: регістр і пробіли довільні, кілька `solid` в одному файлі, полігон із понад трьома вершинами розбивається віялом | неіндексований меш, по 3 вершини на трикутник. Нормаль грані рахується з позицій (нормалі з файлу часто нульові). Вироджені трикутники й трикутники з NaN відкидаються |
+| `PLYReader.read(_:) -> ImportedGeometry` | `ascii`, `binary_little_endian`, `binary_big_endian` 1.0; усі скалярні типи та псевдоніми (`int8`…`float64`). Вершини: `x y z`, `nx ny nz`, `red green blue` (цілі 0–255, 16-бітні масштабуються, float 0–1), UV як `s t`, `u v` або `texture_u texture_v`. Грані: список `vertex_indices` або `vertex_index` будь-яких типів, полігони розбиваються віялом. Невідомі елементи й властивості, зокрема списки, пропускаються в кожному кодуванні | є грані → `.mesh` (кольори вершин відкидаються: у `TriangleMesh` немає кольору); граней немає → `.pointCloud` з кольорами й нормалями. Точки з NaN відкидаються |
+| `ZipReader` | `entries(in:)` читає центральний каталог; EOCD шукається з кінця, тож коментар архіву не заважає. `contents(of:in:)` віддає stored або deflate і звіряє CRC-32. Для записів із data descriptor (біт 3) розміри беруться з центрального каталогу. `safeRelativePath(_:)` повертає nil для абсолютного шляху, `..`, `\`, порожніх компонентів і диска `C:` | імена декодуються як UTF-8 |
+| `Inflate.decompress(_:expectedSize:)` | raw DEFLATE (RFC 1951) без zlib: stored, fixed і dynamic Huffman. Вихід обмежено `expectedSize` (захист від zip-бомб), а без нього — 4 ГіБ | |
+
+**Помилки** (`ModelReadError`):
+- `unrecognizedFormat` — файл не цього формату;
+- `malformed("…")` — обрізаний або суперечливий файл; рядок — стабільна англійська причина для логів, а не текст для UI;
+- `unsupported("…")` — `draco`, `meshopt`, `quantization`, `sparse`, `external-buffer`, `gltf-version-1`, `points`, `lines`, `ply-encoding`, `zip64`, `zip-multi-disk`, `zip-encrypted`, `zip-method-<n>`, `too-many-vertices`;
+- `empty` — немає жодного трикутника (чи точки).
+
+**Надійність.** Кожне читання перевіряє межі, тож пошкоджений файл дає помилку, а не падіння. Кількості з заголовків (вершини PLY, `count` акесорів glTF) не резервують більше пам'яті, ніж уміщує сам файл. Тести на Linux (`GLBReaderTests`, `STLReaderTests`, `PLYReaderTests`, `ZipReaderTests`, `InflateTests`) покривають:
+- round-trip наших writer-ів (GLB, STL, PLY, ZIP);
+- «чужі» файли, написані вручну: ASCII PLY з квадами, CRLF і зайвими елементами; big-endian PLY з `double` і `int`-лічильниками; ASCII STL; GLB з u16-індексами, ієрархією TRS, interleaved `byteStride` і normalized UV; Draco в `extensionsRequired`;
+- фікстури python3 `zlib` / `zipfile`: stored, fixed і dynamic блоки, збіги на відстані 32 133 байти, data descriptors, UTF-8 імена;
+- fuzz: кожен префікс валідних файлів і перевернуті байти.
+
+Binary STL на 250 000 трикутників читається менш ніж за секунду навіть у debug-збірці.
+
+**Обмеження.** glTF: лише `TEXCOORD_0` і base colour. Не враховуються текстура з `texCoord` ≠ 0, `KHR_texture_transform`, анімації, скіни, morph targets; `.gltf` з окремими файлами не читається; WebP- і KTX2-текстури не беруться. PLY: UV на кутах граней (списки `texcoord` з MeshLab) і кольори вершин мешу не читаються. ZIP: ZIP64, шифрування й методи, крім stored і deflate, не підтримуються. Імена CP437 з не-ASCII байтами приходять із символами-замінниками; службові `__MACOSX/` відфільтровує застосунок.
+
 ## Перевірка
 
 - **Тести MeshCore** (Swift Testing, `scripts/swift-linux.sh test`, а на Mac `remote-xcode run test`) розбирають вихід кожного writer-а незалежними читачами з `Tests/MeshCoreTests/Readers.swift`: OBJ построково; PLY — заголовок і бінарні дані; GLB — заголовок, JSON-чанк через `JSONSerialization`, BIN-чанк, min/max, вирівнювання; 3MF — центральний каталог ZIP, CRC кожного запису, XML через `XMLParser`.
