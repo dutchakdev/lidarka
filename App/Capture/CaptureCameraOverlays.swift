@@ -124,6 +124,7 @@ struct CaptureBanners: View {
         return Banner(
             .warning, title: Text(kind.title), message: Text(kind.message), systemImage: kind.systemImage,
             actionTitle: actionTitle, action: action)
+            .frame(maxWidth: LayoutMetrics.readableWidth)
             .transition(.opacity)
     }
 }
@@ -220,6 +221,7 @@ struct CaptureAimingOverlay: View {
                 .accessibilityLabel(Text(CaptureL10n.automaticShots))
                 .accessibilityValue(Text(model.isAutoCapture ? CaptureL10n.auto : CaptureL10n.manual))
             }
+            .frame(maxWidth: LayoutMetrics.readableWidth)
             if canSwitch {
                 CaptureModeSwitcher(modes: model.modes, selection: model.mode, onSelect: model.selectMode)
             }
@@ -297,6 +299,7 @@ struct CaptureModeCard: View {
         .padding(.leading, Spacing.x4)
         .padding(.vertical, Spacing.x2)
         .captureGlass(in: .rect(cornerRadius: Radius.card))
+        .frame(maxWidth: LayoutMetrics.readableWidth)
     }
 
     private var examples: [String] {
@@ -411,6 +414,7 @@ struct CaptureCapturingHUD: View {
                 Button(action: model.endPass) { Text(CaptureL10n.finish) }
                     .buttonStyle(CaptureCapsuleButtonStyle())
             }
+            .frame(maxWidth: LayoutMetrics.readableWidth)
         }
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.x2)
