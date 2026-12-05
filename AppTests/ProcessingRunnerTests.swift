@@ -1,4 +1,5 @@
 import Foundation
+import FusionCore
 import ScanCore
 import Synchronization
 import Testing
@@ -172,6 +173,7 @@ struct ProcessingHarness {
 
     init(
         samples: [SampleLibrary.Sample], engine: any ReconstructionEngine,
+        lidarEngine: (any ReconstructionEngine)? = nil,
         host: FakeBackgroundHost? = nil, device: FakeDevice? = nil
     ) throws {
         let root = try SampleLibrary.make(samples: samples)
@@ -181,7 +183,8 @@ struct ProcessingHarness {
         let notifier = FakeNotifier()
         let inspector = FakeInspector()
         runner = ProcessingRunner(
-            root: root, engine: engine, inspector: inspector, background: host, notifier: notifier,
+            root: root, engine: engine, lidarEngine: lidarEngine ?? FakeEngine(), inspector: inspector,
+            background: host, notifier: notifier,
             journal: journal, readConditions: { device.conditions }, systemMajorVersion: 27)
         self.root = root
         self.journal = journal
@@ -237,6 +240,23 @@ extension SampleLibrary.Sample {
 @MainActor
 @Suite("Processing runner")
 struct ProcessingRunnerTests {
+    @Test func quickLidarScansGoToTheLidarEngine() async throws {
+        let engine = FakeEngine()
+        let lidar = FakeEngine()
+        let harness = try ProcessingHarness(
+            samples: [.queued("Room", daysAgo: 1, mode: .quickLidar)], engine: engine, lidarEngine: lidar)
+        let id = try harness.id("Room")
+        try await harness.start()
+        await harness.runner.waitUntilSettled()
+        #expect(engine.requests.isEmpty)
+        let request = try #require(lidar.requests.first)
+        #expect(request.capture == harness.bundle(id).captureURL)
+        #expect(request.name == "Room")
+        let manifest = try harness.manifest(id)
+        #expect(manifest.status == .ready)
+        #expect(manifest.models.last?.pipelineVersion == QuickLidarPolicy.pipelineVersion)
+    }
+
     @Test func processesTheQueueOldestFirstIntoOnDeviceModels() async throws {
         let engine = FakeEngine()
         let harness = try ProcessingHarness(
