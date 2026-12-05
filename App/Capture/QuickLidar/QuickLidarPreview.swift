@@ -56,7 +56,7 @@ final class QuickLidarPreview {
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: UIColor(red: value.red, green: value.green, blue: value.blue, alpha: 1))
         material.roughness = 0.9
-        material.metallic = 0
+        material.metallic = 0.0
         material.faceCulling = .none
         return material
     }

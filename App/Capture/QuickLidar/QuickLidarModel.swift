@@ -249,7 +249,7 @@ final class QuickLidarModel {
         if step == .starting { step = .ready }
         if step == .recording, !wasNear, newStats.isNearCapacity {
             emit(.warning)
-            announce(String(localized: QuickLidarL10n.sceneLimit), true)
+            announce(String(localized: CaptureL10n.issueSceneLimit), true)
         }
         if case .critical = storage, step == .recording {
             // Out of space while recording: stop safely with what was captured.
@@ -517,7 +517,7 @@ final class QuickLidarModel {
         guard let index = CaptureFrames.thumbnailIndex(frameCount: images.count) else { return }
         let source = images[index]
         let destination = bundle.thumbnailURL
-        await Task.detached(priority: .utility) {
+        _ = await Task.detached(priority: .utility) {
             QuickLidarModelWriter.writeThumbnail(from: source, to: destination, orientation: .right)
         }.value
     }
