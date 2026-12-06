@@ -49,7 +49,7 @@ bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496
 | Задача | На Mac, у корені клону (`LK_DERIVED_DATA=~/lk-build/DerivedData`) |
 |---|---|
 | `build` | `bash scripts/ci/build.sh`: ядро для macOS і застосунок для generic iOS (Debug, без підпису) |
-| `test` | `bash scripts/ci/test.sh`: `swift test` ядра, потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту). UI-тестів скріншотів тут немає |
+| `test` | `bash scripts/ci/test.sh`: `swift test` ядра і `Packages/LidarkaAI` (Vision на Mac, рядки `S-AI-2 Vision (Mac)`), потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту). UI-тестів скріншотів тут немає |
 | `screens` | `bash scripts/ci/screens.sh` з `LK_SCREENS_OUT=~/lk-build/screens/<run-id>`: UI-тести `LidarkaScreenshots` на «LK iPhone 18 Pro Max» і «LK iPad Pro 13-inch», PNG з перевіркою розмірів. Диспетчер одразу забирає їх у `build/screens/<run-id>/` ([скріншоти](screenshots.md)) |
 | `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)) |
 
