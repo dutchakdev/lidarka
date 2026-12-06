@@ -249,6 +249,7 @@ final class QuickLidarFlightRecorder {
         ]
         if let scan { fields["scan"] = .string(scan.uuidString) }
         for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
+        fields.merge(report.mirrorFields) { current, _ in current }
         log.notice(QuickLidarDiagnosticsEvent.finalize, "", fields)
         finish(outcome: "saved")
     }
