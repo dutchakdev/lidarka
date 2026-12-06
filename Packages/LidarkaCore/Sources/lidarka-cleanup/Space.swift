@@ -2,6 +2,7 @@
 // (docs/spikes/s-ai-3-space-cleanup.md, docs/dev/diagnostics.md):
 //
 //   lidarka-cleanup --lab-run <capture>/ai-lab/<run>-space [<capture-folder>] [--out-dir <dir>] [--no-labels] [--no-depth]
+//       [--tolerance <m>]
 //   lidarka-cleanup --space <capture-folder> --mesh <in.ply> [--out <out.ply>] [--no-labels] [--no-depth]
 //   lidarka-cleanup --space --synthetic [--no-labels] [--no-person] [--walk-away] [--no-masks] [--voxel 0.02]
 //       [--triangles 60000] [--per-ring 32] [--mask-size 256x192] [--tolerance <m>] [--out <out.ply>]
@@ -26,7 +27,7 @@ import MeshCore
 
 enum SpaceCommand {
     static let usage = """
-    usage: lidarka-cleanup --lab-run <space-run-folder> [<capture-folder>] [--out-dir <dir>] [--no-labels] [--no-depth]
+    usage: lidarka-cleanup --lab-run <space-run-folder> [<capture-folder>] [--out-dir <dir>] [--no-labels] [--no-depth] [--tolerance <m>]
            lidarka-cleanup --space <capture-folder> --mesh <in.ply> [--out <out.ply>] [--no-labels] [--no-depth]
            lidarka-cleanup --space --synthetic [--no-labels] [--no-person] [--walk-away] [--no-masks] [--voxel <m>]
              [--triangles <n>] [--per-ring <n>] [--mask-size <W>x<H>] [--tolerance <m>] [--out <out.ply>] [--lab-run-out <folder>]
