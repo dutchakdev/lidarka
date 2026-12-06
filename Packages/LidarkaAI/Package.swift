@@ -4,7 +4,7 @@
 // Apple's built-in models (Vision), no downloads, nothing leaves the device. Apple platforms only;
 // the algorithms it feeds live in Packages/LidarkaCore and are tested on Linux.
 //   swift test --package-path Packages/LidarkaAI      # on a Mac (scripts/ci/test.sh does it)
-// Spike S-AI-2 «Лише об'єкт»: docs/spikes/s-ai-2-object-cleanup.md.
+// Spike S-AI-2 «Вирізати предмет»: docs/spikes/s-ai-2-object-cleanup.md.
 import PackageDescription
 
 let package = Package(

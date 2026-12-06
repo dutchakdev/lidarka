@@ -1,11 +1,15 @@
-// lidarka-cleanup: spike S-AI-2's «Лише об'єкт» (`ObjectCleanup`) on the CPU, timed
+// lidarka-cleanup: spike S-AI-2's «Вирізати предмет» (`ObjectCleanup`) and S-AI-2b's routing of
+// «AI-обробка» (`AIProcessingKind`: object or space) on the CPU, timed
 // (docs/spikes/s-ai-2-object-cleanup.md, docs/dev/diagnostics.md). Three modes:
 //
 //   lidarka-cleanup --lab-run <capture>/ai-lab/<run> [<capture-folder>] [--out-dir <dir>] [overrides]
 //   lidarka-cleanup <capture-folder> --mesh <in.ply> [--out <out.ply>] [--masks <folder>]
-//       [--mask-size 256x192] [--no-depth] [--tap x,y,z] [--focus axes|centre]
-//   lidarka-cleanup --synthetic [--room] [--keyframes 78] [--triangles 150000] [--voxel 0.008]
-//       [--mask-size 256x192] [--lab-run-out <folder>]
+//       [--mask-size 256x192] [--no-depth] [--tap x,y,z] [--focus axes|centre] [--route object|space]
+//   lidarka-cleanup --synthetic [--subject vase] [--scan object] [--keyframes 78] [--triangles 150000]
+//       [--voxel <m> | --detail normal] [--scene-mesh] [--spill 0] [--mask-size 256x192] [--lab-run-out <folder>]
+//
+// Every mode prints the cleanup's report and the routing decision (`--route` overrides it, as the
+// lab's manual choice does).
 //
 // A lab run: what the AI cleanup lab saved on the phone (`ObjectCleanupLabRun`: run.json, masks.bin,
 // mesh.ply). The cleanup runs again with the saved masks, mesh, options and target on the capture's
@@ -13,7 +17,7 @@
 // device's text, the replay's report with the skip reasons and a line per keyframe, and writes
 // kept.ply, dropped.ply and masks.png (the masks' contact sheet with the focus marked) into
 // `--out-dir` (default `<run>/replay`). Overrides: --tap, --no-depth, --keep-people,
-// --min-subject-share, --seed-share, --focus-search-radius.
+// --min-subject-share, --seed-share, --focus-search-radius, --route.
 //
 // A capture: its keyframes (poses, intrinsics, LiDAR) and a mesh in its world axes (PLY, e.g.
 // lidarka-replay's). Masks: `<folder>/kf-000001.pgm` … (binary PGM, 8 bit, keyframe orientation, any
@@ -23,10 +27,16 @@
 // has one, else where the keyframes' axes meet (`axes`, the app's choice) or the median surface under
 // the pictures' centres (`centre`).
 //
-// Synthetic: `SyntheticTabletop` scanned like a phone would (LiDAR fused at `--voxel`, the finalize's
-// cleanup and simplification to `--triangles`), `--keyframes` keyframes on three rings (or, with
-// `--room`, one turn in the middle of the room), perfect masks; prints the time and the kept /
-// removed area against the ground truth. `--lab-run-out <folder>` also writes that scan as a capture
+// Synthetic: `SyntheticTabletop` with `--subject` (ring_box, wallet, cup, figurine: small, on the
+// cabinet; vase: medium; chair, sofa: large, on the floor) scanned like a phone would: LiDAR fused at
+// `--voxel` (default Quick LiDAR's voxel for `--detail` at the scan's distance), the finalize's cleanup
+// and simplification to `--triangles`; or the scene's own mesh (`--scene-mesh`, only what the keyframes
+// saw counts). `--scan`: `object` (the subject's own scan: rings around it, arcs in front of the sofa),
+// `room` (one turn in the middle of the room), `walk` (across the room, panning over the walls), `pan`
+// (a few steps sideways 2.4 m in front of the subject, panning), `close` (along the subject's front,
+// 0.6 m from it), `sweep` (past the vase). Perfect masks, `--spill` px grown onto the surroundings as
+// Vision's soft edges do; prints the time, the kept / removed area against the ground truth, where the
+// subject's lost area went, and the route. `--lab-run-out <folder>` also writes that scan as a capture
 // with a lab run (`<folder>/capture/ai-lab/<time>`), to try `--lab-run` without a phone.
 //
 // Exit 0 / 1 (failed) / 2 (usage).
@@ -37,10 +47,13 @@ import MeshCore
 let usage = """
 usage: lidarka-cleanup --lab-run <run-folder> [<capture-folder>] [--out-dir <dir>] [--tap <x>,<y>,<z>] [--no-depth]
          [--keep-people] [--min-subject-share <0…1>] [--seed-share <0…1>] [--focus-search-radius <0…1>]
+         [--route object|space]
        lidarka-cleanup <capture-folder> --mesh <in.ply> [--out <out.ply>] [--masks <folder>]
-         [--mask-size <W>x<H>] [--no-depth] [--tap <x>,<y>,<z>] [--focus axes|centre]
-       lidarka-cleanup --synthetic [--room] [--keyframes <n>] [--triangles <n>] [--voxel <m>] [--mask-size <W>x<H>]
+         [--mask-size <W>x<H>] [--no-depth] [--tap <x>,<y>,<z>] [--focus axes|centre] [--route object|space]
+       lidarka-cleanup --synthetic [--subject <name>] [--scan object|room|walk|pan|close|sweep] [--room] [--keyframes <n>]
+         [--triangles <n>] [--voxel <m> | --detail normal|high] [--scene-mesh] [--spill <px>] [--mask-size <W>x<H>]
          [--lab-run-out <folder>]
+         subjects: \(SyntheticTabletop.Subject.allCases.map(\.rawValue).joined(separator: ", "))
 """
 
 func fail(_ message: String, code: Int32) -> Never {
@@ -58,10 +71,15 @@ var useDepth = true
 var tap: SIMD3<Float>?
 var centreFocus = false
 var synthetic = false
-var room = false
+var scan = "object"
+var subject = SyntheticTabletop.Subject.vase
+var detail = QuickLidarDetail.normal
+var spill = 0
+var sceneMesh = false
+var route: AIProcessingKind?
 var keyframeCount = 78
 var triangleBudget = 150_000
-var voxel: Float = 0.008
+var voxel: Float?
 var labRun: String?
 var labRunOut: String?
 var outDirectory: String?
@@ -86,7 +104,23 @@ while !arguments.isEmpty {
     case "--masks": masksFolder = value()
     case "--no-depth": useDepth = false
     case "--synthetic": synthetic = true
-    case "--room": room = true
+    case "--room": scan = "room"
+    case "--scan":
+        scan = value()
+        guard ["object", "room", "walk", "pan", "close", "sweep"].contains(scan) else { fail(usage, code: 2) }
+    case "--subject":
+        guard let parsed = SyntheticTabletop.Subject(rawValue: value()) else { fail(usage, code: 2) }
+        subject = parsed
+    case "--detail":
+        guard let parsed = QuickLidarDetail(rawValue: value()) else { fail(usage, code: 2) }
+        detail = parsed
+    case "--spill":
+        guard let parsed = Int(value()), (0...16).contains(parsed) else { fail(usage, code: 2) }
+        spill = parsed
+    case "--scene-mesh": sceneMesh = true
+    case "--route":
+        guard let parsed = AIProcessingKind(rawValue: value()) else { fail(usage, code: 2) }
+        route = parsed
     case "--lab-run": labRun = value()
     case "--lab-run-out": labRunOut = value()
     case "--out-dir": outDirectory = value()
@@ -190,6 +224,16 @@ if let labRun {
             && device.outcome == result.report.outcome && device.targetSource == result.report.targetSource
         print("  the device had: kept \(device.keptTriangles), views used \(device.viewsUsed), target \(device.targetSource.rawValue), outcome \(device.outcome.rawValue): \(same ? "the same" : "DIFFERENT")")
     }
+    // The route: the lab's manual choice stays unless --route gives another.
+    let deviceRoute = run.route?.value
+    let decision = AIProcessingKind.decide(
+        mesh: loaded.mesh, views: views, result: result, options: options,
+        override: route ?? (deviceRoute?.manual == true ? deviceRoute?.kind : nil))
+    print(decision.lines.map { "  " + $0 }.joined(separator: "\n"))
+    if let deviceRoute {
+        let same = deviceRoute.kind == decision.kind && deviceRoute.automatic == decision.automatic
+        print("  the device had: route \(deviceRoute.kind.rawValue)\(deviceRoute.manual ? " (manual)" : ""), automatic \(deviceRoute.automatic.rawValue): \(same ? "the same" : "DIFFERENT")")
+    }
     print("per keyframe (index keyframe: instances · focus pixel → label or skip reason · final label or skip reason):")
     for (view, diagnosis) in zip(run.views, result.views) {
         let pixel = diagnosis.focusPixel.map { String(format: "(%.0f, %.0f)", $0.x, $0.y) } ?? "—"
@@ -225,32 +269,63 @@ if let labRun {
 // MARK: - Synthetic
 
 if synthetic {
-    let scene = SyntheticTabletop()
+    let scene = SyntheticTabletop(.init(subject: subject))
     let perRing = max(1, keyframeCount / 3)
-    let poses = room
-        ? SyntheticTabletop.roomSweep(eye: SIMD3(0.9, 1.45, 1.1), count: keyframeCount)
-        : SyntheticTabletop.orbit(around: scene.objectCenter, radius: 0.55, heights: [0.12, 0.3, 0.5], perRing: perRing)
-    var started = Date()
-    let volume = TSDFVolume(parameters: FusionParameters(voxelSize: voxel))
-    for pose in poses {
-        volume.integrate(scene.depthFrame(cameraToWorld: pose))
+    let poses: [RigidTransform]
+    switch scan {
+    case "room":
+        poses = SyntheticTabletop.roomSweep(eye: subject.size == .large ? SIMD3(0.3, 1.4, 0.9) : SIMD3(0.9, 1.45, 1.1), count: keyframeCount)
+    case "walk":
+        poses = SyntheticTabletop.roomWalk(from: SIMD3(1.6, 1.4, 1.6), to: SIMD3(-1.3, 1.4, 1.2), fromYaw: 0.2, toYaw: -.pi - 0.4, count: keyframeCount)
+    case "pan":
+        poses = scene.wallPan(count: keyframeCount)
+    case "close":
+        poses = scene.closeSweep(count: keyframeCount)
+    case "sweep":
+        poses = SyntheticTabletop.sweep(
+            from: SIMD3(-0.65, 1.05, 1.2), to: SIMD3(-0.25, 1.05, 1.2), looking: SIMD3(0, -tanf(12 * .pi / 180), -1), count: keyframeCount)
+    default:
+        poses = scene.objectScan(perRing: perRing)
     }
-    let mesh = QuickLidarReconstruction.geometry(from: volume.field, options: .init(targetTriangles: triangleBudget)).mesh
-    print("synthetic tabletop\(room ? " (a turn in the room)" : ""): \(poses.count) keyframes, fused at \(voxel) m → \(mesh.triangleCount) triangles (\(seconds(Date().timeIntervalSince(started))))")
+    let distances = poses.compactMap { pose -> Float? in
+        let raster = MeshRasterizer.render(scene.mesh, cameraToWorld: pose, intrinsics: .lidarDepth.scaled(toWidth: 64, height: 48))
+        return raster.depth(at: SIMD2(32, 24))
+    }.sorted()
+    let distance = distances.isEmpty ? nil : distances[distances.count / 2]
+    let voxelSize = voxel ?? QuickLidarPolicy.voxelSize(detail: detail, distance: distance)
+    var started = Date()
+    let mesh: TriangleMesh
+    if sceneMesh {
+        mesh = scene.mesh
+        print("synthetic \(subject.rawValue) (\(subject.size.rawValue)), scan \(scan): \(poses.count) keyframes, the scene's own mesh (\(mesh.triangleCount) triangles)")
+    } else {
+        let volume = TSDFVolume(parameters: FusionParameters(voxelSize: voxelSize, blockCapacity: 400_000))
+        for pose in poses {
+            volume.integrate(scene.depthFrame(cameraToWorld: pose))
+        }
+        mesh = QuickLidarReconstruction.geometry(from: volume.field, options: .init(targetTriangles: triangleBudget)).mesh
+        print("synthetic \(subject.rawValue) (\(subject.size.rawValue)), scan \(scan): \(poses.count) keyframes \(String(format: "%.2f", distance ?? .nan)) m away, fused at \(voxelSize) m (\(detail.rawValue)) → \(mesh.triangleCount) triangles (\(seconds(Date().timeIntervalSince(started))))")
+    }
     started = Date()
     let maskCamera = CameraIntrinsics.wideColor.scaled(toWidth: maskSize.width, height: maskSize.height)
-    let labels: [SyntheticTabletop.Part: UInt8] = room ? [.object: 1, .book: 2, .table: 3] : [.object: 1, .book: 2, .bottle: 3, .hand: 1, .sheet: 4]
+    let roomLike = scan == "room" || scan == "walk" || scan == "pan"
+    let labels: [SyntheticTabletop.Part: UInt8] = roomLike ? [.object: 1, .book: 2, .table: 3] : [.object: 1, .book: 2, .bottle: 3, .hand: 1, .sheet: 4]
     let views = poses.map {
-        ObjectCleanupView(cameraToWorld: $0, intrinsics: .wideColor, mask: scene.mask(intrinsics: maskCamera, cameraToWorld: $0, labels: labels))
+        ObjectCleanupView(
+            cameraToWorld: $0, intrinsics: .wideColor,
+            mask: scene.mask(intrinsics: maskCamera, cameraToWorld: $0, labels: labels, spill: spill),
+            depth: scene.depthFrame(cameraToWorld: $0))
     }
-    print("  perfect masks \(maskSize.width)×\(maskSize.height) (\(seconds(Date().timeIntervalSince(started))))")
+    print("  perfect masks \(maskSize.width)×\(maskSize.height)\(spill > 0 ? ", spilled \(spill) px" : "") (\(seconds(Date().timeIntervalSince(started))))")
     let result = ObjectCleanup.clean(mesh, views: views)
-    let truth = scene.nearestParts(to: (0..<mesh.triangleCount).map { t in
+    let truth = sceneMesh ? scene.parts : scene.nearestParts(to: (0..<mesh.triangleCount).map { t in
         let (a, b, c) = mesh.triangle(t)
         return (a + b + c) / 3
     })
+    // Of the scene's own mesh, only what the keyframes saw counts (faces hidden inside furniture were never scanned).
+    let counted = sceneMesh ? scene.seen(from: poses, intrinsics: maskCamera) : [Bool](repeating: true, count: mesh.triangleCount)
     var area: [SyntheticTabletop.Part: (total: Float, kept: Float)] = [:]
-    for t in 0..<mesh.triangleCount {
+    for t in 0..<mesh.triangleCount where counted[t] {
         let (a, b, c) = mesh.triangle(t)
         let u = b - a, v = c - a
         let crossed = SIMD3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x)
@@ -262,14 +337,36 @@ if synthetic {
         guard let value = area[part], value.total > 0 else { continue }
         print("  \(part): \(String(format: "%.4f", value.total)) m², kept \(String(format: "%.1f", value.kept / value.total * 100)) %")
     }
+    // Where the subject's lost area went: out-voted, seen but removed after the votes (support plane,
+    // pieces, too few «object» votes), or never seen enough (its neighbours decided); and how high above
+    // what it stands on.
+    var lost: [String: Float] = [:], lostHeight: [String: Float] = [:]
+    for t in 0..<mesh.triangleCount where counted[t] && truth[t] == .object && !result.keep[t] {
+        let (a, b, c) = mesh.triangle(t)
+        let u = b - a, v = c - a
+        let crossed = SIMD3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x)
+        let size = (crossed * crossed).sum().squareRoot() / 2
+        let ratio = result.ratio[t]
+        lost[ratio < 0 ? "unseen" : ratio < 0.5 ? "votes" : "after votes", default: 0] += size
+        let height = (a.y + b.y + c.y) / 3 - scene.supportHeight
+        lostHeight[height < 0.005 ? "<5 mm" : height < 0.01 ? "5–10 mm" : height < 0.02 ? "1–2 cm" : "> 2 cm", default: 0] += size
+    }
+    if let total = area[.object]?.total, total > 0, !lost.isEmpty {
+        func shares(_ values: [String: Float]) -> String {
+            values.sorted { $0.key < $1.key }.map { "\($0.key) \(String(format: "%.1f", $0.value / total * 100)) %" }.joined(separator: ", ")
+        }
+        print("  object lost: \(shares(lost)); by height: \(shares(lostHeight))")
+    }
     print(summary(result.report))
+    let decision = AIProcessingKind.decide(mesh: mesh, views: views, result: result, override: route)
+    print(decision.lines.map { "  " + $0 }.joined(separator: "\n"))
     write(result.mesh, to: outPath)
 
     if let labRunOut {
         // The scan as the phone would have stored it, and the lab's run of it.
         let capture = URL(fileURLWithPath: labRunOut).appendingPathComponent("capture", isDirectory: true)
         do {
-            try scene.writeCapture(poses: poses, to: capture)
+            try scene.writeCapture(poses: poses, to: capture, voxelSize: voxelSize)
             let reader = try LidarCaptureReader(captureDirectory: capture)
             let keyframes = try reader.textureKeyframes()
             let stored = zip(keyframes, views).map { entry, view in
@@ -293,7 +390,8 @@ if synthetic {
                 vision: .init(width: 0, height: 0, emptyKeyframes: stored.filter { $0.mask.instanceCount == 0 }.count, decodeSeconds: 0, turnSeconds: 0, foregroundSeconds: 0, peopleSeconds: 0),
                 depthAgreement: ObjectCleanup.depthAgreement(mesh, views: stored), cleanupSeconds: labResult.report.totalSeconds,
                 totalSeconds: labResult.report.totalSeconds, report: labResult.report, views: runViews,
-                lines: labResult.report.summaryLines, saved: nil)
+                lines: labResult.report.summaryLines, saved: nil,
+                route: AIProcessingKind.decide(mesh: mesh, views: stored, result: labResult, options: options, override: route))
             let written = try ObjectCleanupLabRun.write(run, masks: stored.map(\.mask), mesh: mesh, captureDirectory: capture, date: now)
             print("wrote a synthetic capture and its lab run: \(written.path)")
         } catch {
@@ -383,5 +481,6 @@ print("""
 lidarka-cleanup: \(mesh.triangleCount) triangles, \(views.count) keyframes (\(missing) without a mask), masks \(views[0].mask.width)×\(views[0].mask.height)\(masksFolder == nil ? " (stand-in)" : ""), LiDAR \(useDepth ? "on" : "off")
   read keyframes + LiDAR \(seconds(loadSeconds))
 \(summary(result.report))
+\(AIProcessingKind.decide(mesh: mesh, views: views, result: result, override: route).lines.map { "  " + $0 }.joined(separator: "\n"))
 """)
 write(result.mesh, to: outPath)

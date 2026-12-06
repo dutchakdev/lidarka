@@ -28,7 +28,7 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
     case objectCaptureLab
     case developerReport
     #if DEBUG || LIDARKA_INTERNAL
-    /// Spike S-AI-2: «Лише об'єкт» (Vision masks) on a Quick LiDAR scan, saved as a new version.
+    /// Spike S-AI-2: «Вирізати предмет» (Vision masks) on a Quick LiDAR scan, saved as a new version.
     case objectCleanupLab
     #endif
 

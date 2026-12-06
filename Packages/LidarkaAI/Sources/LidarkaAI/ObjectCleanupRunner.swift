@@ -3,10 +3,11 @@ import Foundation
 import FusionCore
 import MeshCore
 
-/// «Лише об'єкт» on a Quick LiDAR scan: the capture's keyframes through Vision (`ObjectSegmenter`),
+/// «Вирізати предмет» on a Quick LiDAR scan: the capture's keyframes through Vision (`ObjectSegmenter`),
 /// then `ObjectCleanup` on the model. Synchronous and slow (Vision on every keyframe): call it off
 /// the main actor. The model must be in the capture's world axes (the scan's own model, not a
-/// scaled edit): `depthAgreement` checks it first.
+/// scaled edit): `depthAgreement` checks it first. The outcome carries the «AI-обробка» route
+/// (`AIProcessingKind`): whether the scan is of an object at all.
 public enum ObjectCleanupRunner {
     public struct Options: Sendable {
         public var segmenter: ObjectSegmenter.Options
@@ -16,16 +17,19 @@ public enum ObjectCleanupRunner {
         public var cleanup: ObjectCleanup.Options
         /// A model farther than this from its LiDAR frames (median, metres) is not this capture's.
         public var maxDisagreement: Float
+        /// The route chosen by hand (the lab); nil: the rules decide.
+        public var route: AIProcessingKind?
 
         public init(
             segmenter: ObjectSegmenter.Options = .init(), maskWidth: Int = 256, maskHeight: Int = 192,
-            cleanup: ObjectCleanup.Options = .init(), maxDisagreement: Float = 0.03
+            cleanup: ObjectCleanup.Options = .init(), maxDisagreement: Float = 0.03, route: AIProcessingKind? = nil
         ) {
             self.segmenter = segmenter
             self.maskWidth = maskWidth
             self.maskHeight = maskHeight
             self.cleanup = cleanup
             self.maxDisagreement = maxDisagreement
+            self.route = route
         }
     }
 
@@ -63,6 +67,9 @@ public enum ObjectCleanupRunner {
         public var target: ObjectCleanup.Target
         /// Per view: its keyframe and mask.
         public var segmented: [Keyframe]
+        /// Object or space, and why; seconds it took (rendering the kept part into every view).
+        public var route: AIProcessingKind.Decision
+        public var routeSeconds: Double
     }
 
     public enum Failure: Error, Equatable {
@@ -127,11 +134,13 @@ public enum ObjectCleanupRunner {
         let box = reader.info.bounds.map { ObjectCleanup.Target.limitBox(center: ($0.min + $0.max) / 2) }
         let chosen: ObjectCleanup.Target = target ?? box ?? .automatic(focus: nil)
         let result = ObjectCleanup.clean(mesh, views: views, target: chosen, options: options.cleanup)
+        let cleanupSeconds = ObjectSegmenter.seconds(start.duration(to: clock.now))
+        start = clock.now
+        let route = AIProcessingKind.decide(mesh: mesh, views: views, result: result, options: options.cleanup, override: options.route)
         return Outcome(
             result: result, keyframes: views.count, captureKeyframes: keyframes.count, emptyKeyframes: empty,
-            readSeconds: readSeconds, decodeSeconds: decodeSeconds, vision: vision,
-            cleanupSeconds: ObjectSegmenter.seconds(start.duration(to: clock.now)),
+            readSeconds: readSeconds, decodeSeconds: decodeSeconds, vision: vision, cleanupSeconds: cleanupSeconds,
             visionWidth: visionSize.width, visionHeight: visionSize.height, depthAgreement: agreement,
-            target: chosen, segmented: segmented)
+            target: chosen, segmented: segmented, route: route, routeSeconds: ObjectSegmenter.seconds(start.duration(to: clock.now)))
     }
 }

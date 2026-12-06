@@ -19,7 +19,7 @@ public struct ObjectCleanupView: Sendable {
     }
 }
 
-/// «Лише об'єкт» (spike S-AI-2): keeps the object of a Quick LiDAR scan and drops the table, the
+/// «Вирізати предмет» (spike S-AI-2): keeps the object of a Quick LiDAR scan and drops the table, the
 /// room, people and floaters, from 2D masks of the keyframes.
 ///
 /// 1. **Visibility.** Every keyframe renders the mesh into a z-buffer at the mask's resolution. A
@@ -212,8 +212,14 @@ public enum ObjectCleanup {
         /// The support plane's thickness either side (metres) and the most its triangles may tilt.
         public var supportTolerance: Float
         public var supportMaxTilt: Float
-        /// Kept pieces with less area than this share of the object's piece are dropped.
+        /// Kept pieces with less area than this share of the object's piece are dropped…
         public var minPieceShare: Float
+        /// …unless a corner of them is within reach of it: this share of the object's size (its box's
+        /// diagonal), at least `pieceReachMin`, at most `pieceReachMax` (metres). A part the fusion
+        /// cut off a large object (a chair's leg) stays; a sofa's back is 5 cm from the wall.
+        public var pieceReach: Float
+        public var pieceReachMin: Float
+        public var pieceReachMax: Float
         /// Dropped patches enclosed by kept triangles come back up to this share of the kept area.
         public var maxHoleShare: Float
         /// An automatic target (the focus, else the consensus) must be found in an instance in at least
@@ -239,6 +245,7 @@ public enum ObjectCleanup {
             depthTolerance: Float = 0.006, occlusionMargin: Int = 2, borderMargin: Float = 0.02, focusSearchRadius: Float = 0.15, seedRadius: Float = 0.015,
             removePeople: Bool = true, removeSupportPlane: Bool = true, supportTolerance: Float = 0.006,
             supportMaxTilt: Float = 25 * .pi / 180, minPieceShare: Float = 0.1,
+            pieceReach: Float = 0.02, pieceReachMin: Float = 0.01, pieceReachMax: Float = 0.03,
             maxHoleShare: Float = 0.03, minSubjectShare: Float = 0.5, seedShare: Float = 0.7,
             subjectVisibleShare: Float = 0.1, subjectInsideShare: Float = 0.5, maxCandidates: Int = 16
         ) {
@@ -256,6 +263,9 @@ public enum ObjectCleanup {
             self.supportTolerance = supportTolerance
             self.supportMaxTilt = supportMaxTilt
             self.minPieceShare = minPieceShare
+            self.pieceReach = pieceReach
+            self.pieceReachMin = pieceReachMin
+            self.pieceReachMax = pieceReachMax
             self.maxHoleShare = maxHoleShare
             self.minSubjectShare = minSubjectShare
             self.seedShare = seedShare
@@ -267,6 +277,11 @@ public enum ObjectCleanup {
         /// The focus search radius in pixels of a `width` × `height` mask.
         public func focusSearchPixels(width: Int, height: Int) -> Float {
             focusSearchRadius * Float(width + height) * 0.7071
+        }
+
+        /// How near the object's piece (metres) a smaller piece stays, for an object `size` across.
+        public func pieceReach(forSize size: Float) -> Float {
+            min(pieceReachMax, max(pieceReachMin, pieceReach * size))
         }
 
         /// Keyframes an automatic target must be found in, of `views`.
@@ -331,6 +346,11 @@ public enum ObjectCleanup {
         public var supportRemoved = 0
         public var piecesRemoved = 0
         public var piecesRemovedTriangles = 0
+        /// Small pieces kept because they are within reach of the object's piece (nil in runs saved
+        /// before it existed).
+        public var piecesKeptNear: Int?
+        /// The object's piece's size: its box's diagonal (metres).
+        public var targetSize: Float?
         public var holesFilled = 0
         public var holesFilledTriangles = 0
         public var keptTriangles = 0
@@ -506,31 +526,26 @@ public enum ObjectCleanup {
         }
         var keep = state.map { $0 > 0 }
 
-        // 4. The support plane.
+        // 4. Pieces away from the target first (a stray bit of the floor would pull the support
+        // plane's search below the table), then the support plane, then pieces again (the plane may
+        // have cut some off).
+        func dropPieces() {
+            if let focusAnchor, let nearest = nearestTriangle(to: focusAnchor, among: keep, geometry: geometry) {
+                anchors[nearest] = true
+            }
+            dropStrayPieces(&keep, anchors: anchors, mesh: mesh, geometry: geometry, options: options, report: &report)
+        }
+        dropPieces()
         if options.removeSupportPlane, let support = supportPlane(keep: keep, geometry: geometry, options: options) {
             report.supportHeight = support.height
             for t in support.triangles {
                 keep[t] = false
             }
             report.supportRemoved = support.triangles.count
+            dropPieces()
         }
 
-        // 5. Pieces, then holes.
-        if let focusAnchor, let nearest = nearestTriangle(to: focusAnchor, among: keep, geometry: geometry) {
-            anchors[nearest] = true
-        }
-        let objectPiece = targetPiece(keep: keep, seed: anchors, geometry: geometry)
-        let pieces = geometry.components(where: keep)
-        var pieceArea = [Float](repeating: 0, count: pieces.count)
-        for t in 0..<count where pieces.label[t] >= 0 { pieceArea[Int(pieces.label[t])] += geometry.area[t] }
-        let objectArea = objectPiece.map { pieceArea[Int(pieces.label[$0])] } ?? (pieceArea.max() ?? 0)
-        for piece in 0..<pieces.count where pieceArea[piece] < objectArea * options.minPieceShare {
-            report.piecesRemoved += 1
-        }
-        for t in 0..<count where keep[t] && pieceArea[Int(pieces.label[t])] < objectArea * options.minPieceShare {
-            keep[t] = false
-            report.piecesRemovedTriangles += 1
-        }
+        // 5. Holes.
         let holes = enclosedHoles(keep: keep, geometry: geometry, maxShare: options.maxHoleShare)
         report.holesFilled = holes.count
         for t in 0..<count where holes.member[t] {
@@ -1036,6 +1051,87 @@ public enum ObjectCleanup {
         return best.index >= 0 ? best.index : nil
     }
 
+    /// Keeps the target's piece (the one holding most anchors) and the pieces not much smaller than
+    /// it or within reach of it (`Options.pieceReach(forSize:)`); drops the rest. Counts into `report`.
+    static func dropStrayPieces(
+        _ keep: inout [Bool], anchors: [Bool], mesh: TriangleMesh, geometry: TriangleGeometry, options: Options, report: inout Report
+    ) {
+        let count = geometry.count
+        let objectPiece = targetPiece(keep: keep, seed: anchors, geometry: geometry)
+        let pieces = geometry.components(where: keep)
+        var pieceArea = [Float](repeating: 0, count: pieces.count)
+        for t in 0..<count where pieces.label[t] >= 0 { pieceArea[Int(pieces.label[t])] += geometry.area[t] }
+        let objectArea = objectPiece.map { pieceArea[Int(pieces.label[$0])] } ?? (pieceArea.max() ?? 0)
+        var near = [Bool](repeating: false, count: pieces.count)
+        if let objectPiece {
+            let label = pieces.label[objectPiece]
+            let size = boxDiagonal(of: mesh, where: pieces.label.map { $0 == label })
+            report.targetSize = size
+            near = piecesNear(label, pieces: pieces.label, count: pieces.count, mesh: mesh, reach: options.pieceReach(forSize: size))
+        }
+        var dropPiece = [Bool](repeating: false, count: pieces.count)
+        var keptNear = 0
+        for piece in 0..<pieces.count where pieceArea[piece] < objectArea * options.minPieceShare {
+            if near[piece] {
+                keptNear += 1
+            } else {
+                dropPiece[piece] = true
+                report.piecesRemoved += 1
+            }
+        }
+        report.piecesKeptNear = keptNear  // the last pass's
+        for t in 0..<count where keep[t] && dropPiece[Int(pieces.label[t])] {
+            keep[t] = false
+            report.piecesRemovedTriangles += 1
+        }
+    }
+
+    /// The diagonal of the box around the member triangles' corners (metres); 0 when there are none.
+    static func boxDiagonal(of mesh: TriangleMesh, where member: [Bool]) -> Float {
+        var low = SIMD3<Float>(repeating: .infinity), high = SIMD3<Float>(repeating: -.infinity)
+        for t in 0..<mesh.triangleCount where member[t] {
+            for corner in 0..<3 {
+                let p = mesh.positions[Int(mesh.indices[t * 3 + corner])]
+                low = pointwiseMin(low, p)
+                high = pointwiseMax(high, p)
+            }
+        }
+        return low.x <= high.x ? length(high - low) : 0
+    }
+
+    /// Per piece: whether a corner of it is within `reach` of a corner of the piece `target`.
+    static func piecesNear(_ target: Int32, pieces label: [Int32], count: Int, mesh: TriangleMesh, reach: Float) -> [Bool] {
+        var near = [Bool](repeating: false, count: count)
+        guard reach > 0 else { return near }
+        func cell(_ p: SIMD3<Float>) -> SIMD3<Int32> {
+            SIMD3(Int32((p.x / reach).rounded(.down)), Int32((p.y / reach).rounded(.down)), Int32((p.z / reach).rounded(.down)))
+        }
+        var grid: [SIMD3<Int32>: [SIMD3<Float>]] = [:]
+        for t in 0..<mesh.triangleCount where label[t] == target {
+            for corner in 0..<3 {
+                let p = mesh.positions[Int(mesh.indices[t * 3 + corner])]
+                grid[cell(p), default: []].append(p)
+            }
+        }
+        for t in 0..<mesh.triangleCount where label[t] >= 0 && label[t] != target && !near[Int(label[t])] {
+            search: for corner in 0..<3 {
+                let p = mesh.positions[Int(mesh.indices[t * 3 + corner])]
+                let home = cell(p)
+                for dz: Int32 in -1...1 {
+                    for dy: Int32 in -1...1 {
+                        for dx: Int32 in -1...1 {
+                            for q in grid[home &+ SIMD3(dx, dy, dz)] ?? [] where length(q - p) <= reach {
+                                near[Int(label[t])] = true
+                                break search
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return near
+    }
+
     /// The object's piece: the one holding most of the anchors (the tap, the triangle nearest the
     /// focus), else the largest.
     static func targetPiece(keep: [Bool], seed: [Bool], geometry: TriangleGeometry) -> Int? {
@@ -1115,19 +1211,28 @@ public enum ObjectCleanup {
         guard weight > 0 else { return nil }
         let height = weighted / weight
 
-        // Patches of the plane; those touching the outside (what was dropped, holes aside, or the
-        // border) are the support.
-        let onPlane = (0..<geometry.count).map { t in
-            keep[t] && geometry.normal[t].y >= minUp && abs(geometry.centroid[t].y - height) <= options.supportTolerance
+        // Patches of the plane; those that run on into a dropped part of the same plane at least as
+        // large as themselves (the rest of the table), or reach the border, are the support. A flat
+        // top of a small object (a wallet, a figurine's base) meets only its own dropped sides.
+        let level = (0..<geometry.count).map { t in
+            geometry.normal[t].y >= minUp && abs(geometry.centroid[t].y - height) <= options.supportTolerance
         }
+        let onPlane = (0..<geometry.count).map { keep[$0] && level[$0] }
         let patches = geometry.components(where: onPlane)
         guard patches.count > 0 else { return nil }
         let holes = enclosedHoles(keep: keep, geometry: geometry, maxShare: options.maxHoleShare).member
+        let rest = geometry.components(where: (0..<geometry.count).map { !keep[$0] && !holes[$0] && level[$0] })
+        var restArea = [Float](repeating: 0, count: rest.count)
+        var patchArea = [Float](repeating: 0, count: patches.count)
+        for t in 0..<geometry.count {
+            if rest.label[t] >= 0 { restArea[Int(rest.label[t])] += geometry.area[t] }
+            if patches.label[t] >= 0 { patchArea[Int(patches.label[t])] += geometry.area[t] }
+        }
         var outside = [Bool](repeating: false, count: patches.count)
         for t in 0..<geometry.count where patches.label[t] >= 0 {
             let patch = Int(patches.label[t])
             guard !outside[patch] else { continue }
-            if geometry.onBorder[t] || geometry.neighbours(of: t).contains(where: { !keep[$0] && !holes[$0] }) {
+            if geometry.onBorder[t] || geometry.neighbours(of: t).contains(where: { rest.label[$0] >= 0 && restArea[Int(rest.label[$0])] >= patchArea[patch] }) {
                 outside[patch] = true
             }
         }
