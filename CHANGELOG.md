@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.10.0] - 2026-12-06
+
+### Added
+
+- **ai:** self-diagnosing, replayable object cleanup lab; no single subject is an outcome (628211c)
+
 ## [0.9.0] - 2026-12-06
 
 ### Added
