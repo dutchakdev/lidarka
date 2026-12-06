@@ -69,9 +69,11 @@ final class CaptureModel {
     private(set) var maximumShots = 0
     private(set) var passes: CapturePasses
     private(set) var pauses = CapturePauses()
-    /// The one chip on screen (`CaptureFeedbackFilter`).
+    /// The one chip (`CaptureFeedbackFilter`); on screen as `visibleChip`.
     private(set) var chip: CaptureIssue?
     private(set) var hint: CaptureHint?
+    /// A lasting problem or stalled shots, with what to do (`CaptureGuidanceTracker`).
+    private(set) var guidance: CaptureGuidance?
     private(set) var isAutoCapture: Bool
     private(set) var canRequestShot = false
     /// `.serious` heat, not dismissed.
@@ -103,8 +105,10 @@ final class CaptureModel {
     @ObservationIgnored private var isTrackingNormal = true
     @ObservationIgnored private var detectionRefused = false
     @ObservationIgnored private var filter = CaptureFeedbackFilter()
+    @ObservationIgnored private var guide = CaptureGuidanceTracker()
     @ObservationIgnored private var events: Task<Void, Never>?
     @ObservationIgnored private var recheck: Task<Void, Never>?
+    @ObservationIgnored private var guidanceRecheck: Task<Void, Never>?
     @ObservationIgnored private var sessionState: CaptureSessionState = .initializing
     @ObservationIgnored private var isSessionPaused = false
     @ObservationIgnored private var startedCapturingAt: Date?
@@ -177,9 +181,27 @@ final class CaptureModel {
         isSessionAlive && isCameraStep && pauseScreen == nil
     }
 
-    /// The HUD's ring (`CaptureProgress`).
-    var progress: Double {
-        CaptureProgress.estimate(passes: passes, totalShots: shots, maximumShots: maximumShots)
+    /// The HUD's ring (`CaptureProgress`): nil for an object, whose progress is Object Capture's dial.
+    var progress: Double? {
+        CaptureProgress.ring(mode: mode, totalShots: shots, maximumShots: maximumShots)
+    }
+
+    /// The HUD's shot counter: the count, the limit only near it.
+    var shotCounter: CaptureShotCounter {
+        CaptureShotCounter(shots: shots, maximum: maximumShots)
+    }
+
+    /// The chip on screen. A lasting hint takes its place (one message at a time), unless the chip
+    /// is a blocking problem the hint is not about.
+    var visibleChip: CaptureIssue? {
+        guard let guidance else { return chip }
+        guard let chip, chip.severity == .blocking, chip != guidance.issue else { return nil }
+        return chip
+    }
+
+    /// The step's info chip, when neither a problem nor a lasting hint is up.
+    var visibleHint: CaptureHint? {
+        guidance == nil ? hint : nil
     }
 
     /// The mode can change until the first shot of the first pass.
@@ -270,6 +292,7 @@ final class CaptureModel {
         events?.cancel()
         events = nil
         recheck?.cancel()
+        guidanceRecheck?.cancel()
     }
 
     private func removeLeftovers() {
@@ -365,8 +388,11 @@ final class CaptureModel {
         let isNewShot = count > shots
         shots = count
         guard step == .capturing else { return }
-        if isNewShot, settings.shotHaptics { emit(.shot) }
-        if let quarter = CaptureProgress.quarterCrossed(from: before, to: progress) {
+        if isNewShot {
+            guide.shotTaken(at: now())
+            if settings.shotHaptics { emit(.shot) }
+        }
+        if let before, let after = progress, let quarter = CaptureProgress.quarterCrossed(from: before, to: after) {
             announce(String(localized: CaptureL10n.progressAnnouncement(quarter)), false)
         }
         if count - lastPersistedShots >= 25 { persistProgress() }
@@ -447,6 +473,8 @@ final class CaptureModel {
     func setAutoCapture(_ isOn: Bool) {
         isAutoCapture = isOn
         driver.isAutoCaptureEnabled = isOn
+        // Manual shots never stall; back on automatic, the wait for a shot starts over.
+        refreshGuidance()
     }
 
     /// S09 pause.
@@ -729,6 +757,41 @@ final class CaptureModel {
                 self?.refreshChip()
             }
         }
+        refreshGuidance()
+    }
+
+    /// Feeds the lasting-hint tracker with what the session reports; also runs when its recheck time
+    /// comes, since a problem lasting or shots stalling happen with no new feedback.
+    func refreshGuidance() {
+        guidanceRecheck?.cancel()
+        var issues = sessionIssues
+        if !isTrackingNormal { issues.insert(.trackingLost) }
+        let atLimit = maximumShots > 0 && shots >= maximumShots
+        let moment = now()
+        let change = guide.update(
+            issues: issues,
+            stage: isSessionPaused ? nil : stage,
+            watchesShots: step == .capturing && isAutoCapture && !atLimit,
+            at: moment)
+        if change.changed { showGuidance(guide.shown) }
+        if let at = change.recheckAt {
+            let delay = max(at.timeIntervalSince(moment), 0.05)
+            guidanceRecheck = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                self?.refreshGuidance()
+            }
+        }
+    }
+
+    private func showGuidance(_ next: CaptureGuidance?) {
+        let previous = guidance
+        guidance = next
+        CaptureFlowLog.guidance(next, previous: previous, mode: mode, shots: shots)
+        // VoiceOver hears a new problem and the moment shots stall, not a stall ending.
+        guard let next, next.issue != previous?.issue || (next.isStalled && previous?.isStalled != true) else { return }
+        let text = String(localized: CaptureL10n.title(of: next)) + ". " + String(localized: CaptureL10n.message(of: next))
+        announce(text, next.isStalled || next.issue?.severity == .blocking)
     }
 
     private func emit(_ kind: CaptureHaptic) {

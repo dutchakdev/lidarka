@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ScanCore
 
-@Suite("Capture passes: flip, higher, finish")
+@Suite("Capture passes: done now or another lap")
 struct CapturePassesTests {
     @Test func anObjectPlansThreePassesAndCountsBeyond() {
         var passes = CapturePasses(mode: .object)
@@ -20,34 +20,68 @@ struct CapturePassesTests {
         #expect(passes.current.shots(total: 180) == 10)
     }
 
-    @Test func anAreaIsOnePass() {
+    @Test func anAreaIsOnePassWithNoLap() {
         let passes = CapturePasses(mode: .area)
         #expect(passes.planned == 1)
         let plan = passes.betweenPasses(totalShots: 40)
-        #expect(plan.recommended == .finish)
+        #expect(plan.lap == nil)
+        #expect(plan.otherLap == nil)
         #expect(!plan.canFlip)
         #expect(plan.remaining == 0)
+        #expect(plan.isPlanDone)
+        #expect(plan.gap == .nothing)
     }
 
-    @Test func afterTheFirstCompletePassFlipIsRecommendedWithTwoToGo() {
+    @Test func afterTheFirstPassAQuickModelLacksTheBottomAndTheLapIsAFlip() {
         var passes = CapturePasses(mode: .object)
         passes.markCurrentComplete()
         passes.endCurrent(totalShots: 92, complete: true)
         let plan = passes.betweenPasses(totalShots: 92)
-        #expect(plan == BetweenPassesPlan(finishedPass: 1, shotsInPass: 92, canFlip: true, remaining: 2, recommended: .flip))
+        #expect(plan == BetweenPassesPlan(
+            finishedPass: 1, shotsInPass: 92, canFlip: true, remaining: 2,
+            lap: .flip, otherLap: .higher, gap: .openBottom))
+        #expect(!plan.isPlanDone)
     }
 
-    @Test func notFlippableRecommendsAnotherLapFromHigherUp() {
+    @Test func notFlippableMakesTheLapOneFromHigherUpAndFlipTheQuietOption() {
         var passes = CapturePasses(mode: .object)
         passes.discourageFlip()
         passes.endCurrent(totalShots: 80, complete: true)
         let plan = passes.betweenPasses(totalShots: 80)
         #expect(!plan.canFlip)
-        #expect(plan.recommended == .higher)
+        #expect(plan.lap == .higher)
+        #expect(plan.otherLap == .flip)
         #expect(plan.remaining == 2)
+        #expect(plan.gap == .openBottom)
     }
 
-    @Test func afterThreePassesFinishIsRecommended() {
+    @Test func aFlippedPassWithShotsBringsTheBottom() {
+        var passes = CapturePasses(mode: .object)
+        passes.endCurrent(totalShots: 60, complete: true)
+        passes.begin(.flipped, totalShots: 60)
+        // A flipped pass with no shots yet gives no bottom.
+        #expect(passes.betweenPasses(totalShots: 60).gap == .openBottom)
+        passes.endCurrent(totalShots: 120, complete: true)
+        let plan = passes.betweenPasses(totalShots: 120)
+        #expect(plan.gap == .lessDetail)
+        #expect(plan.lap == .flip)
+        #expect(plan.remaining == 1)
+    }
+
+    @Test func lapsFromHigherUpNeverCloseTheBottom() {
+        var passes = CapturePasses(mode: .object)
+        passes.discourageFlip()
+        passes.endCurrent(totalShots: 50, complete: true)
+        passes.begin(.higher, totalShots: 50)
+        passes.endCurrent(totalShots: 100, complete: true)
+        passes.begin(.higher, totalShots: 100)
+        passes.endCurrent(totalShots: 150, complete: true)
+        let plan = passes.betweenPasses(totalShots: 150)
+        #expect(plan.isPlanDone)
+        #expect(plan.gap == .openBottom)
+    }
+
+    @Test func afterThreePassesThePlanIsDoneAndAnotherLapIsStillOffered() {
         var passes = CapturePasses(mode: .object)
         passes.endCurrent(totalShots: 60, complete: true)
         passes.begin(.flipped, totalShots: 60)
@@ -58,7 +92,9 @@ struct CapturePassesTests {
         #expect(plan.finishedPass == 3)
         #expect(plan.shotsInPass == 55)
         #expect(plan.remaining == 0)
-        #expect(plan.recommended == .finish)
+        #expect(plan.isPlanDone)
+        #expect(plan.gap == .nothing)
+        #expect(plan.lap == .flip)
     }
 
     @Test func aPassEndedEarlyStillCountsTowardsThePlan() {
@@ -90,29 +126,15 @@ struct CapturePassesTests {
 
 @Suite("Capture progress ring and VoiceOver quarters")
 struct CaptureProgressTests {
-    @Test func anObjectPassIsEstimatedFromItsShareOfTheLimit() {
-        var passes = CapturePasses(mode: .object)
-        // 200 shots / 3 passes ≈ 66.7 per pass.
-        #expect(abs(CaptureProgress.estimate(passes: passes, totalShots: 33, maximumShots: 200) - 0.495) < 0.001)
-        // Never 100 % before the session says the dial is full.
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 150, maximumShots: 200) == CaptureProgress.ceilingBeforeComplete)
-        passes.markCurrentComplete()
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 70, maximumShots: 200) == 1)
-        // The next pass starts from zero.
-        passes.begin(.flipped, totalShots: 70)
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 70, maximumShots: 200) == 0)
-    }
-
-    @Test func aSmallLimitStillExpectsTwentyShotsPerPass() {
-        let passes = CapturePasses(mode: .object)
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 10, maximumShots: 30) == 0.5)
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 10, maximumShots: 0) == 0)
+    @Test func anObjectHasNoRingApplesDialIsTheProgress() {
+        #expect(CaptureProgress.ring(mode: .object, totalShots: 0, maximumShots: 200) == nil)
+        #expect(CaptureProgress.ring(mode: .object, totalShots: 150, maximumShots: 200) == nil)
     }
 
     @Test func anAreaIsTheShareOfTheLimit() {
-        let passes = CapturePasses(mode: .area)
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 50, maximumShots: 200) == 0.25)
-        #expect(CaptureProgress.estimate(passes: passes, totalShots: 250, maximumShots: 200) == 1)
+        #expect(CaptureProgress.ring(mode: .area, totalShots: 50, maximumShots: 200) == 0.25)
+        #expect(CaptureProgress.ring(mode: .area, totalShots: 250, maximumShots: 200) == 1)
+        #expect(CaptureProgress.ring(mode: .area, totalShots: 10, maximumShots: 0) == 0)
     }
 
     @Test func quartersAreAnnouncedGoingUpOnly() {
@@ -121,5 +143,33 @@ struct CaptureProgressTests {
         #expect(CaptureProgress.quarterCrossed(from: 0.49, to: 0.8) == 75)
         #expect(CaptureProgress.quarterCrossed(from: 0.9, to: 1) == 100)
         #expect(CaptureProgress.quarterCrossed(from: 0.8, to: 0.1) == nil)
+    }
+}
+
+@Suite("Capture shot counter: the count, the limit only near it")
+struct CaptureShotCounterTests {
+    @Test func farFromTheLimitOnlyTheCount() {
+        #expect(CaptureShotCounter(shots: 0, maximum: 200) == .count(0))
+        #expect(CaptureShotCounter(shots: 16, maximum: 200) == .count(16))
+        #expect(CaptureShotCounter(shots: 159, maximum: 200) == .count(159))
+    }
+
+    @Test func fromEightyPerCentWhatIsLeft() {
+        #expect(CaptureShotCounter(shots: 160, maximum: 200) == .nearLimit(shots: 160, remaining: 40))
+        #expect(CaptureShotCounter(shots: 170, maximum: 200) == .nearLimit(shots: 170, remaining: 30))
+        #expect(CaptureShotCounter(shots: 199, maximum: 200) == .nearLimit(shots: 199, remaining: 1))
+        // 80 % of 99 is 79.2: the next whole shot is the first near the limit.
+        #expect(CaptureShotCounter(shots: 80, maximum: 99) == .nearLimit(shots: 80, remaining: 19))
+        #expect(CaptureShotCounter(shots: 79, maximum: 99) == .count(79))
+    }
+
+    @Test func atTheLimitAClearState() {
+        #expect(CaptureShotCounter(shots: 200, maximum: 200) == .atLimit(200))
+        #expect(CaptureShotCounter(shots: 204, maximum: 200) == .atLimit(204))
+    }
+
+    @Test func anUnknownLimitShowsTheCount() {
+        #expect(CaptureShotCounter(shots: 16, maximum: 0) == .count(16))
+        #expect(CaptureShotCounter(shots: -3, maximum: 200) == .count(0))
     }
 }

@@ -132,6 +132,25 @@ struct CaptureScreenTests {
         notFlippable.endPass()
         models.append(("between passes, not flippable", notFlippable))
 
+        let hinted = harness.capturing()
+        hinted.handle(.shots(170))
+        hinted.handle(.feedback([.objectNotDetected, .tooClose], notFlippable: false))
+        harness.world.now += CaptureGuidanceTracker.stallAfter
+        hinted.refreshGuidance()
+        models.append(("capturing, near the limit, stalled with a hint", hinted))
+
+        let boxHint = harness.aiming()
+        boxHint.shutter()
+        boxHint.handle(.state(.detecting))
+        boxHint.handle(.feedback([.lowLight], notFlippable: false))
+        harness.world.now += CaptureGuidanceTracker.persistAfter
+        boxHint.refreshGuidance()
+        models.append(("detecting with a hint", boxHint))
+
+        let areaFull = harness.capturing(mode: .area)
+        areaFull.handle(.shots(200))
+        models.append(("capturing area at the limit", areaFull))
+
         let review = harness.capturing()
         review.handle(.shots(186))
         review.goToReview()
@@ -198,6 +217,8 @@ struct CaptureScreenTests {
         for hint in [CaptureHint.adjustBox, .layOnSide, .areaOverlap] {
             #expect(UIImage(systemName: hint.symbol) != nil, "\(hint): \(hint.symbol)")
         }
+        let stalled = CaptureGuidance(issue: nil, isStalled: true)
+        #expect(UIImage(systemName: stalled.symbol) != nil, "stalled: \(stalled.symbol)")
         for tip in CaptureTipsSheet.tips {
             #expect(UIImage(systemName: tip.symbol) != nil, "tip \(tip.id): \(tip.symbol)")
         }

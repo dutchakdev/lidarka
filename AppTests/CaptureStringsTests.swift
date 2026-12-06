@@ -1,4 +1,5 @@
 import Foundation
+import ScanCore
 import Testing
 @testable import Lidarka
 
@@ -140,6 +141,31 @@ struct CaptureStringsTests {
         #expect(uk(CaptureL10n.passesCount(3)) == "3 проходи")
         #expect(uk(CaptureL10n.passesCount(5)) == "5 проходів")
         #expect(StatColumn.word(of: uk(CaptureL10n.framesCount(186)), value: 186) == "кадрів")
+        // The HUD counter (S09).
+        #expect(uk(CaptureL10n.text(of: .count(16))) == "16 кадрів")
+        #expect(uk(CaptureL10n.text(of: .nearLimit(shots: 170, remaining: 30))) == "ще 30 до ліміту")
+        #expect(uk(CaptureL10n.text(of: .atLimit(200))) == "200 кадрів — ліміт")
+        #expect(uk(CaptureL10n.framesAtLimit(201)) == "201 кадр — ліміт")
+        #expect(uk(CaptureL10n.framesAtLimit(22)) == "22 кадри — ліміт")
+    }
+
+    /// Every lasting problem has its own headline and reason; a stall says so first.
+    @Test func everyHintHasWordsOfItsOwn() {
+        var reasons: [String] = []
+        for issue in CaptureGuidanceTracker.priority {
+            let hint = CaptureGuidance(issue: issue)
+            let title = String(localized: CaptureL10n.title(of: hint))
+            let message = String(localized: CaptureL10n.message(of: hint))
+            #expect(!title.isEmpty && !message.isEmpty, "\(issue)")
+            #expect(title != message, "\(issue)")
+            reasons.append(message)
+            let stalled = CaptureGuidance(issue: issue, isStalled: true)
+            #expect(CaptureL10n.title(of: stalled).key == CaptureL10n.noShotsTitle.key)
+            #expect(CaptureL10n.message(of: stalled).key == CaptureL10n.action(for: issue).key)
+        }
+        #expect(Set(reasons).count == reasons.count, "two problems share a reason")
+        let noCause = CaptureGuidance(issue: nil, isStalled: true)
+        #expect(CaptureL10n.message(of: noCause).key == CaptureL10n.noShotsWalkAround.key)
     }
 
     /// Format specifiers, positions dropped: `%1$lld` and `%lld` are the same placeholder.

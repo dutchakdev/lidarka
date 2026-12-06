@@ -18,7 +18,7 @@ struct CaptureTopBar: View {
                 .buttonStyle(.circleIcon)
                 .accessibilityLabel(Text(CaptureL10n.close))
             Spacer(minLength: 0)
-            CaptureChipView(issue: model.chip, hint: model.hint)
+            CaptureChipView(issue: model.visibleChip, hint: model.visibleHint)
             Spacer(minLength: 0)
             if showsTips {
                 Button { model.setTipsVisible(true) } label: { Image(systemName: "questionmark") }
@@ -93,6 +93,31 @@ extension CaptureHint {
         case .layOnSide: "arrow.triangle.2.circlepath"
         case .areaOverlap: "square.on.square"
         }
+    }
+}
+
+/// A lasting problem or stalled shots under the top bar (S08, S09): what to do and why, until it is
+/// fixed (`CaptureGuidance`). It replaces the chip while it is up.
+struct CaptureGuidanceCard: View {
+    let guidance: CaptureGuidance
+
+    var body: some View {
+        Banner(
+            guidance.bannerKind, title: Text(CaptureL10n.title(of: guidance)),
+            message: Text(CaptureL10n.message(of: guidance)), systemImage: guidance.symbol)
+            .frame(maxWidth: LayoutMetrics.readableWidth)
+            .accessibilityElement(children: .combine)
+    }
+}
+
+extension CaptureGuidance {
+    /// The problem's chip symbol; walking around when shots stall for no reported reason.
+    var symbol: String {
+        issue?.symbol ?? "figure.walk"
+    }
+
+    var bannerKind: Banner.Kind {
+        isStalled || issue?.severity != .info ? .warning : .info
     }
 }
 
@@ -349,9 +374,15 @@ struct CaptureDetectingOverlay: View {
     let model: CaptureModel
     let onClose: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: Spacing.x3) {
             CaptureTopBar(model: model, onClose: onClose)
+            if let guidance = model.guidance {
+                CaptureGuidanceCard(guidance: guidance)
+                    .transition(.opacity)
+            }
             // The box's handles are dragged on the camera view underneath.
             Spacer().allowsHitTesting(false)
             CaptureBanners(model: model)
@@ -374,6 +405,7 @@ struct CaptureDetectingOverlay: View {
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.x2)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .animation(reduceMotion ? nil : Motion.standard, value: model.guidance)
     }
 }
 
@@ -383,6 +415,8 @@ struct CaptureCapturingHUD: View {
     let model: CaptureModel
     let onClose: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: Spacing.x3) {
             CaptureTopBar(model: model, onClose: onClose)
@@ -391,9 +425,15 @@ struct CaptureCapturingHUD: View {
                     HUDCounter(.pass(current: model.passes.number, total: model.passes.planned))
                 }
                 Spacer(minLength: Spacing.x2)
-                if model.maximumShots > 0 {
-                    HUDCounter(.frames(captured: model.shots, target: model.maximumShots))
-                }
+                // The shots alone: the device's maximum is a ceiling, not a target (S09).
+                let counter = model.shotCounter
+                HUDCounter(.text(
+                    String(localized: CaptureL10n.text(of: counter)),
+                    accessibilityLabel: CaptureL10n.accessibilityText(of: counter)))
+            }
+            if let guidance = model.guidance {
+                CaptureGuidanceCard(guidance: guidance)
+                    .transition(.opacity)
             }
             Spacer().allowsHitTesting(false)
             CaptureBanners(model: model)
@@ -419,13 +459,21 @@ struct CaptureCapturingHUD: View {
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.x2)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .animation(reduceMotion ? nil : Motion.standard, value: model.guidance)
     }
 
-    /// The ring with automatic shots; the shutter in manual mode (brief S09).
+    /// The shutter in manual mode (brief S09). With automatic shots: the ring for an area; for an
+    /// object an empty slot, since Object Capture's dial around the object is the progress.
     @ViewBuilder
     private var center: some View {
         if model.isAutoCapture {
-            ProgressRing(model.progress)
+            if let progress = model.progress {
+                ProgressRing(progress)
+            } else {
+                Color.clear
+                    .frame(width: ControlMetrics.progressRing, height: ControlMetrics.progressRing)
+                    .accessibilityHidden(true)
+            }
         } else {
             ShutterButton(model.canRequestShot ? .idle : .disabled, action: model.shutter)
                 .accessibilityLabel(Text(CaptureL10n.takeShot))

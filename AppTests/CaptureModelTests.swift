@@ -281,21 +281,146 @@ struct CaptureModelTests {
         #expect(model.pauseScreen == nil)
     }
 
+    // MARK: HUD counter, ring, lasting hints
+
+    @Test func theCounterShowsTheShotsAndTheLimitOnlyNearIt() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let model = harness.capturing()
+        model.handle(.shots(16))
+        #expect(model.shotCounter == .count(16))
+        #expect(String(localized: CaptureL10n.text(of: model.shotCounter)) == String(localized: CaptureL10n.framesCount(16)))
+        model.handle(.shots(170))
+        #expect(model.shotCounter == .nearLimit(shots: 170, remaining: 30))
+        #expect(CaptureL10n.accessibilityText(of: model.shotCounter).contains(String(localized: CaptureL10n.framesCount(170))))
+        model.handle(.shots(200))
+        #expect(model.shotCounter == .atLimit(200))
+        #expect(model.chip == .shotLimitReached)
+    }
+
+    @Test func anObjectHasNoRingAndAnAreaFillsItsLimit() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let object = harness.capturing()
+        object.handle(.shots(150))
+        #expect(object.progress == nil)
+        // No quarter announcements without a ring.
+        #expect(!harness.recorder.announcements.contains { $0.text.contains("%") })
+
+        let other = CaptureHarness()
+        defer { other.cleanUp() }
+        let area = other.capturing(mode: .area)
+        area.handle(.shots(50))
+        #expect(area.progress == 0.25)
+        #expect(other.recorder.announcements.last?.text == String(localized: CaptureL10n.progressAnnouncement(25)))
+    }
+
+    @Test func aLastingProblemBecomesOneHintInPlaceOfTheChip() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let model = harness.capturing()
+        model.handle(.shots(5))
+        model.handle(.feedback([.lowLight], notFlippable: false))
+        #expect(model.chip == .lowLight)
+        #expect(model.guidance == nil)
+
+        harness.world.now += CaptureGuidanceTracker.persistAfter
+        model.refreshGuidance()
+        #expect(model.guidance == CaptureGuidance(issue: .lowLight))
+        #expect(model.visibleChip == nil)
+        let spoken = String(localized: CaptureL10n.title(of: CaptureGuidance(issue: .lowLight)))
+        #expect(harness.recorder.announcements.last?.text.hasPrefix(spoken) == true)
+
+        // A blocking problem the hint is not about still shows its chip.
+        model.handle(.tracking(isNormal: false))
+        #expect(model.visibleChip == .trackingLost)
+        model.handle(.tracking(isNormal: true))
+
+        // Fixed: gone once the problem has been away for the gap tolerance.
+        model.handle(.feedback([], notFlippable: false))
+        #expect(model.guidance != nil)
+        harness.world.now += CaptureGuidanceTracker.gapTolerance
+        model.refreshGuidance()
+        #expect(model.guidance == nil)
+    }
+
+    /// The journal's case: the object is not found while capturing, so no shots come. The chip does
+    /// not cover `objectNotDetected` in S09; the hint does, then says shots have stalled.
+    @Test func theObjectNotFoundWhileCapturingIsExplainedThenTheStall() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let model = harness.capturing()
+        model.handle(.shots(16))
+        model.handle(.feedback([.objectNotDetected], notFlippable: false))
+        #expect(model.chip == nil)
+
+        harness.world.now += CaptureGuidanceTracker.persistAfter
+        model.refreshGuidance()
+        #expect(model.guidance == CaptureGuidance(issue: .objectNotDetected))
+
+        harness.world.now += CaptureGuidanceTracker.stallAfter - CaptureGuidanceTracker.persistAfter
+        model.refreshGuidance()
+        #expect(model.guidance == CaptureGuidance(issue: .objectNotDetected, isStalled: true))
+        #expect(harness.recorder.announcements.last?.isImportant == true)
+        #expect(harness.recorder.announcements.last?.text.hasPrefix(String(localized: CaptureL10n.noShotsTitle)) == true)
+
+        // A shot: the stall is over, the problem still lasts.
+        model.handle(.shots(17))
+        #expect(model.guidance == CaptureGuidance(issue: .objectNotDetected))
+    }
+
+    @Test func noShotsWithoutACauseSaysToWalkAroundButManualShotsNeverStall() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let model = harness.capturing()
+        harness.world.now += CaptureGuidanceTracker.stallAfter
+        model.refreshGuidance()
+        #expect(model.guidance == CaptureGuidance(issue: nil, isStalled: true))
+
+        model.setAutoCapture(false)
+        #expect(model.guidance == nil)
+        harness.world.now += 60
+        model.refreshGuidance()
+        #expect(model.guidance == nil)
+    }
+
+    @Test func aPauseOrTheEndOfAPassClearsTheHint() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let model = harness.capturing()
+        model.handle(.feedback([.tooClose], notFlippable: false))
+        harness.world.now += CaptureGuidanceTracker.persistAfter
+        model.refreshGuidance()
+        #expect(model.guidance?.issue == .tooClose)
+        model.pauseByUser()
+        #expect(model.guidance == nil)
+        model.continueCapture()
+        #expect(model.guidance == nil)
+
+        harness.world.now += CaptureGuidanceTracker.persistAfter
+        model.refreshGuidance()
+        #expect(model.guidance?.issue == .tooClose)
+        model.endPass()
+        #expect(model.guidance == nil)
+    }
+
     // MARK: Passes (S10)
 
-    @Test func anObjectTakesThreePassesFlippedOnceAndIsQueuedForProcessing() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func anObjectTakesThreePassesFlippedOnceAndIsQueuedForProcessing() async throws {
         let harness = CaptureHarness()
         defer { harness.cleanUp() }
         let model = harness.capturing()
 
-        // Pass 1 completes: S10 recommends flipping, two passes to go.
+        // Pass 1 completes: S10 offers a quick model without a bottom, or a flipped lap.
         model.handle(.shots(40))
         model.handle(.passCompleted(true))
         #expect(model.step == .betweenPasses)
         #expect(model.haptic?.haptic == .passCompleted)
         #expect(harness.fake.lastPauseCall == "pause")
         #expect(model.betweenPasses == BetweenPassesPlan(
-            finishedPass: 1, shotsInPass: 40, canFlip: true, remaining: 2, recommended: .flip))
+            finishedPass: 1, shotsInPass: 40, canFlip: true, remaining: 2,
+            lap: .flip, otherLap: .higher, gap: .openBottom))
 
         // Flip: the session goes back to `.ready` for a new box.
         model.choose(.flip)
@@ -311,20 +436,23 @@ struct CaptureModelTests {
         model.handle(.state(.capturing))
         #expect(model.step == .capturing)
 
-        // Pass 2 completes; the object turns out not to be flippable again: a higher lap.
+        // Pass 2 completes: the bottom is in; the object turns out not to be flippable again, so
+        // the lap is one from higher up and flipping the quiet option.
         model.handle(.shots(80))
         model.handle(.feedback([], notFlippable: true))
         model.handle(.passCompleted(true))
-        #expect(model.betweenPasses.recommended == .higher)
+        #expect(model.betweenPasses.lap == .higher)
+        #expect(model.betweenPasses.otherLap == .flip)
+        #expect(model.betweenPasses.gap == .lessDetail)
         model.choose(.higher)
         #expect(harness.fake.count("beginNewScanPass") == 1)
         #expect(model.step == .capturing)
 
-        // Pass 3 completes: all laps done.
+        // Pass 3 completes: the plan is done, the full model.
         model.handle(.shots(120))
         model.handle(.passCompleted(true))
-        #expect(model.betweenPasses.recommended == .finish)
-        #expect(model.betweenPasses.remaining == 0)
+        #expect(model.betweenPasses.isPlanDone)
+        #expect(model.betweenPasses.gap == .nothing)
         model.choose(.finish)
         #expect(model.step == .review)
         #expect(model.pointCloudView() != nil)
@@ -358,7 +486,19 @@ struct CaptureModelTests {
         model.endPass()
         #expect(model.step == .betweenPasses)
         #expect(!model.passes.current.isComplete)
-        #expect(model.betweenPasses.recommended == .flip)
+        #expect(model.betweenPasses.lap == .flip)
+        #expect(model.betweenPasses.gap == .openBottom)
+    }
+
+    @Test func aQuickModelAfterOnePassGoesStraightToTheReview() {
+        let harness = CaptureHarness()
+        defer { harness.cleanUp() }
+        let model = harness.capturing()
+        model.handle(.shots(16))
+        model.handle(.passCompleted(true))
+        model.choose(.finish)
+        #expect(model.step == .review)
+        #expect(model.passes.countForStats(totalShots: model.shots) == 1)
     }
 
     @Test func savingRightAfterAFlipStartsCapturingThenFinishes() async throws {

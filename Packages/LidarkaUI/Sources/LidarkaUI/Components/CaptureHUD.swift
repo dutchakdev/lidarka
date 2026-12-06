@@ -53,13 +53,17 @@ public struct FeedbackChip: View {
     }
 }
 
-/// A counter on glass over the camera (sheets 8, 11, 19): «Прохід 1 з 3», «84 / 200», «● 0:32».
-/// Digits are monospaced so the chip does not jitter while counting.
+/// A counter on glass over the camera (sheets 8, 11, 19): «Прохід 1 з 3», «84 / 200», «● 0:32»,
+/// or a line the app words itself («16 кадрів»). Digits are monospaced so the chip does not jitter
+/// while counting.
 public struct HUDCounter: View {
     public enum Value: Hashable, Sendable {
         case pass(current: Int, total: Int)
         case frames(captured: Int, target: Int)
         case elapsed(seconds: Int)
+        /// Localized by the caller, with plurals: «16 кадрів», «ще 30 до ліміту». VoiceOver reads
+        /// `accessibilityLabel`.
+        case text(String, accessibilityLabel: String)
     }
 
     let value: Value
@@ -79,6 +83,10 @@ public struct HUDCounter: View {
             case .elapsed(let seconds):
                 Circle().fill(.token(.fgPrimary)).frame(width: Spacing.x2, height: Spacing.x2)
                 Text(verbatim: Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
+            case .text(let text, _):
+                Text(verbatim: text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
         }
         .font(Typography.subheadlineEmphasized)
@@ -98,6 +106,7 @@ public struct HUDCounter: View {
         switch value {
         case .pass(let current, let total): String(localized: L10n.pass(current, of: total))
         case .frames(let captured, let target): String(localized: L10n.frames(captured, of: target))
+        case .text(_, let accessibilityLabel): accessibilityLabel
         case .elapsed(let seconds):
             String(localized: L10n.recording) + ", "
                 + Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
