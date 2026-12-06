@@ -68,19 +68,19 @@ enum SupportL10n {
         LocalizedStringResource("No purchases to restore", table: "Support")
     }
 
-    // Lidarka Premium: the supporter's badge (the library's header) and Settings' first section
-    /// The same word in every language: the badge reads «PREMIUM» in English and Ukrainian.
-    static var premium: LocalizedStringResource { LocalizedStringResource("PREMIUM", table: "Support") }
+    // The supporter's badge (the library's header) and Settings' first section
+    /// The same in every language: the badge reads «SUPPORTER ♥» in English and Ukrainian.
+    static var badge: LocalizedStringResource { LocalizedStringResource("SUPPORTER ♥", table: "Support") }
     /// VoiceOver's name for the badge.
-    static var premiumLabel: LocalizedStringResource {
-        LocalizedStringResource("Lidarka Premium, thank you for supporting", table: "Support")
+    static var badgeLabel: LocalizedStringResource {
+        LocalizedStringResource("Lidarka supporter, thank you", table: "Support")
     }
-    static var premiumHint: LocalizedStringResource {
+    static var badgeHint: LocalizedStringResource {
         LocalizedStringResource("Opens Support the project", table: "Support")
     }
-    /// Settings, after the badge: «PREMIUM · Дякуємо за підтримку ♥».
+    /// Settings, after the badge: «SUPPORTER ♥ · Дякуємо за підтримку».
     static var thanksForSupport: LocalizedStringResource {
-        LocalizedStringResource("Thank you for your support ♥", table: "Support")
+        LocalizedStringResource("Thank you for your support", table: "Support")
     }
 
     // The library's prompt (S04)
@@ -95,10 +95,10 @@ enum SupportL10n {
             supportProject, youSupport, aboutDetail, pitch, supportFor("4,99 $"), restore, smallPrint, loadingPrice,
             unavailableTitle, unavailableMessage, tryAgain, pendingTitle, pendingMessage, thanksTitle, thanksMessage,
             purchaseFailedTitle, checkConnection, unverifiedTitle, unverifiedMessage, restoreFailedTitle,
-            nothingToRestore, premium, premiumLabel, premiumHint, thanksForSupport, promptTitle, learnMore,
+            nothingToRestore, badge, badgeLabel, badgeHint, thanksForSupport, promptTitle, learnMore,
         ]
     }
 
     /// Resources that read the same in English and Ukrainian on purpose.
-    static var sameInEveryLanguage: [LocalizedStringResource] { [premium] }
+    static var sameInEveryLanguage: [LocalizedStringResource] { [badge] }
 }

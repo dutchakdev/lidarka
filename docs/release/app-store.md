@@ -119,7 +119,7 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 
 ## Покупка в застосунку: «Підтримати проєкт»
 
-Одна добровільна покупка, і це єдиний спосіб підтримати проєкт. Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей (принцип P1 у [плані](../02-product-plan.md)). На знак подяки підтримувач бачить у застосунку бейдж PREMIUM і отримує ранній доступ до експериментальних функцій; ми не продаємо функції, а дякуємо ними. Тексти, що виходять зі збіркою, називають лише ті переваги, які в ній уже є ([правила](../dev/support-purchase.md#lidarka-premium)). У цій збірці жодної експериментальної функції ще немає, тож тексти нижче кажуть, що покупка нічого не відкриває. Як вона працює в застосунку, описано в [support-purchase](../dev/support-purchase.md); що змінити тут, коли AI-обробка вийде, — у [чеклісті](../dev/support-purchase.md#коли-зявиться-ai-обробка).
+Одна добровільна покупка, і це єдиний спосіб підтримати проєкт. Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей (принцип P1 у [плані](../02-product-plan.md)). На знак подяки підтримувач бачить у застосунку бейдж SUPPORTER ♥ і отримує ранній доступ до експериментальних функцій; ми не продаємо функції, а дякуємо ними. Тексти, що виходять зі збіркою, називають лише ті переваги, які в ній уже є ([правила](../dev/support-purchase.md#для-підтримувачів)). У цій збірці жодної експериментальної функції ще немає, тож тексти нижче кажуть, що покупка нічого не відкриває. Як вона працює в застосунку, описано в [support-purchase](../dev/support-purchase.md); що змінити тут, коли AI-обробка вийде, — у [чеклісті](../dev/support-purchase.md#коли-зявиться-ai-обробка).
 
 | Поле ASC | Значення |
 |---|---|
@@ -185,7 +185,7 @@ Contact: GitHub issues, https://github.com/dutchakdev/lidarka/issues
 ```text
 Lidarka is a free 3D scanner. Every feature is free. There is one optional non-consumable in-app
 purchase, "Support Lidarka": a voluntary tip that unlocks nothing (the library's "…" menu ›
-Support the project, the first section of Settings, or About). Supporters see a small "PREMIUM"
+Support the project, the first section of Settings, or About). Supporters see a small "SUPPORTER ♥"
 badge in the library as a thank-you; it gives access to nothing. The in-app purchase is the only
 way to support the project: the app does not link to or mention any other payment. No sign-in;
 apart from StoreKit the app makes no network requests: everything runs on the device. Settings › Report for the developer makes a ZIP of the on-device technical log; it

@@ -20,7 +20,7 @@ enum SupportProduct {
 }
 
 /// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, nothing else. Today
-/// it unlocks nothing: `isSupporter` drives the thank-you copy, the PREMIUM badge (`entry`) and the
+/// it unlocks nothing: `isSupporter` drives the thank-you copy, the SUPPORTER ♥ badge (`entry`) and the
 /// library's prompt, and `unlocks(_:)` is the gate a future `PremiumFeature` will read. No network
 /// code of our own and no receipt server: StoreKit verifies transactions on the device.
 ///
@@ -96,7 +96,7 @@ final class SupportStore {
     var canOffer: Bool { hasCheckedEntitlements && !isSupporter && product != nil }
 
     /// How the library's menu and header and Settings' first section show support: the offer, or
-    /// the supporter's PREMIUM badge and thanks.
+    /// the supporter's SUPPORTER ♥ badge and thanks.
     var entry: SupportEntry { SupportEntry(isSupporter: isSupporter) }
 
     /// Lidarka Premium's gate: a `PremiumFeature` works for supporters only. No feature reads it
@@ -156,7 +156,7 @@ final class SupportStore {
     }
 
     /// Screenshot mode only (`-LKScreenshotSupporter yes`): a supporter, as after a purchase, so the
-    /// library's PREMIUM badge, Settings' thanks and the support screen's thank-you state can be
+    /// library's SUPPORTER ♥ badge, Settings' thanks and the support screen's thank-you state can be
     /// shot. StoreKit is never asked; nothing is stored.
     func showScreenshotSupporter(price: String) {
         showScreenshotOffer(price: price)

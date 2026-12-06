@@ -94,13 +94,13 @@ struct LibraryScreen: View {
                     }
                     .accessibilityLabel(Text("Settings"))
                 }
-                // A supporter's PREMIUM under the title, inline or large, whichever the bar shows.
+                // A supporter's SUPPORTER ♥ badge under the title, inline or large, whichever the bar shows.
                 if supportEntry.showsBadge {
                     ToolbarItem(placement: .subtitle) {
-                        PremiumHeaderBadge { path.append(.support) }
+                        SupporterHeaderBadge { path.append(.support) }
                     }
                     ToolbarItem(placement: .largeSubtitle) {
-                        PremiumHeaderBadge { path.append(.support) }
+                        SupporterHeaderBadge { path.append(.support) }
                     }
                 }
             }
@@ -167,7 +167,7 @@ struct LibraryScreen: View {
         }
     }
 
-    /// The offer, or a supporter's PREMIUM badge and thanks (the store is absent only in previews).
+    /// The offer, or a supporter's SUPPORTER ♥ badge and thanks (the store is absent only in previews).
     private var supportEntry: SupportEntry {
         support?.entry ?? .offer
     }
@@ -466,7 +466,7 @@ struct LibraryMoreMenu: View {
             Button(action: onSupport) {
                 switch entry {
                 case .offer: Label { Text(SupportL10n.supportProject) } icon: { Image(systemName: "heart") }
-                case .premium: Label { Text(SupportL10n.youSupport) } icon: { Image(systemName: "heart.fill") }
+                case .supporter: Label { Text(SupportL10n.youSupport) } icon: { Image(systemName: "heart.fill") }
                 }
             }
             Divider()

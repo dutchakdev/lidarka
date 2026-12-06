@@ -154,7 +154,7 @@ struct SupportStoreTests {
         #expect(relaunched.isSupporter)
     }
 
-    /// Lidarka Premium: the purchase unlocks the premium features and shows the badge; a refund
+    /// The supporters' gate: the purchase unlocks the experimental features and shows the badge; a refund
     /// takes both back. No feature reads the gate yet.
     @Test func thePurchaseIsThePremiumGate() async throws {
         let store = try await preparedStore()
@@ -165,7 +165,7 @@ struct SupportStoreTests {
         store.start()
         let transaction = try await buyOutsideTheApp()
         #expect(await eventually { store.isSupporter })
-        #expect(store.entry == .premium)
+        #expect(store.entry == .supporter)
         #expect(PremiumFeature.allCases.allSatisfy { store.unlocks($0) })
 
         try session.refundTransaction(identifier: .init(transaction.id))
@@ -243,7 +243,7 @@ struct SupportStoreTests {
         _ = try await buyOutsideTheApp()
         let launched = try await preparedStore()
         #expect(launched.isSupporter)
-        #expect(launched.entry == .premium)
+        #expect(launched.entry == .supporter)
     }
 
     /// The supporter codes of v0.6–v0.7 are gone: the stored one is deleted at launch and counts

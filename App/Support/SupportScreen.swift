@@ -4,7 +4,7 @@ import StoreKit
 import SwiftUI
 
 /// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings' first section (S23),
-/// About (S25), the library's «…» menu, its PREMIUM badge and its prompt. Built like sheet 16: an
+/// About (S25), the library's «…» menu, its SUPPORTER ♥ badge and its prompt. Built like sheet 16: an
 /// elevated card with the promise, the primary button with the price from StoreKit (never
 /// hard-coded), «Відновити покупки», the small print. Monochrome: colour only on a failure. A
 /// supporter sees the thanks. docs/dev/support-purchase.md.
@@ -147,19 +147,19 @@ struct SupportScreen: View {
 }
 
 /// The row that opens `SupportScreen`: Settings' first section (S23) and About (S25). A supporter
-/// sees the thanks; in Settings, with the PREMIUM badge.
+/// sees the thanks; in Settings, with the SUPPORTER ♥ badge.
 struct SupportRow: View {
     let isSupporter: Bool
     /// Settings and About explain the purchase under its title.
     var showsDetail = false
-    /// Settings: a supporter's row reads «PREMIUM · Дякуємо за підтримку ♥».
-    var showsPremium = false
+    /// Settings: a supporter's row reads «SUPPORTER ♥ · Дякуємо за підтримку».
+    var showsBadge = false
 
     var body: some View {
         NavigationLink(value: LibraryRoute.support) {
             Label {
-                if isSupporter, showsPremium {
-                    premiumThanks
+                if isSupporter, showsBadge {
+                    badgeThanks
                 } else if isSupporter {
                     Text(SupportL10n.youSupport)
                 } else if showsDetail {
@@ -180,19 +180,19 @@ struct SupportRow: View {
     }
 
     /// The badge, then the thanks; stacked when the text is too large for one line.
-    private var premiumThanks: some View {
+    private var badgeThanks: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Spacing.x2) {
-                PremiumBadge()
+                SupporterBadge()
                 Text(SupportL10n.thanksForSupport).font(Typography.headline).lineLimit(1)
             }
             VStack(alignment: .leading, spacing: Spacing.x1) {
-                PremiumBadge()
+                SupporterBadge()
                 Text(SupportL10n.thanksForSupport).font(Typography.headline)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(SupportL10n.premiumLabel))
+        .accessibilityLabel(Text(SupportL10n.badgeLabel))
     }
 }
 

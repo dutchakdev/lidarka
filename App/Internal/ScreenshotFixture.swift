@@ -10,7 +10,7 @@ import os
 ///
 ///     -LKScreenshotFixture light|dark   seeds the fixture library and pins what the screens show
 ///     -LKScreenshotRoute <screen>       opens that screen at once (`Route`; default: library)
-///     -LKScreenshotSupporter yes        a supporter (PREMIUM badge, thanks); default: not yet
+///     -LKScreenshotSupporter yes        a supporter (SUPPORTER ♥ badge, thanks); default: not yet
 ///
 /// The seed pins the appearance (the in-app setting), the dates (a fixed «now» and the Kyiv
 /// time zone) and the fixture's names in the app's language (`-AppleLanguages (uk)` or `(en)`);
@@ -52,8 +52,8 @@ enum ScreenshotFixture {
     struct Request: Equatable, Sendable {
         var appearance: Appearance
         var route: Route
-        /// The person supports Lidarka (`-LKScreenshotSupporter yes`): the library's PREMIUM badge,
-        /// Settings' «PREMIUM · Дякуємо за підтримку ♥», the support screen's thanks.
+        /// The person supports Lidarka (`-LKScreenshotSupporter yes`): the library's SUPPORTER ♥ badge,
+        /// Settings' «SUPPORTER ♥ · Дякуємо за підтримку», the support screen's thanks.
         var supporter = false
     }
 

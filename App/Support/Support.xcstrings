@@ -81,22 +81,22 @@
         }
       }
     },
-    "Lidarka Premium, thank you for supporting": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lidarka Premium, дякуємо за підтримку"
-          }
-        }
-      }
-    },
     "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Lidarka безкоштовна для всіх і такою залишиться. Усі функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей."
+          }
+        }
+      }
+    },
+    "Lidarka supporter, thank you": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримувач Lidarka, дякуємо"
           }
         }
       }
@@ -141,22 +141,22 @@
         }
       }
     },
-    "PREMIUM": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PREMIUM"
-          }
-        }
-      }
-    },
     "Restore purchases": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Відновити покупки"
+          }
+        }
+      }
+    },
+    "SUPPORTER ♥": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SUPPORTER ♥"
           }
         }
       }
@@ -201,12 +201,12 @@
         }
       }
     },
-    "Thank you for your support ♥": {
+    "Thank you for your support": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Дякуємо за підтримку ♥"
+            "value": "Дякуємо за підтримку"
           }
         }
       }

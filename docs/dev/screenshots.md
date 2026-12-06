@@ -28,7 +28,7 @@ bash scripts/ci/screens.sh                                       # прямо н
 ```
 -LKScreenshotFixture light        # або dark; без нього застосунок працює як завжди
 -LKScreenshotRoute viewer         # екран (таблиця нижче); без нього — бібліотека
--LKScreenshotSupporter yes        # підтримувач: бейдж PREMIUM, подяка; без нього — ще не підтримав
+-LKScreenshotSupporter yes        # підтримувач: бейдж SUPPORTER ♥, подяка; без нього — ще не підтримав
 -AppleLanguages (uk) -AppleLocale uk_UA
 ```
 
@@ -59,12 +59,12 @@ bash scripts/ci/screens.sh                                       # прямо н
 | `onboarding1`…`onboarding3` | S02 онбординг (с. 1) | картки 1–3 |
 | `limited` | S27 обмежений режим (с. 5) | бібліотека пристрою без LiDAR: демо-ваза й імпорт |
 
-**Підтримувач** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — ті самі маршрути в стані людини, яка купила «Підтримати проєкт». Задача знімає три з них ([Lidarka Premium](support-purchase.md#lidarka-premium)):
+**Підтримувач** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — ті самі маршрути в стані людини, яка купила «Підтримати проєкт». Задача знімає три з них ([Для підтримувачів](support-purchase.md#для-підтримувачів)):
 
 | Кадр | Що видно |
 |---|---|
-| `library-supporter` | бейдж **PREMIUM** під «Скани»; UI-тест падає, якщо бейджа немає |
-| `settings-supporter` | перша секція «PREMIUM · Дякуємо за підтримку ♥» |
+| `library-supporter` | бейдж **SUPPORTER ♥** під «Скани»; UI-тест падає, якщо бейджа немає |
+| `settings-supporter` | перша секція «SUPPORTER ♥ · Дякуємо за підтримку» |
 | `support-supporter` | екран підтримки в стані подяки (сюди веде тап по бейджу) |
 
 Ці кадри — для рев'ю дизайну. Набір для App Store лишається станом людини, яка ще не підтримала.

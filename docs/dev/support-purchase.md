@@ -1,6 +1,6 @@
 # Підтримка проєкту: добровільна покупка
 
-Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей, без обов'язкових підписок, реєстрації й реклами. Підтримати проєкт можна **добровільною** разовою покупкою в застосунку «Підтримати проєкт» (non-consumable, близько 4,99 $), і це єдиний спосіб. На знак подяки підтримувач бачить бейдж **PREMIUM** і отримує **ранній доступ до експериментальних функцій**: першою запланована AI на пристрої (1.0), далі те, що з'явиться згодом. Ми не продаємо функції, а дякуємо ними ([Lidarka Premium](#lidarka-premium)). Поки жодної експериментальної функції в застосунку немає, покупка **нічого не відкриває і нічого не змінює**, лише допомагає проєкту рости. Ні власного мережевого коду, ні сервера чеків немає: StoreKit перевіряє покупку на пристрої.
+Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей, без обов'язкових підписок, реєстрації й реклами. Підтримати проєкт можна **добровільною** разовою покупкою в застосунку «Підтримати проєкт» (non-consumable, близько 4,99 $), і це єдиний спосіб. На знак подяки підтримувач бачить бейдж **SUPPORTER ♥** і отримує **ранній доступ до експериментальних функцій**: першою запланована AI на пристрої (1.0), далі те, що з'явиться згодом. Ми не продаємо функції, а дякуємо ними ([Для підтримувачів](#для-підтримувачів)). Поки жодної експериментальної функції в застосунку немає, покупка **нічого не відкриває і нічого не змінює**, лише допомагає проєкту рости. Ні власного мережевого коду, ні сервера чеків немає: StoreKit перевіряє покупку на пристрої.
 
 Рішення власника від 2026-12-05 і 2026-12-06. Коди підтримки з підписом Ed25519 і Patreon прибрано 2026-12-06 ([що прибрано](#що-прибрано-2026-12-06)).
 
@@ -10,9 +10,9 @@ Lidarka безкоштовна для всіх без обмежень: усі �
 |---|---|
 | Id продукту (`<bundle id>.supporter`), StoreKit 2: завантаження, покупка, `Transaction.updates`, entitlements, відновлення; `entry` і гейт `unlocks(_:)` | `App/Support/SupportStore.swift` |
 | `PremiumFeature` (гейт) і `SupportEntry` (де й що показувати), чиста логіка | `Packages/LidarkaCore/Sources/ScanCore/Premium.swift` |
-| Бейдж PREMIUM (`PremiumBadge`, у шапці — `PremiumHeaderBadge`) | `App/Support/PremiumBadge.swift` |
+| Бейдж SUPPORTER ♥ (`SupporterBadge`, у шапці — `SupporterHeaderBadge`) | `App/Support/SupporterBadge.swift` |
 | Меню «…» бібліотеки (`LibraryMoreMenu`) і бейдж у шапці | `App/Library/LibraryScreen.swift` |
-| Перша секція Налаштувань | `App/Settings/SettingsScreen.swift` (`SupportRow(…, showsPremium: true)`) |
+| Перша секція Налаштувань | `App/Settings/SettingsScreen.swift` (`SupportRow(…, showsBadge: true)`) |
 | Екран «Підтримати проєкт», рядок у Налаштуваннях і «Про застосунок» | `App/Support/SupportScreen.swift` |
 | Банер-підказка в бібліотеці, лічильник запусків (`AppSession`) | `App/Support/SupportPromptBanner.swift` |
 | Тексти (`en` → `uk`, таблиця `Support`) | `App/Support/SupportL10n.swift`, `App/Support/Support.xcstrings` |
@@ -41,16 +41,16 @@ stateDiagram-v2
   Purchasing --> Supporter: success, verified → finish()
   Available --> Supporter: «Відновити покупки» (AppStore.sync) або транзакція ззовні (Transaction.updates)
   Supporter --> Available: refund / revocation (revocationDate)
-  Supporter: Дякуємо! Ви підтримуєте Lidarka. Бейдж PREMIUM
+  Supporter: Дякуємо! Ви підтримуєте Lidarka. Бейдж SUPPORTER ♥
 ```
 
 - **Слухач `Transaction.updates`** стартує в `LidarkaApp.init`. Він ловить схвалення Ask to Buy, покупки з інших пристроїв, повернення й відкликання.
-- **Offer code App Store — лише опція власника, не шлях, який ми просуваємо.** Якщо власник колись подарує комусь offer code на `com.dutchakdev.lidarka.supporter` (App Store Connect › In-App Purchases › Offer Codes) і людина погасить його в застосунку App Store, це така сама покупка: вона приходить у `Transaction.updates` або `currentEntitlements` і дає PREMIUM без жодного інтерфейсу в застосунку.
+- **Offer code App Store — лише опція власника, не шлях, який ми просуваємо.** Якщо власник колись подарує комусь offer code на `com.dutchakdev.lidarka.supporter` (App Store Connect › In-App Purchases › Offer Codes) і людина погасить його в застосунку App Store, це така сама покупка: вона приходить у `Transaction.updates` або `currentEntitlements` і робить людину підтримувачем без жодного інтерфейсу в застосунку.
 - **`finish()`** викликається для кожної транзакції одразу: доставляти нічого. Непідтверджена (unverified) транзакція теж закривається, але підтримувачем не робить.
 - **Ціна** береться лише з `Product.displayPrice` і ніколи не зашивається в код. Єдиний виняток — режим скріншотів внутрішніх збірок: там StoreKit не викликається, а ціна — з фікстури ([скріншоти](screenshots.md#маршрути--lkscreenshotroute)).
 - **Недоступний продукт** (немає мережі, продукт ще не створено в App Store Connect) показує спокійне повідомлення «Підтримка зараз недоступна». Банер-підказка тоді не з'являється.
 
-## Lidarka Premium
+## Для підтримувачів
 
 Рішення власника від 2026-12-06, остаточне позиціонування:
 
@@ -59,7 +59,7 @@ stateDiagram-v2
   - **AI на пристрої** (On-device AI): працює локально на Neural Engine, без інтернету, нічого не завантажує, без акаунта й хмари. Запланована на 1.0, якщо вдасться спайк S-AI-1 ([план продукту](../02-product-plan.md#ai-на-пристрої));
   - згодом те, що з'явиться далі, наприклад десктопний компаньйон з дорожньої карти.
 - **Ми не продаємо функції, а дякуємо ними.**
-- «Підтримати проєкт» легко знайти: меню «…» бібліотеки й перша секція Налаштувань. Хто купив, бачить бейдж **PREMIUM** у шапці бібліотеки.
+- «Підтримати проєкт» легко знайти: меню «…» бібліотеки й перша секція Налаштувань. Хто купив, бачить бейдж **SUPPORTER ♥** у шапці бібліотеки.
 
 **Правила текстів** (App Store 2.3 Accurate Metadata і 3.1.1):
 
@@ -72,16 +72,16 @@ stateDiagram-v2
 | Місце | Ще не підтримує | Підтримувач |
 |---|---|---|
 | Бібліотека, меню «…» | ♡ «Підтримати проєкт», далі тема | ♥ «Ви підтримуєте Lidarka ♥», далі тема |
-| Бібліотека, шапка | нічого | капсула **PREMIUM** під «Скани»; тап відкриває екран підтримки з подякою |
-| Налаштування, перша секція | ♡ «Підтримати проєкт», під ним «Разовий добровільний внесок. Нічого не відкриває.», › | ♥ **PREMIUM** «Дякуємо за підтримку ♥», › |
+| Бібліотека, шапка | нічого | капсула **SUPPORTER ♥** під «Скани»; тап відкриває екран підтримки з подякою |
+| Налаштування, перша секція | ♡ «Підтримати проєкт», під ним «Разовий добровільний внесок. Нічого не відкриває.», › | ♥ **SUPPORTER ♥** «Дякуємо за підтримку», › |
 | Про застосунок, остання картка | «Підтримати проєкт» з тим самим рядком | «Ви підтримуєте Lidarka ♥» |
 | Банер-підказка в бібліотеці | за [правилом](#правило-підказки), без змін | ніколи |
 
 **Чому меню «…», а не нова іконка.** На аркуші 3 у тулбарі лише дві кнопки: кільце черги й сонце (тема). У застосунку їх уже більше: кільце, «Імпортувати», тема, шестерня, а у внутрішніх збірках ще ключ. П'ята окрема іконка перевантажила б тулбар. Тому сонце стало «…»: у ньому «Підтримати проєкт» першим пунктом, а під ним тема (підменю з поточним значенням). Кількість кнопок та сама, що й до зміни, а перемикання теми коштує один додатковий тап.
 
-**Бейдж.** Капсула, як «Максимум · Mac» на картках: заливка `accent`, текст `fgOnAccent`, тож вона монохромна і в світлій, і в темній темі. Текст «PREMIUM» однаковий в обох мовах (`SupportL10n.sameInEveryLanguage`). VoiceOver читає «Lidarka Premium, дякуємо за підтримку», підказка — «Відкриває «Підтримати проєкт»». Бейдж стоїть у підзаголовку навігаційної панелі: `.subtitle` для вбудованого заголовка, `.largeSubtitle` для великого (iOS 26). Висота панелі фіксована, тож бейдж росте з Dynamic Type до `xxxLarge`, а далі показує Large Content Viewer, як інші елементи панелі. Хто ще не підтримав, бейджа не бачить узагалі.
+**Бейдж.** *Рішення власника 2026-12-06: «SUPPORTER ♥», а не «PREMIUM».* Капсула, як «Максимум · Mac» на картках: заливка `accent`, текст `fgOnAccent`, тож вона монохромна і в світлій, і в темній темі. Текст «SUPPORTER ♥» однаковий в обох мовах (`SupportL10n.sameInEveryLanguage`). VoiceOver читає «Підтримувач Lidarka, дякуємо», підказка — «Відкриває «Підтримати проєкт»». Бейдж стоїть у підзаголовку навігаційної панелі: `.subtitle` для вбудованого заголовка, `.largeSubtitle` для великого (iOS 26). Висота панелі фіксована, тож бейдж росте з Dynamic Type до `xxxLarge`, а далі показує Large Content Viewer, як інші елементи панелі. Хто ще не підтримав, бейджа не бачить узагалі.
 
-Що показувати, вирішує `SupportEntry` (`.offer` / `.premium`, `showsBadge`), а читається він через `SupportStore.entry`. Тести: `ScanCoreTests/PremiumTests.swift`, `AppTests/SupportStoreTests.swift` (`thePurchaseIsThePremiumGate`), `ScreenshotSupportOfferTests`.
+Що показувати, вирішує `SupportEntry` (`.offer` / `.supporter`, `showsBadge`), а читається він через `SupportStore.entry`. Тести: `ScanCoreTests/PremiumTests.swift`, `AppTests/SupportStoreTests.swift` (`thePurchaseIsThePremiumGate`), `ScreenshotSupportOfferTests`.
 
 ### Гейт для експериментальної функції
 
@@ -106,7 +106,7 @@ if support.unlocks(.aiRefinement) { /* запустити обробку */ } el
 
 ### Коли з'явиться AI-обробка
 
-Доки AI на пристрої немає в застосунку, тексти, що виходять зі збіркою, її не називають ([правила](#lidarka-premium)). Тексти про покупку, онбординг, сайт і App Store до того часу не обіцяють жодної конкретної функції. Чекліст для релізу, у якому AI на пристрої з'являється:
+Доки AI на пристрої немає в застосунку, тексти, що виходять зі збіркою, її не називають ([правила](#для-підтримувачів)). Тексти про покупку, онбординг, сайт і App Store до того часу не обіцяють жодної конкретної функції. Чекліст для релізу, у якому AI на пристрої з'являється:
 
 1. **Гейт.** Функція читає `unlocks(.aiRefinement)`. Покупка лишається тим самим non-consumable `com.dutchakdev.lidarka.supporter`, нового продукту не треба.
 2. **Наявні підтримувачі отримують функцію автоматично.** Їхня покупка — non-consumable entitlement у `Transaction.currentEntitlements`, тож після оновлення застосунку вона відкриває AI без жодної міграції. На новому пристрої чи після перевстановлення — «Відновити покупки» або автоматично з `currentEntitlements`.
@@ -119,7 +119,7 @@ if support.unlocks(.aiRefinement) { /* запустити обробку */ } el
    - App Store ([app-store.md](../release/app-store.md)): опис, Display Name і Description покупки (ті самі тексти в `App/Lidarka.storekit`), Review notes покупки й загальні нотатки для App Review, за потреби новий review screenshot;
    - P1 у [плані продукту](../02-product-plan.md) і цей документ.
 5. **Приватність не змінюється**, якщо обробка лишається на пристрої: дані не покидають iPhone, «Data Not Collected» і privacy manifest ті самі. Якщо ж ваги моделі завантажуватимуться з мережі, це перший мережевий запит застосунку поза StoreKit: тоді оновити фразу «apart from StoreKit the app makes no network requests» у нотатках для App Review, політику приватності («the app has no servers») і перевірити required-reason API. Тоді й фразу «нічого не завантажується» уточнити: стосується даних людини, а не ваг моделі.
-6. **Бейдж PREMIUM** лишається як є.
+6. **Бейдж SUPPORTER ♥** лишається як є.
 
 #### Тексти для 1.0
 
@@ -209,8 +209,8 @@ Lidarka безкоштовна для всіх і такою залишитьс�
 | Що | Де | Команда |
 |---|---|---|
 | Правило підказки; гейт `PremiumFeature` і `SupportEntry` | `ScanCoreTests/SupportPromptTests.swift`, `PremiumTests.swift` | `scripts/swift-linux.sh test` |
-| StoreKit Test (`SKTestSession` з `App/Lidarka.storekit`): покупка, скасування, помилка й повтор, Ask to Buy (схвалення / відмова), refund, відновлення, немає мережі, немає продукту, покупка ззовні при наступному запуску, гейт PREMIUM, видалення старого коду | `AppTests/SupportStoreTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
-| Рядки `en`/`uk`, текст власника дослівно, PREMIUM однаковий в обох мовах, жодних «open source» / «Apache», жодних кодів, Patreon і схеми `lidarka://` | `AppTests/SupportStringsTests.swift` | те саме |
+| StoreKit Test (`SKTestSession` з `App/Lidarka.storekit`): покупка, скасування, помилка й повтор, Ask to Buy (схвалення / відмова), refund, відновлення, немає мережі, немає продукту, покупка ззовні при наступному запуску, гейт для підтримувачів, видалення старого коду | `AppTests/SupportStoreTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Рядки `en`/`uk`, текст власника дослівно, SUPPORTER ♥ однаковий в обох мовах, жодних «open source» / «Apache», жодних кодів, Patreon і схеми `lidarka://` | `AppTests/SupportStringsTests.swift` | те саме |
 | Режим скріншотів: пропозиція й стан підтримувача без StoreKit | `AppTests/ScreenshotFixtureTests.swift` | те саме |
 
 **Локально в Xcode.** Схема `Lidarka` запускає застосунок із `App/Lidarka.storekit` (`run.storeKitConfiguration`), тож покупка йде без App Store Connect. Транзакції видно в Debug › StoreKit › Manage Transactions: звідти їх можна повернути (refund), видалити, а також схвалити чи відхилити Ask to Buy.
@@ -223,7 +223,7 @@ Lidarka безкоштовна для всіх і такою залишитьс�
 - покупка на одному пристрої з'являється на іншому через `Transaction.updates`;
 - повернення коштів (refund) у sandbox: `revocationDate` має прийти в `Transaction.updates`, і статус зникає. Спосіб ініціювати повернення в sandbox звіряйте з актуальною документацією Apple («Testing refund requests»); локально те саме робить Xcode › Manage Transactions або `SKTestSession.refundTransaction`;
 - Ask to Buy з реальною родиною Family Sharing;
-- бейдж PREMIUM після справжньої sandbox-покупки й після «Відновити покупки» на другому пристрої.
+- бейдж SUPPORTER ♥ після справжньої sandbox-покупки й після «Відновити покупки» на другому пристрої.
 
 ## Що має бути в App Store Connect
 
@@ -240,7 +240,7 @@ Lidarka безкоштовна для всіх і такою залишитьс�
 
 Прочитано 2026-12-05 на https://developer.apple.com/app-store/review/guidelines/ (розділи 2.3, 3.1.1, 3.1.1(a), 3.1.3, 3.2.2).
 
-- **3.1.1:** «Apps may use in-app purchase currencies to enable customers to "tip" the developer or digital content providers in the app.» Поки AI-обробки немає, наша покупка за своєю суттю чайові: вона йде через IAP і нічого не відкриває. Бейдж PREMIUM — лише подяка, не функціональність. Коли AI-обробка з'явиться, покупка відкриватиме її, і це теж через IAP, як і вимагає «If you want to unlock features or functionality within your app, … you must use in-app purchase» ([чекліст](#коли-зявиться-ai-обробка)).
+- **3.1.1:** «Apps may use in-app purchase currencies to enable customers to "tip" the developer or digital content providers in the app.» Поки AI-обробки немає, наша покупка за своєю суттю чайові: вона йде через IAP і нічого не відкриває. Бейдж SUPPORTER ♥ — лише подяка, не функціональність. Коли AI-обробка з'явиться, покупка відкриватиме її, і це теж через IAP, як і вимагає «If you want to unlock features or functionality within your app, … you must use in-app purchase» ([чекліст](#коли-зявиться-ai-обробка)).
 - **2.3 Accurate Metadata:** не можна описувати функції, яких у застосунку немає. Тому жоден текст про покупку не обіцяє AI, доки вона не вийде.
 - **3.1.1, відновлення:** «…you should make sure you have a restore mechanism for any restorable in-app purchases.» Кнопка «Відновити покупки» (`AppStore.sync()` лише після тапу) розташована на тому ж екрані.
 - **3.1.3, вступ, і 3.1.1(a) (anti-steering):** у застосунку немає ні слова про інші способи оплати, ні посилань на них, у жодній країні. Інших способів і немає: підтримка — лише IAP.

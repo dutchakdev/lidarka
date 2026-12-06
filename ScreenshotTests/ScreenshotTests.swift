@@ -48,7 +48,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
     @MainActor func testOnboarding3() { shoot(.onboarding3) }
     @MainActor func testLimited() { shoot(.limited) }
-    // A supporter (`-LKScreenshotSupporter yes`): the PREMIUM badge, Settings' thanks, the support
+    // A supporter (`-LKScreenshotSupporter yes`): the SUPPORTER ♥ badge, Settings' thanks, the support
     // screen's thank-you state. Design review only: the App Store set stays the non-supporter one.
     @MainActor func testLibrarySupporter() { shoot(.library, supporter: true) }
     @MainActor func testSettingsSupporter() { shoot(.settings, supporter: true) }
@@ -98,8 +98,8 @@ final class ScreenshotTests: XCTestCase {
                 // Shot anyway: the picture shows what came instead (the «unavailable» banner, the thanks).
                 XCTFail("\(name): no «Support · <price>» button (SupportStore.showScreenshotOffer)")
             }
-            if route == .library, supporter, !Self.premiumBadge(in: app).waitForExistence(timeout: 20) {
-                XCTFail("\(name): no PREMIUM badge in the library's header")
+            if route == .library, supporter, !Self.supporterBadge(in: app).waitForExistence(timeout: 20) {
+                XCTFail("\(name): no SUPPORTER ♥ badge in the library's header")
             }
             Thread.sleep(forTimeInterval: route.settle)
             let shot = Self.stableScreenshot()
@@ -120,10 +120,10 @@ final class ScreenshotTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " · ")).firstMatch
     }
 
-    /// The library header's badge: its VoiceOver label starts with «Lidarka Premium» in both languages.
+    /// The library header's badge: its VoiceOver label, «Lidarka supporter, thank you» / «Підтримувач Lidarka, дякуємо».
     @MainActor
-    private static func premiumBadge(in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lidarka Premium")).firstMatch
+    private static func supporterBadge(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Lidarka supporter", "Підтримувач Lidarka")).firstMatch
     }
 
     /// The screen once two shots in a row are the same (animations done, thumbnails loaded), or

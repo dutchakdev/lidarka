@@ -126,7 +126,7 @@ struct ScreenshotSupportOfferTests {
 
         store.showScreenshotSupporter(price: "$4.99")
         #expect(store.isSupporter)
-        #expect(store.entry == .premium)
+        #expect(store.entry == .supporter)
         #expect(store.entry.showsBadge)
         #expect(store.unlocks(.aiRefinement))
         #expect(!store.canOffer)

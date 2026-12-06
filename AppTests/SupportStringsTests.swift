@@ -72,14 +72,18 @@ struct SupportStringsTests {
         #expect(same || ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
     }
 
-    /// The supporter's badge and thanks (the owner's decision of 2026-12-06).
-    @Test func premiumCopy() {
-        #expect(SupportL10n.sameInEveryLanguage.map(\.key) == ["PREMIUM"])
-        #expect(Self.en(SupportL10n.premium) == "PREMIUM")
-        #expect(Self.uk(SupportL10n.premium) == "PREMIUM")
-        #expect(Self.uk(SupportL10n.thanksForSupport) == "Дякуємо за підтримку ♥")
-        #expect(Self.en(SupportL10n.premiumLabel) == "Lidarka Premium, thank you for supporting")
-        #expect(Self.uk(SupportL10n.premiumLabel).hasPrefix("Lidarka Premium"))
+    /// The supporter's badge and thanks (the owner's decisions of 2026-12-06): «SUPPORTER ♥» in both
+    /// languages, never «PREMIUM».
+    @Test func badgeCopy() throws {
+        #expect(SupportL10n.sameInEveryLanguage.map(\.key) == ["SUPPORTER ♥"])
+        #expect(Self.en(SupportL10n.badge) == "SUPPORTER ♥")
+        #expect(Self.uk(SupportL10n.badge) == "SUPPORTER ♥")
+        #expect(Self.en(SupportL10n.thanksForSupport) == "Thank you for your support")
+        #expect(Self.uk(SupportL10n.thanksForSupport) == "Дякуємо за підтримку")
+        #expect(Self.en(SupportL10n.badgeLabel) == "Lidarka supporter, thank you")
+        #expect(Self.uk(SupportL10n.badgeLabel) == "Підтримувач Lidarka, дякуємо")
+        let text = try String(contentsOf: Sources.catalog, encoding: .utf8)
+        #expect(!text.contains("PREMIUM") && !text.contains("Premium"))
     }
 
     /// The owner's copy (2026-12-05), word for word; the price always comes from StoreKit.
