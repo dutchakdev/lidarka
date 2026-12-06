@@ -107,6 +107,8 @@ final class QuickLidarModel {
     @ObservationIgnored private var hapticCount = 0
     @ObservationIgnored private var lastIssue: Issue?
     @ObservationIgnored private var rateMark: (time: Duration, updates: Int)?
+    /// ARKit's classified mesh taken at «Стоп» (internal builds, spike S-AI-3), written by the finalize.
+    @ObservationIgnored private var sceneMesh: QuickLidarSceneMeshSnapshot?
     /// The flight recorder (docs/dev/diagnostics.md).
     @ObservationIgnored private let flight = QuickLidarFlightRecorder()
 
@@ -363,7 +365,8 @@ final class QuickLidarModel {
                 preview = makePreview(engine)
                 flight.recordingStarted(
                     scan: manifest.id, detail: detail, parameters: engine.parameters, previewCapacity: preview?.capacity,
-                    limit: limit != nil, availableMemory: memory, distance: stats.distance)
+                    limit: limit != nil, availableMemory: memory, distance: stats.distance,
+                    sceneMesh: session.sceneMeshCounts != nil)
             } catch {
                 guard step == .recording else { return }
                 flight.recordingFailed(Log.describe(error))
@@ -383,6 +386,7 @@ final class QuickLidarModel {
         step = .finalizing
         finalizeProgress = 0
         session.pause()
+        sceneMesh = session.sceneMeshSnapshot()
         emit(.selection)
         Task { await finalize() }
     }
@@ -467,6 +471,10 @@ final class QuickLidarModel {
             fail(keepingRawData: false, message: "nothing was fused")
             return
         }
+        if let sceneMesh {
+            self.sceneMesh = nil
+            await writeSceneMesh(sceneMesh, capture: bundle.captureURL)
+        }
         let engine = fused.engine
         let detail = detail
         let name = manifest.name
@@ -538,6 +546,30 @@ final class QuickLidarModel {
         step = .failed(.finalize(message))
     }
 
+    /// ARKit's classified mesh into the raw data (`capture/lidar/scene-mesh.*`), before the model: a
+    /// finalize that fails still leaves it for the space lab. Its failure is logged, not fatal.
+    private func writeSceneMesh(_ snapshot: QuickLidarSceneMeshSnapshot, capture: URL) async {
+        let result = await Task.detached(priority: .userInitiated) { () -> Result<QuickLidarSceneMeshWrite, any Error> in
+            Result {
+                let clock = ContinuousClock()
+                var start = clock.now
+                let mesh = snapshot.convert()
+                let convertSeconds = Self.seconds(start.duration(to: clock.now))
+                start = clock.now
+                let bytes = try SceneMeshFormat.write(mesh, captureDirectory: capture)
+                return QuickLidarSceneMeshWrite(
+                    mesh: mesh, bytes: bytes, convertSeconds: convertSeconds, writeSeconds: Self.seconds(start.duration(to: clock.now)))
+            }
+        }.value
+        switch result {
+        case .success(let written):
+            flight.sceneMeshWritten(
+                written.mesh, bytes: written.bytes, convertSeconds: written.convertSeconds, writeSeconds: written.writeSeconds)
+        case .failure(let error):
+            flight.sceneMeshFailed(String(describing: error))
+        }
+    }
+
     /// The library card's picture: the fourth keyframe, upright the way the device was held.
     private func writeThumbnail(bundle: ScanBundle) async {
         let capture = bundle.captureURL
@@ -585,7 +617,7 @@ final class QuickLidarModel {
         flight.sample(
             stats, previewRate: previewRate, shownTriangles: preview?.triangles.shown, triangleCapacity: preview?.capacity,
             wantedTriangles: preview?.triangles.wanted, previewStride: preview?.triangles.stride,
-            isPaused: isSessionPaused)
+            sceneMesh: session.sceneMeshCounts, isPaused: isSessionPaused)
         if let start = segmentStart {
             elapsedSeconds = Int((recorded + (uptime() - start)).components.seconds)
             preview?.update()
@@ -741,4 +773,12 @@ private final class FinalizeProgress: @unchecked Sendable {
         let deliver = deliver
         Task { @MainActor in deliver(value) }
     }
+}
+
+/// ARKit's classified mesh as written at «Стоп», for the flight recorder.
+private struct QuickLidarSceneMeshWrite: Sendable {
+    var mesh: ClassifiedSceneMesh
+    var bytes: Int
+    var convertSeconds: Double
+    var writeSeconds: Double
 }

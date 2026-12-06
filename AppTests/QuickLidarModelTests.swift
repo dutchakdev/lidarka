@@ -123,9 +123,16 @@ struct QuickLidarModelTests {
         harness.clock.now += .seconds(32)
         #expect(await eventually { model.elapsedSeconds == 32 })
 
+        // ARKit's classified mesh (internal switch, spike S-AI-3) goes into the raw data at «Стоп».
+        let sceneMesh = ClassifiedSceneMesh(anchors: [.init(
+            identifier: "A", transform: RigidTransform(columns: (SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)), translation: SIMD3(0, 0.85, 0)),
+            vertices: [SIMD3(-1, 0, -1), SIMD3(1, 0, -1), SIMD3(0, 0, 1)], faces: [0, 2, 1], classes: [SurfaceClass.floor.rawValue])],
+            time: 8)
+        harness.session.sceneMesh = sceneMesh
         model.stop()
         #expect(model.step == .finalizing)
         #expect(harness.session.calls.contains("pause"))
+        #expect(harness.session.calls.contains("sceneMesh"))
         #expect(await eventually(timeout: .seconds(90)) { !harness.recorder.closed.isEmpty })
 
         #expect(harness.recorder.closed == [started.id])
@@ -153,6 +160,7 @@ struct QuickLidarModelTests {
         #expect(reader.info.detail == .normal)
         #expect(QuickLidarModel.lastFinalize != nil)
         #expect(harness.session.calls.last == "stop")
+        #expect(try SceneMeshFormat.read(captureDirectory: bundle.captureURL) == sceneMesh)
     }
 
     @Test func closingBeforeRecordingLeavesNothing() async throws {
@@ -303,5 +311,7 @@ struct QuickLidarModelTests {
         #expect(model.step == .finalizing)
         #expect(await eventually(timeout: .seconds(90)) { !harness.recorder.closed.isEmpty })
         #expect(harness.recorder.closed == [id])
+        // Without the internal switch nothing more is recorded.
+        #expect(!SceneMeshFormat.exists(captureDirectory: try #require(model.bundle).captureURL))
     }
 }

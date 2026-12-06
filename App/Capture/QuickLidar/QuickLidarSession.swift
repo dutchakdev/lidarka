@@ -50,6 +50,47 @@ protocol QuickLidarSessionDriving: AnyObject {
     func stop()
     /// The camera feed with the live mesh over it.
     func cameraView(preview: QuickLidarPreview?) -> AnyView
+    /// ARKit's classified mesh so far (spike S-AI-3, internal builds): nil when it is not recorded.
+    var sceneMeshCounts: QuickLidarSceneMeshCounts? { get }
+    /// The classified mesh at «Стоп», still ARKit's: `convert()` copies it out off the main actor.
+    func sceneMeshSnapshot() -> QuickLidarSceneMeshSnapshot?
+}
+
+extension QuickLidarSessionDriving {
+    var sceneMeshCounts: QuickLidarSceneMeshCounts? { nil }
+    func sceneMeshSnapshot() -> QuickLidarSceneMeshSnapshot? { nil }
+}
+
+/// Spike S-AI-3 (docs/dev/quick-lidar.md › «Класифікована сітка ARKit»): Quick LiDAR also runs ARKit's
+/// scene reconstruction with classification and records its mesh next to the raw data
+/// (`capture/lidar/scene-mesh.*`). Internal builds only, switched on in «AI space lab»; App Store
+/// builds and the switch left off capture exactly as before.
+enum QuickLidarSceneMeshRecording {
+    /// UserDefaults: record the classified mesh.
+    static let key = "internal.quickLidar.sceneMesh"
+
+    static var isEnabled: Bool {
+        #if DEBUG || LIDARKA_INTERNAL
+        UserDefaults.standard.bool(forKey: key)
+        #else
+        false
+        #endif
+    }
+}
+
+/// The classified mesh's size while recording, for the flight recorder.
+struct QuickLidarSceneMeshCounts: Equatable, Sendable {
+    /// Anchors ARKit has now, and the ones it removed (kept with their last geometry).
+    var anchors: Int
+    var retired: Int
+    /// Faces of the anchors ARKit has now.
+    var faces: Int
+}
+
+/// The classified mesh at «Стоп»: ARKit's anchors held until `convert` copies them out.
+struct QuickLidarSceneMeshSnapshot: Sendable {
+    var counts: QuickLidarSceneMeshCounts
+    let convert: @Sendable () -> ClassifiedSceneMesh
 }
 
 /// Memory the process may still allocate before the system ends it (`os_proc_available_memory`).

@@ -34,6 +34,9 @@ import Foundation
 import FusionCore
 import MeshCore
 
+// Spike S-AI-3's space modes (`--space`, `--lab-run` of a space run): Space.swift.
+if SpaceCommand.handles(Array(CommandLine.arguments.dropFirst())) { SpaceCommand.run(Array(CommandLine.arguments.dropFirst())) }
+
 let usage = """
 usage: lidarka-cleanup --lab-run <run-folder> [<capture-folder>] [--out-dir <dir>] [--tap <x>,<y>,<z>] [--no-depth]
          [--keep-people] [--min-subject-share <0…1>] [--seed-share <0…1>] [--focus-search-radius <0…1>]

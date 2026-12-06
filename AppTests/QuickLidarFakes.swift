@@ -28,6 +28,20 @@ final class FakeQuickLidarSession: QuickLidarSessionDriving {
         AnyView(Color.black)
     }
 
+    /// ARKit's classified mesh the fake hands over at «Стоп»; nil (the default) is a capture without
+    /// one, as every user's.
+    var sceneMesh: ClassifiedSceneMesh?
+
+    var sceneMeshCounts: QuickLidarSceneMeshCounts? {
+        sceneMesh.map { QuickLidarSceneMeshCounts(anchors: $0.anchors.count, retired: 0, faces: $0.faceCount) }
+    }
+
+    func sceneMeshSnapshot() -> QuickLidarSceneMeshSnapshot? {
+        guard let sceneMesh, let counts = sceneMeshCounts else { return nil }
+        calls.append("sceneMesh")
+        return QuickLidarSceneMeshSnapshot(counts: counts) { sceneMesh }
+    }
+
     func send(_ frame: QuickLidarFrame) {
         frames?(frame)
     }
