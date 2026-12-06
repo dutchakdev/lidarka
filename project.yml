@@ -30,6 +30,8 @@ packages:
     path: Packages/LidarkaCore
   LidarkaUI:
     path: Packages/LidarkaUI
+  LidarkaAI:
+    path: Packages/LidarkaAI
 
 targets:
   Lidarka:
@@ -53,6 +55,9 @@ targets:
         product: FusionCore
       - package: LidarkaUI
         product: LidarkaUI
+      # On-device AI glue (Vision): docs/spikes/s-ai-2-object-cleanup.md.
+      - package: LidarkaAI
+        product: LidarkaAI
     # Apple frameworks (ARKit, RealityKit, RoomPlan, Metal) are auto-linked from their imports;
     # RoomPlan and Object Capture are imported only outside the Simulator.
     info:
@@ -183,6 +188,7 @@ schemes:
         - package: LidarkaCore/FusionCoreTests
         - package: LidarkaCore/DesignTokensTests
         - package: LidarkaUI/LidarkaUITests
+        - package: LidarkaAI/LidarkaAITests
     archive:
       config: Release
   LidarkaScreenshots:
