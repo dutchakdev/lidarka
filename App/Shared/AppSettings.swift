@@ -35,8 +35,6 @@ enum AppSettings {
         static let supportPromptReadyModels = "support.prompt.readyModelsAtDismissal"
         /// The person bought the supporter purchase at some point: no prompt ever again.
         static let supportPromptSupported = "support.prompt.supported"
-        /// A supporter code activated on this device: `RedeemedSupportCode` as JSON.
-        static let supportRedeemedCode = "support.redeemedCode"
     }
 
     enum Default {

@@ -68,27 +68,6 @@ enum SupportL10n {
         LocalizedStringResource("No purchases to restore", table: "Support")
     }
 
-    // Supporter code: a neutral entry only. No word about where codes come from (App Review 3.1.3).
-    static var haveCode: LocalizedStringResource { LocalizedStringResource("Have a supporter code?", table: "Support") }
-    static var codeField: LocalizedStringResource { LocalizedStringResource("Supporter code", table: "Support") }
-    static var activate: LocalizedStringResource { LocalizedStringResource("Activate", table: "Support") }
-    static var codeDamagedTitle: LocalizedStringResource {
-        LocalizedStringResource("This code looks incomplete", table: "Support")
-    }
-    static var codeDamagedMessage: LocalizedStringResource {
-        LocalizedStringResource("Check that it was copied whole, or open the link you received again.", table: "Support")
-    }
-    static var codeInvalidTitle: LocalizedStringResource { LocalizedStringResource("This code isn't valid", table: "Support") }
-    static var codeInvalidMessage: LocalizedStringResource {
-        LocalizedStringResource("Check it for typos and try again.", table: "Support")
-    }
-    static var codeUnknownKeyTitle: LocalizedStringResource {
-        LocalizedStringResource("This code isn't recognised", table: "Support")
-    }
-    static var codeUnknownKeyMessage: LocalizedStringResource {
-        LocalizedStringResource("It may need a newer version of Lidarka. Update the app and try again.", table: "Support")
-    }
-
     // Lidarka Premium: the supporter's badge (the library's header) and Settings' first section
     /// The same word in every language: the badge reads «PREMIUM» in English and Ukrainian.
     static var premium: LocalizedStringResource { LocalizedStringResource("PREMIUM", table: "Support") }
@@ -116,9 +95,7 @@ enum SupportL10n {
             supportProject, youSupport, aboutDetail, pitch, supportFor("4,99 $"), restore, smallPrint, loadingPrice,
             unavailableTitle, unavailableMessage, tryAgain, pendingTitle, pendingMessage, thanksTitle, thanksMessage,
             purchaseFailedTitle, checkConnection, unverifiedTitle, unverifiedMessage, restoreFailedTitle,
-            nothingToRestore, haveCode, codeField, activate, codeDamagedTitle, codeDamagedMessage, codeInvalidTitle,
-            codeInvalidMessage, codeUnknownKeyTitle, codeUnknownKeyMessage, premium, premiumLabel, premiumHint,
-            thanksForSupport, promptTitle, learnMore,
+            nothingToRestore, premium, premiumLabel, premiumHint, thanksForSupport, promptTitle, learnMore,
         ]
     }
 

@@ -101,9 +101,8 @@ struct ScreenshotSupportOfferTests {
     }
 
     @Test func theStoreOffersWithoutStoreKitToSomeoneWhoHasntSupported() async {
-        let store = SupportStore(
-            codeVerifier: SupportCodeVerificationTests.testVerifier, defaults: SupportCodeVerificationTests.isolatedDefaults())
-        store.redeem(SupportCodeVerificationTests.vector)
+        let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
+        store.showScreenshotSupporter(price: "$4.99")
         #expect(store.isSupporter)
 
         store.showScreenshotOffer(price: "$4.99")

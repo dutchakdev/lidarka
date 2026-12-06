@@ -21,36 +21,6 @@
         }
       }
     },
-    "Activate": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Активувати"
-          }
-        }
-      }
-    },
-    "Check it for typos and try again.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевірте, чи немає помилок, і спробуйте ще раз."
-          }
-        }
-      }
-    },
-    "Check that it was copied whole, or open the link you received again.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевірте, чи його скопійовано повністю, або ще раз відкрийте отримане посилання."
-          }
-        }
-      }
-    },
     "Check the connection and try again.": {
       "localizations": {
         "uk": {
@@ -91,32 +61,12 @@
         }
       }
     },
-    "Have a supporter code?": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Маєте код підтримки?"
-          }
-        }
-      }
-    },
     "If you were charged, tap Restore purchases.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Якщо кошти списано, натисніть «Відновити покупки»."
-          }
-        }
-      }
-    },
-    "It may need a newer version of Lidarka. Update the app and try again.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Можливо, потрібна новіша версія Lidarka. Оновіть застосунок і спробуйте ще раз."
           }
         }
       }
@@ -251,16 +201,6 @@
         }
       }
     },
-    "Supporter code": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Код підтримки"
-          }
-        }
-      }
-    },
     "Thank you for your support ♥": {
       "localizations": {
         "uk": {
@@ -297,36 +237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Store не відповів. Усе в Lidarka працює й без цього."
-          }
-        }
-      }
-    },
-    "This code isn't recognised": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей код не розпізнано"
-          }
-        }
-      }
-    },
-    "This code isn't valid": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей код недійсний"
-          }
-        }
-      }
-    },
-    "This code looks incomplete": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Код виглядає неповним"
           }
         }
       }

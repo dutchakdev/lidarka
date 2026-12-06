@@ -3,19 +3,14 @@ import ScanCore
 import StoreKit
 import SwiftUI
 
-/// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings (S23), About (S25) and
-/// the library's prompt. Built like sheet 16: an elevated card with the promise, the primary button
-/// with the price from StoreKit (never hard-coded), «Відновити покупки», the small print. Monochrome:
-/// colour only on a failure. Below, a neutral «Маєте код підтримки?» opens a field for a supporter
-/// code; a `lidarka://support/redeem` link fills it in, and only the person's «Активувати» uses it.
-/// docs/dev/support-purchase.md.
+/// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings' first section (S23),
+/// About (S25), the library's «…» menu, its PREMIUM badge and its prompt. Built like sheet 16: an
+/// elevated card with the promise, the primary button with the price from StoreKit (never
+/// hard-coded), «Відновити покупки», the small print. Monochrome: colour only on a failure. A
+/// supporter sees the thanks. docs/dev/support-purchase.md.
 struct SupportScreen: View {
     @Environment(SupportStore.self) private var store
     @Environment(\.purchase) private var purchaseAction
-
-    @State private var showsCodeEntry = false
-    @State private var codeText = ""
-    @FocusState private var codeFocused: Bool
 
     var body: some View {
         ScrollView {
@@ -34,7 +29,6 @@ struct SupportScreen: View {
                         .frame(maxWidth: .infinity)
                         .disabled(store.activity == .purchasing || store.activity == .restoring)
                     }
-                    codeEntry
                     Text(SupportL10n.smallPrint)
                         .font(Typography.footnote)
                         .foregroundStyle(.token(.fgSecondary))
@@ -44,7 +38,6 @@ struct SupportScreen: View {
             .frame(maxWidth: .infinity)
             .padding(Spacing.screenMargin)
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(.token(.bgPrimary))
         .navigationTitle(Text(SupportL10n.supportProject))
         .navigationBarTitleDisplayMode(.inline)
@@ -55,66 +48,6 @@ struct SupportScreen: View {
         .onChange(of: store.isSupporter) { _, supporter in
             if supporter { Announcer.post(String(localized: SupportL10n.thanksTitle)) }
         }
-        .onChange(of: store.offeredCode, initial: true) { _, code in
-            // From a redeem link: filled in and shown, never activated without a tap.
-            guard let code else { return }
-            codeText = code
-            showsCodeEntry = true
-            store.clearCodeFailure()
-        }
-        .onChange(of: codeText) { _, _ in
-            store.clearCodeFailure()
-        }
-    }
-
-    @ViewBuilder
-    private var codeEntry: some View {
-        if showsCodeEntry {
-            VStack(alignment: .leading, spacing: Spacing.x3) {
-                TextField(text: $codeText, axis: .vertical) {
-                    Text(SupportL10n.codeField)
-                }
-                .font(Typography.monoFootnote)
-                .foregroundStyle(.token(.fgPrimary))
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .lineLimit(2...6)
-                .focused($codeFocused)
-                .padding(Spacing.x3)
-                .frame(minHeight: ControlMetrics.touchTarget)
-                .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.thumbnail))
-                .accessibilityLabel(Text(SupportL10n.codeField))
-                if let failure = store.codeFailure {
-                    codeFailureBanner(failure)
-                }
-                Button {
-                    codeFocused = false
-                    store.redeem(codeText)
-                } label: {
-                    Text(SupportL10n.activate)
-                }
-                .buttonStyle(.secondary)
-                .disabled(codeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        } else {
-            Button {
-                showsCodeEntry = true
-                codeFocused = true
-            } label: {
-                Text(SupportL10n.haveCode)
-            }
-            .buttonStyle(.text)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func codeFailureBanner(_ failure: SupportCodeError) -> some View {
-        let (title, message): (LocalizedStringResource, LocalizedStringResource) = switch failure {
-        case .damaged: (SupportL10n.codeDamagedTitle, SupportL10n.codeDamagedMessage)
-        case .invalid: (SupportL10n.codeInvalidTitle, SupportL10n.codeInvalidMessage)
-        case .unknownKey: (SupportL10n.codeUnknownKeyTitle, SupportL10n.codeUnknownKeyMessage)
-        }
-        return Banner(.danger, title: Text(title), message: Text(message), onClose: { store.clearCodeFailure() })
     }
 
     /// The promise, or the thanks with a small heart.

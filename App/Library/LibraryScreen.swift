@@ -152,12 +152,6 @@ struct LibraryScreen: View {
             }
         }
         .onOpenURL { url in
-            // A supporter code's link: the Support screen with the code filled in, never activated here.
-            if let code = SupportLink.code(from: url) {
-                support?.offeredCode = code
-                path = [.support]
-                return
-            }
             // «Відкрити в Lidarka» from Files or another app (S28).
             guard url.isFileURL else { return }
             startImport(url)

@@ -112,6 +112,28 @@ struct SupportStringsTests {
     }
 }
 
+/// Support is the in-app purchase only (the owner's decision of 2026-12-06): no supporter codes, no
+/// Patreon, no `lidarka://` link left in what the app ships.
+@Suite("Support: the purchase only")
+struct SupportPurchaseOnlyTests {
+    @Test func noCodesOrPatreonInTheCatalogs() throws {
+        let catalogs = ["App/Localizable.xcstrings", "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings"]
+        for path in catalogs {
+            let text = try String(contentsOf: CaptureStringsTests.Sources.repository.appending(path: path), encoding: .utf8)
+            for word in ["Patreon", "supporter code", "Supporter code", "код підтримки", "Код підтримки"] {
+                #expect(!text.contains(word), "\(path) still says «\(word)»")
+            }
+        }
+    }
+
+    @Test func noURLSchemeForCodes() throws {
+        let spec = try String(
+            contentsOf: CaptureStringsTests.Sources.repository.appending(path: "project.yml"), encoding: .utf8)
+        #expect(!spec.contains("CFBundleURLTypes"))
+        #expect(!spec.contains("CFBundleURLSchemes"))
+    }
+}
+
 @MainActor
 @Suite("Lidarka's licence")
 struct LidarkaLicenseTests {
