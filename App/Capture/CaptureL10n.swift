@@ -86,9 +86,39 @@ enum CaptureL10n {
     static var noBoxItsAnArea: LocalizedStringResource { LocalizedStringResource("No box — it's an area", table: "Capture") }
     static var startCapture: LocalizedStringResource { LocalizedStringResource("Start capture", table: "Capture") }
 
+    // Lasting hints and stalled shots (S08, S09; `CaptureGuidance`)
+    static var guideMoveBack: LocalizedStringResource { LocalizedStringResource("Move back to 30–50 cm", table: "Capture") }
+    static var guideAimBox: LocalizedStringResource { LocalizedStringResource("Aim the box at the object", table: "Capture") }
+    static var whyTrackingLost: LocalizedStringResource {
+        LocalizedStringResource("Aim at what you shot last and hold still for a moment.", table: "Capture")
+    }
+    static var whyTooDark: LocalizedStringResource {
+        LocalizedStringResource("Too dark to take shots: turn on a lamp or move to a window.", table: "Capture")
+    }
+    static var whyLowLight: LocalizedStringResource {
+        LocalizedStringResource("In dim light the model comes out worse: turn on a lamp or move to a window.", table: "Capture")
+    }
+    static var whyTooClose: LocalizedStringResource { LocalizedStringResource("Too close: the camera can't see the whole object.", table: "Capture") }
+    static var whyTooFar: LocalizedStringResource {
+        LocalizedStringResource("Too far: the object should fill most of the frame.", table: "Capture")
+    }
+    static var whyMovingTooFast: LocalizedStringResource { LocalizedStringResource("Shots blur: move smoothly, a step at a time.", table: "Capture") }
+    static var whyOutOfFrame: LocalizedStringResource {
+        LocalizedStringResource("Keep the object in the middle of the frame as you walk.", table: "Capture")
+    }
+    static var whyObjectNotDetected: LocalizedStringResource {
+        LocalizedStringResource("Shots are taken only while the camera sees the object.", table: "Capture")
+    }
+    static var noShotsTitle: LocalizedStringResource { LocalizedStringResource("No shots are being taken", table: "Capture") }
+    static var noShotsWalkAround: LocalizedStringResource {
+        LocalizedStringResource("Walk slowly around the object: each shot needs a new angle.", table: "Capture")
+    }
+
     // HUD and pause (S09)
     static var pause: LocalizedStringResource { LocalizedStringResource("Pause", table: "Capture") }
     static var finish: LocalizedStringResource { LocalizedStringResource("Finish", table: "Capture") }
+    static func shotsLeft(_ count: Int) -> LocalizedStringResource { LocalizedStringResource("\(count) left before the limit", table: "Capture") }
+    static func framesAtLimit(_ count: Int) -> LocalizedStringResource { LocalizedStringResource("\(count) frames — the limit", table: "Capture") }
     static func pausedPass(_ pass: Int, of total: Int) -> LocalizedStringResource {
         LocalizedStringResource("Paused · pass \(pass) of \(total)", table: "Capture")
     }
@@ -111,24 +141,25 @@ enum CaptureL10n {
 
     // Between passes (S10)
     static func passDone(_ pass: Int) -> LocalizedStringResource { LocalizedStringResource("Pass \(pass) done", table: "Capture") }
-    static var lapDoneFlip: LocalizedStringResource { LocalizedStringResource("Lap done! Turn the object on its side", table: "Capture") }
-    static var flipTitle: LocalizedStringResource { LocalizedStringResource("Turn the object on its side", table: "Capture") }
-    static var lapDoneHigher: LocalizedStringResource { LocalizedStringResource("Lap done! Now one from higher up", table: "Capture") }
-    static var higherTitle: LocalizedStringResource { LocalizedStringResource("Do another lap from higher up", table: "Capture") }
+    static var lapDoneWhatNext: LocalizedStringResource { LocalizedStringResource("Lap done! What next?", table: "Capture") }
+    static var whatNext: LocalizedStringResource { LocalizedStringResource("What next?", table: "Capture") }
     static var allLapsDone: LocalizedStringResource { LocalizedStringResource("All laps done", table: "Capture") }
-    static var flipWhy: LocalizedStringResource { LocalizedStringResource("Printing it? Flipping gives a closed bottom.", table: "Capture") }
-    static var notFlippableWhy: LocalizedStringResource {
-        LocalizedStringResource("This object lacks the texture to be flipped. A higher lap adds detail.", table: "Capture")
+    static var levelsWhy: LocalizedStringResource {
+        LocalizedStringResource("A quick model is enough for a test. Each lap makes it more accurate.", table: "Capture")
     }
-    static var finishWhy: LocalizedStringResource { LocalizedStringResource("Finish, or add more shots.", table: "Capture") }
-    static var flip: LocalizedStringResource { LocalizedStringResource("Flip it", table: "Capture") }
-    static var recommended: LocalizedStringResource { LocalizedStringResource("Recommended", table: "Capture") }
-    static func recommendedMore(_ passes: Int) -> LocalizedStringResource {
-        LocalizedStringResource("Recommended · \(passes) more passes", table: "Capture")
+    static var doneQuickModel: LocalizedStringResource { LocalizedStringResource("Done — quick model", table: "Capture") }
+    static var doneFullModel: LocalizedStringResource { LocalizedStringResource("Done — full model", table: "Capture") }
+    static var gapOpenBottom: LocalizedStringResource { LocalizedStringResource("No bottom: it stays open", table: "Capture") }
+    static var gapLessDetail: LocalizedStringResource { LocalizedStringResource("Less detail", table: "Capture") }
+    static var gapNone: LocalizedStringResource { LocalizedStringResource("All three laps are in", table: "Capture") }
+    static var anotherLap: LocalizedStringResource { LocalizedStringResource("Another lap — more accurate model", table: "Capture") }
+    static var lapFlipForBottom: LocalizedStringResource { LocalizedStringResource("Lay it on its side: the model gets a bottom", table: "Capture") }
+    static var lapFlipOtherSide: LocalizedStringResource { LocalizedStringResource("Lay it on another side: more detail", table: "Capture") }
+    static var lapHigherNoTexture: LocalizedStringResource {
+        LocalizedStringResource("A lap from higher up: too little texture to flip", table: "Capture")
     }
-    static var flipDiscouraged: LocalizedStringResource { LocalizedStringResource("Not enough texture to flip", table: "Capture") }
-    static var notFlippable: LocalizedStringResource { LocalizedStringResource("Can't be flipped", table: "Capture") }
-    static var notFlippableDetail: LocalizedStringResource { LocalizedStringResource("Then do another lap from higher up", table: "Capture") }
+    static var otherLapHigher: LocalizedStringResource { LocalizedStringResource("Can't be flipped? Do a lap from higher up", table: "Capture") }
+    static var otherLapFlip: LocalizedStringResource { LocalizedStringResource("Flip it anyway", table: "Capture") }
 
     // Review (S11)
     static var reviewTitle: LocalizedStringResource { LocalizedStringResource("Capture review", table: "Capture") }
@@ -225,11 +256,15 @@ enum CaptureL10n {
             issueTrackingLost, issueMoreLight, issueSlowDown, issueMoveBack, issueMoveCloser, issueOutOfFrame,
             issuePointAtObject, issueEnoughShots, hintAdjustBox, hintLayOnSide, hintAreaOverlap, noBoxItsAnArea,
             startCapture,
-            pause, finish, pausedPass(1, of: 3), paused, framesSaved(84), endPass, cancelCapture, finishCapture,
+            guideMoveBack, guideAimBox, whyTrackingLost, whyTooDark, whyLowLight, whyTooClose, whyTooFar,
+            whyMovingTooFast, whyOutOfFrame, whyObjectNotDetected, noShotsTitle, noShotsWalkAround,
+            pause, finish, shotsLeft(30), framesAtLimit(200), pausedPass(1, of: 3), paused, framesSaved(84), endPass,
+            cancelCapture, finishCapture,
             wait, cancelQuestion, framesWillBeDeleted(84), deleteCapture, keepCapturing, storageFullTitle,
             storageFullMessage(84),
-            passDone(1), lapDoneFlip, flipTitle, lapDoneHigher, higherTitle, allLapsDone, flipWhy, notFlippableWhy,
-            finishWhy, flip, recommended, recommendedMore(2), flipDiscouraged, notFlippable, notFlippableDetail,
+            passDone(1), lapDoneWhatNext, whatNext, allLapsDone, levelsWhy, doneQuickModel, doneFullModel,
+            gapOpenBottom, gapLessDetail, gapNone, anotherLap, lapFlipForBottom, lapFlipOtherSide, lapHigherNoTexture,
+            otherLapHigher, otherLapFlip,
             reviewTitle, back, pointCloud, fewFrames, onePassOpenBottom, keptAfterInterruption, onDevice,
             onDeviceDetail, later, laterDetail, nameLabel, scanName, addShots, process, save, savingCapture,
             interruptedTitle, cameraStoppedTitle, trackingLostTitle, failureKeptFrames(84), failureNoFrames,
@@ -272,6 +307,59 @@ extension CaptureL10n {
         case .outOfFrame: issueOutOfFrame
         case .objectNotDetected: issuePointAtObject
         case .shotLimitReached: issueEnoughShots
+        }
+    }
+
+    /// A lasting hint's headline; when shots stall, «Кадри не знімаються».
+    static func title(of guidance: CaptureGuidance) -> LocalizedStringResource {
+        guard !guidance.isStalled, let issue = guidance.issue else { return noShotsTitle }
+        return action(for: issue)
+    }
+
+    /// Under the headline: why it matters; when shots stall, what to do about it.
+    static func message(of guidance: CaptureGuidance) -> LocalizedStringResource {
+        guard let issue = guidance.issue else { return noShotsWalkAround }
+        return guidance.isStalled ? action(for: issue) : reason(for: issue)
+    }
+
+    /// What to do, in a few words: the chip's wording, more precise where a chip has no room.
+    static func action(for issue: CaptureIssue) -> LocalizedStringResource {
+        switch issue {
+        case .tooClose: guideMoveBack
+        case .objectNotDetected: guideAimBox
+        default: title(of: issue)
+        }
+    }
+
+    static func reason(for issue: CaptureIssue) -> LocalizedStringResource {
+        switch issue {
+        case .trackingLost: whyTrackingLost
+        case .tooDark: whyTooDark
+        case .lowLight: whyLowLight
+        case .tooClose: whyTooClose
+        case .tooFar: whyTooFar
+        case .movingTooFast: whyMovingTooFast
+        case .outOfFrame: whyOutOfFrame
+        case .objectNotDetected, .shotLimitReached: whyObjectNotDetected
+        }
+    }
+
+    /// The HUD's shot counter on screen.
+    static func text(of counter: CaptureShotCounter) -> LocalizedStringResource {
+        switch counter {
+        case .count(let shots): framesCount(shots)
+        case .nearLimit(_, let remaining): shotsLeft(remaining)
+        case .atLimit(let shots): framesAtLimit(shots)
+        }
+    }
+
+    /// The counter for VoiceOver: near the limit, the count as well as what is left.
+    static func accessibilityText(of counter: CaptureShotCounter) -> String {
+        switch counter {
+        case .nearLimit(let shots, let remaining):
+            String(localized: framesCount(shots)) + ", " + String(localized: shotsLeft(remaining))
+        case .count, .atLimit:
+            String(localized: text(of: counter))
         }
     }
 }

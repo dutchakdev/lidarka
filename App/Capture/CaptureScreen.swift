@@ -336,11 +336,18 @@ struct CapturePauseView: View {
         VStack(spacing: Spacing.x4) {
             Spacer(minLength: Spacing.x8)
             VStack(spacing: Spacing.x2) {
-                Text(model.progress, format: .percent.precision(.fractionLength(0)))
-                    .font(Typography.largeTitle)
-                    .monospacedDigit()
-                    .foregroundStyle(.token(.fgPrimary))
-                    .accessibilityHidden(true)
+                // The ring's percent for an area; an object has none (its progress is the dial).
+                Group {
+                    if let progress = model.progress {
+                        Text(progress, format: .percent.precision(.fractionLength(0)))
+                    } else {
+                        Image(systemName: "pause.fill")
+                    }
+                }
+                .font(Typography.largeTitle)
+                .monospacedDigit()
+                .foregroundStyle(.token(.fgPrimary))
+                .accessibilityHidden(true)
                 Text(verbatim: String(localized: status) + " · " + String(localized: CaptureL10n.framesSaved(model.shots)))
                     .font(Typography.subheadline)
                     .monospacedDigit()

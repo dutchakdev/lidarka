@@ -109,6 +109,30 @@ enum CaptureFlowLog {
         }
     }
 
+    /// A lasting hint appeared or changed (`capture_hint`; `warning` when shots stall), or left
+    /// (`capture_hint_end`).
+    static func guidance(_ guidance: CaptureGuidance?, previous: CaptureGuidance?, mode: CaptureMode, shots: Int) {
+        guard let guidance else {
+            if let previous {
+                Log.capture.info("capture_hint_end", "", [
+                    "mode": .string(mode.rawValue), "issue": .string(previous.issue?.rawValue ?? "none"), "shots": .int(shots),
+                ])
+            }
+            return
+        }
+        let fields: Log.Fields = [
+            "mode": .string(mode.rawValue),
+            "issue": .string(guidance.issue?.rawValue ?? "none"),
+            "stalled": .bool(guidance.isStalled),
+            "shots": .int(shots),
+        ]
+        if guidance.isStalled {
+            Log.capture.warning("capture_hint", "", fields)
+        } else {
+            Log.capture.info("capture_hint", "", fields)
+        }
+    }
+
     static func pauseScreen(_ reason: CapturePauseReason?, mode: CaptureMode) {
         if let reason {
             Log.capture.info("capture_pause", "", ["mode": .string(mode.rawValue), "reason": .string(String(describing: reason))])

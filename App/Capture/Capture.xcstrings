@@ -249,6 +249,68 @@
         }
       }
     },
+    "%lld frames — the limit": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld frame — the limit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld frames — the limit"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld кадри — ліміт"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld кадрів — ліміт"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld кадр — ліміт"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld кадру — ліміт"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld left before the limit": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ще %lld до ліміту"
+          }
+        }
+      }
+    },
     "%lld passes": {
       "localizations": {
         "en": {
@@ -311,12 +373,32 @@
         }
       }
     },
+    "A lap from higher up: too little texture to flip": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коло вище: для перевороту бракує фактури"
+          }
+        }
+      }
+    },
     "A piece of a surface: a wall, a trunk, a flower bed": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Фрагмент поверхні: стіна, стовбур, клумба"
+          }
+        }
+      }
+    },
+    "A quick model is enough for a test. Each lap makes it more accurate.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для перевірки вистачить швидкої моделі. Кожне коло робить її точнішою."
           }
         }
       }
@@ -371,12 +453,52 @@
         }
       }
     },
+    "Aim at what you shot last and hold still for a moment.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наведи на те, що знімав останнім, і на мить завмри."
+          }
+        }
+      }
+    },
+    "Aim the box at the object": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наведи рамку на предмет"
+          }
+        }
+      }
+    },
     "All laps done": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Усі кола є"
+          }
+        }
+      }
+    },
+    "All three laps are in": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усі три кола зняті"
+          }
+        }
+      }
+    },
+    "Another lap — more accurate model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще коло — точніша модель"
           }
         }
       }
@@ -461,12 +583,12 @@
         }
       }
     },
-    "Can't be flipped": {
+    "Can't be flipped? Do a lap from higher up": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не перевертається"
+            "value": "Не перевертається? Зніми коло вище"
           }
         }
       }
@@ -673,22 +795,32 @@
         }
       }
     },
-    "Do another lap from higher up": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Зніми ще коло вище"
-          }
-        }
-      }
-    },
     "Don't show again": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Більше не показувати"
+          }
+        }
+      }
+    },
+    "Done — full model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово — повна модель"
+          }
+        }
+      }
+    },
+    "Done — quick model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово — швидка модель"
           }
         }
       }
@@ -763,22 +895,12 @@
         }
       }
     },
-    "Finish, or add more shots.": {
+    "Flip it anyway": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Завершуй або доснімай."
-          }
-        }
-      }
-    },
-    "Flip it": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевернути"
+            "value": "Все одно перевернути"
           }
         }
       }
@@ -833,12 +955,32 @@
         }
       }
     },
+    "In dim light the model comes out worse: turn on a lamp or move to a window.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У сутінках модель вийде гіршою: увімкни лампу або перейди до вікна."
+          }
+        }
+      }
+    },
     "Keep capturing": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Знімати далі"
+          }
+        }
+      }
+    },
+    "Keep the object in the middle of the frame as you walk.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай предмет посередині кадру, поки обходиш."
           }
         }
       }
@@ -853,22 +995,12 @@
         }
       }
     },
-    "Lap done! Now one from higher up": {
+    "Lap done! What next?": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коло є! Тепер зніми коло вище"
-          }
-        }
-      }
-    },
-    "Lap done! Turn the object on its side": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Коло є! Переверни предмет на бік"
+            "value": "Коло є! Що далі?"
           }
         }
       }
@@ -883,12 +1015,42 @@
         }
       }
     },
+    "Lay it on another side: more detail": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поклади на інший бік — більше деталей"
+          }
+        }
+      }
+    },
     "Lay it on its side and aim": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Поклади на бік і наведи"
+          }
+        }
+      }
+    },
+    "Lay it on its side: the model gets a bottom": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поклади на бік — буде дно"
+          }
+        }
+      }
+    },
+    "Less detail": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Менше деталей"
           }
         }
       }
@@ -953,6 +1115,16 @@
         }
       }
     },
+    "Move back to 30–50 cm": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відійди на 30–50 см"
+          }
+        }
+      }
+    },
     "Move closer": {
       "localizations": {
         "uk": {
@@ -993,6 +1165,16 @@
         }
       }
     },
+    "No bottom: it stays open": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без низу: дно лишиться відкритим"
+          }
+        }
+      }
+    },
     "No box — it's an area": {
       "localizations": {
         "uk": {
@@ -1023,6 +1205,16 @@
         }
       }
     },
+    "No shots are being taken": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри не знімаються"
+          }
+        }
+      }
+    },
     "Normal": {
       "localizations": {
         "uk": {
@@ -1039,16 +1231,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Замало місця"
-          }
-        }
-      }
-    },
-    "Not enough texture to flip": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Бракує фактури для перевороту"
           }
         }
       }
@@ -1173,16 +1355,6 @@
         }
       }
     },
-    "Printing it? Flipping gives a closed bottom.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Друкуєш? Перевертання дає закрите дно."
-          }
-        }
-      }
-    },
     "Process": {
       "localizations": {
         "uk": {
@@ -1229,68 +1401,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поради: Швидкий LiDAR"
-          }
-        }
-      }
-    },
-    "Recommended": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рекомендовано"
-          }
-        }
-      }
-    },
-    "Recommended · %lld more passes": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Recommended · %lld more pass"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Recommended · %lld more passes"
-                }
-              }
-            }
-          }
-        },
-        "uk": {
-          "variations": {
-            "plural": {
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Рекомендовано · ще %lld проходи"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Рекомендовано · ще %lld проходів"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Рекомендовано · ще %lld прохід"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Рекомендовано · ще %lld проходу"
-                }
-              }
-            }
           }
         }
       }
@@ -1395,6 +1505,26 @@
         }
       }
     },
+    "Shots are taken only while the camera sees the object.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри знімаються, лише коли камера бачить предмет."
+          }
+        }
+      }
+    },
+    "Shots blur: move smoothly, a step at a time.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадри розмиваються: рухайся плавно, крок за кроком."
+          }
+        }
+      }
+    },
     "Slow down": {
       "localizations": {
         "uk": {
@@ -1465,16 +1595,6 @@
         }
       }
     },
-    "Then do another lap from higher up": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тоді зніми ще коло вище"
-          }
-        }
-      }
-    },
     "Things up to ~1 m — for printing and AR": {
       "localizations": {
         "uk": {
@@ -1491,16 +1611,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "На цьому пристрої немає Object Capture: потрібен iPhone чи iPad з LiDAR і чипом A14 або новішим."
-          }
-        }
-      }
-    },
-    "This object lacks the texture to be flipped. A higher lap adds detail.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цьому предмету бракує фактури для перевертання. Коло вище додасть деталей."
           }
         }
       }
@@ -1525,6 +1635,36 @@
         }
       }
     },
+    "Too close: the camera can't see the whole object.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надто близько: камера не бачить предмет цілком."
+          }
+        }
+      }
+    },
+    "Too dark to take shots: turn on a lamp or move to a window.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надто темно для кадрів: увімкни лампу або перейди до вікна."
+          }
+        }
+      }
+    },
+    "Too far: the object should fill most of the frame.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надто далеко: предмет має займати більшу частину кадру."
+          }
+        }
+      }
+    },
     "Tracking lost": {
       "localizations": {
         "uk": {
@@ -1541,16 +1681,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Спробувати знову"
-          }
-        }
-      }
-    },
-    "Turn the object on its side": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переверни предмет на бік"
           }
         }
       }
@@ -1585,12 +1715,32 @@
         }
       }
     },
+    "Walk slowly around the object: each shot needs a new angle.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повільно обходь предмет: кожен кадр — з нового ракурсу."
+          }
+        }
+      }
+    },
     "We'll keep the raw data": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Збережемо сирі дані"
+          }
+        }
+      }
+    },
+    "What next?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що далі?"
           }
         }
       }

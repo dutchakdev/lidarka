@@ -4,7 +4,8 @@ import SwiftUI
 
 // MARK: - S10 · between passes
 
-/// S10 (sheet 10, left): the pass is done; flip the object, do a lap from higher up, or finish.
+/// S10 (sheet 10, left): the pass is done. Two equal choices: done now with a quick model, or
+/// another lap for a more accurate one (a flip while it works); the other kind of lap is a link.
 struct CaptureBetweenPassesView: View {
     let model: CaptureModel
     let onClose: () -> Void
@@ -21,7 +22,7 @@ struct CaptureBetweenPassesView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.x3) {
-                    FlipIllustration(isFlip: plan.recommended == .flip)
+                    FlipIllustration(isFlip: plan.lap == .flip)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, Spacing.x6)
                     Label {
@@ -33,11 +34,11 @@ struct CaptureBetweenPassesView: View {
                     .font(Typography.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.token(.fgSecondary))
-                    Text(title(plan, wasComplete: wasComplete))
+                    Text(Self.title(plan, wasComplete: wasComplete))
                         .font(Typography.largeTitle)
                         .foregroundStyle(.token(.fgPrimary))
                         .accessibilityAddTraits(.isHeader)
-                    Text(why(plan))
+                    Text(CaptureL10n.levelsWhy)
                         .font(Typography.body)
                         .foregroundStyle(.token(.fgSecondary))
                 }
@@ -47,24 +48,23 @@ struct CaptureBetweenPassesView: View {
 
             VStack(spacing: Spacing.x3) {
                 PassChoiceRow(
-                    systemImage: "arrow.triangle.2.circlepath",
-                    title: Text(CaptureL10n.flip),
-                    detail: Text(flipDetail(plan)),
-                    isRecommended: plan.recommended == .flip,
-                    isMuted: !plan.canFlip
-                ) { model.choose(.flip) }
-                PassChoiceRow(
-                    systemImage: "arrow.up.to.line",
-                    title: Text(CaptureL10n.notFlippable),
-                    detail: Text(CaptureL10n.notFlippableDetail),
-                    isRecommended: plan.recommended == .higher
-                ) { model.choose(.higher) }
-                PassChoiceRow(
                     systemImage: "checkmark",
-                    title: Text(CaptureL10n.finishCapture),
-                    detail: nil,
-                    isRecommended: plan.recommended == .finish
+                    title: Text(plan.isPlanDone ? CaptureL10n.doneFullModel : CaptureL10n.doneQuickModel),
+                    detail: Text(Self.gap(plan.gap))
                 ) { model.choose(.finish) }
+                if let lap = plan.lap {
+                    PassChoiceRow(
+                        systemImage: lap == .flip ? "arrow.triangle.2.circlepath" : "arrow.up.to.line",
+                        title: Text(CaptureL10n.anotherLap),
+                        detail: Text(Self.gain(of: lap, plan: plan))
+                    ) { model.choose(lap) }
+                }
+                if let other = plan.otherLap {
+                    Button { model.choose(other) } label: {
+                        Text(other == .flip ? CaptureL10n.otherLapFlip : CaptureL10n.otherLapHigher)
+                    }
+                    .buttonStyle(.text)
+                }
             }
             .padding(.top, Spacing.x4)
         }
@@ -75,28 +75,26 @@ struct CaptureBetweenPassesView: View {
         .background(.token(.bgCapture))
     }
 
-    private func title(_ plan: BetweenPassesPlan, wasComplete: Bool) -> LocalizedStringResource {
-        switch plan.recommended {
-        case .flip: wasComplete ? CaptureL10n.lapDoneFlip : CaptureL10n.flipTitle
-        case .higher: wasComplete ? CaptureL10n.lapDoneHigher : CaptureL10n.higherTitle
-        case .finish: CaptureL10n.allLapsDone
+    static func title(_ plan: BetweenPassesPlan, wasComplete: Bool) -> LocalizedStringResource {
+        if plan.isPlanDone { return CaptureL10n.allLapsDone }
+        return wasComplete ? CaptureL10n.lapDoneWhatNext : CaptureL10n.whatNext
+    }
+
+    /// What the model so far lacks, under «Готово».
+    static func gap(_ gap: BetweenPassesPlan.Gap) -> LocalizedStringResource {
+        switch gap {
+        case .openBottom: CaptureL10n.gapOpenBottom
+        case .lessDetail: CaptureL10n.gapLessDetail
+        case .nothing: CaptureL10n.gapNone
         }
     }
 
-    private func why(_ plan: BetweenPassesPlan) -> LocalizedStringResource {
-        switch plan.recommended {
-        case .flip: CaptureL10n.flipWhy
-        case .higher: CaptureL10n.notFlippableWhy
-        case .finish: CaptureL10n.finishWhy
+    /// What another lap adds, under «Ще коло».
+    static func gain(of lap: BetweenPassesPlan.Choice, plan: BetweenPassesPlan) -> LocalizedStringResource {
+        switch lap {
+        case .flip: plan.gap == .openBottom ? CaptureL10n.lapFlipForBottom : CaptureL10n.lapFlipOtherSide
+        case .higher, .finish: CaptureL10n.lapHigherNoTexture
         }
-    }
-
-    private func flipDetail(_ plan: BetweenPassesPlan) -> LocalizedStringResource {
-        if !plan.canFlip { return CaptureL10n.flipDiscouraged }
-        if plan.recommended == .flip {
-            return plan.remaining > 0 ? CaptureL10n.recommendedMore(plan.remaining) : CaptureL10n.recommended
-        }
-        return CaptureL10n.flipWhy
     }
 }
 
@@ -119,13 +117,11 @@ private struct FlipIllustration: View {
     }
 }
 
-/// One of S10's three choices: the recommended one is white, the rest are glass.
+/// One of S10's two choices. They look the same: neither is pushed (docs/dev/capture.md).
 private struct PassChoiceRow: View {
     let systemImage: String
     let title: Text
-    let detail: Text?
-    let isRecommended: Bool
-    var isMuted = false
+    let detail: Text
     let action: () -> Void
 
     var body: some View {
@@ -137,37 +133,25 @@ private struct PassChoiceRow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.x1 / 2) {
                     title.font(Typography.headline)
-                    if let detail {
-                        detail
-                            .font(Typography.footnote)
-                            .opacity(0.7)
-                    }
+                    detail
+                        .font(Typography.footnote)
+                        .opacity(0.7)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if isRecommended {
-                    Image(systemName: "chevron.right")
-                        .font(Typography.footnoteEmphasized)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: "chevron.right")
+                    .font(Typography.footnoteEmphasized)
+                    .accessibilityHidden(true)
             }
             .multilineTextAlignment(.leading)
-            .foregroundStyle(.token(isRecommended ? .fgOnAccent : .fgPrimary))
+            .foregroundStyle(.token(.fgPrimary))
             .padding(.horizontal, Spacing.x4)
             .padding(.vertical, Spacing.x3)
             .frame(minHeight: ControlMetrics.captureTouchTarget)
-            .background {
-                if isRecommended {
-                    RoundedRectangle(cornerRadius: Radius.card).fill(.token(.accent))
-                } else {
-                    RoundedRectangle(cornerRadius: Radius.card).fill(.token(.bgElevated))
-                }
-            }
-            .opacity(isMuted ? 0.55 : 1)
+            .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.card))
             .contentShape(.rect(cornerRadius: Radius.card))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(isRecommended ? Text(CaptureL10n.recommended) : Text(verbatim: ""))
     }
 }
 
