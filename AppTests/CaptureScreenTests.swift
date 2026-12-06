@@ -207,6 +207,8 @@ struct CaptureScreenTests {
         Self.render(CaptureTipsSheet(onDone: {}, onDontShowAgain: {}), size: .accessibility5)
         #expect(CaptureTipsSheet.tips.count == 4)
         #expect(Set(CaptureTipsSheet.tips.map(\.id)) == [1, 2, 3, 4])
+        Self.render(CaptureTipsSheet(tips: CaptureTipsSheet.quickLidarTips, onDone: {}), size: .accessibility5)
+        #expect(CaptureTipsSheet.quickLidarTips.map(\.id) == [1, 2, 3, 4])
     }
 
     @Test func everyIssueAndHintHasASymbol() {
@@ -219,7 +221,7 @@ struct CaptureScreenTests {
         }
         let stalled = CaptureGuidance(issue: nil, isStalled: true)
         #expect(UIImage(systemName: stalled.symbol) != nil, "stalled: \(stalled.symbol)")
-        for tip in CaptureTipsSheet.tips {
+        for tip in CaptureTipsSheet.tips + CaptureTipsSheet.quickLidarTips {
             #expect(UIImage(systemName: tip.symbol) != nil, "tip \(tip.id): \(tip.symbol)")
         }
     }

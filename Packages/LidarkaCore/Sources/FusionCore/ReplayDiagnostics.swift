@@ -57,8 +57,12 @@ public enum QuickLidarReplayReport {
         public var nonFiniteVoxels = 0
         /// Marching cubes straight from the volume (what the live mesh shows).
         public var raw = MeshStats()
-        /// After cleanup and simplification (what the model gets).
+        /// After cleanup, the mirror filter and simplification (what the model gets).
         public var final = MeshStats()
+        /// The final geometry's own report: cleanup, mirrors, simplification.
+        public var geometry = QuickLidarReconstruction.GeometryReport()
+        /// The camera poses of the recorded frames.
+        public var cameras: [RigidTransform] = []
         public var rawMesh: TriangleMesh?
         public var finalMesh: TriangleMesh?
         public var seconds: (fuse: Double, extract: Double, geometry: Double) = (0, 0, 0)
@@ -69,7 +73,7 @@ public enum QuickLidarReplayReport {
     /// found here are between recorded frames.
     public static func run(
         capture: URL, voxelSize: Float? = nil, availableMemory: UInt64? = 4_000_000_000,
-        thresholds: PoseJumpDetector.Thresholds = .init()
+        thresholds: PoseJumpDetector.Thresholds = .init(), mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors
     ) throws -> Result {
         let reader = try LidarCaptureReader(captureDirectory: capture)
         var info = reader.info
@@ -77,6 +81,7 @@ public enum QuickLidarReplayReport {
         let parameters = QuickLidarReplay.parameters(for: info, availableMemory: availableMemory)
         var result = Result(info: reader.info, parameters: parameters)
         result.frames = reader.records.count
+        result.cameras = reader.cameraPoses
         result.keyframes = reader.keyframeRecords.count
         if let first = reader.records.first, let last = reader.records.last { result.duration = last.time - first.time }
         var detector = PoseJumpDetector(thresholds: thresholds)
@@ -106,7 +111,10 @@ public enum QuickLidarReplayReport {
         result.seconds.extract = seconds(clock.now - start)
 
         start = clock.now
-        let geometry = QuickLidarReconstruction.geometry(from: field, options: .for(info.detail))
+        var options = QuickLidarReconstruction.GeometryOptions.for(info.detail)
+        options.mirrors = mirrors
+        let geometry = QuickLidarReconstruction.geometry(from: field, options: options, cameras: result.cameras)
+        result.geometry = geometry.report
         result.finalMesh = geometry.mesh
         result.final = MeshStats(geometry.mesh, longEdge: longEdge)
         result.seconds.geometry = seconds(clock.now - start)

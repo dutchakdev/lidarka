@@ -242,6 +242,9 @@ public struct LidarCaptureReader: Sendable {
 
     public var keyframeRecords: [LidarFrameRecord] { records.filter { $0.keyframe != nil } }
 
+    /// The camera of every recorded frame (camera to world): the mirror filter's viewpoints.
+    public var cameraPoses: [RigidTransform] { records.compactMap(\.cameraToWorld) }
+
     /// The keyframes' images and poses in capture order, without their depth (the thumbnail).
     public var keyframeImages: [(image: URL, cameraToWorld: RigidTransform)] {
         keyframeRecords.compactMap { record in

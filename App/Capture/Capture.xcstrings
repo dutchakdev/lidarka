@@ -1085,6 +1085,16 @@
         }
       }
     },
+    "Mirrors and glass": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дзеркала й скло"
+          }
+        }
+      }
+    },
     "Model not built": {
       "localizations": {
         "uk": {
@@ -1591,6 +1601,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Запис і його дані буде видалено."
+          }
+        }
+      }
+    },
+    "They add a room behind the wall. Lidarka removes flat mirrors itself; for glass or odd glare, use Limit or crop after the scan.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вони додають кімнату за стіною. Пласкі дзеркала Lidarka прибирає сама; від скла й дивних відблисків — «Обмежити» або обрізка після скану."
           }
         }
       }

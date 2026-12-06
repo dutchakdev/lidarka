@@ -73,6 +73,30 @@ struct LidarReplayEngineTests {
         #expect(size.x > 0.3 && size.z > 0.3, "\(size)")
     }
 
+    /// The finalize reads the capture's camera poses for the mirror filter (without them it would not
+    /// run) and logs what it found.
+    @Test(.timeLimit(.minutes(2))) func theWriterChecksForMirrorsWithTheCapturesCameras() async throws {
+        let root = QuickLidarFixtures.temporaryDirectory("lidar-replay-mirrors")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let capture = root.appending(path: "capture", directoryHint: .isDirectory)
+        try Self.writeCapture(into: capture)
+        let output = root.appending(path: "models/on-device.usdz")
+
+        let report = try await Task.detached {
+            let reader = try LidarCaptureReader(captureDirectory: capture)
+            let parameters = QuickLidarReplay.parameters(for: reader.info, availableMemory: 1_000_000_000)
+            let volume = try QuickLidarReplay.fuse(reader, parameters: parameters)
+            return try QuickLidarModelWriter.write(field: volume.field, capture: capture, detail: reader.info.detail, name: "Box", to: output)
+        }.value
+
+        #expect(report.geometry.mirrorSeconds > 0)
+        // A box on a patch of floor: nothing to reflect.
+        #expect(report.geometry.mirrors.mirrors.isEmpty)
+        #expect(report.mirrorFields["mirrors"] == .int(0))
+        #expect(report.mirrorFields["mirror_removed_tri"] == .int(0))
+        #expect(report.mirrorFields["mirror_s"] != nil)
+    }
+
     @Test func noCaptureFolderIsRefused() async {
         let root = QuickLidarFixtures.temporaryDirectory("lidar-replay-none")
         let result = await LidarReplayEngine().reconstruct(Self.request(root, capture: nil)) { _ in }

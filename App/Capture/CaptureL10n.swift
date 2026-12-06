@@ -237,6 +237,10 @@ enum CaptureL10n {
     static var tipCoverageMessage: LocalizedStringResource {
         LocalizedStringResource("White is captured. Grey and hatched places need another look.", table: "Capture")
     }
+    static var tipMirrorsTitle: LocalizedStringResource { LocalizedStringResource("Mirrors and glass", table: "Capture") }
+    static var tipMirrorsMessage: LocalizedStringResource {
+        LocalizedStringResource("They add a room behind the wall. Lidarka removes flat mirrors itself; for glass or odd glare, use Limit or crop after the scan.", table: "Capture")
+    }
 
     // VoiceOver
     static func progressAnnouncement(_ percent: Int) -> LocalizedStringResource { LocalizedStringResource("Progress \(percent)%", table: "Capture") }
@@ -275,7 +279,7 @@ enum CaptureL10n {
             sceneExtent("4.2", "3.1", "2.6"), sceneSize, coverage, coverageGood, coveragePartial, coverageNone,
             issueSceneLimit, issueAimAtSurface, buildingModel, modelNotBuiltTitle, modelNotBuiltMessage,
             recordingWillBeDeleted, quickLidarTips, tipRangeTitle, tipRangeMessage, tipSweepTitle, tipSweepMessage,
-            tipCoverageTitle, tipCoverageMessage,
+            tipCoverageTitle, tipCoverageMessage, tipMirrorsTitle, tipMirrorsMessage,
         ]
     }
 }

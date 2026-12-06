@@ -44,6 +44,7 @@ struct LidarReplayEngine: ReconstructionEngine {
                     "keyframes": .int(report.keyframes), "writer_s": .seconds(report.seconds),
                 ]
                 for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
+                fields.merge(report.mirrorFields) { current, _ in current }
                 Log.processing.notice("lidar_replay_finalize", "", fields)
                 await fraction.flush()
                 return .completed

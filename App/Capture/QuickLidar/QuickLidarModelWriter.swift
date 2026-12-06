@@ -25,6 +25,15 @@ enum QuickLidarModelWriter {
         var seconds: Double = 0
         /// Seconds per step: `geometry`, `plan`, `bake`, `encode`, `write` (the flight recorder's `ql_finalize`).
         var stageSeconds: [String: Double] = [:]
+
+        /// The mirror filter's fields of `ql_finalize` and `lidar_replay_finalize`: mirrors found,
+        /// their reflections' triangles removed (before simplification), its seconds (in `geometry_s`).
+        var mirrorFields: Log.Fields {
+            [
+                "mirrors": .int(geometry.mirrors.mirrors.count), "mirror_removed_tri": .int(geometry.mirrors.removedTriangles),
+                "mirror_s": .seconds(geometry.mirrorSeconds),
+            ]
+        }
     }
 
     /// Writes `output` (USDZ). `progress` gets 0…1; `isCancelled` is polled between steps.
@@ -43,7 +52,10 @@ enum QuickLidarModelWriter {
             stageStart = now
         }
         progress(0.02)
-        let (geometry, geometryReport) = QuickLidarReconstruction.geometry(from: field, options: .for(detail))
+        // The recorded camera poses: the mirror filter tells a mirror from a doorway by them.
+        let reader = try? LidarCaptureReader(captureDirectory: capture)
+        let (geometry, geometryReport) = QuickLidarReconstruction.geometry(
+            from: field, options: .for(detail), cameras: reader?.cameraPoses ?? [])
         endStage("geometry")
         guard geometry.triangleCount > 0 else { throw Failure.nothingFused }
         if isCancelled() { throw CancellationError() }
@@ -51,7 +63,7 @@ enum QuickLidarModelWriter {
 
         var mesh = geometry
         var report = Report(metrics: ProcessedModelMetrics(), geometry: geometryReport)
-        let keyframes = Self.keyframes(in: capture)
+        let keyframes = Self.keyframes(from: reader)
         report.keyframes = keyframes.count
         if !keyframes.isEmpty {
             let options = TextureAtlas.Options(atlasSize: QuickLidarPolicy.atlasSize(detail))
@@ -102,9 +114,8 @@ enum QuickLidarModelWriter {
     }
 
     /// The capture's texture keyframes, at most `QuickLidarPolicy.maxTextureKeyframes`, evenly spread.
-    static func keyframes(in capture: URL) -> [(keyframe: TextureKeyframe, image: URL)] {
-        guard let reader = try? LidarCaptureReader(captureDirectory: capture),
-              let all = try? reader.textureKeyframes(), !all.isEmpty
+    static func keyframes(from reader: LidarCaptureReader?) -> [(keyframe: TextureKeyframe, image: URL)] {
+        guard let all = try? reader?.textureKeyframes(), !all.isEmpty
         else { return [] }
         let limit = QuickLidarPolicy.maxTextureKeyframes
         guard all.count > limit else { return all }
