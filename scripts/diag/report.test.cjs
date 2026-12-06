@@ -300,3 +300,44 @@ test('the AI cleanup lab: journal events, the runs saved with the raw scan, thei
   assert.match(out, /^20261206T150000Z: no readable run\.json$/m);
   assert.match(out, /^replay on Linux: scripts\/diag\/ai-lab\.sh .*Lidarka-report-20261206-1431 20261206T150000Z$/m);
 });
+
+test('the AI space lab: a space run in a few lines, the scene mesh and the camera rate with the capture', () => {
+  const run = {
+    tool: 'space', format: 1, created: '2026-12-06T19:38:32Z', keyframes: 96, depth_agreement: 0.0042, cleanup_seconds: 0.71,
+    total_seconds: 38.4, saved: 'models/model-2-ondevice.usdz',
+    build: { version: '0.10.0', build: '202612061900', commit: 'abc9999', device: 'iPhone18,2', system: '26.2.0' },
+    labels: { source: 'arkit', scene_mesh: true, anchors: 64, faces: 180000, read_seconds: 0.05 },
+    vision: { request: 'Vision person segmentation (balanced, 1024 px)', keyframes_with_people: 21, failed_keyframes: 0 },
+    views: Array.from({ length: 96 }, (_, index) => ({ index, keyframe: `images/kf-${String(index + 1).padStart(6, '0')}.jpg`, people: true })),
+    report: {
+      outcome: 'cleaned', triangles: 150000, snapped_vertices: 41000, person_triangles: 5200, transient_triangles: 800,
+      grown_triangles: 300, floater_triangles: 120, floaters: 4, holes_filled: 3, loops: 9,
+      hole_skips: { too_large: 2, outer_border: 3, window_or_door: 1, not_planar: 0 },
+      planes: [
+        { kind: 'floor', area: 10, rms_before: 0.005, rms_after: 0.001 },
+        { kind: 'wall', area: 10, rms_before: 0.005, rms_after: 0.001 },
+      ],
+    },
+  };
+  const lines = tool.aiLabText('20261206T193832Z-space', run).join('\n');
+  assert.match(lines, /^20261206T193832Z-space: 2026-12-06T19:38:32Z · iPhone18,2 iOS 26\.2\.0 · app 0\.10\.0 \(202612061900\) abc9999$/m);
+  assert.match(lines, /space: outcome cleaned · labels arkit \(ARKit mesh 64 anchors, 180000 faces\) · 96 of 96 keyframes, 21 with people/);
+  assert.match(lines, /planes 2 \(floor, wall\) · RMS 5\.0 → 1\.0 mm · snapped 41000 vertices/);
+  assert.match(lines, /removed: person 5200, moved 800, grown 300, debris 120 \(4 piece\(s\)\) of 150000 triangles · holes filled 3 of 9 loop\(s\), skipped too_large 2 · outer_border 3 · window_or_door 1$/m);
+  assert.match(lines, /model vs LiDAR 4\.2 mm · cleanup 0\.71 s · total 38\.4 s · saved models\/model-2-ondevice\.usdz/);
+
+  const withMesh = [
+    line('2026-12-06T14:12:09.000Z', 19, 'notice', 'quickLidar', 'ql_record_start', { detail: 'standard', scene_mesh: true }),
+    tick(1, { ar_hz: 60, skipped: 3, mesh_anchors: 12, mesh_retired: 0, mesh_faces: 41000 }),
+    line('2026-12-06T14:12:12.000Z', 22, 'notice', 'quickLidar', 'ql_scene_mesh', { anchors: 14, faces: 52000, size_mb: 1.2 }),
+    line('2026-12-06T14:12:13.000Z', 23, 'notice', 'quickLidar', 'ql_summary', { outcome: 'saved', ar_hz_avg: 59.8, scene_mesh: true }),
+  ].join('\n') + '\n';
+  const { records } = tool.parseLines(withMesh);
+  const sessions = [{ name: 's.jsonl', records, bad: 0 }];
+  const [capture] = tool.captures(sessions);
+  assert.equal(capture.sceneMesh.fields.faces, 52000);
+  const out = tool.format({ root: '/tmp/r', document: null, sessions, metricKit: [], hasCapture: false, aiLab: [] });
+  assert.match(out, /^t +track +fuse +prev .* dist +ar +skip +mesh$/m);
+  assert.match(out, /^1 +ok +30 .* 1\.5 +60 +3 +41000$/m);
+  assert.match(out, /^scene mesh: anchors=14 faces=52000 size_mb=1\.2000$/m);
+});

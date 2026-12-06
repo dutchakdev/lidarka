@@ -48,6 +48,13 @@ final class QuickLidarFlightRecorder {
         var fused = 0
         var frames = 0
         var keyframes = 0
+        var cameraSum = 0.0
+        var cameraMin = Double.infinity
+        var skipped = 0
+        // ARKit's classified mesh (spike S-AI-3, internal builds).
+        var sceneMesh = false
+        var meshAnchorsMax = 0
+        var meshFacesMax = 0
     }
 
     // MARK: Camera and setup
@@ -124,7 +131,7 @@ final class QuickLidarFlightRecorder {
     /// The volume exists: the session's parameters.
     func recordingStarted(
         scan: UUID, detail: QuickLidarDetail, parameters: FusionParameters, previewCapacity: Int?, limit: Bool,
-        availableMemory: UInt64?, distance: Float?
+        availableMemory: UInt64?, distance: Float?, sceneMesh: Bool = false
     ) {
         started = clock.now
         lastTick = nil
@@ -135,6 +142,7 @@ final class QuickLidarFlightRecorder {
         totals.limitUsed = limit
         totals.capacity = parameters.blockCapacity
         totals.triangleCapacity = previewCapacity ?? 0
+        totals.sceneMesh = sceneMesh
         isOpen = true
         var fields: Log.Fields = [
             "scan": .string(scan.uuidString), "detail": .string(detail.rawValue),
@@ -144,6 +152,8 @@ final class QuickLidarFlightRecorder {
         if let previewCapacity { fields["tri_cap"] = .int(previewCapacity) }
         if let availableMemory { fields["mem_mb"] = .megabytes(availableMemory) }
         if let distance { fields["dist_m"] = .double(Double(distance)) }
+        // ARKit's scene reconstruction runs too (internal switch, spike S-AI-3).
+        if sceneMesh { fields["scene_mesh"] = true }
         log.notice("ql_record_start", "", fields)
     }
 
@@ -155,7 +165,7 @@ final class QuickLidarFlightRecorder {
     /// Ten times a second from the model's ticker; writes a `ql_tick` once a second.
     func sample(
         _ stats: QuickLidarStats, previewRate: Double, shownTriangles: Int?, triangleCapacity: Int?,
-        wantedTriangles: Int? = nil, previewStride: Int? = nil, isPaused: Bool
+        wantedTriangles: Int? = nil, previewStride: Int? = nil, sceneMesh: QuickLidarSceneMeshCounts? = nil, isPaused: Bool
     ) {
         guard isOpen, let started else { return }
         let now = clock.now
@@ -170,8 +180,14 @@ final class QuickLidarFlightRecorder {
             "blocks": .int(stats.blocks), "block_cap": .int(stats.capacity), "dropped": .int(stats.droppedBlocks),
             "fused": .int(stats.fusedFrames), "frames": .int(stats.recordedFrames), "keyframes": .int(stats.keyframes),
             "jumps": .int(stats.poseJumps), "thermal": .string(Self.name(thermal)),
+            "ar_hz": .double(stats.cameraRate), "skipped": .int(stats.skippedFrames),
         ]
         if let reason = stats.trackingReason { fields["reason"] = .string(reason) }
+        if let sceneMesh {
+            fields["mesh_anchors"] = .int(sceneMesh.anchors)
+            fields["mesh_retired"] = .int(sceneMesh.retired)
+            fields["mesh_faces"] = .int(sceneMesh.faces)
+        }
         if let shownTriangles { fields["tri"] = .int(shownTriangles) }
         // Every triangle the volume has: more than shown means the live mesh's buffer is full.
         if let wantedTriangles { fields["tri_wanted"] = .int(wantedTriangles) }
@@ -189,10 +205,12 @@ final class QuickLidarFlightRecorder {
             totals.activeTicks += 1
             totals.fusionSum += stats.fusionRate
             totals.previewSum += previewRate
+            totals.cameraSum += stats.cameraRate
             if totals.activeTicks > 1 {
                 // The first second warms up.
                 totals.fusionMin = min(totals.fusionMin, stats.fusionRate)
                 totals.previewMin = min(totals.previewMin, previewRate)
+                totals.cameraMin = min(totals.cameraMin, stats.cameraRate)
             }
             if stats.tracking != .normal { totals.trackingLimitedSeconds += 1 }
         }
@@ -203,6 +221,11 @@ final class QuickLidarFlightRecorder {
         totals.fused = stats.fusedFrames
         totals.frames = stats.recordedFrames
         totals.keyframes = stats.keyframes
+        totals.skipped = stats.skippedFrames
+        if let sceneMesh {
+            totals.meshAnchorsMax = max(totals.meshAnchorsMax, sceneMesh.anchors + sceneMesh.retired)
+            totals.meshFacesMax = max(totals.meshFacesMax, sceneMesh.faces)
+        }
         if let shownTriangles {
             totals.trianglesMax = max(totals.trianglesMax, shownTriangles)
             let leftOut = (wantedTriangles ?? 0) > shownTriangles
@@ -241,6 +264,24 @@ final class QuickLidarFlightRecorder {
             "seconds": .int(recordedSeconds), "fused": .int(stats.fusedFrames), "frames": .int(stats.recordedFrames),
             "keyframes": .int(stats.keyframes), "blocks": .int(stats.blocks),
         ])
+    }
+
+    /// ARKit's classified mesh written at «Стоп» (`capture/lidar/scene-mesh.*`, spike S-AI-3).
+    func sceneMeshWritten(_ mesh: ClassifiedSceneMesh, bytes: Int, convertSeconds: Double, writeSeconds: Double) {
+        var fields: Log.Fields = [
+            "anchors": .int(mesh.anchors.count), "retired": .int(mesh.anchors.filter(\.retired).count),
+            "faces": .int(mesh.faceCount), "vertices": .int(mesh.vertexCount),
+            "classified": .int(mesh.anchors.filter { !$0.classes.isEmpty }.count),
+            "size_mb": .megabytes(bytes), "convert_s": .seconds(convertSeconds), "write_s": .seconds(writeSeconds),
+        ]
+        if let scan { fields["scan"] = .string(scan.uuidString) }
+        log.notice("ql_scene_mesh", "", fields)
+    }
+
+    func sceneMeshFailed(_ message: String) {
+        var fields: Log.Fields = [:]
+        if let scan { fields["scan"] = .string(scan.uuidString) }
+        log.error("ql_scene_mesh_failed", Log.redact(message), fields)
     }
 
     func finalized(_ report: QuickLidarModelWriter.Report, totalSeconds: Double) {
@@ -294,6 +335,14 @@ final class QuickLidarFlightRecorder {
             fields["preview_hz_avg"] = .double((t.previewSum / Double(t.activeTicks) * 10).rounded() / 10)
         }
         if t.fusionMin.isFinite { fields["fuse_hz_min"] = .double(t.fusionMin) }
+        if t.activeTicks > 0 { fields["ar_hz_avg"] = .double((t.cameraSum / Double(t.activeTicks) * 10).rounded() / 10) }
+        if t.cameraMin.isFinite { fields["ar_hz_min"] = .double(t.cameraMin) }
+        fields["skipped"] = .int(t.skipped)
+        if t.sceneMesh {
+            fields["scene_mesh"] = true
+            fields["mesh_anchors_max"] = .int(t.meshAnchorsMax)
+            fields["mesh_faces_max"] = .int(t.meshFacesMax)
+        }
         if t.previewMin.isFinite { fields["preview_hz_min"] = .double((t.previewMin * 10).rounded() / 10) }
         if let memory = t.memoryMin { fields["mem_min_mb"] = .megabytes(memory) }
         if t.wantedMax > 0 { fields["tri_wanted_max"] = .int(t.wantedMax) }

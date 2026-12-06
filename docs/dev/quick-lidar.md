@@ -91,6 +91,8 @@ stateDiagram-v2
 | `FusionCore/KeyframeOrientation.swift` | як повернути ключовий кадр для мініатюри: верх із пози |
 | `FusionCore/LidarCaptureFormat.swift`, `QuickLidarReplay.swift` | формат сирих даних (запис, читання), злиття з них наново |
 | `FusionCore/CameraExport.swift` | камери ключових кадрів для Nerfstudio і COLMAP |
+| `FusionCore/SceneMeshFormat.swift` | класифікована сітка ARKit у сирих даних (internal, [нижче](#класифікована-сітка-arkit-internal-s-ai-3)) |
+| `FusionCore/SpaceCleanup.swift`, `SpacePlanes.swift`, `SpaceHoles.swift`, `SceneLabelTransfer.swift` | «AI-обробка» кімнати: люди, площини, дірки, сміття ([спайк S-AI-3](../spikes/s-ai-3-space-cleanup.md)) |
 | `FusionCore/QuickLidarPolicy.swift` | усі числа режиму: воксель, пам'ять, бюджети, частоти, підказка відстані, «Повільніше» |
 | `App/Capture/QuickLidar/FusionShaders.swift` | Metal-ядра `integrate`, `previewSamples` і `extractPreview` (рядок MSL, компілюється під час запуску) |
 | `App/Capture/QuickLidar/MetalFusionEngine.swift` | пул вокселів, хеш блоків на CPU, «Обмежити», `field()` для фіналізації |
@@ -104,6 +106,7 @@ stateDiagram-v2
 | `App/Processing/LidarReplayEngine.swift` | рушій черги обробки для `quickLidar`: сирі дані → модель |
 | `App/Export/ExportPipeline.swift` | «Сирі дані» з камерами |
 | `App/Internal/QuickLidarDiagnostics.swift` | цифри спайку S2 поверх S12 (лише Debug і TestFlight) |
+| `App/Internal/SpaceCleanupLab.swift` | AI space lab: перемикач запису сітки ARKit, прогін очищення кімнати (лише Debug і TestFlight) |
 
 ## Дзеркала
 
@@ -162,6 +165,21 @@ LiDAR міряє довжину шляху променя. Через дзерк
 
 Nerfstudio читає теку з `transforms.json` напряму (`ns-train nerfacto --data <назва>-frames`). `sparse/0` — текстова модель COLMAP з відомими позами й без точок: її дають `point_triangulator` після `feature_extractor` і матчингу по `images/`. Lens distortion не записується: ARKit віддає майже неспотворений кадр. На реальному скані з пристрою ці файли в Nerfstudio і COLMAP ще не відкривали (формат перевірено тестами `CameraExportTests` і `ViewerExportTests`).
 
+### Класифікована сітка ARKit (internal, S-AI-3)
+
+Для «AI-обробки» кімнати ([спайк S-AI-3](../spikes/s-ai-3-space-cleanup.md)) Швидкий LiDAR може записати ще й сітку ARKit з класом на кожному трикутнику: стіна, підлога, стеля, стіл, сидіння, вікно, двері. Це вбудована модель Apple, вона працює на пристрої й нічого не завантажує.
+
+- **Лише internal.** Перемикач «Record ARKit's classified mesh» у **Internal › AI space lab** (UserDefaults `internal.quickLidar.sceneMesh`). Він є лише в Debug і TestFlight (`DEBUG || LIDARKA_INTERNAL`). В App Store-збірці й з вимкненим перемикачем Швидкий LiDAR працює точно так, як раніше.
+- **Як.** Конфігурація ARKit отримує `sceneReconstruction = .meshWithClassification`, якщо пристрій це підтримує. `ARView` сітку не малює й не використовує для перекриття. Делегат тримає найновішу версію кожного `ARMeshAnchor`, а також останню версію тих, що ARKit прибрав за час зйомки («retired»): ARKit зливає й перебудовує якорі, тож без них частина кімнати зникла б. Під час зйомки нічого не копіюється. На «Стоп» знімок якорів копіюється з буферів Metal і пишеться у файли до фіналізації моделі. Якщо фіналізація впаде, сітка вже лежить у сирих даних. Помилка запису сітки йде в журнал (`ql_scene_mesh_failed`) і скан не ламає.
+- **Ціна** йде в журнал ([diagnostics](diagnostics.md#категорії-й-події)): `ar_hz` (кадри камери на секунду), `skipped` (кадри, які черга злиття пропустила, бо була зайнята), `mesh_anchors`/`mesh_retired`/`mesh_faces` у `ql_tick`; середнє й мінімум у `ql_summary`; розмір і час запису — у `ql_scene_mesh`.
+
+| Файл | Вміст |
+|---|---|
+| `lidar/scene-mesh.json` | `format_version` (1), `time` (годинник ARKit на «Стоп»), `classes` (назви за номером: `none`, `wall`, `floor`, `ceiling`, `table`, `seat`, `window`, `door`), `bytes`, і на кожен якір: `id`, `transform` (16 чисел, якір → світ, column-major), `vertex_count`, `face_count`, `classified`, `retired`, `offset` (зсув у `scene-mesh.bin`) |
+| `lidar/scene-mesh.bin` | на кожен якір від його `offset`: вершини (`vertex_count` × 3 Float32 LE, у системі якоря), трикутники (`face_count` × 3 UInt32 LE), класи (`face_count` × UInt8, якщо `classified`) |
+
+Спершу пишеться `.bin`, потім індекс, тож наявний індекс означає повну пару. Читач (`SceneMeshFormat.read`) відмовляє на невідомій версії (`unsupportedVersion`) і на битих зсувах (`corrupt`). Сітка ARKit груба (трикутники в кілька сантиметрів). Очищення бере з неї лише **класи** й переносить їх на трикутники моделі (`SceneLabelTransfer`), а геометрію моделі не змінює. «Сирі дані» в експорті й «Звіт для розробника» везуть ці файли разом з рештою `lidar/`.
+
 ## Пам'ять, нагрів, місце
 
 | Що | Як поводиться режим |
@@ -196,6 +214,7 @@ Nerfstudio читає теку з `transforms.json` напряму (`ns-train ne
   - ключові кадри, атлас;
   - орієнтація мініатюри з пози: чотири орієнтації, погляд згори;
   - формат сирих даних: запис, читання, креш посеред запису, переобробка;
+  - класифікована сітка ARKit (`SpaceCleanupTests`): запис і читання, невідома версія; очищення кімнати ([S-AI-3](../spikes/s-ai-3-space-cleanup.md));
   - дзеркала (`MirrorFilterTests`, синтетична сцена, де дзеркало відбиває промені й глибина — повний шлях):
     - кімната з дзеркалом на стіні: фантом прибрано, справжні стіни цілі;
     - двері в іншу, несиметричну кімнату: нічого не прибрано;

@@ -223,6 +223,7 @@ function aiLabRuns(capture) {
 // One lab run in a few lines: device, outcome, where the target came from, why keyframes were skipped.
 function aiLabText(name, run) {
   if (!run) return [`${name}: no readable run.json`];
+  if (run.tool === 'space') return spaceLabText(name, run);
   const report = run.report || {};
   const build = run.build || {};
   const counts = (skips) => Object.entries(skips || {}).filter(([, n]) => n > 0).map(([reason, n]) => `${reason} ${n}`).join(' · ') || 'none';
@@ -239,6 +240,28 @@ function aiLabText(name, run) {
   const votes = report.outcome === 'no_single_subject' ? 'none (no subject)' : `used ${fmt(report.views_used, 0)}, skipped ${counts(report.skips)}`;
   lines.push(`  target ${report.target_source || '?'} · votes: ${votes} · model vs LiDAR ${run.depth_agreement === undefined || run.depth_agreement === null ? '?' : fmt(run.depth_agreement * 1000, 1)} mm`);
   return lines;
+}
+
+// A run of the AI space lab (spike S-AI-3, SpaceCleanupLabRun): the labels' source, the planes'
+// flatness, what went and what was filled.
+function spaceLabText(name, run) {
+  const report = run.report || {};
+  const build = run.build || {};
+  const labels = run.labels || {};
+  const vision = run.vision || {};
+  const planes = report.planes || [];
+  const area = planes.reduce((sum, p) => sum + (p.area || 0), 0);
+  const rms = (key) => (area > 0 ? (Math.sqrt(planes.reduce((sum, p) => sum + (p.area || 0) * (p[key] || 0) ** 2, 0) / area) * 1000).toFixed(1) : '?');
+  const skips = Object.entries(report.hole_skips || {}).filter(([, n]) => n > 0).map(([reason, n]) => `${reason} ${n}`).join(' · ') || 'none';
+  const arkit = labels.scene_mesh ? `ARKit mesh ${fmt(labels.anchors, 0)} anchors, ${fmt(labels.faces, 0)} faces` : 'no ARKit mesh';
+  const agreement = run.depth_agreement === undefined || run.depth_agreement === null ? '?' : fmt(run.depth_agreement * 1000, 1);
+  return [
+    `${name}: ${run.created || '?'} · ${build.device || '?'} iOS ${build.system || '?'} · app ${build.version || '?'} (${build.build || '?'}) ${build.commit || ''}`.trimEnd(),
+    `  space: outcome ${report.outcome || '?'} · labels ${labels.source || '?'} (${arkit}) · ${fmt((run.views || []).length, 0)} of ${fmt(run.keyframes, 0)} keyframes, ${fmt(vision.keyframes_with_people, 0)} with people (${vision.request || '?'})`,
+    `  planes ${planes.length} (${planes.map((p) => p.kind).join(', ') || 'none'}) · RMS ${rms('rms_before')} → ${rms('rms_after')} mm · snapped ${fmt(report.snapped_vertices, 0)} vertices`,
+    `  removed: person ${fmt(report.person_triangles, 0)}, moved ${fmt(report.transient_triangles, 0)}, grown ${fmt(report.grown_triangles, 0)}, debris ${fmt(report.floater_triangles, 0)} (${fmt(report.floaters, 0)} piece(s)) of ${fmt(report.triangles, 0)} triangles · holes filled ${fmt(report.holes_filled, 0)} of ${fmt(report.loops, 0)} loop(s), skipped ${skips}`,
+    `  model vs LiDAR ${agreement} mm · cleanup ${fmt(run.cleanup_seconds, 2)} s · total ${fmt(run.total_seconds, 1)} s${run.saved ? ` · saved ${run.saved}` : ' · not saved'}`,
+  ];
 }
 
 // MARK: - Analysis
@@ -319,6 +342,8 @@ function captures(sessions) {
       if (record.event === 'ql_record_start') {
         close();
         current = { session: session.name, start: record, ticks: [], jumps: [], summary: null, finalize: null };
+      } else if (record.event === 'ql_scene_mesh' || record.event === 'ql_scene_mesh_failed') {
+        if (current) current.sceneMesh = record;
       } else if (record.event === 'ql_tick') {
         if (!current) current = { session: session.name, start: null, ticks: [], jumps: [], summary: null, finalize: null };
         current.ticks.push(record);
@@ -434,6 +459,12 @@ const TICK_COLUMNS = [
   ['therm', (f) => f.thermal || '-'],
   ['mem', (f) => fmt(f.mem_mb)],
   ['dist', (f) => fmt(f.dist_m, 1)],
+  // Camera frames reaching the pipeline (ARKit's rate, 60 when it keeps up), and frames dropped since
+  // the start because fusion was still busy ('-' in older journals).
+  ['ar', (f) => fmt(f.ar_hz, 0)],
+  ['skip', (f) => fmt(f.skipped)],
+  // ARKit's classified mesh, internal builds (spike S-AI-3): faces of its live anchors.
+  ['mesh', (f) => fmt(f.mesh_faces)],
   ['', (f) => [f.paused ? 'paused' : '', f.raw_write_failed ? 'raw!' : ''].filter(Boolean).join(' ')],
 ];
 
@@ -493,6 +524,7 @@ function format(report, options = {}) {
       say('no telemetry');
     }
     if (capture.summary) say(`summary: ${fieldsText(capture.summary.fields)}`);
+    if (capture.sceneMesh) say(`scene mesh: ${capture.sceneMesh.event === 'ql_scene_mesh' ? '' : 'FAILED '}${fieldsText(capture.sceneMesh.fields)}`);
     if (capture.finalize) say(`finalize: ${fieldsText(capture.finalize.fields)}`);
     const mirrors = mirrorsText(capture.finalize && capture.finalize.fields);
     if (mirrors) say(mirrors);
@@ -524,7 +556,7 @@ function format(report, options = {}) {
       const inRepo = relative && !relative.startsWith('..') && !path.isAbsolute(relative);
       const last = report.aiLab[report.aiLab.length - 1].name;
       say(`replay on Linux: scripts/diag/ai-lab.sh ${inRepo ? relative : report.root} ${last}`);
-    } else if (labEvents.some((r) => r.event === 'ai_lab_run')) {
+    } else if (labEvents.some((r) => r.event === 'ai_lab_run' || r.event === 'ai_space_run')) {
       say('no run saved in this report: send it again with «Додати сирі дані скану» for the scan the lab ran on');
     }
   }
@@ -612,5 +644,5 @@ if (require.main === module) process.exitCode = main(process.argv);
 
 module.exports = {
   crc32, safeName, unpack, reportRoot, parseLines, load, captures, anomalies, metricKitSummary, topFrames,
-  exceptionName, signalName, mirrorsText, aiLabRuns, aiLabText, format, reportName, main,
+  exceptionName, signalName, mirrorsText, aiLabRuns, aiLabText, spaceLabText, format, reportName, main,
 };

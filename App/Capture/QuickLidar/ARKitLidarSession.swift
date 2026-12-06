@@ -21,13 +21,19 @@ final class ARKitLidarSession: NSObject, QuickLidarSessionDriving {
     }
 
     let arView: ARView
-    private let receiver = FrameReceiver()
+    private let receiver: FrameReceiver
     private let hatch = CoverageHatch()
     private var anchor: AnchorEntity?
     private var isRunning = false
+    /// Spike S-AI-3: ARKit's classified mesh is recorded too (internal switch, a device that has it).
+    private let recordsSceneMesh: Bool
 
     override init() {
         arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+        let recordsSceneMesh = QuickLidarSceneMeshRecording.isEnabled
+            && ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification)
+        self.recordsSceneMesh = recordsSceneMesh
+        receiver = FrameReceiver(recordsMesh: recordsSceneMesh)
         super.init()
         arView.renderOptions.insert(.disableMotionBlur)
         arView.renderOptions.insert(.disableDepthOfField)
@@ -49,10 +55,19 @@ final class ARKitLidarSession: NSObject, QuickLidarSessionDriving {
         return configuration
     }
 
+    /// `configuration`, with scene reconstruction when the classified mesh is recorded. The
+    /// `ARView` does not draw or occlude with it (`sceneUnderstanding.options` stays empty).
+    private var sessionConfiguration: ARWorldTrackingConfiguration {
+        let configuration = Self.configuration
+        if recordsSceneMesh { configuration.sceneReconstruction = .meshWithClassification }
+        return configuration
+    }
+
     func start(frames: @escaping @Sendable (QuickLidarFrame) -> Void, events: @escaping @MainActor (QuickLidarSessionEvent) -> Void) {
         receiver.onFrame = frames
         receiver.onEvent = { event in Task { @MainActor in events(event) } }
-        arView.session.run(Self.configuration, options: [.resetTracking, .removeExistingAnchors])
+        receiver.clearMesh()
+        arView.session.run(sessionConfiguration, options: [.resetTracking, .removeExistingAnchors])
         isRunning = true
     }
 
@@ -64,8 +79,8 @@ final class ARKitLidarSession: NSObject, QuickLidarSessionDriving {
 
     func resume() {
         guard !isRunning else { return }
-        // No reset: the world stays where the fused volume is.
-        arView.session.run(Self.configuration)
+        // No reset: the world stays where the fused volume is (and ARKit's mesh with it).
+        arView.session.run(sessionConfiguration)
         isRunning = true
     }
 
@@ -87,6 +102,74 @@ final class ARKitLidarSession: NSObject, QuickLidarSessionDriving {
         return AnyView(ARViewContainer(arView: arView, hatch: hatch))
     }
 
+    var sceneMeshCounts: QuickLidarSceneMeshCounts? {
+        recordsSceneMesh ? receiver.meshCounts() : nil
+    }
+
+    func sceneMeshSnapshot() -> QuickLidarSceneMeshSnapshot? {
+        guard recordsSceneMesh else { return nil }
+        let held = receiver.meshAnchors()
+        let counts = QuickLidarSceneMeshCounts(
+            anchors: held.live.count, retired: held.retired.count, faces: held.live.reduce(0) { $0 + $1.geometry.faces.count })
+        return QuickLidarSceneMeshSnapshot(counts: counts) { held.converted() }
+    }
+}
+
+/// ARKit's mesh anchors at «Стоп» (live, then removed ones). ARKit never changes an anchor it has
+/// handed over (an update is a new anchor), so reading them on another thread is safe.
+private struct HeldMeshAnchors: @unchecked Sendable {
+    var live: [ARMeshAnchor]
+    var retired: [ARMeshAnchor]
+    var time: Double?
+
+    func converted() -> ClassifiedSceneMesh {
+        let anchors = live.compactMap { Self.anchor($0, retired: false) } + retired.compactMap { Self.anchor($0, retired: true) }
+        return ClassifiedSceneMesh(anchors: anchors, time: time)
+    }
+
+    /// The anchor's geometry copied out of its Metal buffers (`SceneMeshFormat`'s layout).
+    static func anchor(_ anchor: ARMeshAnchor, retired: Bool) -> ClassifiedSceneMesh.Anchor? {
+        let geometry = anchor.geometry
+        let source = geometry.vertices
+        let element = geometry.faces
+        guard source.format == .float3, source.stride >= 12, element.indexCountPerPrimitive == 3,
+              element.bytesPerIndex == 4 || element.bytesPerIndex == 2
+        else { return nil }
+        let m = anchor.transform
+        guard let transform = RigidTransform(columnMajor: [
+            m.columns.0.x, m.columns.0.y, m.columns.0.z, m.columns.0.w,
+            m.columns.1.x, m.columns.1.y, m.columns.1.z, m.columns.1.w,
+            m.columns.2.x, m.columns.2.y, m.columns.2.z, m.columns.2.w,
+            m.columns.3.x, m.columns.3.y, m.columns.3.z, m.columns.3.w,
+        ]) else { return nil }
+
+        let points = UnsafeRawPointer(source.buffer.contents()) + source.offset
+        var vertices = [SIMD3<Float>](repeating: .zero, count: source.count)
+        for i in 0..<source.count {
+            let base = i * source.stride
+            vertices[i] = SIMD3(
+                points.loadUnaligned(fromByteOffset: base, as: Float.self),
+                points.loadUnaligned(fromByteOffset: base + 4, as: Float.self),
+                points.loadUnaligned(fromByteOffset: base + 8, as: Float.self))
+        }
+
+        let indices = UnsafeRawPointer(element.buffer.contents())
+        var faces = [UInt32](repeating: 0, count: element.count * 3)
+        for i in 0..<faces.count {
+            faces[i] = element.bytesPerIndex == 4
+                ? indices.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self)
+                : UInt32(indices.loadUnaligned(fromByteOffset: i * 2, as: UInt16.self))
+        }
+
+        var classes: [UInt8] = []
+        if let labels = geometry.classification, labels.count == element.count, labels.format == .uchar {
+            let base = UnsafeRawPointer(labels.buffer.contents()) + labels.offset
+            classes = (0..<labels.count).map { base.load(fromByteOffset: $0 * labels.stride, as: UInt8.self) }
+        }
+        return ClassifiedSceneMesh.Anchor(
+            identifier: anchor.identifier.uuidString, transform: transform, vertices: vertices, faces: faces, classes: classes,
+            retired: retired)
+    }
 }
 
 /// The `ARView` in SwiftUI; tells the hatch the view's size and orientation.
@@ -104,11 +187,19 @@ private struct ARViewContainer: UIViewRepresentable {
 /// ARSession's delegate, on its own serial queue.
 private final class FrameReceiver: NSObject, ARSessionDelegate, @unchecked Sendable {
     let queue = DispatchQueue(label: "Quick LiDAR camera", qos: .userInteractive)
+    /// ARKit's classified mesh is recorded (spike S-AI-3).
+    let recordsMesh: Bool
     var onFrame: (@Sendable (QuickLidarFrame) -> Void)?
     var onEvent: (@Sendable (QuickLidarSessionEvent) -> Void)?
     var hatch: CoverageHatch?
 
+    init(recordsMesh: Bool) {
+        self.recordsMesh = recordsMesh
+        super.init()
+    }
+
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        if recordsMesh { meshLock.withLock { mesh.time = frame.timestamp } }
         guard let depthData = frame.sceneDepth else { return }
         hatch?.setDepth(depthData.depthMap, frame: frame)
         guard let onFrame, let converted = Self.convert(frame, depth: depthData) else { return }
@@ -123,6 +214,63 @@ private final class FrameReceiver: NSObject, ARSessionDelegate, @unchecked Senda
     func session(_ session: ARSession, didFailWithError error: any Error) {
         let nsError = error as NSError
         onEvent?(.failed("\(error) [\(nsError.domain) \(nsError.code)]"))
+    }
+
+    // MARK: ARKit's classified mesh (spike S-AI-3): the newest version of every mesh anchor, and the
+    // last version of the ones ARKit removed. Held as ARKit's objects; copied out only at «Стоп».
+
+    private struct MeshStore {
+        var live: [UUID: ARMeshAnchor] = [:]
+        var retired: [UUID: ARMeshAnchor] = [:]
+        var faces = 0
+        var time: Double?
+    }
+
+    private let meshLock = NSLock()
+    private var mesh = MeshStore()
+
+    func clearMesh() {
+        meshLock.withLock { mesh = MeshStore() }
+    }
+
+    func meshCounts() -> QuickLidarSceneMeshCounts {
+        meshLock.withLock { QuickLidarSceneMeshCounts(anchors: mesh.live.count, retired: mesh.retired.count, faces: mesh.faces) }
+    }
+
+    func meshAnchors() -> HeldMeshAnchors {
+        meshLock.withLock { HeldMeshAnchors(live: Array(mesh.live.values), retired: Array(mesh.retired.values), time: mesh.time) }
+    }
+
+    func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { keep(anchors) }
+    func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { keep(anchors) }
+
+    func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
+        guard recordsMesh else { return }
+        let removed = anchors.compactMap { $0 as? ARMeshAnchor }
+        guard !removed.isEmpty else { return }
+        meshLock.withLock {
+            for anchor in removed {
+                if let last = mesh.live.removeValue(forKey: anchor.identifier) {
+                    mesh.faces -= last.geometry.faces.count
+                    mesh.retired[anchor.identifier] = last
+                } else {
+                    mesh.retired[anchor.identifier] = anchor
+                }
+            }
+        }
+    }
+
+    private func keep(_ anchors: [ARAnchor]) {
+        guard recordsMesh else { return }
+        let meshes = anchors.compactMap { $0 as? ARMeshAnchor }
+        guard !meshes.isEmpty else { return }
+        meshLock.withLock {
+            for anchor in meshes {
+                mesh.faces += anchor.geometry.faces.count - (mesh.live[anchor.identifier]?.geometry.faces.count ?? 0)
+                mesh.live[anchor.identifier] = anchor
+                mesh.retired[anchor.identifier] = nil
+            }
+        }
     }
 
     static func convert(_ frame: ARFrame, depth data: ARDepthData) -> QuickLidarFrame? {

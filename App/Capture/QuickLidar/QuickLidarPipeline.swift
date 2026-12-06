@@ -32,6 +32,11 @@ struct QuickLidarStats: Equatable, Sendable {
     var recordingFailed = false
     /// Pose jumps between consecutive frames since recording started (`PoseJumpDetector`).
     var poseJumps = 0
+    /// Camera frames that reached the pipeline over the last second (ARKit's rate: 60 when it keeps
+    /// up), and frames the mailbox dropped since recording started because the fusion queue was
+    /// still busy: the flight recorder's measure of what a capture's extra work costs.
+    var cameraRate: Double = 0
+    var skippedFrames = 0
 
     var isNearCapacity: Bool {
         droppedBlocks > 0 || QuickLidarPolicy.isNearCapacity(used: blocks, capacity: capacity)
@@ -56,6 +61,8 @@ final class QuickLidarPipeline: @unchecked Sendable {
     private let lock = NSLock()
     private var pending: QuickLidarFrame?
     private var isScheduled = false
+    private var arrived = 0
+    private var replaced = 0
 
     // Fusion queue only.
     private enum Phase { case aiming, recording, paused, finished }
@@ -69,6 +76,8 @@ final class QuickLidarPipeline: @unchecked Sendable {
     private var lastIntegration: Double?
     private var lastPublish: Double?
     private var rateWindow: [Double] = []
+    private var cameraMark: (time: Double, arrived: Int)?
+    private var replacedAtStart = 0
     private var geometry: (depth: (width: Int, height: Int), image: (width: Int, height: Int))?
     private var lastDistance: Float?
     private var extentBlocks: (min: SIMD3<Int32>, max: SIMD3<Int32>)?
@@ -95,6 +104,8 @@ final class QuickLidarPipeline: @unchecked Sendable {
 
     func submit(_ frame: QuickLidarFrame) {
         lock.lock()
+        if pending != nil { replaced += 1 }
+        arrived += 1
         pending = frame
         let schedule = !isScheduled
         isScheduled = true
@@ -158,6 +169,8 @@ final class QuickLidarPipeline: @unchecked Sendable {
         stats.droppedBlocks = 0
         stats.recordingFailed = false
         stats.poseJumps = 0
+        stats.skippedFrames = 0
+        replacedAtStart = lock.withLock { replaced }
         poseJumps = PoseJumpDetector()
         recordingStartTime = nil
         jumpLogTimes = []
@@ -342,6 +355,16 @@ final class QuickLidarPipeline: @unchecked Sendable {
         lastPublish = time
         rateWindow.removeAll { time - $0 > 1 }
         stats.fusionRate = Double(rateWindow.count)
+        let counts = lock.withLock { (arrived: arrived, replaced: replaced) }
+        if let mark = cameraMark {
+            if time - mark.time >= 1 {
+                stats.cameraRate = (Double(counts.arrived - mark.arrived) / (time - mark.time) * 10).rounded() / 10
+                cameraMark = (time, counts.arrived)
+            }
+        } else {
+            cameraMark = (time, counts.arrived)
+        }
+        if phase == .recording || phase == .paused { stats.skippedFrames = counts.replaced - replacedAtStart }
         if let engine {
             stats.blocks = engine.allocatedBlocks
             stats.extent = extent(of: engine)

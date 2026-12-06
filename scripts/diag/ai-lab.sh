@@ -3,11 +3,14 @@
 # again with the masks, mesh, options and target the phone saved in capture/ai-lab/<run>/, on the
 # capture's keyframes and LiDAR. Prints the device's text, the replay's report (target, skip reasons,
 # consensus, outcome) and a line per keyframe; writes kept.ply, dropped.ply and masks.png (the masks'
-# contact sheet, the focus marked) into <run>/replay/.
+# contact sheet, the focus marked) into <run>/replay/. A space lab run (`<time>-space`, spike S-AI-3)
+# replays `SpaceCleanup` the same way: people, planes, holes and debris against the device's numbers;
+# cleaned.ply, removed.ply, filled.ply and labels.ply into <run>/replay/.
 #   scripts/diag/ai-lab.sh <report | scan | capture folder> [<run>] [lidarka-cleanup options]
 # <run>: a folder name under ai-lab/ (e.g. 20261206T141203Z); the newest without it. Options go to
 # lidarka-cleanup: --min-subject-share 0.4, --seed-share 0.6, --focus-search-radius 0.25,
-# --keep-people, --no-depth, --tap x,y,z, --out-dir /data/…
+# --keep-people, --no-depth, --tap x,y,z, --out-dir /data/…; for a space run --no-labels,
+# --no-depth, --tolerance 0.015, --out-dir /data/…
 # Runs lidarka-cleanup (release) in the Swift image (scripts/swift-linux.sh) with the folder at /data.
 set -euo pipefail
 
