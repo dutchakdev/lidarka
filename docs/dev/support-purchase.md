@@ -1,6 +1,6 @@
 # Підтримка проєкту: добровільна покупка
 
-Усі звичайні функції Lidarka безкоштовні для всіх. Є одна **добровільна** разова покупка в застосунку «Підтримати проєкт» (non-consumable, близько 4,99 $), і це єдиний спосіб підтримати проєкт. Підтримувач бачить бейдж **PREMIUM**, а в майбутньому лише йому буде доступна додаткова AI-обробка на пристрої ([Lidarka Premium](#lidarka-premium)). Поки її немає, покупка **нічого не відкриває і нічого не змінює**, лише допомагає проєкту рости. Ні власного мережевого коду, ні сервера чеків немає: StoreKit перевіряє покупку на пристрої.
+Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей, без обов'язкових підписок, реєстрації й реклами. Підтримати проєкт можна **добровільною** разовою покупкою в застосунку «Підтримати проєкт» (non-consumable, близько 4,99 $), і це єдиний спосіб. На знак подяки підтримувач бачить бейдж **PREMIUM** і отримує **ранній доступ до експериментальних функцій**: першою запланована AI на пристрої (1.0), далі те, що з'явиться згодом. Ми не продаємо функції, а дякуємо ними ([Lidarka Premium](#lidarka-premium)). Поки жодної експериментальної функції в застосунку немає, покупка **нічого не відкриває і нічого не змінює**, лише допомагає проєкту рости. Ні власного мережевого коду, ні сервера чеків немає: StoreKit перевіряє покупку на пристрої.
 
 Рішення власника від 2026-12-05 і 2026-12-06. Коди підтримки з підписом Ed25519 і Patreon прибрано 2026-12-06 ([що прибрано](#що-прибрано-2026-12-06)).
 
@@ -52,11 +52,20 @@ stateDiagram-v2
 
 ## Lidarka Premium
 
-Рішення власника від 2026-12-06:
+Рішення власника від 2026-12-06, остаточне позиціонування:
 
-1. «Підтримати проєкт» має бути легко знайти: у меню бібліотеки й першою секцією Налаштувань.
-2. Хто купив, бачить бейдж **PREMIUM** у шапці бібліотеки.
-3. Усі звичайні функції лишаються повністю безкоштовними. Підтримувачам буде доступна лише **додаткова AI-обробка на пристрої** (модель уточнення глибини; зараз це спайк, у застосунку її немає), якщо вона вийде. Більше нічого не закривається.
+- **Lidarka безкоштовна для всіх без обмежень:** усі режими, увесь експорт, необмежена кількість моделей. Без обов'язкових підписок, входу, реєстрації й реклами.
+- **Підтримка — добровільна разова покупка.** На знак подяки підтримувачі отримують **ранній доступ до експериментальних функцій**:
+  - **AI на пристрої** (On-device AI): працює локально на Neural Engine, без інтернету, нічого не завантажує, без акаунта й хмари. Запланована на 1.0, якщо вдасться спайк S-AI-1 ([план продукту](../02-product-plan.md#ai-на-пристрої));
+  - згодом те, що з'явиться далі, наприклад десктопний компаньйон з дорожньої карти.
+- **Ми не продаємо функції, а дякуємо ними.**
+- «Підтримати проєкт» легко знайти: меню «…» бібліотеки й перша секція Налаштувань. Хто купив, бачить бейдж **PREMIUM** у шапці бібліотеки.
+
+**Правила текстів** (App Store 2.3 Accurate Metadata і 3.1.1):
+
+- Тексти, що виходять зі збіркою (у застосунку, в App Store, опис покупки), називають лише ті переваги, які в цій збірці вже є.
+- Доки AI на пристрої немає в застосунку, покупку описують як підтримку плюс ранній доступ до експериментальних функцій, щойно вони з'являться, **без жодної конкретної функції**. Зараз тексти в застосунку ще кажуть, що покупка нічого не відкриває: це правда для цієї збірки.
+- Дорожню карту показувати можна, але ніколи як те, що купує покупка.
 
 ### Де видно підтримку
 
@@ -74,15 +83,15 @@ stateDiagram-v2
 
 Що показувати, вирішує `SupportEntry` (`.offer` / `.premium`, `showsBadge`), а читається він через `SupportStore.entry`. Тести: `ScanCoreTests/PremiumTests.swift`, `AppTests/SupportStoreTests.swift` (`thePurchaseIsThePremiumGate`), `ScreenshotSupportOfferTests`.
 
-### Гейт для майбутньої функції
+### Гейт для експериментальної функції
 
 ```swift
 // Packages/LidarkaCore/Sources/ScanCore/Premium.swift
 public enum PremiumFeature: String, CaseIterable, Sendable {
-    case aiRefinement   // додаткова AI-обробка на пристрої: спайк, у застосунку її немає
+    case aiRefinement   // AI на пристрої (уточнення глибини): спайк, у застосунку її немає
 }
 
-// У майбутній функції (будь-який екран під RootView):
+// В експериментальній функції (будь-який екран під RootView):
 @Environment(SupportStore.self) private var support
 // …
 if support.unlocks(.aiRefinement) { /* запустити обробку */ } else { /* пояснити й відкрити LibraryRoute.support */ }
@@ -90,26 +99,81 @@ if support.unlocks(.aiRefinement) { /* запустити обробку */ } el
 
 Поки що гейт ніде не читається. Як ним користуватиметься функція:
 
-1. **Новий case у `PremiumFeature` додається лише за рішенням власника.** Тест `onlyTheOnDeviceAIIsGated` впаде й нагадає оновити P1 у [плані продукту](../02-product-plan.md).
+1. **Новий case у `PremiumFeature` (наступна експериментальна функція раннього доступу) додається лише за рішенням власника.** Тест `onlyTheOnDeviceAIIsGated` впаде й нагадає оновити P1 у [плані продукту](../02-product-plan.md).
 2. Екран читає `support.unlocks(.aiRefinement)`. `SupportStore` спостережуваний (`@Observable`), тож покупка, відновлення чи повернення коштів одразу відкривають або закривають функцію.
 3. Закрита функція видима: пояснення, що вона робить, і кнопка на екран «Підтримати проєкт». Звичайні функції ніколи не ховаються й не обмежуються.
 4. Тест функції з StoreKit Test: до покупки закрито, після відкрито, після refund знову закрито (як `thePurchaseIsThePremiumGate`).
 
 ### Коли з'явиться AI-обробка
 
-Доки функції немає в застосунку, покупка **нічого не відкриває** і всі тексти так і кажуть. App Store не дозволяє продавати чи рекламувати функції, яких у застосунку немає (2.3 Accurate Metadata, 3.1.1). Тексти про покупку, онбординг, сайт і App Store до того часу не змінюються. Чекліст для релізу, у якому AI-обробка з'являється:
+Доки AI на пристрої немає в застосунку, тексти, що виходять зі збіркою, її не називають ([правила](#lidarka-premium)). Тексти про покупку, онбординг, сайт і App Store до того часу не обіцяють жодної конкретної функції. Чекліст для релізу, у якому AI на пристрої з'являється:
 
 1. **Гейт.** Функція читає `unlocks(.aiRefinement)`. Покупка лишається тим самим non-consumable `com.dutchakdev.lidarka.supporter`, нового продукту не треба.
 2. **Наявні підтримувачі отримують функцію автоматично.** Їхня покупка — non-consumable entitlement у `Transaction.currentEntitlements`, тож після оновлення застосунку вона відкриває AI без жодної міграції. На новому пристрої чи після перевстановлення — «Відновити покупки» або автоматично з `currentEntitlements`.
-3. **Тексти в тому самому релізі, en і uk:**
+3. **Назва й головна думка.** «AI на пристрої» / "On-device AI". Працює локально на Neural Engine, без інтернету, нічого не завантажується, без акаунта й хмари. Це подяка підтримувачам (ранній доступ до експериментальної функції), а не платна функція.
+4. **Тексти в тому самому релізі, en і uk** (готові тексти нижче):
    - екран «Підтримати проєкт»: `pitch`, `smallPrint` («Нічого не відкриває…»), `thanksMessage` («Нічого не змінюється…»); рядок під «Підтримати проєкт» у Налаштуваннях і «Про застосунок» (`aboutDetail`); тест `theOwnersCopy` у `AppTests/SupportStringsTests.swift`;
    - онбординг, остання картка: «Усе працює без оплати, і Lidarka нічого не збирає.» (`App/Onboarding/OnboardingView.swift`, `App/Localizable.xcstrings`) — звичайні функції й далі без оплати, але фраза не має обіцяти більше;
    - сайт en і uk: головна («It unlocks nothing» / «Вона нічого не відкриває»), FAQ підтримки; перевірка HTML ([website](website.md));
    - README, рядок про підтримку;
-   - App Store ([app-store.md](../release/app-store.md)): опис (абзац «FREE, FOR REAL» / «СПРАВДІ БЕЗКОШТОВНО»), Display Name і Description покупки (зараз «A tip for the project. Unlocks nothing.»; ті самі тексти в `App/Lidarka.storekit`), Review notes покупки й загальні нотатки для App Review (що відкриває покупка і як це перевірити в sandbox), за потреби новий review screenshot;
+   - App Store ([app-store.md](../release/app-store.md)): опис, Display Name і Description покупки (ті самі тексти в `App/Lidarka.storekit`), Review notes покупки й загальні нотатки для App Review, за потреби новий review screenshot;
    - P1 у [плані продукту](../02-product-plan.md) і цей документ.
-4. **Приватність не змінюється**, якщо обробка лишається на пристрої: дані не покидають iPhone, «Data Not Collected» і privacy manifest ті самі. Якщо ж ваги моделі завантажуватимуться з мережі, це перший мережевий запит застосунку поза StoreKit: тоді оновити фразу «apart from StoreKit the app makes no network requests» у нотатках для App Review, політику приватності («the app has no servers») і перевірити required-reason API.
-5. **Бейдж PREMIUM** лишається як є.
+5. **Приватність не змінюється**, якщо обробка лишається на пристрої: дані не покидають iPhone, «Data Not Collected» і privacy manifest ті самі. Якщо ж ваги моделі завантажуватимуться з мережі, це перший мережевий запит застосунку поза StoreKit: тоді оновити фразу «apart from StoreKit the app makes no network requests» у нотатках для App Review, політику приватності («the app has no servers») і перевірити required-reason API. Тоді й фразу «нічого не завантажується» уточнити: стосується даних людини, а не ваг моделі.
+6. **Бейдж PREMIUM** лишається як є.
+
+#### Тексти для 1.0
+
+Вставляти лише в релізі, де AI на пристрої справді є. Довжини перевірено.
+
+**App Store, опис: абзац замість «FREE, FOR REAL» / «СПРАВДІ БЕЗКОШТОВНО»**
+
+```text
+FREE, FOR REAL
+Every mode, every export, unlimited models: free for everyone. No subscription required, no sign-in, no ads. If Lidarka helps you, you can support the project with an optional one-time purchase. As a thank-you, supporters get early access to experimental features, starting with On-device AI: it runs on your iPhone's Neural Engine, works offline and uploads nothing. We don't sell features; we thank supporters with them. The source code is public on GitHub.
+```
+
+```text
+СПРАВДІ БЕЗКОШТОВНО
+Усі режими, увесь експорт, необмежена кількість моделей — безкоштовно для всіх. Без обов'язкових підписок, реєстрації й реклами. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. На знак подяки підтримувачі першими отримують експериментальні функції, і перша з них — AI на пристрої: працює на Neural Engine вашого iPhone, без інтернету, нічого не завантажує. Ми не продаємо функції, а дякуємо ними. Код застосунку публічний, на GitHub.
+```
+
+**Покупка (IAP): Display Name ≤ 30, Description ≤ 45** (і в `App/Lidarka.storekit`)
+
+| Локаль | Display Name | Description |
+|---|---|---|
+| en | `Support Lidarka` (15, як зараз) | `Tip + early access to on-device AI` (34) |
+| uk | `Підтримати Lidarka` (18, як зараз) | `Підтримка й ранній доступ до AI на пристрої` (43) |
+
+**Review notes покупки**
+
+```text
+Optional support. Every regular feature is free. As a thank-you, supporters get early access to experimental features; in this version that is On-device AI, which runs entirely on the device.
+```
+
+**Нотатки для App Review, абзац про покупку** (`<…>` — дописати, де саме в застосунку запускається AI)
+
+```text
+Lidarka is a free 3D scanner: every mode and every export is free, with no limits. There is one
+optional non-consumable in-app purchase, "Support Lidarka" (the library's "…" menu › Support the
+project, the first section of Settings, or About). As a thank-you it gives early access to
+experimental features; in this version that is On-device AI, which runs on the device's Neural
+Engine, offline, and uploads nothing. To review it: buy "Support Lidarka" with the sandbox account,
+open the demo model (library › "Try the viewer"), then <where the AI action is>. Without the
+purchase the same place explains the feature and links to Support the project. Restore Purchases is
+on the support screen. No sign-in; apart from StoreKit the app makes no network requests.
+```
+
+**Екран «Підтримати проєкт», `pitch`**
+
+```text
+Lidarka is free for everyone, and it stays that way: every mode, every export, unlimited models. If Lidarka is useful to you, a one-time contribution helps the project grow. As a thank-you, you get early access to experimental features, starting with On-device AI: it runs on your iPhone's Neural Engine, offline, and nothing is uploaded.
+```
+
+```text
+Lidarka безкоштовна для всіх і такою залишиться: усі режими, увесь експорт, необмежена кількість моделей. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости. На знак подяки ви першими отримуєте експериментальні функції, і перша з них — AI на пристрої: працює на Neural Engine вашого iPhone, без інтернету, нічого не завантажується.
+```
+
+`smallPrint` для 1.0: en `A one-time purchase. Every regular feature stays free; supporters get early access to experimental features.` · uk «Разова покупка. Усі звичайні функції лишаються безкоштовними, а підтримувачі першими отримують експериментальні.»
 
 ## Що прибрано 2026-12-06
 
