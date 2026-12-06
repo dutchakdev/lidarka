@@ -8,7 +8,8 @@ import Testing
 /// Spike S-AI-2 with the real model: the synthetic tabletop rendered as keyframe pictures (a phone
 /// held upright, so the keyframes are sideways), Vision's foreground instances and person
 /// segmentation on them, then «Лише об'єкт» on the fused scan. Prints the numbers for the spike's
-/// document (`swift test` on the build Mac); the scheme runs it in the Simulator too.
+/// document (`swift test` on the build Mac). The scheme runs it in the Simulator too, where Vision's
+/// models do not run: there it stops at Vision's error.
 @Suite("Vision → «Лише об'єкт» on the synthetic tabletop")
 struct ObjectCleanupVisionTests {
     static let picture = CameraIntrinsics.wideColor.scaled(toWidth: 640, height: 480)
@@ -93,8 +94,14 @@ struct ObjectCleanupVisionTests {
                 do {
                     segmentation = try segmenter.segment(image, orientation: orientation, maskWidth: 256, maskHeight: 192)
                 } catch {
-                    Issue.record("Vision failed (\(Self.isSimulator ? "Simulator" : "Mac")): \(error)")
+                    #if targetEnvironment(simulator)
+                    // Vision's models do not run in the Simulator (Xcode 27: Code=9 «Could not create
+                    // inference context»); `swift test` on the Mac and the devices run them (S-AI-2).
                     return
+                    #else
+                    Issue.record("Vision failed: \(error)")
+                    return
+                    #endif
                 }
                 var entry = results[rotation] ?? ([], [], [], ObjectSegmenter.Timing())
                 entry.vase.append(Self.bestInstance(segmentation.mask, truth: vase).iou)
