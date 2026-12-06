@@ -3,9 +3,9 @@ import MeshCore
 import Testing
 @testable import FusionCore
 
-/// Spike S-AI-2 «Лише об'єкт» on synthetic scenes: a vase on a cabinet in a room, masks from the
+/// Spike S-AI-2 «Вирізати предмет» on synthetic scenes: a vase on a cabinet in a room, masks from the
 /// scene itself (perfect, then with errors), kept and removed area against the ground truth.
-@Suite("Object cleanup: masks to «only the object»")
+@Suite("Object cleanup: masks to «cut out the object»")
 struct ObjectCleanupTests {
     /// The masks' grid: the colour camera at 256 × 192 (the LiDAR's grid).
     static let maskCamera = CameraIntrinsics.wideColor.scaled(toWidth: 256, height: 192)

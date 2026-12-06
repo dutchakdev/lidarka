@@ -7,24 +7,30 @@ import Observation
 import ScanCore
 import SwiftUI
 
-/// Spike S-AI-2's lab (docs/spikes/s-ai-2-object-cleanup.md): «Лише об'єкт» on a Quick LiDAR scan
+/// Spike S-AI-2's lab (docs/spikes/s-ai-2-object-cleanup.md): «Вирізати предмет» on a Quick LiDAR scan
 /// from the library, on this device. Vision segments every keyframe, `ObjectCleanup` keeps the
 /// object, and the result is saved as a new model version (`<pipeline>+ai-object`); the original
 /// stays. The numbers go to the screen for the spike, every run is saved into the scan's raw data
 /// (`capture/ai-lab/<time>`, `ObjectCleanupLabRun`) for `lidarka-cleanup --lab-run` on Linux, and
 /// `ai_lab_run` goes to the journal. Internal: English, `Text(verbatim:)`.
+///
+/// Spike S-AI-2b: every run also says what the single «AI-обробка» would do with the scan
+/// (`AIProcessingKind`: object or space, and why); the route can be forced by hand. Only an
+/// object route saves a model; the space cleanup (S-AI-3) is not in this lab.
 @MainActor @Observable
 final class ObjectCleanupLabModel {
     private(set) var running: UUID?
     private(set) var progress = (done: 0, total: 0)
     private(set) var reports: [UUID: String] = [:]
     var people = true
+    /// nil: the rules decide.
+    var route: AIProcessingKind?
 
     func start(_ item: LibraryScan, library: LibraryModel) async {
         guard running == nil else { return }
         running = item.id
         progress = (0, 0)
-        let options = ObjectCleanupRunner.Options(segmenter: .init(people: people))
+        let options = ObjectCleanupRunner.Options(segmenter: .init(people: people), route: route)
         let store = library.library
         let model = self
         let report = await Task.detached(priority: .userInitiated) {
@@ -54,6 +60,15 @@ struct ObjectCleanupLabScreen: View {
                 Text(verbatim: "Vision's foreground instances (and person segmentation) on every keyframe, then the cleanup on the scan's own model. The target is the «Обмежити» box's centre, else where the keyframes look; when that is found in fewer than half of the keyframes, the masks' consensus; else nothing (no single subject). Saved as a new model version; the original stays. Every run is saved for the developer in the scan's raw data (capture/ai-lab): send «Звіт для розробника» with «Додати сирі дані скану» for this scan.")
                     .font(.footnote)
                 Toggle(isOn: $model.people) { Text(verbatim: "Person segmentation") }
+                Picker(selection: $model.route) {
+                    Text(verbatim: "Automatic").tag(AIProcessingKind?.none)
+                    Text(verbatim: "Object").tag(AIProcessingKind?.some(.object))
+                    Text(verbatim: "Space").tag(AIProcessingKind?.some(.space))
+                } label: {
+                    Text(verbatim: "Route")
+                }
+                Text(verbatim: "Route: object when one subject is in at least half of the keyframes, in the picture's middle in at least half, seen from directions at least 30° apart, and the camera was outside it; else space (not saved here).")
+                    .font(.footnote)
             }
             Section {
                 if candidates.isEmpty {
@@ -125,9 +140,11 @@ struct ObjectCleanupLabScreen: View {
             "\(outcome.keyframes) of \(outcome.captureKeyframes) keyframes (\(outcome.emptyKeyframes) without a salient object), Vision mask \(visionMask), masks \(options.maskWidth)×\(options.maskHeight)",
             "per keyframe: decode \(ms(outcome.decodeSeconds / frames)), turn \(ms(outcome.vision.turn / frames)), foreground \(ms(outcome.vision.foreground / frames)), people \(ms(outcome.vision.people / frames))",
             "cleanup \(String(format: "%.2f s", outcome.cleanupSeconds)) (votes \(String(format: "%.2f s", report.votingSeconds))); model vs LiDAR \(outcome.depthAgreement.map { String(format: "%.1f mm", $0 * 1000) } ?? "—")",
-        ] + report.summaryLines
+        ] + report.summaryLines + outcome.route.lines
         var saved: ModelEntry?
-        if report.keptTriangles > 0 {
+        if outcome.route.kind == .space {
+            lines.append("Route space: the space cleanup (S-AI-3) is not in this lab; not saved.")
+        } else if report.keptTriangles > 0 {
             do {
                 saved = try save(outcome.result.mesh, of: item, source: source, library: library)
                 lines.append("saved \(saved?.path ?? "?") in \(String(format: "%.1f s", seconds(clock.now - started))) in all")
@@ -187,7 +204,7 @@ struct ObjectCleanupLabScreen: View {
                 decodeSeconds: outcome.decodeSeconds, turnSeconds: outcome.vision.turn, foregroundSeconds: outcome.vision.foreground,
                 peopleSeconds: outcome.vision.people),
             depthAgreement: outcome.depthAgreement, cleanupSeconds: outcome.cleanupSeconds, totalSeconds: totalSeconds,
-            report: outcome.result.report, views: views, lines: lines, saved: saved?.path)
+            report: outcome.result.report, views: views, lines: lines, saved: saved?.path, route: outcome.route)
         return try ObjectCleanupLabRun.write(
             run, masks: outcome.segmented.map(\.mask), mesh: mesh, captureDirectory: capture, date: now)
     }
@@ -232,6 +249,19 @@ struct ObjectCleanupLabScreen: View {
         }
         if let agreement = outcome.depthAgreement { fields["depth_agreement_mm"] = .double((Double(agreement) * 10_000).rounded() / 10) }
         if let bundle { fields["bundle"] = .string(bundle) }
+        // S-AI-2b: the «AI-обробка» route and its evidence.
+        let route = outcome.route, evidence = route.evidence
+        fields["route"] = .string(route.kind.rawValue)
+        fields["route_auto"] = .string(route.automatic.rawValue)
+        fields["route_manual"] = .bool(route.manual)
+        fields["subject_share"] = .double((Double(evidence.subjectShare) * 1000).rounded() / 1000)
+        if evidence.subjectFound {
+            fields["looked_at"] = .double((Double(evidence.lookedAtShare) * 1000).rounded() / 1000)
+            fields["view_spread_deg"] = .int(Int(evidence.viewSpread.rounded()))
+            fields["inside"] = .double((Double(evidence.insideShare) * 1000).rounded() / 1000)
+        }
+        if let size = evidence.subjectSize { fields["subject_m"] = .double((Double(size) * 1000).rounded() / 1000) }
+        fields["route_s"] = .seconds(outcome.routeSeconds)
         Log.ai.info("ai_lab_run", "", fields)
     }
 

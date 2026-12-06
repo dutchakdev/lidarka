@@ -16,8 +16,8 @@
         "uk": "AI на пристрої, експериментально"
       },
       "detail": {
-        "en": "First up: Only the object. AI separates the scanned item from the table, the room and hands. It runs on the Neural Engine, offline; nothing is uploaded. We're testing it now and ship it only if it really works well.",
-        "uk": "Спершу «Лише об'єкт»: AI відділяє предмет від столу, кімнати й рук. Працює на Neural Engine, без інтернету; нічого не завантажується. Зараз ми це перевіряємо й випустимо, лише якщо справді працює добре."
+        "en": "One AI processing action recognises the scan: for an object it removes the table, the room and hands; for a room, people, wavy walls and small holes. It runs on the Neural Engine, offline; nothing is uploaded. We're testing it now and ship it only if it really works well.",
+        "uk": "Одна дія «AI-обробка» сама розпізнає скан: у предмета прибирає стіл, кімнату й руки, у кімнати — людей, хвилі на стінах і дрібні дірки. Працює на Neural Engine, без інтернету; нічого не завантажується. Зараз ми це перевіряємо й випустимо, лише якщо справді працює добре."
       }
     }
   ],

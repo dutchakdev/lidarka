@@ -15,7 +15,7 @@ import MeshCore
 ///    regions at steps; a region whose mean offset is under τ/2 lies on the plane, one farther is
 ///    relief (a skirting board, a frame, a door casing) and stays as it is.
 /// 3. **People and moving clutter.** Each keyframe's person segmentation (Vision) votes per triangle,
-///    as in «Лише об'єкт»; a triangle mostly a person goes. And where a keyframe's LiDAR saw *through*
+///    as in «Вирізати предмет»; a triangle mostly a person goes. And where a keyframe's LiDAR saw *through*
 ///    a triangle (the surface was not there then: someone walked away, a chair was moved), it votes
 ///    «gone»; seen through often enough, it goes. Unseen triangles next to what went follow their
 ///    neighbours. The structure never goes (on a plane, or ARKit's own face says so).
@@ -37,7 +37,7 @@ public enum SpaceCleanup {
 
     public enum Outcome: String, Codable, CaseIterable, Sendable {
         case cleaned
-        /// No wall, floor or ceiling found: not a space (an object scan goes to «Лише об'єкт»).
+        /// No wall, floor or ceiling found: not a space (an object scan goes to «Вирізати предмет»).
         case noStructure = "no_structure"
         /// Planes found, nothing to change.
         case unchanged

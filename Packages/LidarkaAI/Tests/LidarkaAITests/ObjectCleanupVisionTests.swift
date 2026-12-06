@@ -7,10 +7,10 @@ import Testing
 
 /// Spike S-AI-2 with the real model: the synthetic tabletop rendered as keyframe pictures (a phone
 /// held upright, so the keyframes are sideways), Vision's foreground instances and person
-/// segmentation on them, then «Лише об'єкт» on the fused scan. Prints the numbers for the spike's
+/// segmentation on them, then «Вирізати предмет» on the fused scan. Prints the numbers for the spike's
 /// document (`swift test` on the build Mac). The scheme runs it in the Simulator too, where Vision's
 /// models do not run: there it stops at Vision's error.
-@Suite("Vision → «Лише об'єкт» on the synthetic tabletop")
+@Suite("Vision → «Вирізати предмет» on the synthetic tabletop")
 struct ObjectCleanupVisionTests {
     static let picture = CameraIntrinsics.wideColor.scaled(toWidth: 640, height: 480)
     static let maskCamera = CameraIntrinsics.wideColor.scaled(toWidth: 256, height: 192)
