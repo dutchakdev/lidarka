@@ -39,6 +39,17 @@ public struct ObjectMask: Equatable, Sendable {
         return areas
     }
 
+    /// How many distinct instance labels occur (background excluded).
+    public var instanceCount: Int {
+        var present = [Bool](repeating: false, count: 256)
+        var count = 0
+        for label in instances where label != 0 && !present[Int(label)] {
+            present[Int(label)] = true
+            count += 1
+        }
+        return count
+    }
+
     /// A mask made on the keyframe turned upright (`orientation` says how it was turned, see
     /// `KeyframeOrientation`) brought back to the keyframe's own orientation. Segmentation models
     /// are trained on upright photos; keyframes keep the sensor's landscape however the phone was held.

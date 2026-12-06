@@ -27,8 +27,14 @@ public struct ObjectCleanupView: Sendable {
 ///    edges) and is no farther than the nearest z-buffer depth around it (`occlusionMargin` pixels) and
 ///    the LiDAR frame, if given, plus a tolerance.
 /// 2. **Target.** The object's instance in each keyframe: under the focus point (or the nearest
-///    instance to it) for `.automatic`, the instance most of the tapped triangles fall in for `.point`.
-///    Pixels that are a person are not the object unless the object itself is one.
+///    instance to it) for `.automatic` and `.limitBox`, the instance most of the tapped triangles fall
+///    in for `.point`. Pixels that are a person are not the object unless the object itself is one.
+///    An automatic target must be found in `minSubjectShare` of all keyframes: a scan of one object
+///    keeps it in view and segmented. Fewer, and the masks' **consensus** picks the subject: the
+///    triangles that are inside some instance in most keyframes that see them, as connected pieces;
+///    a piece qualifies when it is found inside an instance in `minSubjectShare` of all keyframes
+///    (a room's furniture, each seen in part of the sweep, does not). No qualified piece: nothing is
+///    kept, `Outcome.noSingleSubject`.
 /// 3. **Votes.** A seen triangle votes with the mask (bilinear, so edges count half). It goes when
 ///    fewer than `keepRatio` of its votes say «object» and stays when they do and add up to
 ///    `minObjectVotes`; the rest (seen too little) take, layer by layer, the side most of their
@@ -40,11 +46,143 @@ public struct ObjectCleanupView: Sendable {
 ///    dropped patches enclosed by the object come back.
 public enum ObjectCleanup {
     public enum Target: Equatable, Sendable {
-        /// The instance at the focus point in each keyframe: the «Обмежити» box's centre, else where
-        /// the keyframes look (`focus(of:)`); nil computes the latter.
+        /// The instance at the focus point in each keyframe: where the keyframes look (`focus(of:)`,
+        /// else `centreHit(of:mesh:)`) for nil, the given point otherwise.
         case automatic(focus: SIMD3<Float>?)
+        /// The «Обмежити» box's centre as the focus.
+        case limitBox(center: SIMD3<Float>)
         /// The instance under a point on the model (a tap).
         case point(SIMD3<Float>)
+    }
+
+    /// Where the target came from.
+    public enum TargetSource: String, Codable, CaseIterable, Sendable {
+        /// The «Обмежити» box's centre.
+        case limitBox = "limit_box"
+        /// The point nearest to every keyframe's optical axis (`focus(of:)`).
+        case cameraRays = "camera_rays"
+        /// The median surface under the pictures' centres (`centreHit(of:mesh:)`), when the axes meet nowhere.
+        case centreHit = "centre_hit"
+        /// A focus point the caller gave (`.automatic(focus: point)`).
+        case givenFocus = "given_focus"
+        /// The masks' consensus: the piece most keyframes segment.
+        case consensus
+        /// A tap (`.point`).
+        case point
+        case none
+
+        public var title: String {
+            switch self {
+            case .limitBox: "the «Обмежити» box"
+            case .cameraRays: "camera rays"
+            case .centreHit: "centre hit"
+            case .givenFocus: "given focus"
+            case .consensus: "consensus"
+            case .point: "tap"
+            case .none: "none"
+            }
+        }
+    }
+
+    /// Why a keyframe did not vote.
+    public enum SkipReason: String, Codable, CaseIterable, Sendable {
+        /// Its mask has no instance (Vision found nothing salient).
+        case noInstance = "no_instance"
+        /// There is no focus, or it is behind the camera.
+        case noFocus = "no_focus"
+        /// The focus projects outside the picture, no instance within reach.
+        case focusOutsideImage = "focus_outside_image"
+        /// The focus is in the picture, no instance within `focusSearchRadius` of it.
+        case noInstanceNearFocus = "no_instance_near_focus"
+        /// A seeded target (tap, consensus): the keyframe sees none of the seed.
+        case seedNotSeen = "seed_not_seen"
+        /// A seeded target: the seed it sees is in no instance.
+        case seedNotLabelled = "seed_not_labelled"
+
+        public var title: String {
+            switch self {
+            case .noInstance: "no instance"
+            case .noFocus: "no focus or behind"
+            case .focusOutsideImage: "focus outside the picture"
+            case .noInstanceNearFocus: "no instance near the focus"
+            case .seedNotSeen: "seed not seen"
+            case .seedNotLabelled: "seed in no instance"
+            }
+        }
+
+        /// One letter for the masks' contact sheet.
+        public var code: Character {
+            switch self {
+            case .noInstance: "N"
+            case .noFocus: "B"
+            case .focusOutsideImage: "X"
+            case .noInstanceNearFocus: "F"
+            case .seedNotSeen: "U"
+            case .seedNotLabelled: "L"
+            }
+        }
+    }
+
+    /// Skipped keyframes by reason.
+    public struct SkipCounts: Codable, Equatable, Sendable {
+        public var noInstance = 0
+        public var noFocus = 0
+        public var focusOutsideImage = 0
+        public var noInstanceNearFocus = 0
+        public var seedNotSeen = 0
+        public var seedNotLabelled = 0
+
+        public init() {}
+
+        public subscript(reason: SkipReason) -> Int {
+            get {
+                switch reason {
+                case .noInstance: noInstance
+                case .noFocus: noFocus
+                case .focusOutsideImage: focusOutsideImage
+                case .noInstanceNearFocus: noInstanceNearFocus
+                case .seedNotSeen: seedNotSeen
+                case .seedNotLabelled: seedNotLabelled
+                }
+            }
+            set {
+                switch reason {
+                case .noInstance: noInstance = newValue
+                case .noFocus: noFocus = newValue
+                case .focusOutsideImage: focusOutsideImage = newValue
+                case .noInstanceNearFocus: noInstanceNearFocus = newValue
+                case .seedNotSeen: seedNotSeen = newValue
+                case .seedNotLabelled: seedNotLabelled = newValue
+                }
+            }
+        }
+
+        public var total: Int { SkipReason.allCases.reduce(0) { $0 + self[$1] } }
+    }
+
+    /// How the cleanup ended: what a UI says instead of «nothing kept».
+    public enum Outcome: String, Codable, CaseIterable, Sendable {
+        /// The subject's triangles were kept.
+        case kept
+        /// No keyframe's mask has an instance: nothing salient anywhere.
+        case noInstances = "no_instances"
+        /// An automatic target: no one thing the scan is clearly about (a room, a sweep past several things).
+        case noSingleSubject = "no_single_subject"
+        /// A tap: the tapped point is in no instance in any keyframe that sees it.
+        case targetNotSegmented = "target_not_segmented"
+        /// The target was found, but no triangle passed the votes.
+        case votedOut = "voted_out"
+
+        /// For the lab and the developer (English); the app words its own.
+        public var explanation: String {
+            switch self {
+            case .kept: "kept the subject"
+            case .noInstances: "nothing segmented: Vision found no salient object in any keyframe"
+            case .noSingleSubject: "no single subject: this tool is for scans of one object; use «Обмежити» or (later) tap a target"
+            case .targetNotSegmented: "the tapped point is in no instance in any keyframe that sees it"
+            case .votedOut: "the target was found, but no triangle passed the votes"
+            }
+        }
     }
 
     public struct Options: Sendable {
@@ -78,13 +216,31 @@ public enum ObjectCleanup {
         public var minPieceShare: Float
         /// Dropped patches enclosed by kept triangles come back up to this share of the kept area.
         public var maxHoleShare: Float
+        /// An automatic target (the focus, else the consensus) must be found in an instance in at least
+        /// this share of all keyframes. A scan of one object keeps it in view, and Vision segments it in
+        /// nearly every keyframe (the synthetic orbits: all; Vision on the Mac: 22–24 of 24); a room sweep
+        /// shows each piece of furniture for a part of the sweep only.
+        public var minSubjectShare: Float
+        /// Consensus: a seed triangle is inside some (non-person) instance in at least this share of the
+        /// keyframes that see it. Stricter than `keepRatio`: seeds define the subject. 0.7 still takes
+        /// the object with one wrong mask in four (6 of 36 in the tests) and leaves the table and walls,
+        /// which a spilled or merged mask covers now and then.
+        public var seedShare: Float
+        /// Consensus: a keyframe sees a candidate piece when it sees this share of its area (the near
+        /// side of an object is ~40 %)…
+        public var subjectVisibleShare: Float
+        /// …and finds it in an instance when this share of what it sees is inside one.
+        public var subjectInsideShare: Float
+        /// Consensus: the largest seed pieces considered.
+        public var maxCandidates: Int
 
         public init(
             keepRatio: Float = 0.5, minObjectVotes: Float = 1.5, minViews: Int = 2, minViewCosine: Float = 0.1,
             depthTolerance: Float = 0.006, occlusionMargin: Int = 2, borderMargin: Float = 0.02, focusSearchRadius: Float = 0.15, seedRadius: Float = 0.015,
             removePeople: Bool = true, removeSupportPlane: Bool = true, supportTolerance: Float = 0.006,
             supportMaxTilt: Float = 25 * .pi / 180, minPieceShare: Float = 0.1,
-            maxHoleShare: Float = 0.03
+            maxHoleShare: Float = 0.03, minSubjectShare: Float = 0.5, seedShare: Float = 0.7,
+            subjectVisibleShare: Float = 0.1, subjectInsideShare: Float = 0.5, maxCandidates: Int = 16
         ) {
             self.keepRatio = keepRatio
             self.minObjectVotes = minObjectVotes
@@ -101,15 +257,67 @@ public enum ObjectCleanup {
             self.supportMaxTilt = supportMaxTilt
             self.minPieceShare = minPieceShare
             self.maxHoleShare = maxHoleShare
+            self.minSubjectShare = minSubjectShare
+            self.seedShare = seedShare
+            self.subjectVisibleShare = subjectVisibleShare
+            self.subjectInsideShare = subjectInsideShare
+            self.maxCandidates = maxCandidates
+        }
+
+        /// The focus search radius in pixels of a `width` × `height` mask.
+        public func focusSearchPixels(width: Int, height: Int) -> Float {
+            focusSearchRadius * Float(width + height) * 0.7071
+        }
+
+        /// Keyframes an automatic target must be found in, of `views`.
+        public func subjectViews(of views: Int) -> Int {
+            max(minViews, Int((minSubjectShare * Float(views)).rounded(.up)))
         }
     }
 
+    /// The consensus fallback, when it ran.
+    public struct Consensus: Codable, Equatable, Sendable {
+        /// Triangles seen in `minViews` keyframes and inside an instance in `seedShare` of them.
+        public var seedTriangles = 0
+        /// Their connected pieces considered (the largest, at most `maxCandidates`)…
+        public var candidates = 0
+        /// …and those found in an instance in `minSubjectShare` of all keyframes.
+        public var qualified = 0
+        /// The chosen piece (the qualified one nearest the focus, else the largest), or, when none
+        /// qualified, the one found most often: square metres, the share of all keyframes it was found
+        /// in, and how far it is from the focus (metres).
+        public var area: Float = 0
+        public var coverage: Float = 0
+        public var distanceToFocus: Float?
+        public var accepted = false
+
+        public init() {}
+    }
+
     /// What happened, for the lab and the spike's numbers.
-    public struct Report: Equatable, Sendable {
+    public struct Report: Codable, Equatable, Sendable {
         public var triangles = 0
-        /// Keyframes that voted, and those without the target (not found, out of the picture).
+        /// The outcome in one word (`Outcome.explanation` says it in a sentence).
+        public var outcome = Outcome.votedOut
+        /// The automatic focus and where it came from (`.none` for a tap or when there is none).
+        public var focus: SIMD3<Float>?
+        public var focusSource = TargetSource.none
+        /// The target the votes used: the focus, the consensus piece's centre or the tap.
+        public var target: SIMD3<Float>?
+        public var targetSource = TargetSource.none
+        /// Keyframes whose mask has at least one instance.
+        public var viewsWithInstances = 0
+        /// Automatic targets: keyframes the focus found an instance in, those it did not and why, and
+        /// how many it needed (`minSubjectShare` of all).
+        public var focusViewsUsed = 0
+        public var focusSkips = SkipCounts()
+        public var subjectViewsNeeded = 0
+        public var consensus: Consensus?
+        /// Keyframes that voted, those that did not, and why: the pass that set the target's labels
+        /// (the focus or the consensus; the focus when no subject was found).
         public var viewsUsed = 0
         public var viewsSkipped = 0
+        public var skips = SkipCounts()
         /// Keyframes where the target was a person (people were not subtracted there).
         public var personViews = 0
         /// Triangles seen in at least `minViews` keyframes.
@@ -129,11 +337,33 @@ public enum ObjectCleanup {
         /// Square metres.
         public var keptArea: Float = 0
         public var removedArea: Float = 0
-        /// Seconds: visibility and votes, then the rest.
+        /// Seconds: visibility and votes (all passes), then the rest.
         public var votingSeconds: Double = 0
         public var totalSeconds: Double = 0
 
         public init() {}
+    }
+
+    /// One keyframe's part, for the lab's run bundle and the masks' contact sheet.
+    public struct ViewDiagnosis: Codable, Equatable, Sendable {
+        /// Instance labels in its mask.
+        public var instances = 0
+        /// Triangles it sees.
+        public var seen = 0
+        /// Automatic targets: where the focus projects (mask pixels; nil without a focus or behind the
+        /// camera), the label found near it (0: none) and why it was skipped.
+        public var focusPixel: SIMD2<Float>?
+        public var focusLabel: UInt8 = 0
+        public var focusSkip: SkipReason?
+        /// The pass that set the target's labels: the label it voted with (0: skipped) and why not.
+        public var label: UInt8 = 0
+        public var skip: SkipReason?
+        /// Where the final target point projects (mask pixels), nil when behind or there is none.
+        public var targetPixel: SIMD2<Float>?
+
+        public init(instances: Int = 0) {
+            self.instances = instances
+        }
     }
 
     public struct Result: Sendable {
@@ -144,6 +374,8 @@ public enum ObjectCleanup {
         /// Per input triangle: the share of «object» votes, or −1 when it was seen in fewer than `minViews` keyframes.
         public var ratio: [Float]
         public var report: Report
+        /// Per view, in order.
+        public var views: [ViewDiagnosis]
     }
 
     public static func clean(
@@ -154,65 +386,110 @@ public enum ObjectCleanup {
         let count = mesh.triangleCount
         report.triangles = count
         let geometry = TriangleGeometry(mesh)
+        var diagnoses = views.map { ViewDiagnosis(instances: $0.mask.instanceCount) }
+        report.viewsWithInstances = diagnoses.filter { $0.instances > 0 }.count
 
-        // 1–3. Votes.
-        let resolved: Target
-        if case .automatic(nil) = target {
-            resolved = .automatic(focus: focus(of: views.map(\.cameraToWorld)) ?? centreHit(of: views, mesh: mesh))
-        } else {
-            resolved = target
-        }
-        var seen = [Float](repeating: 0, count: count)
-        var inside = [Float](repeating: 0, count: count)
-        var seed = [Bool](repeating: false, count: count)
-        if case .point(let point) = resolved {
+        // 2. The target: a focus point (automatic) or seed triangles (a tap).
+        var focus: SIMD3<Float>?
+        var seed: [Bool]?
+        switch target {
+        case .limitBox(let centre):
+            focus = centre
+            report.focusSource = .limitBox
+        case .automatic(let given?):
+            focus = given
+            report.focusSource = .givenFocus
+        case .automatic(nil):
+            if let rays = Self.focus(of: views.map(\.cameraToWorld)) {
+                focus = rays
+                report.focusSource = .cameraRays
+            } else if let hit = centreHit(of: views, mesh: mesh) {
+                focus = hit
+                report.focusSource = .centreHit
+            }
+        case .point(let point):
             seed = seedTriangles(near: point, geometry: geometry, radius: options.seedRadius)
+            report.target = point
+            report.targetSource = .point
         }
-        let batch = max(1, ProcessInfo.processInfo.activeProcessorCount)
-        var outcomes = [ViewVotes?](repeating: nil, count: batch)
-        for start in stride(from: 0, to: views.count, by: batch) {
-            let end = min(views.count, start + batch)
-            outcomes.withUnsafeMutableBufferPointer { buffer in
-                let slots = SharedSlots(buffer)
-                let seedFlags = seed
-                DispatchQueue.concurrentPerform(iterations: end - start) { i in
-                    slots[i] = votes(of: views[start + i], mesh: mesh, geometry: geometry, target: resolved, seed: seedFlags, options: options)
+        let automatic = seed == nil
+        report.focus = focus
+
+        // 1, 3. Visibility and votes; for an automatic target also whether each seen triangle is in
+        // any instance (the consensus' evidence).
+        let first = votePass(
+            mesh, views: views, geometry: geometry, target: seed.map { .seed($0) } ?? .focus(focus),
+            anyInstance: automatic, options: options)
+        for (i, outcome) in first.views.enumerated() {
+            diagnoses[i].seen = outcome.seen
+            diagnoses[i].label = outcome.label
+            diagnoses[i].skip = outcome.skip
+            if automatic {
+                diagnoses[i].focusPixel = outcome.focusPixel
+                diagnoses[i].focusLabel = outcome.label
+                diagnoses[i].focusSkip = outcome.skip
+            }
+        }
+        var final = first
+        var anchors = seed ?? [Bool](repeating: false, count: count)
+        var focusAnchor: SIMD3<Float>?
+        var subjectFound = true
+        if automatic {
+            report.focusViewsUsed = first.used
+            report.focusSkips = first.skips
+            report.subjectViewsNeeded = options.subjectViews(of: views.count)
+            if let focus, first.used >= report.subjectViewsNeeded {
+                report.target = focus
+                report.targetSource = report.focusSource
+                focusAnchor = focus
+            } else {
+                let consensus = Self.consensus(mesh, views: views, geometry: geometry, pass: first, focus: focus, options: options)
+                report.consensus = consensus.report
+                if let subject = consensus.subject {
+                    report.target = subject.centre
+                    report.targetSource = .consensus
+                    anchors = subject.seed
+                    final = votePass(mesh, views: views, geometry: geometry, target: .seed(subject.seed), anyInstance: false, options: options)
+                    for (i, outcome) in final.views.enumerated() {
+                        diagnoses[i].label = outcome.label
+                        diagnoses[i].skip = outcome.skip
+                    }
+                } else {
+                    subjectFound = false
                 }
             }
-            for slot in 0..<(end - start) {
-                guard let outcome = outcomes[slot] else { continue }
-                if outcome.skipped {
-                    report.viewsSkipped += 1
-                    continue
-                }
-                report.viewsUsed += 1
-                if outcome.personTarget { report.personViews += 1 }
-                for (triangle, value) in zip(outcome.triangles, outcome.values) {
-                    seen[Int(triangle)] += 1
-                    inside[Int(triangle)] += value
-                }
-                outcomes[slot] = nil
+        }
+        report.viewsUsed = final.used
+        report.viewsSkipped = views.count - final.used
+        report.skips = final.skips
+        report.personViews = final.personViews
+        if let point = report.target {
+            for (i, view) in views.enumerated() {
+                let intrinsics = view.intrinsics.scaled(toWidth: view.mask.width, height: view.mask.height)
+                diagnoses[i].targetPixel = intrinsics.project(view.cameraToWorld.inverse.apply(point))?.pixel
             }
         }
         report.votingSeconds = Date().timeIntervalSince(started)
 
         // Decisions: keep, drop, or unknown (fewer than minViews).
         var ratio = [Float](repeating: -1, count: count)
-        var state = [Int8](repeating: 0, count: count)  // 1 keep, −1 drop, 0 unknown
-        for t in 0..<count where seen[t] >= Float(options.minViews) && geometry.area[t] > 0 {
-            ratio[t] = inside[t] / seen[t]
-            report.seenTriangles += 1
-            if ratio[t] < options.keepRatio {
-                state[t] = -1
-            } else if inside[t] >= options.minObjectVotes {
-                state[t] = 1
-                report.keptByVotes += 1
+        var state = [Int8](repeating: subjectFound ? 0 : -1, count: count)  // 1 keep, −1 drop, 0 unknown
+        if subjectFound {
+            for t in 0..<count where final.seen[t] >= Float(options.minViews) && geometry.area[t] > 0 {
+                ratio[t] = final.inside[t] / final.seen[t]
+                report.seenTriangles += 1
+                if ratio[t] < options.keepRatio {
+                    state[t] = -1
+                } else if final.inside[t] >= options.minObjectVotes {
+                    state[t] = 1
+                    report.keptByVotes += 1
+                }
+                // Enough of the votes but too few of them: the neighbours decide.
             }
-            // Enough of the votes but too few of them: the neighbours decide.
         }
 
         // Unseen triangles follow their neighbours, layer by layer.
-        while true {
+        while subjectFound {
             var changes: [(Int, Int8)] = []
             for t in 0..<count where state[t] == 0 {
                 var balance = 0
@@ -239,8 +516,7 @@ public enum ObjectCleanup {
         }
 
         // 5. Pieces, then holes.
-        var anchors = seed
-        if case .automatic(let focus?) = resolved, let nearest = nearestTriangle(to: focus, among: keep, geometry: geometry) {
+        if let focusAnchor, let nearest = nearestTriangle(to: focusAnchor, among: keep, geometry: geometry) {
             anchors[nearest] = true
         }
         let objectPiece = targetPiece(keep: keep, seed: anchors, geometry: geometry)
@@ -271,11 +547,22 @@ public enum ObjectCleanup {
             indices.append(contentsOf: mesh.indices[(t * 3)..<(t * 3 + 3)])
         }
         report.removedArea = geometry.area.reduce(0, +) - report.keptArea
+        report.outcome = if report.keptTriangles > 0 {
+            .kept
+        } else if report.viewsWithInstances == 0 {
+            .noInstances
+        } else if !subjectFound {
+            .noSingleSubject
+        } else if final.used == 0 {
+            automatic ? .noSingleSubject : .targetNotSegmented
+        } else {
+            .votedOut
+        }
         let kept = (try? TriangleMesh(
             positions: mesh.positions, indices: indices, normals: mesh.normals, uvs: mesh.uvs, material: mesh.material
         ))?.compacted() ?? mesh
         report.totalSeconds = Date().timeIntervalSince(started)
-        return Result(mesh: kept, keep: keep, ratio: ratio, report: report)
+        return Result(mesh: kept, keep: keep, ratio: ratio, report: report, views: diagnoses)
     }
 
     /// How well the mesh sits on the capture: the median |mesh − LiDAR| (metres) over the pixels both
@@ -348,21 +635,288 @@ public enum ObjectCleanup {
         return inFront * 2 > poses.count ? point : nil
     }
 
+    // MARK: - Passes over the keyframes
+
+    /// What a pass labels each keyframe by.
+    enum ViewTarget: Sendable {
+        /// The instance at (or nearest to) the focus point's projection.
+        case focus(SIMD3<Float>?)
+        /// The instance most of the seen seed triangles fall in.
+        case seed([Bool])
+    }
+
+    /// One pass's votes, summed over the keyframes.
+    struct Pass {
+        /// Per triangle: keyframes that voted on it and their «object» votes.
+        var seen: [Float]
+        var inside: [Float]
+        /// Per triangle (`anyInstance` passes): every keyframe that sees it, and how much it is inside
+        /// some non-person instance there.
+        var seenAll: [Float]
+        var insideAny: [Float]
+        var used = 0
+        var personViews = 0
+        var skips = SkipCounts()
+        var views: [(label: UInt8, skip: SkipReason?, focusPixel: SIMD2<Float>?, seen: Int)] = []
+    }
+
+    static func votePass(
+        _ mesh: TriangleMesh, views: [ObjectCleanupView], geometry: TriangleGeometry, target: ViewTarget, anyInstance: Bool,
+        options: Options
+    ) -> Pass {
+        let count = geometry.count
+        var pass = Pass(
+            seen: [Float](repeating: 0, count: count), inside: [Float](repeating: 0, count: count),
+            seenAll: anyInstance ? [Float](repeating: 0, count: count) : [],
+            insideAny: anyInstance ? [Float](repeating: 0, count: count) : [])
+        pass.views.reserveCapacity(views.count)
+        forEachView(views.count) { i in
+            votes(of: views[i], mesh: mesh, geometry: geometry, target: target, anyInstance: anyInstance, options: options)
+        } consume: { _, outcome in
+            pass.views.append((outcome.label, outcome.skip, outcome.focusPixel, outcome.triangles.count))
+            if anyInstance {
+                for (triangle, value) in zip(outcome.triangles, outcome.anyValues) {
+                    pass.seenAll[Int(triangle)] += 1
+                    pass.insideAny[Int(triangle)] += value
+                }
+            }
+            if let skip = outcome.skip {
+                pass.skips[skip] += 1
+                return
+            }
+            pass.used += 1
+            if outcome.personTarget { pass.personViews += 1 }
+            for (triangle, value) in zip(outcome.triangles, outcome.values) {
+                pass.seen[Int(triangle)] += 1
+                pass.inside[Int(triangle)] += value
+            }
+        }
+        return pass
+    }
+
+    /// Runs `body` for every keyframe index, as many at once as there are cores, and hands the results
+    /// to `consume` in order (a batch at a time: a view's votes are large).
+    static func forEachView<Value>(_ count: Int, _ body: @Sendable (Int) -> Value, consume: (Int, Value) -> Void) {
+        let batch = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        var slots = [Value?](repeating: nil, count: batch)
+        for start in stride(from: 0, to: count, by: batch) {
+            let end = min(count, start + batch)
+            slots.withUnsafeMutableBufferPointer { buffer in
+                let shared = SharedSlots(buffer)
+                DispatchQueue.concurrentPerform(iterations: end - start) { i in
+                    shared[i] = body(start + i)
+                }
+            }
+            for slot in 0..<(end - start) {
+                if let value = slots[slot] { consume(start + slot, value) }
+                slots[slot] = nil
+            }
+        }
+    }
+
+    // MARK: - The consensus
+
+    /// The masks' own subject: triangles inside some instance in most keyframes that see them
+    /// (`seedShare`), as connected pieces; a piece qualifies when the keyframes find it inside an
+    /// instance in `minSubjectShare` of all of them. Of the qualified, the one nearest the focus (if
+    /// any), else the largest. nil subject when none qualifies.
+    static func consensus(
+        _ mesh: TriangleMesh, views: [ObjectCleanupView], geometry: TriangleGeometry, pass: Pass, focus: SIMD3<Float>?,
+        options: Options
+    ) -> (subject: (seed: [Bool], centre: SIMD3<Float>)?, report: Consensus) {
+        var report = Consensus()
+        let count = geometry.count
+        guard !pass.seenAll.isEmpty, !views.isEmpty else { return (nil, report) }
+        var isSeed = [Bool](repeating: false, count: count)
+        for t in 0..<count where geometry.area[t] > 0 && pass.seenAll[t] >= Float(options.minViews)
+            && pass.insideAny[t] >= options.seedShare * pass.seenAll[t] {
+            isSeed[t] = true
+            report.seedTriangles += 1
+        }
+        let pieces = geometry.components(where: isSeed)
+        guard pieces.count > 0 else { return (nil, report) }
+        var pieceArea = [Float](repeating: 0, count: pieces.count)
+        for t in 0..<count where pieces.label[t] >= 0 { pieceArea[Int(pieces.label[t])] += geometry.area[t] }
+        let chosenPieces = Array((0..<pieces.count).sorted { pieceArea[$0] > pieceArea[$1] }.prefix(max(1, options.maxCandidates)))
+        var slot = [Int32](repeating: -1, count: pieces.count)
+        for (index, piece) in chosenPieces.enumerated() { slot[piece] = Int32(index) }
+        let candidateOf = pieces.label.map { $0 >= 0 ? slot[Int($0)] : -1 }
+        let k = chosenPieces.count
+        let area = chosenPieces.map { pieceArea[$0] }
+        report.candidates = k
+
+        // Per keyframe: how much of each candidate it sees, and how much of that is inside an instance.
+        var found = [Int](repeating: 0, count: k)
+        forEachView(views.count) { i -> [Float] in
+            let view = views[i]
+            var sums = [Float](repeating: 0, count: 2 * k)
+            guard view.mask.instanceCount > 0 else { return sums }
+            let intrinsics = view.intrinsics.scaled(toWidth: view.mask.width, height: view.mask.height)
+            let visible = visibility(of: view, intrinsics: intrinsics, mesh: mesh, geometry: geometry, options: options)
+            let people = options.removePeople ? view.mask.people : nil
+            for (triangle, pixel) in zip(visible.triangles, visible.pixels) {
+                let candidate = Int(candidateOf[Int(triangle)])
+                guard candidate >= 0 else { continue }
+                let a = geometry.area[Int(triangle)]
+                sums[2 * candidate] += a
+                sums[2 * candidate + 1] += a * insideAnyInstance(view.mask, people: people, at: pixel)
+            }
+            return sums
+        } consume: { _, sums in
+            for c in 0..<k where sums[2 * c] > 0 && sums[2 * c] >= options.subjectVisibleShare * area[c]
+                && sums[2 * c + 1] >= options.subjectInsideShare * sums[2 * c] {
+                found[c] += 1
+            }
+        }
+        let coverage = found.map { Float($0) / Float(views.count) }
+        var distance = [Float?](repeating: nil, count: k)
+        if let focus {
+            for t in 0..<count where candidateOf[t] >= 0 {
+                let c = Int(candidateOf[t])
+                let d = length(geometry.centroid[t] - focus)
+                if distance[c].map({ d < $0 }) ?? true { distance[c] = d }
+            }
+        }
+        let qualified = (0..<k).filter { coverage[$0] >= options.minSubjectShare }
+        report.qualified = qualified.count
+        let chosen: Int
+        if qualified.isEmpty {
+            chosen = (0..<k).max { (coverage[$0], area[$0]) < (coverage[$1], area[$1]) }!
+        } else if focus != nil {
+            chosen = qualified.min { (distance[$0] ?? .infinity) < (distance[$1] ?? .infinity) }!
+        } else {
+            chosen = qualified[0]  // the largest: candidates are by area
+        }
+        report.area = area[chosen]
+        report.coverage = coverage[chosen]
+        report.distanceToFocus = distance[chosen]
+        report.accepted = !qualified.isEmpty
+        guard report.accepted else { return (nil, report) }
+        let seed = candidateOf.map { $0 == Int32(chosen) }
+        var weighted = SIMD3<Float>.zero, weight: Float = 0
+        for t in 0..<count where seed[t] {
+            weighted += geometry.centroid[t] * geometry.area[t]
+            weight += geometry.area[t]
+        }
+        return ((seed, weight > 0 ? weighted / weight : .zero), report)
+    }
+
     // MARK: - One view
 
     /// A view's votes: the triangles it sees and how much of each is the object (0…1).
     struct ViewVotes {
-        var skipped = false
+        /// Why it does not vote; nil when it does.
+        var skip: SkipReason?
         var personTarget = false
+        /// The target's label here (0 when skipped).
+        var label: UInt8 = 0
+        /// Where the focus projects (mask pixels), for focus targets.
+        var focusPixel: SIMD2<Float>?
+        /// The seen triangles (also when skipped)…
         var triangles: [Int32] = []
+        /// …their «object» votes (empty when skipped)…
         var values: [Float] = []
+        /// …and how much each is inside some non-person instance (when asked for).
+        var anyValues: [Float] = []
+
+        var skipped: Bool { skip != nil }
     }
 
     static func votes(
         of view: ObjectCleanupView, mesh: TriangleMesh, geometry: TriangleGeometry, target: Target, seed: [Bool], options: Options
     ) -> ViewVotes {
+        let viewTarget: ViewTarget = switch target {
+        case .automatic(let focus): .focus(focus)
+        case .limitBox(let centre): .focus(centre)
+        case .point: .seed(seed)
+        }
+        return votes(of: view, mesh: mesh, geometry: geometry, target: viewTarget, anyInstance: false, options: options)
+    }
+
+    static func votes(
+        of view: ObjectCleanupView, mesh: TriangleMesh, geometry: TriangleGeometry, target: ViewTarget, anyInstance: Bool,
+        options: Options
+    ) -> ViewVotes {
         let mask = view.mask
         let intrinsics = view.intrinsics.scaled(toWidth: mask.width, height: mask.height)
+        let visible = visibility(of: view, intrinsics: intrinsics, mesh: mesh, geometry: geometry, options: options)
+        var result = ViewVotes(triangles: visible.triangles)
+        let peopleChannel = options.removePeople ? mask.people : nil
+        if anyInstance {
+            result.anyValues = visible.pixels.map { insideAnyInstance(mask, people: peopleChannel, at: $0) }
+        }
+        let hasInstance = mask.instances.contains { $0 != 0 }
+
+        // The target's label here.
+        var label: UInt8 = 0
+        switch target {
+        case .focus(let focus):
+            let projection = focus.flatMap { intrinsics.project(view.cameraToWorld.inverse.apply($0)) }
+            result.focusPixel = projection?.pixel
+            guard hasInstance else {
+                result.skip = .noInstance
+                return result
+            }
+            guard let projection else {
+                result.skip = .noFocus
+                return result
+            }
+            label = nearestLabel(in: mask, to: projection.pixel, radius: options.focusSearchPixels(width: mask.width, height: mask.height))
+            if label == 0 {
+                let p = projection.pixel
+                let outside = p.x < -0.5 || p.y < -0.5 || p.x >= Float(mask.width) - 0.5 || p.y >= Float(mask.height) - 0.5
+                result.skip = outside ? .focusOutsideImage : .noInstanceNearFocus
+                return result
+            }
+        case .seed(let seed):
+            guard hasInstance else {
+                result.skip = .noInstance
+                return result
+            }
+            var tally: [UInt8: Int] = [:]
+            var seenSeed = false
+            for (t, p) in zip(visible.triangles, visible.pixels) where seed[Int(t)] {
+                seenSeed = true
+                let value = mask.label(at: nearestPixel(p))
+                if value != 0 { tally[value, default: 0] += 1 }
+            }
+            label = tally.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? 0
+            if label == 0 {
+                result.skip = seenSeed ? .seedNotLabelled : .seedNotSeen
+                return result
+            }
+        }
+        result.label = label
+
+        // Object pixels: the label, minus people unless the label is mostly a person.
+        var people = peopleChannel
+        if let channel = people {
+            var area = 0, personArea = 0
+            for i in 0..<mask.instances.count where mask.instances[i] == label {
+                area += 1
+                if channel[i] >= 128 { personArea += 1 }
+            }
+            if personArea * 2 > area {
+                result.personTarget = true
+                people = nil
+            }
+        }
+        result.values = visible.pixels.map { p in
+            bilinear(p, width: mask.width, height: mask.height) { index in
+                guard mask.instances[index] == label else { return 0 }
+                if let people, people[index] >= 128 { return 0 }
+                return 1
+            }
+        }
+        return result
+    }
+
+    /// The triangles a view sees and where their centres fall (mask pixels): facing the camera, inside
+    /// the picture away from its edges, not behind the mesh (z-buffer) or the LiDAR frame.
+    static func visibility(
+        of view: ObjectCleanupView, intrinsics: CameraIntrinsics, mesh: TriangleMesh, geometry: TriangleGeometry, options: Options
+    ) -> (triangles: [Int32], pixels: [SIMD2<Float>]) {
+        let mask = view.mask
         let raster = MeshRasterizer.render(mesh, cameraToWorld: view.cameraToWorld, intrinsics: intrinsics)
         let worldToCamera = view.cameraToWorld.inverse
         let eye = view.cameraToWorld.translation
@@ -370,7 +924,6 @@ public enum ObjectCleanup {
         let highX = Float(mask.width - 1) - margin, highY = Float(mask.height - 1) - margin
         let depthWorldToCamera = view.depth.map { $0.cameraToWorld.inverse }
 
-        // Seen triangles and where their centres fall.
         var triangles: [Int32] = []
         var pixels: [SIMD2<Float>] = []
         for t in 0..<geometry.count where geometry.area[t] > 0 {
@@ -396,54 +949,32 @@ public enum ObjectCleanup {
             triangles.append(Int32(t))
             pixels.append(p)
         }
+        return (triangles, pixels)
+    }
 
-        // The target's label here.
-        var label: UInt8 = 0
-        switch target {
-        case .automatic(let focus):
-            guard let focus, let projection = intrinsics.project(worldToCamera.apply(focus)) else { return ViewVotes(skipped: true) }
-            label = nearestLabel(in: mask, to: projection.pixel, radius: options.focusSearchRadius * Float(mask.width + mask.height) * 0.7071)
-        case .point:
-            var tally: [UInt8: Int] = [:]
-            for (t, p) in zip(triangles, pixels) where seed[Int(t)] {
-                let value = mask.label(at: nearestPixel(p))
-                if value != 0 { tally[value, default: 0] += 1 }
-            }
-            label = tally.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? 0
+    /// A mask value at a point between pixel centres, bilinear (an edge counts half); `value` gets
+    /// the pixel's index, the picture's edge repeats.
+    @inline(__always)
+    static func bilinear(_ p: SIMD2<Float>, width: Int, height: Int, _ value: (Int) -> Float) -> Float {
+        let x0 = p.x.rounded(.down), y0 = p.y.rounded(.down)
+        let fx = p.x - x0, fy = p.y - y0
+        let ix = Int(x0), iy = Int(y0)
+        @inline(__always) func at(_ x: Int, _ y: Int) -> Float {
+            value(min(max(y, 0), height - 1) * width + min(max(x, 0), width - 1))
         }
-        guard label != 0 else { return ViewVotes(skipped: true) }
+        let top = at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx
+        let bottom = at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx
+        return top * (1 - fy) + bottom * fy
+    }
 
-        // Object pixels: the label, minus people unless the label is mostly a person.
-        var people = options.removePeople ? mask.people : nil
-        var personTarget = false
-        if let channel = people {
-            var area = 0, personArea = 0
-            for i in 0..<mask.instances.count where mask.instances[i] == label {
-                area += 1
-                if channel[i] >= 128 { personArea += 1 }
-            }
-            if personArea * 2 > area {
-                personTarget = true
-                people = nil
-            }
-        }
-        @inline(__always) func objectness(_ x: Int, _ y: Int) -> Float {
-            let x = min(max(x, 0), mask.width - 1), y = min(max(y, 0), mask.height - 1)
-            let index = y * mask.width + x
-            guard mask.instances[index] == label else { return 0 }
+    /// How much a point is inside some instance that is not a person (bilinear).
+    @inline(__always)
+    static func insideAnyInstance(_ mask: ObjectMask, people: [UInt8]?, at p: SIMD2<Float>) -> Float {
+        bilinear(p, width: mask.width, height: mask.height) { index in
+            guard mask.instances[index] != 0 else { return 0 }
             if let people, people[index] >= 128 { return 0 }
             return 1
         }
-        var values = [Float](repeating: 0, count: triangles.count)
-        for (i, p) in pixels.enumerated() {
-            let x0 = p.x.rounded(.down), y0 = p.y.rounded(.down)
-            let fx = p.x - x0, fy = p.y - y0
-            let ix = Int(x0), iy = Int(y0)
-            let top = objectness(ix, iy) * (1 - fx) + objectness(ix + 1, iy) * fx
-            let bottom = objectness(ix, iy + 1) * (1 - fx) + objectness(ix + 1, iy + 1) * fx
-            values[i] = top * (1 - fy) + bottom * fy
-        }
-        return ViewVotes(skipped: false, personTarget: personTarget, triangles: triangles, values: values)
     }
 
     /// The nearest surface within `radius` pixels of a pixel, or nil when there is none.

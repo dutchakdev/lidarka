@@ -259,3 +259,44 @@ test('a folder with the report one level down (a zipped folder) is found; a wron
   assert.match(wrong.stderr, /no report\.json/);
   assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
 });
+
+test('the AI cleanup lab: journal events, the runs saved with the raw scan, their replay command', () => {
+  const run = {
+    format: 1, created: '2026-12-06T14:30:00Z', keyframes: 78, depth_agreement: 0.0061,
+    build: { version: '0.9.1', build: '202612061300', commit: 'def5678', device: 'iPhone18,2', system: '26.2.0' },
+    vision: { empty_keyframes: 47 },
+    views: Array.from({ length: 78 }, (_, index) => ({ index, keyframe: `images/kf-${String(index + 1).padStart(6, '0')}.jpg` })),
+    report: {
+      outcome: 'no_single_subject', triangles: 149999, kept_triangles: 0, views_with_instances: 31,
+      focus_source: 'camera_rays', focus_views_used: 0, subject_views_needed: 39,
+      focus_skips: { no_instance: 47, no_focus: 0, focus_outside_image: 12, no_instance_near_focus: 19, seed_not_seen: 0, seed_not_labelled: 0 },
+      consensus: { accepted: false, seed_triangles: 5210, candidates: 7, coverage: 0.31 },
+      target_source: 'none', views_used: 0,
+      skips: { no_instance: 47, no_focus: 0, focus_outside_image: 12, no_instance_near_focus: 19, seed_not_seen: 0, seed_not_labelled: 0 },
+    },
+  };
+  const event = line('2026-12-06T14:30:01.000Z', 120, 'info', 'ai', 'ai_lab_run', { outcome: 'no_single_subject', kept_tri: 0, bundle: '20261206T143000Z' });
+  const dir = tempDir();
+  const root = path.join(dir, 'Lidarka-report-20261206-1431');
+  for (const sub of ['journal', 'scan/capture/lidar', 'scan/capture/ai-lab/20261206T143000Z', 'scan/capture/ai-lab/20261206T150000Z']) {
+    fs.mkdirSync(path.join(root, sub), { recursive: true });
+  }
+  fs.writeFileSync(path.join(root, 'report.json'), JSON.stringify({ format: 1, created: '2026-12-06T14:31:00.000Z', header, skipped: [] }));
+  fs.writeFileSync(path.join(root, 'journal', 'session-20261206T141150Z-0a1b2c3d.jsonl'), `${journal}${event}\n`);
+  fs.writeFileSync(path.join(root, 'scan', 'scan.json'), JSON.stringify({ id: 'D0A1B2C3-0000-4000-8000-000000000001', mode: 'quickLidar' }));
+  fs.writeFileSync(path.join(root, 'scan', 'capture', 'ai-lab', '20261206T143000Z', 'run.json'), JSON.stringify(run));
+
+  const loaded = tool.load(root);
+  assert.deepEqual(loaded.aiLab.map((r) => r.name), ['20261206T143000Z', '20261206T150000Z']);
+  assert.equal(loaded.aiLab[1].run, null);
+  const out = tool.format(loaded);
+  assert.match(out, /== AI cleanup lab \(2 run\(s\) saved, 1 journal event\(s\)\) ==/);
+  assert.match(out, /^14:30:01\.000 ai_lab_run: .*outcome=no_single_subject/m);
+  assert.match(out, /^20261206T143000Z: 2026-12-06T14:30:00Z · iPhone18,2 iOS 26\.2\.0 · app 0\.9\.1 \(202612061300\) def5678$/m);
+  assert.match(out, /outcome no_single_subject · kept 0 \/ 149999 triangles · 78 of 78 keyframes, 31 with an instance \(Vision empty 47\)/);
+  assert.match(out, /focus camera_rays: found in 0 \(needs 39\); skipped no_instance 47 · focus_outside_image 12 · no_instance_near_focus 19/);
+  assert.match(out, /consensus: no subject · 5210 seed triangles, 7 piece\(s\), best in 31 % of keyframes/);
+  assert.match(out, /target none · votes: none \(no subject\) · model vs LiDAR 6\.1 mm/);
+  assert.match(out, /^20261206T150000Z: no readable run\.json$/m);
+  assert.match(out, /^replay on Linux: scripts\/diag\/ai-lab\.sh .*Lidarka-report-20261206-1431 20261206T150000Z$/m);
+});

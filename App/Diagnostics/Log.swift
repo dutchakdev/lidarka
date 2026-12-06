@@ -7,6 +7,8 @@ enum LogCategory: String, CaseIterable, Sendable {
     case app, capture, quickLidar, objectCapture, fusion, processing, library, storage, export
     case importing = "import"
     case support, viewer
+    /// On-device AI tools and their lab (spike S-AI-2).
+    case ai
 }
 
 /// The app's logging (docs/dev/diagnostics.md): each record goes to the system log (`os.Logger`,
@@ -31,6 +33,7 @@ struct Log: Sendable {
     static let importing = Log(.importing)
     static let support = Log(.support)
     static let viewer = Log(.viewer)
+    static let ai = Log(.ai)
 
     let category: LogCategory
     private let logger: Logger

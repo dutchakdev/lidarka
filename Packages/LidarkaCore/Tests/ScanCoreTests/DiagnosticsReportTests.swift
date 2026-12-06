@@ -103,6 +103,34 @@ struct DiagnosticsReportPlanTests {
         #expect(capped.skipped == ["scan/capture/lidar/session.json", "scan/capture/images/kf-000001.jpg"])
     }
 
+    @Test func theAICleanupLabsRunsComeRightAfterTheLidar() throws {
+        // capture/ai-lab/<run>/ (spike S-AI-2): in the report with the raw data, before the pictures,
+        // so a capped report still carries what replays the lab.
+        let root = try folder()
+        let manifest = ScanManifest.newCapture(
+            name: "x", mode: .quickLidar, device: CaptureDevice(model: "iPhone18,2", systemVersion: "26.2", tier: .full), at: now)
+        let bundle = try ScanBundle.create(in: root, manifest: manifest)
+        let lidar = bundle.captureURL.appendingPathComponent("lidar", isDirectory: true)
+        let run = bundle.captureURL.appendingPathComponent("ai-lab/20261206T141203Z", isDirectory: true)
+        for directory in [lidar, run, bundle.imagesURL] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try Data(count: 30).write(to: lidar.appendingPathComponent("depth.bin"))
+        try Data(count: 50).write(to: bundle.imagesURL.appendingPathComponent("kf-000001.jpg"))
+        for (name, bytes) in [("run.json", 4), ("masks.bin", 6), ("mesh.ply", 8)] {
+            try Data(count: bytes).write(to: run.appendingPathComponent(name))
+        }
+        let raw = try #require(try DiagnosticsReportPlan.rawScan(of: bundle))
+        #expect(raw.files.map(\.name) == [
+            "lidar/depth.bin", "ai-lab/20261206T141203Z/masks.bin", "ai-lab/20261206T141203Z/mesh.ply",
+            "ai-lab/20261206T141203Z/run.json", "images/kf-000001.jpg",
+        ])
+        let capped = DiagnosticsReportPlan.make(
+            journal: [], metricKit: [], rawScan: raw, limits: .init(rawScanBytes: Int64(raw.manifest.count) + 30 + 18))
+        #expect(capped.names.filter { $0.hasPrefix("scan/capture/ai-lab/") }.count == 3)
+        #expect(capped.skipped == ["scan/capture/images/kf-000001.jpg"])
+    }
+
     @Test func aScanWithoutRawDataHasNone() throws {
         let root = try folder()
         let manifest = ScanManifest.newCapture(
