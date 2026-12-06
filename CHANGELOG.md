@@ -6,6 +6,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.9.0] - 2026-12-06
+
+### Added
+
+- **fusion:** object-only cleanup from keyframe masks (spike S-AI-2) (0920218)
+- **ai:** LidarkaAI package with Vision masks for the object cleanup (7f2e974)
+- **internal:** AI cleanup lab for Quick LiDAR scans (60ac549)
+
 ## [0.8.0] - 2026-12-06
 
 ### Added
