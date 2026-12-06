@@ -45,10 +45,15 @@ let package = Package(
         // A developer tool, not part of the app: fuses a Quick LiDAR capture from a report with the CPU
         // reference and prints the mesh's numbers (scripts/diag/replay.sh, docs/dev/diagnostics.md).
         .executableTarget(name: "lidarka-replay", dependencies: ["FusionCore", "MeshCore"]),
+        // Spike S-AI-1, developer tools only: fuses a capture from raw LiDAR, from keyframe depth refined
+        // by tools/ml/refine.py, or both, and measures the meshes (docs/spikes/s-ai-1-depth-refinement.md).
+        .target(name: "LidarkaMLEval", dependencies: ["FusionCore", "MeshCore"]),
+        .executableTarget(name: "lidarka-ml-eval", dependencies: ["LidarkaMLEval", "FusionCore", "MeshCore"]),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
         // Golden/: the cube in every portable format (see GoldenFileTests).
         .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"], resources: [.copy("Golden")]),
         .testTarget(name: "DesignTokensTests", dependencies: ["DesignTokens"]),
         .testTarget(name: "FusionCoreTests", dependencies: ["FusionCore", "MeshCore"]),
+        .testTarget(name: "LidarkaMLEvalTests", dependencies: ["LidarkaMLEval", "FusionCore", "MeshCore"]),
     ]
 )

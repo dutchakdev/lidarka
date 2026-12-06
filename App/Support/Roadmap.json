@@ -16,8 +16,8 @@
         "uk": "AI на пристрої, експериментально"
       },
       "detail": {
-        "en": "Refines the LiDAR depth on the Neural Engine for cleaner, more accurate models. Works offline; nothing is uploaded.",
-        "uk": "Уточнює глибину LiDAR на Neural Engine, щоб моделі виходили чистішими й точнішими. Працює без інтернету, нічого не завантажується."
+        "en": "AI on the Neural Engine, offline, for cleaner, more accurate models; nothing is uploaded. We're testing it now, and it ships only if it really makes models better.",
+        "uk": "AI на Neural Engine, без інтернету, щоб моделі виходили чистішими й точнішими; нічого не завантажується. Зараз ми це перевіряємо, і вийде воно, лише якщо справді покращує моделі."
       }
     }
   ],

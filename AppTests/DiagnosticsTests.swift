@@ -195,7 +195,8 @@ struct DiagnosticsTests {
         stats.capacity = 100
         stats.poseJumps = 1
         recorder.sample(
-            stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, wantedTriangles: 1500, isPaused: false)
+            stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, wantedTriangles: 1500, previewStride: 4,
+            isPaused: false)
         // A second sample within the same second is not written.
         recorder.sample(
             stats, previewRate: 10, shownTriangles: 990, triangleCapacity: 1000, wantedTriangles: 1500, isPaused: false)
@@ -218,5 +219,6 @@ struct DiagnosticsTests {
         #expect(summary.fields["jumps"] == 1)
         #expect(summary.fields["tri_max"] == 990)
         #expect(summary.fields["tri_wanted_max"] == 1500)
+        #expect(summary.fields["tri_stride_max"] == 4)
     }
 }

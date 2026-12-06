@@ -584,7 +584,7 @@ final class QuickLidarModel {
         guard step == .recording else { return }
         flight.sample(
             stats, previewRate: previewRate, shownTriangles: preview?.triangles.shown, triangleCapacity: preview?.capacity,
-            wantedTriangles: preview?.triangles.wanted,
+            wantedTriangles: preview?.triangles.wanted, previewStride: preview?.triangles.stride,
             isPaused: isSessionPaused)
         if let start = segmentStart {
             elapsedSeconds = Int((recorded + (uptime() - start)).components.seconds)

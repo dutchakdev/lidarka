@@ -35,6 +35,7 @@ final class QuickLidarFlightRecorder {
         var dropped = 0
         var trianglesMax = 0
         var wantedMax = 0
+        var strideMax = 0
         var triangleCapacity = 0
         var previewFullSeconds = 0
         var trackingLimitedSeconds = 0
@@ -154,7 +155,7 @@ final class QuickLidarFlightRecorder {
     /// Ten times a second from the model's ticker; writes a `ql_tick` once a second.
     func sample(
         _ stats: QuickLidarStats, previewRate: Double, shownTriangles: Int?, triangleCapacity: Int?,
-        wantedTriangles: Int? = nil, isPaused: Bool
+        wantedTriangles: Int? = nil, previewStride: Int? = nil, isPaused: Bool
     ) {
         guard isOpen, let started else { return }
         let now = clock.now
@@ -174,6 +175,8 @@ final class QuickLidarFlightRecorder {
         if let shownTriangles { fields["tri"] = .int(shownTriangles) }
         // Every triangle the volume has: more than shown means the live mesh's buffer is full.
         if let wantedTriangles { fields["tri_wanted"] = .int(wantedTriangles) }
+        // The live mesh's cells, voxels a side: coarser once the scene outgrows the buffer.
+        if let previewStride { fields["tri_stride"] = .int(previewStride) }
         if let triangleCapacity { fields["tri_cap"] = .int(triangleCapacity) }
         if let memory { fields["mem_mb"] = .megabytes(memory) }
         if let distance = stats.distance { fields["dist_m"] = .double((Double(distance) * 100).rounded() / 100) }
@@ -209,6 +212,7 @@ final class QuickLidarFlightRecorder {
         }
         if let triangleCapacity { totals.triangleCapacity = triangleCapacity }
         if let wantedTriangles { totals.wantedMax = max(totals.wantedMax, wantedTriangles) }
+        if let previewStride { totals.strideMax = max(totals.strideMax, previewStride) }
         totals.thermalMax = max(totals.thermalMax, thermal)
         if let memory { totals.memoryMin = min(totals.memoryMin ?? memory, memory) }
     }
@@ -292,6 +296,7 @@ final class QuickLidarFlightRecorder {
         if t.previewMin.isFinite { fields["preview_hz_min"] = .double((t.previewMin * 10).rounded() / 10) }
         if let memory = t.memoryMin { fields["mem_min_mb"] = .megabytes(memory) }
         if t.wantedMax > 0 { fields["tri_wanted_max"] = .int(t.wantedMax) }
+        if t.strideMax > 0 { fields["tri_stride_max"] = .int(t.strideMax) }
         let problem = outcome == "failed" || t.jumps > 0 || t.previewFullSeconds > 0 || t.dropped > 0 || t.thermalMax >= .serious
         if problem { log.warning(QuickLidarDiagnosticsEvent.summary, "", fields) } else { log.notice(QuickLidarDiagnosticsEvent.summary, "", fields) }
         DiagnosticsSink.shared.flush()
