@@ -145,6 +145,9 @@ struct QuickLidarScreenTests {
         #expect(line(Counts(good: 200_000, partial: 112_345, wanted: 312_345)) == "tri 312k / 400k")
         #expect(line(Counts(good: 150_000, partial: 250_000, wanted: 612_000)) == "tri 400k / 400k FULL +212k")
         #expect(Counts(good: 150_000, partial: 250_000, wanted: 400_000).isFull == false)
+        // Past stride 1, the stride.
+        #expect(line(Counts(good: 100_000, partial: 40_000, wanted: 140_000, stride: 2)) == "tri 140k / 400k ·2")
+        #expect(line(Counts(good: 150_000, partial: 250_000, wanted: 412_000, stride: 4)) == "tri 400k / 400k ·4 FULL +12k")
     }
     #endif
 }

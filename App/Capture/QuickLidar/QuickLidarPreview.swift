@@ -5,7 +5,8 @@ import RealityKit
 import UIKit
 
 /// The live mesh over the camera (S12): a `LowLevelMesh` the GPU rewrites from the fused volume
-/// (`MetalFusionEngine.encodePreview`), ten times a second (twice as slow when the phone is hot).
+/// (`MetalFusionEngine.encodePreview`), ten times a second (twice as slow when the phone is hot),
+/// over every voxel or, once the scene outgrows the buffer, every 2nd or 4th.
 /// Two parts, two colours: «знято» (`coverage.good`) and «частково» (`coverage.partial`), lit so
 /// the shape reads; the sheet's hatched «немає» is drawn on the camera by `CoverageHatch`.
 @MainActor
@@ -16,9 +17,13 @@ final class QuickLidarPreview {
     private let engine: MetalFusionEngine
     private let counters: any MTLBuffer
     private var isUpdating = false
-    /// The last extraction's triangles, for the internal diagnostics: shown, and left out once
-    /// the buffer is full.
+    /// The last extraction's triangles, for the internal diagnostics: shown, left out once the
+    /// buffer is full, and its stride.
     private(set) var triangles = MetalFusionEngine.PreviewCounts()
+    /// The next extraction's stride (`QuickLidarPolicy.previewStride`): coarser as the scene outgrows
+    /// the buffer, so it is drawn whole.
+    private(set) var stride = 1
+    private var extracting = 1
     /// Extractions finished, for the internal diagnostics (≥ 10 Hz is spike S2's bar).
     private(set) var updates = 0
 
@@ -68,7 +73,7 @@ final class QuickLidarPreview {
         isUpdating = true
         commandBuffer.label = "Quick LiDAR preview"
         let vertices = mesh.replace(bufferIndex: 0, using: commandBuffer)
-        engine.encodePreview(into: commandBuffer, vertices: vertices, capacity: capacity, counters: counters)
+        extracting = engine.encodePreview(into: commandBuffer, vertices: vertices, capacity: capacity, counters: counters, stride: stride)
         commandBuffer.addCompletedHandler { [weak self] _ in
             Task { @MainActor in self?.extractionFinished() }
         }
@@ -78,7 +83,8 @@ final class QuickLidarPreview {
     private func extractionFinished() {
         isUpdating = false
         updates += 1
-        triangles = MetalFusionEngine.previewCounts(counters, capacity: capacity)
+        triangles = MetalFusionEngine.previewCounts(counters, capacity: capacity, stride: extracting)
+        stride = QuickLidarPolicy.previewStride(current: extracting, wanted: triangles.wanted, capacity: capacity)
         let good = triangles.good, partial = triangles.partial
         // Wide bounds: the volume's extent is known on the fusion queue only, and culling a scan
         // the camera stands inside would hide it.
