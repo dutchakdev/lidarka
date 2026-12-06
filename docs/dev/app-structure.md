@@ -55,7 +55,7 @@ flowchart LR
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
 | `App/Capture/` | флоу зйомки: Object Capture ([capture](capture.md)) і `QuickLidar/` — ARKit + Metal TSDF ([quick-lidar](quick-lidar.md)); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
 | `Packages/LidarkaCore/Sources/FusionCore` | злиття глибини без Apple-фреймворків: TSDF-еталон, marching cubes, очищення, текстурний атлас, формат сирих даних LiDAR, експорт камер. Тести на Linux |
-| `Packages/LidarkaAI` | AI на пристрої поверх вбудованих моделей Apple (Vision), лише Apple-платформи: `ObjectSegmenter`, `ObjectCleanupRunner` для «Лише об'єкт» ([S-AI-2](../spikes/s-ai-2-object-cleanup.md)); сам алгоритм — `ObjectCleanup` у `FusionCore` |
+| `Packages/LidarkaAI` | AI на пристрої поверх вбудованих моделей Apple (Vision), лише Apple-платформи: `ObjectSegmenter`, `ObjectCleanupRunner` для «Вирізати предмет» ([S-AI-2](../spikes/s-ai-2-object-cleanup.md)); сам алгоритм — `ObjectCleanup` у `FusionCore` |
 | `App/Diagnostics/` | журнал на пристрої (`Log`, `DiagnosticsSink`), MetricKit, бортовий самописець Швидкого LiDAR, «Звіт для розробника» ([diagnostics](diagnostics.md)) |
 | `Packages/LidarkaCore/Sources/ScanCore/Diagnostics*.swift`, `Sources/lidarka-replay` | формат журналу, ротація, план ZIP і короткий звіт; replay запису LiDAR на Linux |
 | `App/Processing/` | черга обробки на пристрої (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, сповіщення, S15 і кільце в тулбарі ([processing](processing.md)) |
