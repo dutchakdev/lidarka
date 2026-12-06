@@ -368,6 +368,12 @@ function fieldsText(fields) {
     .join(' ');
 }
 
+// The finalize's mirror filter (ql_finalize, lidar_replay_finalize); null when it was not logged.
+function mirrorsText(fields) {
+  if (!fields || fields.mirrors === undefined) return null;
+  return `mirrors: ${fmt(fields.mirrors)} found · ${fmt(fields.mirror_removed_tri || 0)} triangle(s) of reflections removed · ${fmt(fields.mirror_s)} s`;
+}
+
 function table(rows, columns) {
   const widths = columns.map(([title, get]) => Math.max(title.length, ...rows.map((r) => String(get(r)).length)));
   const line = (cells) => cells.map((cell, i) => String(cell).padStart(widths[i])).join('  ').trimEnd();
@@ -450,7 +456,21 @@ function format(report, options = {}) {
     }
     if (capture.summary) say(`summary: ${fieldsText(capture.summary.fields)}`);
     if (capture.finalize) say(`finalize: ${fieldsText(capture.finalize.fields)}`);
+    const mirrors = mirrorsText(capture.finalize && capture.finalize.fields);
+    if (mirrors) say(mirrors);
   });
+
+  // «Обробити знову» for LiDAR: the same finalize from the raw data.
+  const reprocessed = report.sessions.flatMap((session) => session.records.filter((r) => r.event === 'lidar_replay_finalize'));
+  if (reprocessed.length) {
+    say();
+    say(`== LiDAR reprocess (${reprocessed.length}) ==`);
+    for (const record of reprocessed) {
+      say(`${clock(record.time)} finalize: ${fieldsText(record.fields)}`);
+      const mirrors = mirrorsText(record.fields);
+      if (mirrors) say(mirrors);
+    }
+  }
 
   say();
   say('== Anomalies ==');
@@ -535,5 +555,5 @@ if (require.main === module) process.exitCode = main(process.argv);
 
 module.exports = {
   crc32, safeName, unpack, reportRoot, parseLines, load, captures, anomalies, metricKitSummary, topFrames,
-  exceptionName, signalName, format, reportName, main,
+  exceptionName, signalName, mirrorsText, format, reportName, main,
 };
