@@ -45,7 +45,8 @@ public struct ObjectCleanupView: Sendable {
 ///    bottom of a bowl) or a small thing's own flat top stays (S-AI-2b).
 /// 5. **Pieces.** Only the piece at the target, pieces not much smaller than it and smaller ones
 ///    within `pieceReach(forSize:)` of it (a sofa's arms and feet) stay, before and after the support
-///    plane; small dropped patches enclosed by the object come back.
+///    plane; a piece farther than `pieceFar(forSize:)` from it goes whatever its size (a book Vision
+///    merged with a figurine). Small dropped patches enclosed by the object come back.
 public enum ObjectCleanup {
     public enum Target: Equatable, Sendable {
         /// The instance at the focus point in each keyframe: where the keyframes look (`focus(of:)`,
