@@ -141,6 +141,23 @@ struct ObjectCleanupSizeTests {
         #expect(m.result.report.supportHeight.map { abs($0 - scene.tableHeight) < 0.003 } ?? true)
     }
 
+    @Test(arguments: [Subject.figurine, .cup])
+    func aThingBesideASmallSubjectInItsInstanceGoes(_ subject: Subject) {
+        // On the Mac Vision put the book (a 22 cm slab 11 cm beside the figurine) into the figurine's
+        // instance in most keyframes, and the votes kept 79 % of it (the cup's: 13 %). Here the masks
+        // merge them in every keyframe. Once the table between them is voted out the book is a piece
+        // of its own, farther from the subject than half the subject's size: it goes.
+        let scene = SyntheticTabletop(.init(subject: subject))
+        let poses = scene.objectScan(perRing: 12)
+        let mesh = Self.fused(scene, poses: poses, voxel: 0.01, bounds: scene.scanBounds)
+        let m = Self.measure(scene, mesh: mesh, poses: poses, lidar: true, labels: [.object: 1, .book: 1])
+        print("S-AI-2b \(subject.rawValue) and the book in one instance: \(m.line); pieces far \(m.result.report.piecesFar ?? 0)")
+        #expect((m.parts[.book] ?? 1) < 0.01, "\(m.line)")
+        #expect(m.object > 0.78, "\(m.line)")
+        #expect((m.result.report.piecesFar ?? 0) >= 1)
+        #expect(m.decision.kind == .object, "\(m.decision.lines)")
+    }
+
     // MARK: Large
 
     @Test(arguments: [Subject.chair, .sofa])

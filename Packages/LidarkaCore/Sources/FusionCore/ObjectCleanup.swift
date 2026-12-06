@@ -222,6 +222,11 @@ public enum ObjectCleanup {
         public var pieceReach: Float
         public var pieceReachMin: Float
         public var pieceReachMax: Float
+        /// A kept piece of any size whose box is farther from the object's piece's box than this
+        /// share of the object's size (at least `pieceFarMin` metres) is another thing and goes: a book
+        /// 11 cm from a 10 cm figurine that Vision put into the figurine's instance (S-AI-2b).
+        public var pieceFar: Float
+        public var pieceFarMin: Float
         /// Dropped patches enclosed by kept triangles come back up to this share of the kept area.
         public var maxHoleShare: Float
         /// An automatic target (the focus, else the consensus) must be found in an instance in at least
@@ -248,7 +253,7 @@ public enum ObjectCleanup {
             removePeople: Bool = true, removeSupportPlane: Bool = true, supportTolerance: Float = 0.006,
             supportMaxTilt: Float = 25 * .pi / 180, minPieceShare: Float = 0.1,
             pieceReach: Float = 0.02, pieceReachMin: Float = 0.01, pieceReachMax: Float = 0.03,
-            maxHoleShare: Float = 0.03, minSubjectShare: Float = 0.5, seedShare: Float = 0.7,
+            pieceFar: Float = 0.5, pieceFarMin: Float = 0.05, maxHoleShare: Float = 0.03, minSubjectShare: Float = 0.5, seedShare: Float = 0.7,
             subjectVisibleShare: Float = 0.1, subjectInsideShare: Float = 0.5, maxCandidates: Int = 16
         ) {
             self.keepRatio = keepRatio
@@ -268,6 +273,8 @@ public enum ObjectCleanup {
             self.pieceReach = pieceReach
             self.pieceReachMin = pieceReachMin
             self.pieceReachMax = pieceReachMax
+            self.pieceFar = pieceFar
+            self.pieceFarMin = pieceFarMin
             self.maxHoleShare = maxHoleShare
             self.minSubjectShare = minSubjectShare
             self.seedShare = seedShare
@@ -284,6 +291,12 @@ public enum ObjectCleanup {
         /// How near the object's piece (metres) a smaller piece stays, for an object `size` across.
         public func pieceReach(forSize size: Float) -> Float {
             min(pieceReachMax, max(pieceReachMin, pieceReach * size))
+        }
+
+        /// How far from the object's piece (metres, box to box) a piece is another thing, for an object
+        /// `size` across.
+        public func pieceFar(forSize size: Float) -> Float {
+            max(pieceFarMin, pieceFar * size)
         }
 
         /// Keyframes an automatic target must be found in, of `views`.
@@ -351,6 +364,9 @@ public enum ObjectCleanup {
         /// Small pieces kept because they are within reach of the object's piece (nil in runs saved
         /// before it existed).
         public var piecesKeptNear: Int?
+        /// Of `piecesRemoved`, those dropped as far from the object's piece, whatever their size (nil in
+        /// runs saved before it existed).
+        public var piecesFar: Int?
         /// The object's piece's size: its box's diagonal (metres).
         public var targetSize: Float?
         public var holesFilled = 0
@@ -1054,7 +1070,8 @@ public enum ObjectCleanup {
     }
 
     /// Keeps the target's piece (the one holding most anchors) and the pieces not much smaller than
-    /// it or within reach of it (`Options.pieceReach(forSize:)`); drops the rest. Counts into `report`.
+    /// it or within reach of it (`Options.pieceReach(forSize:)`), unless they are far from it
+    /// (`Options.pieceFar(forSize:)`); drops the rest. Counts into `report`.
     static func dropStrayPieces(
         _ keep: inout [Bool], anchors: [Bool], mesh: TriangleMesh, geometry: TriangleGeometry, options: Options, report: inout Report
     ) {
@@ -1065,23 +1082,27 @@ public enum ObjectCleanup {
         for t in 0..<count where pieces.label[t] >= 0 { pieceArea[Int(pieces.label[t])] += geometry.area[t] }
         let objectArea = objectPiece.map { pieceArea[Int(pieces.label[$0])] } ?? (pieceArea.max() ?? 0)
         var near = [Bool](repeating: false, count: pieces.count)
+        var far = [Bool](repeating: false, count: pieces.count)
         if let objectPiece {
             let label = pieces.label[objectPiece]
             let size = boxDiagonal(of: mesh, where: pieces.label.map { $0 == label })
             report.targetSize = size
             near = piecesNear(label, pieces: pieces.label, count: pieces.count, mesh: mesh, reach: options.pieceReach(forSize: size))
+            far = piecesFar(label, pieces: pieces.label, count: pieces.count, mesh: mesh, distance: options.pieceFar(forSize: size))
         }
         var dropPiece = [Bool](repeating: false, count: pieces.count)
-        var keptNear = 0
-        for piece in 0..<pieces.count where pieceArea[piece] < objectArea * options.minPieceShare {
-            if near[piece] {
-                keptNear += 1
-            } else {
+        var keptNear = 0, droppedFar = 0
+        for piece in 0..<pieces.count {
+            if far[piece] {
                 dropPiece[piece] = true
-                report.piecesRemoved += 1
+                droppedFar += 1
+            } else if pieceArea[piece] < objectArea * options.minPieceShare {
+                if near[piece] { keptNear += 1 } else { dropPiece[piece] = true }
             }
+            if dropPiece[piece] { report.piecesRemoved += 1 }
         }
         report.piecesKeptNear = keptNear  // the last pass's
+        report.piecesFar = (report.piecesFar ?? 0) + droppedFar
         for t in 0..<count where keep[t] && dropPiece[Int(pieces.label[t])] {
             keep[t] = false
             report.piecesRemovedTriangles += 1
@@ -1099,6 +1120,27 @@ public enum ObjectCleanup {
             }
         }
         return low.x <= high.x ? length(high - low) : 0
+    }
+
+    /// Per piece: whether its box is farther than `distance` from the box of the piece `target`
+    /// (the boxes' gap is never more than the pieces' own, so a piece is called far only when it is).
+    static func piecesFar(_ target: Int32, pieces label: [Int32], count: Int, mesh: TriangleMesh, distance: Float) -> [Bool] {
+        var low = [SIMD3<Float>](repeating: SIMD3(repeating: .infinity), count: count)
+        var high = [SIMD3<Float>](repeating: SIMD3(repeating: -.infinity), count: count)
+        for t in 0..<mesh.triangleCount where label[t] >= 0 {
+            let piece = Int(label[t])
+            for corner in 0..<3 {
+                let p = mesh.positions[Int(mesh.indices[t * 3 + corner])]
+                low[piece] = pointwiseMin(low[piece], p)
+                high[piece] = pointwiseMax(high[piece], p)
+            }
+        }
+        let t = Int(target)
+        return (0..<count).map { piece in
+            guard piece != t, low[piece].x <= high[piece].x else { return false }
+            let gap = pointwiseMax(SIMD3(repeating: 0), pointwiseMax(low[piece] - high[t], low[t] - high[piece]))
+            return length(gap) > distance
+        }
     }
 
     /// Per piece: whether a corner of it is within `reach` of a corner of the piece `target`.

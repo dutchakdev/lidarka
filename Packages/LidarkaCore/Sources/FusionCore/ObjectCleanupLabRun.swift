@@ -393,7 +393,7 @@ extension ObjectCleanup.Options: Codable {
     enum CodingKeys: String, CodingKey {
         case keepRatio, minObjectVotes, minViews, minViewCosine, depthTolerance, occlusionMargin, borderMargin
         case focusSearchRadius, seedRadius, removePeople, removeSupportPlane, supportTolerance, supportMaxTilt
-        case minPieceShare, pieceReach, pieceReachMin, pieceReachMax, maxHoleShare, minSubjectShare, seedShare, subjectVisibleShare, subjectInsideShare, maxCandidates
+        case minPieceShare, pieceReach, pieceReachMin, pieceReachMax, pieceFar, pieceFarMin, maxHoleShare, minSubjectShare, seedShare, subjectVisibleShare, subjectInsideShare, maxCandidates
     }
 
     /// Missing keys keep their defaults: a run saved before an option existed still replays.
@@ -420,6 +420,8 @@ extension ObjectCleanup.Options: Codable {
         try read(.pieceReach, &pieceReach)
         try read(.pieceReachMin, &pieceReachMin)
         try read(.pieceReachMax, &pieceReachMax)
+        try read(.pieceFar, &pieceFar)
+        try read(.pieceFarMin, &pieceFarMin)
         try read(.maxHoleShare, &maxHoleShare)
         try read(.minSubjectShare, &minSubjectShare)
         try read(.seedShare, &seedShare)
@@ -447,6 +449,8 @@ extension ObjectCleanup.Options: Codable {
         try container.encode(pieceReach, forKey: .pieceReach)
         try container.encode(pieceReachMin, forKey: .pieceReachMin)
         try container.encode(pieceReachMax, forKey: .pieceReachMax)
+        try container.encode(pieceFar, forKey: .pieceFar)
+        try container.encode(pieceFarMin, forKey: .pieceFarMin)
         try container.encode(maxHoleShare, forKey: .maxHoleShare)
         try container.encode(minSubjectShare, forKey: .minSubjectShare)
         try container.encode(seedShare, forKey: .seedShare)
@@ -499,9 +503,12 @@ extension ObjectCleanup.Report {
             }
         }
         lines.append("kept \(keptTriangles) / \(triangles) triangles, \(String(format: "%.3f", keptArea)) m² of \(String(format: "%.3f", keptArea + removedArea)) m²")
-        let nearKept = piecesKeptNear.map { $0 > 0 ? " (\($0) near it kept)" : "" } ?? ""
+        var pieceNotes: [String] = []
+        if let far = piecesFar, far > 0 { pieceNotes.append("\(far) far from it") }
+        if let near = piecesKeptNear, near > 0 { pieceNotes.append("\(near) near it kept") }
+        let notes = pieceNotes.isEmpty ? "" : " (" + pieceNotes.joined(separator: "; ") + ")"
         let size = targetSize.map { String(format: "; object %.2f m across", $0) } ?? ""
-        lines.append("support plane \(supportHeight.map { String(format: "%.3f m", $0) } ?? "none") (\(supportRemoved)), pieces −\(piecesRemoved)\(nearKept), holes +\(holesFilled)\(size)")
+        lines.append("support plane \(supportHeight.map { String(format: "%.3f m", $0) } ?? "none") (\(supportRemoved)), pieces −\(piecesRemoved)\(notes), holes +\(holesFilled)\(size)")
         lines.append("outcome: \(outcome.explanation)")
         return lines
     }
