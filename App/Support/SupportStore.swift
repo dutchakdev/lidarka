@@ -19,15 +19,16 @@ enum SupportProduct {
     static var id: String { id(bundleID: Bundle.main.bundleIdentifier) }
 }
 
-/// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, or a supporter code
-/// the owner issued (verified offline, Ed25519). It unlocks nothing: nothing in the app reads
-/// `isSupporter` except the thank-you copy and the library's prompt. No network code of our own and
-/// no receipt server: StoreKit verifies transactions on the device, CryptoKit verifies codes.
+/// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, nothing else.
+/// `isSupporter` drives the SUPPORTER ♥ badge and the supporters' section with its roadmap (`entry`)
+/// and the library's prompt; `unlocks(_:)` and `isActive(_:)` are the gate an experimental
+/// `PremiumFeature` will read. No network code of our own and no receipt server: StoreKit verifies
+/// transactions on the device.
 ///
 /// `start()` runs at launch: it listens to `Transaction.updates` (Ask to Buy approvals, purchases on
-/// another device, refunds), finishes leftovers, reads `Transaction.currentEntitlements` and loads
-/// the product. `hasPurchase` always comes from the current entitlements, which leave out refunded
-/// and revoked transactions.
+/// another device, refunds, and an App Store offer code redeemed in the App Store app), finishes
+/// leftovers, reads `Transaction.currentEntitlements` and loads the product. `hasPurchase` always
+/// comes from the current entitlements, which leave out refunded and revoked transactions.
 @MainActor
 @Observable
 final class SupportStore {
@@ -68,15 +69,9 @@ final class SupportStore {
     private(set) var product: Product?
     /// The purchase is in the current entitlements (verified, not refunded or revoked).
     private(set) var hasPurchase = false
-    /// A supporter code activated on this device.
-    private(set) var redeemedCode: RedeemedSupportCode?
-    /// The last code the person tried was refused.
-    private(set) var codeFailure: SupportCodeError?
-    /// A code from a `lidarka://support/redeem` link, waiting in the field for the person's tap.
-    var offeredCode: String?
 
-    /// The purchase or an activated code.
-    var isSupporter: Bool { hasPurchase || redeemedCode != nil }
+    /// The purchase: the only way to support Lidarka.
+    var isSupporter: Bool { hasPurchase }
     /// The entitlements have been read once: until then the app doesn't know, and doesn't offer.
     private(set) var hasCheckedEntitlements = false
     private(set) var activity: Activity = .idle
@@ -84,20 +79,14 @@ final class SupportStore {
     private(set) var restoreFoundNothing = false
 
     @ObservationIgnored private var listener: Task<Void, Never>?
-    @ObservationIgnored private let codeVerifier: SupportCodeVerifier
-    @ObservationIgnored private let defaults: UserDefaults
 
-    init(
-        productID: String = SupportProduct.id, codeVerifier: SupportCodeVerifier = .app,
-        defaults: UserDefaults = .standard
-    ) {
+    /// Where v0.6–v0.7 kept an activated supporter code (Ed25519, removed 2026-12-06). Nothing reads
+    /// it any more; `init` deletes it so it doesn't linger on devices that had one.
+    static let retiredRedeemedCodeKey = "support.redeemedCode"
+
+    init(productID: String = SupportProduct.id, defaults: UserDefaults = .standard) {
         self.productID = productID
-        self.codeVerifier = codeVerifier
-        self.defaults = defaults
-        // A stored code counts only while it still verifies against this build's keys.
-        if let stored = RedeemedSupportCode.load(from: defaults), (try? codeVerifier.verify(stored.code)) != nil {
-            redeemedCode = stored
-        }
+        defaults.removeObject(forKey: Self.retiredRedeemedCodeKey)
     }
 
     isolated deinit {
@@ -106,6 +95,23 @@ final class SupportStore {
 
     /// The library may show its prompt: the product is there and the person isn't a supporter.
     var canOffer: Bool { hasCheckedEntitlements && !isSupporter && product != nil }
+
+    /// How the library's menu and header and Settings' first section show support: the offer, or
+    /// the supporter's SUPPORTER ♥ badge and thanks.
+    var entry: SupportEntry { SupportEntry(isSupporter: isSupporter) }
+
+    /// Lidarka Premium's gate: a `PremiumFeature` works for supporters only. No feature reads it
+    /// yet (docs/dev/support-purchase.md, «Коли з'явиться AI-обробка»).
+    func unlocks(_ feature: PremiumFeature) -> Bool {
+        feature.isUnlocked(isSupporter: isSupporter)
+    }
+
+    /// An experimental feature runs: the supporter switched it on in the supporters' section, and it
+    /// is in this build (`ExperimentalFeature.inThisBuild`).
+    func isActive(_ feature: PremiumFeature, defaults: UserDefaults = .standard) -> Bool {
+        feature.isActive(
+            isSupporter: isSupporter, isOn: defaults.bool(forKey: feature.settingKey), shipped: ExperimentalFeature.shipped)
+    }
 
     // MARK: Launch
 
@@ -151,11 +157,18 @@ final class SupportStore {
     /// is never asked. There is no product, so the button buys nothing and the library never offers.
     func showScreenshotOffer(price: String) {
         hasPurchase = false
-        redeemedCode = nil
         hasCheckedEntitlements = true
         activity = .idle
         product = nil
         offer = .available(price: price)
+    }
+
+    /// Screenshot mode only (`-LKScreenshotSupporter yes`): a supporter, as after a purchase, so the
+    /// library's SUPPORTER ♥ badge, Settings' thanks and the support screen's thank-you state can be
+    /// shot. StoreKit is never asked; nothing is stored.
+    func showScreenshotSupporter(price: String) {
+        showScreenshotOffer(price: price)
+        hasPurchase = true
     }
     #endif
 
@@ -253,27 +266,6 @@ final class SupportStore {
             }
             activity = Self.isCancellation(error) ? .idle : .failed(.restore)
         }
-    }
-
-    /// «Активувати»: checks the code offline and remembers it. Never called without the person's tap.
-    func redeem(_ text: String, now: Date = .now) {
-        do {
-            let code = try codeVerifier.verify(text)
-            let record = RedeemedSupportCode(code: code, redeemedAt: now)
-            record.save(to: defaults)
-            redeemedCode = record
-            codeFailure = nil
-            offeredCode = nil
-            // Never the code itself: it may be one handed to a person.
-            Log.support.notice("support_code", "", ["result": "redeemed"])
-        } catch {
-            Log.support.warning("support_code", "", ["result": .string(String(describing: error))])
-            codeFailure = error
-        }
-    }
-
-    func clearCodeFailure() {
-        codeFailure = nil
     }
 
     /// Clears a failure (the banner's «Спробувати ще раз» starts the action again instead).

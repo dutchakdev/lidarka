@@ -3,50 +3,26 @@ import ScanCore
 import StoreKit
 import SwiftUI
 
-/// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings (S23), About (S25) and
-/// the library's prompt. Built like sheet 16: an elevated card with the promise, the primary button
-/// with the price from StoreKit (never hard-coded), «Відновити покупки», the small print. Monochrome:
-/// colour only on a failure. Below, a neutral «Маєте код підтримки?» opens a field for a supporter
-/// code; a `lidarka://support/redeem` link fills it in, and only the person's «Активувати» uses it.
+/// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings' first section (S23),
+/// About (S25), the library's «…» menu, its SUPPORTER ♥ badge and its prompt. Built like sheet 16: an
+/// elevated card with the promise and one line on what supporters see, the primary button with the
+/// price from StoreKit (never hard-coded), «Відновити покупки», the small print. Monochrome: colour
+/// only on a failure. A supporter sees «Для підтримувачів» instead (`SupportersSection`).
 /// docs/dev/support-purchase.md.
 struct SupportScreen: View {
     @Environment(SupportStore.self) private var store
     @Environment(\.purchase) private var purchaseAction
 
-    @State private var showsCodeEntry = false
-    @State private var codeText = ""
-    @FocusState private var codeFocused: Bool
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.x6) {
-                card
-                if !store.isSupporter {
-                    VStack(alignment: .leading, spacing: Spacing.x3) {
-                        offer
-                        status
-                        Button {
-                            Task { await store.restore() }
-                        } label: {
-                            Text(SupportL10n.restore)
-                        }
-                        .buttonStyle(.text)
-                        .frame(maxWidth: .infinity)
-                        .disabled(store.activity == .purchasing || store.activity == .restoring)
-                    }
-                    codeEntry
-                    Text(SupportL10n.smallPrint)
-                        .font(Typography.footnote)
-                        .foregroundStyle(.token(.fgSecondary))
-                }
+        Group {
+            if store.entry.showsSupportersSection {
+                SupportersSection()
+            } else {
+                offerScreen
             }
-            .frame(maxWidth: LayoutMetrics.readableWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(Spacing.screenMargin)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(.token(.bgPrimary))
-        .navigationTitle(Text(SupportL10n.supportProject))
+        .navigationTitle(
+            store.entry.showsSupportersSection ? Text(SupportL10n.forSupporters) : Text(SupportL10n.supportProject))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             // Opening the screen is a quiet retry after «no network» at launch.
@@ -55,88 +31,48 @@ struct SupportScreen: View {
         .onChange(of: store.isSupporter) { _, supporter in
             if supporter { Announcer.post(String(localized: SupportL10n.thanksTitle)) }
         }
-        .onChange(of: store.offeredCode, initial: true) { _, code in
-            // From a redeem link: filled in and shown, never activated without a tap.
-            guard let code else { return }
-            codeText = code
-            showsCodeEntry = true
-            store.clearCodeFailure()
-        }
-        .onChange(of: codeText) { _, _ in
-            store.clearCodeFailure()
-        }
     }
 
-    @ViewBuilder
-    private var codeEntry: some View {
-        if showsCodeEntry {
-            VStack(alignment: .leading, spacing: Spacing.x3) {
-                TextField(text: $codeText, axis: .vertical) {
-                    Text(SupportL10n.codeField)
+    private var offerScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.x6) {
+                card
+                VStack(alignment: .leading, spacing: Spacing.x3) {
+                    offer
+                    status
+                    Button {
+                        Task { await store.restore() }
+                    } label: {
+                        Text(SupportL10n.restore)
+                    }
+                    .buttonStyle(.text)
+                    .frame(maxWidth: .infinity)
+                    .disabled(store.activity == .purchasing || store.activity == .restoring)
                 }
-                .font(Typography.monoFootnote)
-                .foregroundStyle(.token(.fgPrimary))
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .lineLimit(2...6)
-                .focused($codeFocused)
-                .padding(Spacing.x3)
-                .frame(minHeight: ControlMetrics.touchTarget)
-                .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.thumbnail))
-                .accessibilityLabel(Text(SupportL10n.codeField))
-                if let failure = store.codeFailure {
-                    codeFailureBanner(failure)
-                }
-                Button {
-                    codeFocused = false
-                    store.redeem(codeText)
-                } label: {
-                    Text(SupportL10n.activate)
-                }
-                .buttonStyle(.secondary)
-                .disabled(codeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Text(SupportL10n.smallPrint)
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
             }
-        } else {
-            Button {
-                showsCodeEntry = true
-                codeFocused = true
-            } label: {
-                Text(SupportL10n.haveCode)
-            }
-            .buttonStyle(.text)
+            .frame(maxWidth: LayoutMetrics.readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .padding(Spacing.screenMargin)
         }
+        .background(.token(.bgPrimary))
     }
 
-    private func codeFailureBanner(_ failure: SupportCodeError) -> some View {
-        let (title, message): (LocalizedStringResource, LocalizedStringResource) = switch failure {
-        case .damaged: (SupportL10n.codeDamagedTitle, SupportL10n.codeDamagedMessage)
-        case .invalid: (SupportL10n.codeInvalidTitle, SupportL10n.codeInvalidMessage)
-        case .unknownKey: (SupportL10n.codeUnknownKeyTitle, SupportL10n.codeUnknownKeyMessage)
-        }
-        return Banner(.danger, title: Text(title), message: Text(message), onClose: { store.clearCodeFailure() })
-    }
-
-    /// The promise, or the thanks with a small heart.
+    /// The promise, then the one honest line on what supporters see; no future feature is named.
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            Image(systemName: store.isSupporter ? "heart.fill" : "heart")
+            Image(systemName: "heart")
                 .font(Typography.title2)
                 .foregroundStyle(.token(.fgPrimary))
                 .accessibilityHidden(true)
-            if store.isSupporter {
-                Text(SupportL10n.thanksTitle)
-                    .font(Typography.title3)
-                    .foregroundStyle(.token(.fgPrimary))
-                    .accessibilityAddTraits(.isHeader)
-                Text(SupportL10n.thanksMessage)
-                    .font(Typography.body)
-                    .foregroundStyle(.token(.fgSecondary))
-            } else {
-                Text(SupportL10n.pitch)
-                    .font(Typography.body)
-                    .foregroundStyle(.token(.fgPrimary))
-            }
+            Text(SupportL10n.pitch)
+                .font(Typography.body)
+                .foregroundStyle(.token(.fgPrimary))
+            Text(SupportL10n.supportersSee)
+                .font(Typography.footnote)
+                .foregroundStyle(.token(.fgSecondary))
         }
         .padding(Spacing.x4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -213,16 +149,21 @@ struct SupportScreen: View {
     }
 }
 
-/// The row that opens `SupportScreen` in Settings (S23) and About (S25). A supporter sees the thanks.
+/// The row that opens `SupportScreen`: Settings' first section (S23) and About (S25). A supporter
+/// sees the thanks; in Settings, with the SUPPORTER ♥ badge.
 struct SupportRow: View {
     let isSupporter: Bool
-    /// About's row explains the purchase under its title.
+    /// Settings and About explain the purchase under its title.
     var showsDetail = false
+    /// Settings: a supporter's row reads «SUPPORTER ♥ · Дякуємо за підтримку».
+    var showsBadge = false
 
     var body: some View {
         NavigationLink(value: LibraryRoute.support) {
             Label {
-                if isSupporter {
+                if isSupporter, showsBadge {
+                    badgeThanks
+                } else if isSupporter {
                     Text(SupportL10n.youSupport)
                 } else if showsDetail {
                     VStack(alignment: .leading, spacing: Spacing.x1) {
@@ -239,6 +180,22 @@ struct SupportRow: View {
             }
         }
         .groupedListRow()
+    }
+
+    /// The badge, then the thanks; stacked when the text is too large for one line.
+    private var badgeThanks: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.x2) {
+                SupporterBadge()
+                Text(SupportL10n.thanksForSupport).font(Typography.headline).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: Spacing.x1) {
+                SupporterBadge()
+                Text(SupportL10n.thanksForSupport).font(Typography.headline)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(SupportL10n.badgeLabel))
     }
 }
 

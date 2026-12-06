@@ -1263,6 +1263,16 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "uk": {

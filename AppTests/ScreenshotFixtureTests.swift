@@ -18,6 +18,15 @@ struct ScreenshotFixtureTests {
         #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotRoute", "nope"])?.route == .library)
     }
 
+    @Test func aSupporterOnlyWhenAsked() {
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "light"])?.supporter == false)
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotSupporter", "no"])?.supporter == false)
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "dark", "-LKScreenshotRoute", "settings", "-LKScreenshotSupporter", "yes"])
+            == ScreenshotFixture.Request(appearance: .dark, route: .settings, supporter: true))
+        // The flag alone is not screenshot mode.
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotSupporter", "yes"]) == nil)
+    }
+
     @Test func eachRouteStartsOnItsScreen() {
         let vase = FixtureLibrary.vaseID
         #expect(ScreenshotFixture.start(for: .library) == AppStart(turntable: false))
@@ -26,6 +35,7 @@ struct ScreenshotFixtureTests {
         #expect(ScreenshotFixture.start(for: .export).export == vase)
         #expect(ScreenshotFixture.start(for: .about).path == [.settings, .about])
         #expect(ScreenshotFixture.start(for: .support).path == [.settings, .support])
+        #expect(ScreenshotFixture.start(for: .roadmap).path == [.settings, .support, .roadmap])
         #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "dark", "-LKScreenshotRoute", "support"])
             == ScreenshotFixture.Request(appearance: .dark, route: .support))
         #expect(ScreenshotFixture.start(for: .processing).path == [.processing])
@@ -92,9 +102,8 @@ struct ScreenshotSupportOfferTests {
     }
 
     @Test func theStoreOffersWithoutStoreKitToSomeoneWhoHasntSupported() async {
-        let store = SupportStore(
-            codeVerifier: SupportCodeVerificationTests.testVerifier, defaults: SupportCodeVerificationTests.isolatedDefaults())
-        store.redeem(SupportCodeVerificationTests.vector)
+        let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
+        store.showScreenshotSupporter(price: "$4.99")
         #expect(store.isSupporter)
 
         store.showScreenshotOffer(price: "$4.99")
@@ -109,5 +118,22 @@ struct ScreenshotSupportOfferTests {
             throw CancellationError()
         }
         #expect(store.activity == .idle)
+    }
+
+    @Test func theSupporterStateShowsTheBadgeWithoutStoreKit() {
+        let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
+        #expect(store.entry == .offer)
+        #expect(!store.unlocks(.aiRefinement))
+
+        store.showScreenshotSupporter(price: "$4.99")
+        #expect(store.isSupporter)
+        #expect(store.entry == .supporter)
+        #expect(store.entry.showsBadge)
+        #expect(store.unlocks(.aiRefinement))
+        #expect(!store.canOffer)
+        #expect(store.product == nil)
+
+        store.showScreenshotOffer(price: "$4.99")
+        #expect(store.entry == .offer)
     }
 }

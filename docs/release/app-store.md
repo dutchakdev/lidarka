@@ -38,7 +38,7 @@ flowchart LR
 Lidarka turns your iPhone or iPad into a 3D scanner. Walk around an object, and the app guides every pass, then builds a textured 3D model right on your device.
 
 FREE, FOR REAL
-No subscription, no ads, no account, no paid features: everything is free for everyone. If Lidarka helps you, you can support the project with an optional one-time purchase. It unlocks nothing; it helps Lidarka grow. The source code is public on GitHub.
+No subscription, no ads, no account, no paid features: everything is free for everyone. If Lidarka helps you, you can support the project with an optional one-time purchase. Every feature stays free; supporters see the roadmap and can suggest a feature. The source code is public on GitHub.
 
 PRIVATE BY DESIGN
 Scans never leave your device unless you export or share them. No cloud, no analytics, no tracking.
@@ -69,7 +69,7 @@ Scanning needs LiDAR: iPhone 12 Pro and later Pro models, iPad Pro 2020 and late
 Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійдіть предмет — застосунок підкаже кожен прохід і збере текстуровану 3D-модель просто на пристрої.
 
 СПРАВДІ БЕЗКОШТОВНО
-Без підписки, реклами, акаунта й платних функцій: усе безкоштовно для всіх. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. Вона нічого не відкриває — лише допомагає Lidarka рости. Код застосунку публічний, на GitHub.
+Без підписки, реклами, акаунта й платних функцій: усе безкоштовно для всіх. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. Усі функції лишаються безкоштовними, а підтримувачі бачать родмап і можуть запропонувати функцію. Код застосунку публічний, на GitHub.
 
 ПРИВАТНІСТЬ ЗА ЗАМОВЧУВАННЯМ
 Скани не залишають пристрій, доки ви самі їх не експортуєте чи не надішлете. Без хмари, аналітики й стеження.
@@ -119,7 +119,7 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 
 ## Покупка в застосунку: «Підтримати проєкт»
 
-Одна добровільна покупка, плюс код підтримки для патронів Patreon: той самий статус «підтримує», отриманий поза застосунком. Нічого не відкривають: усі функції безкоштовні для всіх (принцип P1 у [плані](../02-product-plan.md)). Як вона працює в застосунку, описано в [support-purchase](../dev/support-purchase.md).
+Одна добровільна покупка, і це єдиний спосіб підтримати проєкт. Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей (принцип P1 у [плані](../02-product-plan.md)). На знак подяки підтримувач бачить у застосунку бейдж SUPPORTER ♥ і отримує ранній доступ до експериментальних функцій; ми не продаємо функції, а дякуємо ними. Тексти, що виходять зі збіркою, називають лише ті переваги, які в ній уже є ([правила](../dev/support-purchase.md#для-підтримувачів)). У цій збірці жодної експериментальної функції ще немає; підтримувач бачить бейдж і розділ «Для підтримувачів» (родмап, «Запропонувати функцію»), тож тексти нижче кажуть саме це. Як вона працює в застосунку, описано в [support-purchase](../dev/support-purchase.md); що змінити тут, коли AI-обробка вийде, — у [чеклісті](../dev/support-purchase.md#коли-зявиться-ai-обробка).
 
 | Поле ASC | Значення |
 |---|---|
@@ -128,12 +128,12 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 | Reference Name | Supporter (lifetime) |
 | Price | **$4.99** (Tier; інші країни — автоматично за курсом Apple) |
 | Display Name (30) | en `Support Lidarka` · uk `Підтримати Lidarka` |
-| Description (45) | en `A tip for the project. Unlocks nothing.` · uk `Підтримка проєкту. Нічого не відкриває.` |
+| Description (45) | en `Support, roadmap and feature suggestions` (40) · uk `Підтримка, родмап і пропозиції функцій` (38) |
 | Family Sharing | вимкнено: це підтримка від конкретної людини |
 | Review screenshot | екран «Підтримати проєкт» з кнопкою й ціною: `iphone69-en-light-support.png` (1320 × 2868) із задачі `screens`, див. нижче |
-| Review notes | `Optional tip. Every feature of the app is free; this purchase unlocks nothing.` |
+| Review notes | `Optional support. Every feature of the app is free. Supporters see a roadmap screen and a Suggest a feature link that opens an email in their own mail app.` |
 
-**Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support.png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки», «Маєте код підтримки?». ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png`. Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
+**Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support.png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки». ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png`. Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
 
 **Що потрібно до першого продажу:**
 - У ASC › Business підписана **Paid Applications Agreement**, заповнені банківські й податкові дані. Без цього продукт не продається, а в sandbox його може не бути видно.
@@ -170,14 +170,17 @@ only to find and fix the problem you reported. If you also add a scan's raw data
 it includes that scan's frames and depth.
 
 The optional "Support Lidarka" purchase is processed by Apple. We don't receive your payment
-details or your identity; the app checks the purchase on your device only. A supporter code is
-also checked on your device, without contacting any server. If you support Lidarka on Patreon,
-Patreon's own privacy policy applies to that.
+details or your identity; the app checks the purchase on your device only.
+
+If you email us at lidarka@aws.ci (for example with "Suggest a feature" in the app, which opens an
+email in your own mail app with the app's version, build and your device model filled in), we see
+only what you send and use it only to reply to you. The app itself sends nothing.
 
 If you contact us on GitHub, we see only what you send, and use it only to answer you. GitHub issues
 are public: please don't post anything private there.
 
-Contact: GitHub issues, https://github.com/dutchakdev/lidarka/issues
+Contact: lidarka@aws.ci (also for privacy questions), or GitHub issues,
+https://github.com/dutchakdev/lidarka/issues
 ```
 
 ## Нотатки для App Review
@@ -186,12 +189,14 @@ Contact: GitHub issues, https://github.com/dutchakdev/lidarka/issues
 
 ```text
 Lidarka is a free 3D scanner. Every feature is free. There is one optional non-consumable in-app
-purchase, "Support Lidarka": a voluntary tip that unlocks nothing (Settings › Support the project,
-or About). People who support the project outside the app (on our website) receive a supporter
-code; entering it there marks the app as supported, exactly like the purchase, and unlocks nothing
-either (guideline 3.1.3(b): the same item is offered as an in-app purchase). The app does not link
-to or mention any external payment. No sign-in; apart from StoreKit the app makes no network requests: everything runs on
-the device. Settings › Report for the developer makes a ZIP of the on-device technical log; it
+purchase, "Support Lidarka": a voluntary contribution (the library's "…" menu › Support the
+project, the first section of Settings, or About). As a thank-you, supporters see a small
+"SUPPORTER ♥" badge in the library, and Support the project becomes "For supporters": the
+project's roadmap and "Suggest a feature", which opens an email to the developer in the person's
+own mail app (the app sends nothing itself). Every scanning, viewing and export feature works
+without the purchase. The in-app purchase is the only way to support the project: the app does not
+link to or mention any other payment. No sign-in;
+apart from StoreKit the app makes no network requests: everything runs on the device. Settings › Report for the developer makes a ZIP of the on-device technical log; it
 leaves the device only through the share sheet when the person taps Share.
 
 Scanning needs a device with LiDAR (iPhone 12 Pro or a later Pro, iPad Pro 2020 or later). On other

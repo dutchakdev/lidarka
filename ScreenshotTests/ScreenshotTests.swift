@@ -2,7 +2,8 @@ import XCTest
 
 /// The screenshot run (docs/dev/screenshots.md): every screen of the fixture library
 /// (`App/Internal/ScreenshotFixture.swift`) in each language and appearance, one launch per
-/// picture, attached to the result bundle as `<device>-<locale>-<appearance>-<screen>`.
+/// picture, attached to the result bundle as `<device>-<locale>-<appearance>-<screen>` (a supporter's
+/// screens end in `-supporter`).
 /// `scripts/ci/screens.sh` runs it on each Simulator and exports the PNGs.
 ///
 /// The device's part of the name comes from `LK_SCREENS_DEVICE` (passed by screens.sh as
@@ -11,7 +12,7 @@ import XCTest
 /// the layout review.
 final class ScreenshotTests: XCTestCase {
     enum Route: String {
-        case library, details, viewer, export, settings, about, support, processing
+        case library, details, viewer, export, settings, about, support, roadmap, processing
         case onboarding1, onboarding2, onboarding3, limited
 
         /// The least time to let the screen settle: the viewer loads a model, the export sheet
@@ -47,32 +48,43 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
     @MainActor func testOnboarding3() { shoot(.onboarding3) }
     @MainActor func testLimited() { shoot(.limited) }
+    // A supporter (`-LKScreenshotSupporter yes`): the SUPPORTER ♥ badge, Settings' thanks, «Для
+    // підтримувачів» and the roadmap. Design review only: the App Store set stays the non-supporter one.
+    @MainActor func testLibrarySupporter() { shoot(.library, supporter: true) }
+    @MainActor func testSettingsSupporter() { shoot(.settings, supporter: true) }
+    @MainActor func testSupportSupporter() { shoot(.support, supporter: true) }
+    @MainActor func testRoadmapSupporter() { shoot(.roadmap, supporter: true) }
 
     // MARK: - Shooting
 
     @MainActor
-    private func shoot(_ route: Route) {
+    private func shoot(_ route: Route, supporter: Bool = false) {
         let device = Self.device
         for locale in Self.locales {
             for appearance in Self.appearances {
-                capture(route, device: device, locale: locale, appearance: appearance, orientation: .portrait)
+                capture(route, supporter: supporter, device: device, locale: locale, appearance: appearance, orientation: .portrait)
             }
         }
         if UIDevice.current.userInterfaceIdiom == .pad {
-            capture(route, device: "\(device)-landscape", locale: "uk", appearance: "light", orientation: .landscapeLeft)
+            capture(
+                route, supporter: supporter, device: "\(device)-landscape", locale: "uk", appearance: "light",
+                orientation: .landscapeLeft)
         }
         XCUIDevice.shared.orientation = .portrait
     }
 
     @MainActor
-    private func capture(_ route: Route, device: String, locale: String, appearance: String, orientation: UIDeviceOrientation) {
-        let name = "\(device)-\(locale)-\(appearance)-\(route.rawValue)"
+    private func capture(
+        _ route: Route, supporter: Bool, device: String, locale: String, appearance: String, orientation: UIDeviceOrientation
+    ) {
+        let name = "\(device)-\(locale)-\(appearance)-\(route.rawValue)\(supporter ? "-supporter" : "")"
         XCTContext.runActivity(named: name) { activity in
             XCUIDevice.shared.orientation = orientation
             let app = XCUIApplication()
             app.launchArguments = [
                 "-LKScreenshotFixture", appearance,
                 "-LKScreenshotRoute", route.rawValue,
+                "-LKScreenshotSupporter", supporter ? "yes" : "no",
                 "-AppleLanguages", "(\(locale))",
                 "-AppleLocale", locale == "uk" ? "uk_UA" : "en_US",
                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
@@ -83,9 +95,15 @@ final class ScreenshotTests: XCTestCase {
                 XCTFail("\(name): the app did not come to the foreground")
                 return
             }
-            if route == .support, !Self.priceButton(in: app).waitForExistence(timeout: 20) {
+            if route == .support, !supporter, !Self.priceButton(in: app).waitForExistence(timeout: 20) {
                 // Shot anyway: the picture shows what came instead (the «unavailable» banner, the thanks).
                 XCTFail("\(name): no «Support · <price>» button (SupportStore.showScreenshotOffer)")
+            }
+            if route == .library, supporter, !Self.supporterBadge(in: app).waitForExistence(timeout: 20) {
+                XCTFail("\(name): no SUPPORTER ♥ badge in the library's header")
+            }
+            if route == .support, supporter, !Self.suggestButton(in: app).waitForExistence(timeout: 20) {
+                XCTFail("\(name): no «Suggest a feature» in the supporters' section")
             }
             Thread.sleep(forTimeInterval: route.settle)
             let shot = Self.stableScreenshot()
@@ -104,6 +122,18 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     private static func priceButton(in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " · ")).firstMatch
+    }
+
+    /// The library header's badge: its VoiceOver label, «Lidarka supporter, thank you» / «Підтримувач Lidarka, дякуємо».
+    @MainActor
+    private static func supporterBadge(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Lidarka supporter", "Підтримувач Lidarka")).firstMatch
+    }
+
+    /// The supporters' section's «Suggest a feature» / «Запропонувати функцію».
+    @MainActor
+    private static func suggestButton(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Suggest a feature", "Запропонувати функцію")).firstMatch
     }
 
     /// The screen once two shots in a row are the same (animations done, thumbnails loaded), or

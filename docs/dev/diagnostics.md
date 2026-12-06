@@ -79,7 +79,7 @@ flowchart LR
 | `storage` | `storage_raw_deleted`, `storage_cache_cleared` (звільнено МБ) |
 | `export` | `export_written` (пресет, формати, куди, секунди), `export_handoff`, `export_failed` |
 | `import` | `import_start` (лише розширення), `import_done`, `import_failed` (етап, вид збою), `import_demo_failed` |
-| `support` | `support_purchase` (`success` · `pending` · `cancelled` · `unverified` · `failed`), `support_restore`, `support_code` (`redeemed` або вид помилки), `support_product_unavailable` |
+| `support` | `support_purchase` (`success` · `pending` · `cancelled` · `unverified` · `failed`), `support_restore`, `support_product_unavailable` |
 | `viewer` | `viewer_loaded`, `viewer_missing`, `viewer_load_failed` |
 
 **`ql_tick`** (раз на секунду під час запису): `t`, `tracking` + `reason` (ARKit: `initializing`, `excessive_motion`, `insufficient_features`, `relocalizing`), `fuse_hz`, `preview_hz`, `blocks`/`block_cap`, `dropped`, `tri`/`tri_cap` (трикутники живого мешу проти місткості), `tri_wanted` (скільки їх має об'єм при поточному кроці; більше за `tri` — буфер повний і частину не показано), `tri_stride` (крок живого мешу: 1, 2 або 4 вокселі, [quick-lidar § Крок](quick-lidar.md#крок)), `fused`, `frames`, `keyframes`, `jumps`, `thermal`, `mem_mb`, `dist_m`, `paused`, `raw_write_failed`.
@@ -90,7 +90,7 @@ flowchart LR
 
 ### Чого журнал не пише ніколи
 
-- Назв сканів і файлів, шляхів (у повідомленнях замінюються на `<path>`), тексту, який людина ввела (пошук, перейменування, код підтримки), кадрів і зображень, геолокації, email (`<email>`), ідентифікаторів Apple ID і транзакцій.
+- Назв сканів і файлів, шляхів (у повідомленнях замінюються на `<path>`), тексту, який людина ввела (пошук, перейменування), кадрів і зображень, геолокації, email (`<email>`), ідентифікаторів Apple ID і транзакцій.
 - Скан — лише UUID. Системні помилки — домен і код (`NSCocoaErrorDomain 640`), без їхнього тексту з іменами файлів; власні — тип і значення, відредаговані.
 - `os.Logger` отримує той самий рядок із `privacy: .public`: усі значення неособисті за побудовою.
 

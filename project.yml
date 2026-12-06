@@ -108,11 +108,6 @@ targets:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
         UIApplicationSupportsIndirectInputEvents: true
-        # Supporter codes arrive as lidarka://support/redeem?code=… (docs/dev/support-purchase.md).
-        CFBundleURLTypes:
-          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).support
-            CFBundleTypeRole: Viewer
-            CFBundleURLSchemes: [lidarka]
         # On-device processing runs each queue drain in a BGContinuedProcessingTask; its ids are
         # `<bundle id>.processing.<n>` (docs/dev/processing.md).
         BGTaskSchedulerPermittedIdentifiers:

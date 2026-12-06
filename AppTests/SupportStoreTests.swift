@@ -1,4 +1,5 @@
 import Foundation
+import ScanCore
 import StoreKit
 import StoreKitTest
 import Synchronization
@@ -81,6 +82,14 @@ func bounded<T: Sendable>(
 struct SupportStoreTests {
     nonisolated static let configuration = CaptureStringsTests.Sources.repository.appending(path: "App/Lidarka.storekit")
 
+    /// A UserDefaults of the test's own, so nothing one test stores reaches another.
+    nonisolated static func isolatedDefaults() -> UserDefaults {
+        let name = "lidarka.tests.support.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
     let session: SKTestSession
 
     init() throws {
@@ -90,12 +99,12 @@ struct SupportStoreTests {
         session.clearTransactions()
     }
 
-    /// A store that read the entitlements and loaded the product, without the launch listener. Its
-    /// own UserDefaults, so a test's supporter code never leaks into another.
+    /// A store that read the entitlements and loaded the product, without the launch listener, with
+    /// its own UserDefaults.
     func preparedStore(
-        productID: String = SupportProduct.id, defaults: UserDefaults = SupportCodeVerificationTests.isolatedDefaults()
+        productID: String = SupportProduct.id, defaults: UserDefaults = SupportStoreTests.isolatedDefaults()
     ) async throws -> SupportStore {
-        let store = SupportStore(productID: productID, codeVerifier: SupportCodeVerificationTests.testVerifier, defaults: defaults)
+        let store = SupportStore(productID: productID, defaults: defaults)
         try await bounded("prepare()") { await store.prepare() }
         return store
     }
@@ -143,6 +152,29 @@ struct SupportStoreTests {
         // A new launch sees it in the entitlements.
         let relaunched = try await preparedStore()
         #expect(relaunched.isSupporter)
+    }
+
+    /// The supporters' gate: the purchase unlocks the experimental features and shows the badge and
+    /// the supporters' section; a refund takes them back. No feature reads the gate yet.
+    @Test func thePurchaseIsThePremiumGate() async throws {
+        let store = try await preparedStore()
+        try #require(store.product != nil)
+        #expect(store.entry == .offer)
+        #expect(!store.entry.showsSupportersSection)
+        #expect(PremiumFeature.allCases.allSatisfy { !store.unlocks($0) })
+
+        store.start()
+        let transaction = try await buyOutsideTheApp()
+        #expect(await eventually { store.isSupporter })
+        #expect(store.entry == .supporter)
+        #expect(store.entry.showsSupportersSection)
+        #expect(PremiumFeature.allCases.allSatisfy { store.unlocks($0) })
+
+        try session.refundTransaction(identifier: .init(transaction.id))
+        #expect(await eventually { !store.isSupporter })
+        #expect(store.entry == .offer)
+        #expect(!store.entry.showsSupportersSection)
+        #expect(!store.unlocks(.aiRefinement))
     }
 
     @Test func cancellingChangesNothing() async throws {
@@ -206,15 +238,26 @@ struct SupportStoreTests {
         #expect(!relaunched.isSupporter)
     }
 
-    @Test func aCodeKeepsTheSupportThroughARefund() async throws {
-        let store = try await preparedStore()
-        store.start()
-        let transaction = try await buyOutsideTheApp()
-        #expect(await eventually { store.hasPurchase })
-        store.redeem(SupportCodeVerificationTests.vector)
-        try session.refundTransaction(identifier: .init(transaction.id))
-        #expect(await eventually { !store.hasPurchase })
-        #expect(store.isSupporter)
+    /// A purchase made while the app was closed (on another device, or an App Store offer code the
+    /// owner gifted and the person redeemed in the App Store app): the next launch reads it from
+    /// the current entitlements. StoreKit Test can't redeem an offer code itself; the transaction it
+    /// makes for the product is the same entitlement.
+    @Test func aPurchaseFromOutsideTheAppCountsAtTheNextLaunch() async throws {
+        _ = try await buyOutsideTheApp()
+        let launched = try await preparedStore()
+        #expect(launched.isSupporter)
+        #expect(launched.entry == .supporter)
+    }
+
+    /// The supporter codes of v0.6–v0.7 are gone: the stored one is deleted at launch and counts
+    /// for nothing.
+    @Test func theRetiredSupporterCodeIsDeletedAtLaunch() async throws {
+        let defaults = Self.isolatedDefaults()
+        defaults.set(Data("{\"code\":\"07402-0AJM6\"}".utf8), forKey: SupportStore.retiredRedeemedCodeKey)
+        let store = try await preparedStore(defaults: defaults)
+        #expect(defaults.object(forKey: SupportStore.retiredRedeemedCodeKey) == nil)
+        #expect(!store.isSupporter)
+        #expect(SupportStore.retiredRedeemedCodeKey == "support.redeemedCode")
     }
 
     @Test func restoreFindsAPurchaseFromElsewhere() async throws {

@@ -68,7 +68,22 @@ struct SupportStringsTests {
         let resource = SupportL10n.all[index]
         let ukrainian = Self.uk(resource)
         #expect(!ukrainian.isEmpty)
-        #expect(ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
+        let same = SupportL10n.sameInEveryLanguage.contains { $0.key == resource.key }
+        #expect(same || ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
+    }
+
+    /// The supporter's badge and thanks (the owner's decisions of 2026-12-06): «SUPPORTER ♥» in both
+    /// languages, never «PREMIUM».
+    @Test func badgeCopy() throws {
+        #expect(SupportL10n.sameInEveryLanguage.map(\.key) == ["SUPPORTER ♥"])
+        #expect(Self.en(SupportL10n.badge) == "SUPPORTER ♥")
+        #expect(Self.uk(SupportL10n.badge) == "SUPPORTER ♥")
+        #expect(Self.en(SupportL10n.thanksForSupport) == "Thank you for your support")
+        #expect(Self.uk(SupportL10n.thanksForSupport) == "Дякуємо за підтримку")
+        #expect(Self.en(SupportL10n.badgeLabel) == "Lidarka supporter, thank you")
+        #expect(Self.uk(SupportL10n.badgeLabel) == "Підтримувач Lidarka, дякуємо")
+        let text = try String(contentsOf: Sources.catalog, encoding: .utf8)
+        #expect(!text.contains("PREMIUM") && !text.contains("Premium"))
     }
 
     /// The owner's copy (2026-12-05), word for word; the price always comes from StoreKit.
@@ -78,14 +93,44 @@ struct SupportStringsTests {
         #expect(Self.uk(SupportL10n.supportFor("4,99 $")) == "Підтримати · 4,99 $")
         #expect(Self.en(SupportL10n.supportFor("$4.99")) == "Support · $4.99")
         #expect(Self.uk(SupportL10n.restore) == "Відновити покупки")
-        #expect(Self.uk(SupportL10n.smallPrint) == "Разова покупка. Нічого не відкриває й не змінює в застосунку — лише підтримує розробку.")
-        #expect(Self.en(SupportL10n.smallPrint) == "A one-time purchase. It unlocks nothing and changes nothing in the app: it only supports development.")
         #expect(Self.uk(SupportL10n.pendingTitle) == "Очікує схвалення")
         #expect(Self.uk(SupportL10n.thanksTitle) == "Дякуємо! Ви підтримуєте Lidarka.")
         #expect(Self.uk(SupportL10n.supportProject) == "Підтримати проєкт")
         #expect(Self.uk(SupportL10n.youSupport) == "Ви підтримуєте Lidarka ♥")
         #expect(Self.uk(SupportL10n.promptTitle) == "Подобається Lidarka? Підтримайте проєкт")
         #expect(Self.uk(SupportL10n.learnMore) == "Детальніше")
+    }
+
+    /// The supporters' section (the owner's decisions of 2026-12-06). Supporters see the roadmap and
+    /// can suggest a feature, so the copy that ships no longer says the purchase unlocks nothing, and
+    /// it names no future feature as something to buy.
+    @Test func supportersCopy() throws {
+        #expect(Self.uk(SupportL10n.forSupporters) == "Для підтримувачів")
+        #expect(Self.en(SupportL10n.forSupporters) == "For supporters")
+        #expect(Self.uk(SupportL10n.experimentalAppearHere) == "Експериментальні функції з'являтимуться тут")
+        #expect(Self.uk(SupportL10n.suggestFeature) == "Запропонувати функцію")
+        #expect(Self.en(SupportL10n.suggestFeature) == "Suggest a feature")
+        #expect(Self.uk(SupportL10n.mailSubject) == "Lidarka: запит на функцію")
+        #expect(Self.en(SupportL10n.mailSubject) == "Lidarka: feature request")
+        #expect(Self.uk(SupportL10n.roadmap) == "Родмап")
+        let stages = [SupportL10n.stageNow, SupportL10n.stageNext, SupportL10n.stageLater].map { Self.uk($0) }
+        #expect(stages == ["Зараз", "Далі", "Пізніше"])
+        #expect(Self.uk(SupportL10n.supportersSee) == "Підтримувачі бачать родмап і можуть запропонувати функцію.")
+        #expect(Self.en(SupportL10n.smallPrint) == "A one-time purchase that supports development. Every feature of the app stays free.")
+        #expect(Self.uk(SupportL10n.smallPrint) == "Разова покупка, що підтримує розробку. Усі функції застосунку лишаються безкоштовними.")
+        // The roadmap screen says first that it is a plan, not a promise, and not what support buys.
+        #expect(Self.en(SupportL10n.roadmapNote).hasPrefix("This is a plan, not a promise"))
+        #expect(Self.uk(SupportL10n.roadmapNote).hasPrefix("Це план, а не обіцянка"))
+
+        let text = try String(contentsOf: Sources.catalog, encoding: .utf8)
+        for claim in ["unlocks nothing", "Unlocks nothing", "Нічого не відкриває", "нічого не відкриває", "Nothing changes in the app"] {
+            #expect(!text.contains(claim), "Support.xcstrings still says «\(claim)»")
+        }
+        for line in [SupportL10n.supportersSee, SupportL10n.smallPrint, SupportL10n.aboutDetail, SupportL10n.experimentalAppearHere] {
+            for language in [Self.en(line), Self.uk(line)] {
+                #expect(!language.contains("AI"), "\(line.key) names a future feature")
+            }
+        }
     }
 
     /// The app no longer calls itself open source anywhere a person can read.
@@ -98,6 +143,28 @@ struct SupportStringsTests {
                 #expect(!text.contains(claim), "\(path) still says «\(claim)»")
             }
         }
+    }
+}
+
+/// Support is the in-app purchase only (the owner's decision of 2026-12-06): no supporter codes, no
+/// Patreon, no `lidarka://` link left in what the app ships.
+@Suite("Support: the purchase only")
+struct SupportPurchaseOnlyTests {
+    @Test func noCodesOrPatreonInTheCatalogs() throws {
+        let catalogs = ["App/Localizable.xcstrings", "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings"]
+        for path in catalogs {
+            let text = try String(contentsOf: CaptureStringsTests.Sources.repository.appending(path: path), encoding: .utf8)
+            for word in ["Patreon", "supporter code", "Supporter code", "код підтримки", "Код підтримки"] {
+                #expect(!text.contains(word), "\(path) still says «\(word)»")
+            }
+        }
+    }
+
+    @Test func noURLSchemeForCodes() throws {
+        let spec = try String(
+            contentsOf: CaptureStringsTests.Sources.repository.appending(path: "project.yml"), encoding: .utf8)
+        #expect(!spec.contains("CFBundleURLTypes"))
+        #expect(!spec.contains("CFBundleURLSchemes"))
     }
 }
 

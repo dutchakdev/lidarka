@@ -9,6 +9,8 @@ enum LibraryRoute: Hashable {
     case developerReport
     /// The voluntary supporter purchase (Settings, About, the library's prompt).
     case support
+    /// The supporters' roadmap (the supporters' section).
+    case roadmap
     /// S16 · the model viewer of a scan.
     case viewer(UUID)
 }
@@ -86,13 +88,22 @@ struct LibraryScreen: View {
                     .accessibilityLabel(Text(ViewerL10n.importModel))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    AppearanceMenu()
+                    LibraryMoreMenu(entry: supportEntry) { path.append(.support) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(value: LibraryRoute.settings) {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel(Text("Settings"))
+                }
+                // A supporter's SUPPORTER ♥ badge under the title, inline or large, whichever the bar shows.
+                if supportEntry.showsBadge {
+                    ToolbarItem(placement: .subtitle) {
+                        SupporterHeaderBadge { path.append(.support) }
+                    }
+                    ToolbarItem(placement: .largeSubtitle) {
+                        SupporterHeaderBadge { path.append(.support) }
+                    }
                 }
             }
             .internalToolsMenu()
@@ -143,12 +154,6 @@ struct LibraryScreen: View {
             }
         }
         .onOpenURL { url in
-            // A supporter code's link: the Support screen with the code filled in, never activated here.
-            if let code = SupportLink.code(from: url) {
-                support?.offeredCode = code
-                path = [.support]
-                return
-            }
             // «Відкрити в Lidarka» from Files or another app (S28).
             guard url.isFileURL else { return }
             startImport(url)
@@ -162,6 +167,11 @@ struct LibraryScreen: View {
                 Task { await model.refresh() }
             }
         }
+    }
+
+    /// The offer, or a supporter's SUPPORTER ♥ badge and thanks (the store is absent only in previews).
+    private var supportEntry: SupportEntry {
+        support?.entry ?? .offer
     }
 
     /// Recovery and the first load, then «Одразу камера при запуску» (once per launch).
@@ -439,30 +449,43 @@ struct LibraryScreen: View {
         case .viewer(let id): ModelViewerScreen(id: id, opensExport: start.export == id, turntable: start.turntable)
         case .processing: ProcessingScreen { isCapturing = true }
         case .support: SupportScreen()
+        case .roadmap: RoadmapScreen()
         }
     }
 }
 
-/// The toolbar's theme switch (sheet 3, the sun button): Automatic · Light · Dark.
-struct AppearanceMenu: View {
+/// The toolbar's «…»: «Підтримати проєкт» (a supporter: «Ви підтримуєте Lidarka ♥»), then the theme
+/// switch, Automatic · Light · Dark. It takes the place of sheet 3's sun button, so the support entry
+/// adds no icon to a toolbar that already carries more than the design's two.
+struct LibraryMoreMenu: View {
+    let entry: SupportEntry
+    let onSupport: () -> Void
+
     @AppStorage(AppSettings.Key.appearance) private var appearance = AppSettings.Default.appearance
 
     var body: some View {
         let current = AppearanceSetting(stored: appearance)
         Menu {
+            Button(action: onSupport) {
+                switch entry {
+                case .offer: Label { Text(SupportL10n.supportProject) } icon: { Image(systemName: "heart") }
+                case .supporter: Label { Text(SupportL10n.youSupport) } icon: { Image(systemName: "heart.fill") }
+                }
+            }
+            Divider()
             Picker(selection: $appearance) {
                 ForEach(AppearanceSetting.allCases) { option in
                     Label { Text(option.title) } icon: { Image(systemName: option.symbol) }
                         .tag(option.rawValue)
                 }
             } label: {
-                Text("Appearance")
+                Label { Text("Appearance") } icon: { Image(systemName: current.symbol) }
             }
+            .pickerStyle(.menu)
         } label: {
-            Image(systemName: current.symbol)
+            Image(systemName: "ellipsis")
         }
-        .accessibilityLabel(Text("Appearance"))
-        .accessibilityValue(Text(current.title))
+        .accessibilityLabel(Text("More"))
     }
 }
 

@@ -70,7 +70,3 @@ flowchart LR
 Workflow використовує офіційні дії `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5` (мажорні версії перевірено за релізами GitHub, грудень 2026). Права — мінімальні: `contents: read`, а для деплою `pages: write` та `id-token: write`.
 
 **Один раз у репозиторії:** Settings › Pages › Build and deployment › Source: **GitHub Actions**. Без цього `configure-pages` падає.
-
-## Що ще дописати
-
-- **Patreon:** коли сторінка з'явиться, замінити «coming soon» / «незабаром» у `site/support/` і `site/uk/support/` (коментар `PATREON_URL`) посиланням на неї. Те саме — у README. У самому застосунку посилання на Patreon не буде: App Store забороняє вести на зовнішню оплату ([support-purchase](support-purchase.md)).
