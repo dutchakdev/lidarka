@@ -95,8 +95,10 @@ struct ObjectCleanupVisionTests {
                     segmentation = try segmenter.segment(image, orientation: orientation, maskWidth: 256, maskHeight: 192)
                 } catch {
                     #if targetEnvironment(simulator)
-                    // Vision's models do not run in the Simulator (Xcode 27: Code=9 «Could not create
-                    // inference context»); `swift test` on the Mac and the devices run them (S-AI-2).
+                    // Vision's models do not run in the Simulator (Xcode 27.2: the foreground request
+                    // fails with Code=9 «Could not create inference context» on the default and the GPU
+                    // device; person segmentation with «E5RT is not supported», and on the CPU or GPU
+                    // device too). `swift test` on the Mac and the devices run them (S-AI-2).
                     return
                     #else
                     Issue.record("Vision failed: \(error)")

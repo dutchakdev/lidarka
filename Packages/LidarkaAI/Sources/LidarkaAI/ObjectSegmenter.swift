@@ -64,7 +64,7 @@ public struct ObjectSegmenter: Sendable {
     public enum Failure: Error, Equatable {
         /// The picture could not be turned or read.
         case picture
-        /// Vision refused (the Simulator without a Neural Engine model, say): its message.
+        /// Vision refused (always in the Simulator, where its models do not run): its message.
         case vision(String)
     }
 
