@@ -34,13 +34,14 @@ struct QuickLidarMetalTests {
 
     /// The live mesh's triangle counts (and every triangle the volume has), the kernel's raw
     /// counters and its vertices (position, normal; 6 floats a vertex).
-    static func preview(_ engine: MetalFusionEngine, capacity: Int = 400_000) throws
+    static func preview(_ engine: MetalFusionEngine, capacity: Int = 400_000, stride: Int = 1) throws
         -> (good: Int, partial: Int, wanted: Int, raw: [UInt32], vertices: [Float]) {
         let vertices = try #require(engine.device.makeBuffer(length: capacity * 72, options: .storageModeShared))
         let length = MetalFusionEngine.previewCountersLength
         let counters = try #require(engine.device.makeBuffer(length: length, options: .storageModeShared))
         let commandBuffer = try #require(engine.queue.makeCommandBuffer())
-        engine.encodePreview(into: commandBuffer, vertices: vertices, capacity: capacity, counters: counters)
+        let encoded = engine.encodePreview(into: commandBuffer, vertices: vertices, capacity: capacity, counters: counters, stride: stride)
+        #expect(encoded == stride)
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
         let counts = MetalFusionEngine.previewCounts(counters, capacity: capacity)
@@ -164,6 +165,94 @@ struct QuickLidarMetalTests {
         #expect(wrongPart == 0, "\(wrongPart) of \(drawn) drawn triangles are not their part's")
     }
 
+    /// The corners of a drawn triangle.
+    static func corners(_ triangle: [Float]) -> [SIMD3<Float>] {
+        (0..<3).map { SIMD3(triangle[$0 * 3], triangle[$0 * 3 + 1], triangle[$0 * 3 + 2]) }
+    }
+
+    /// The area of the triangles whose centre is on the floor (y = 0.85) around the box, from 0.2 to
+    /// 0.5 m out on x or z: a plane seen well from every view (0.84 m²).
+    static func floorArea(_ triangles: [[Float]]) -> Float {
+        triangles.reduce(0) { sum, triangle in
+            let p = corners(triangle)
+            let centre = (p[0] + p[1] + p[2]) / 3
+            let out = max(abs(centre.x), abs(centre.z))
+            guard out > 0.2, out < 0.5, abs(centre.y - 0.85) < 0.02 else { return sum }
+            return sum + simd_length(simd_cross(p[1] - p[0], p[2] - p[0])) / 2
+        }
+    }
+
+    /// A room outgrows the buffer: the live mesh goes over every 2nd or 4th voxel. Its triangles are
+    /// still whole marching-cubes triangles, of cells `stride` voxels wide, each drawn once and the
+    /// two parts apart; they cover what stride 1 covers (the floor around the box, a plane, within a
+    /// few per cent) with several times fewer; and the kernels follow FusionCore's `PreviewExtraction`.
+    @Test(.timeLimit(.minutes(1)), arguments: [2, 4])
+    func coarseStridesDrawWholeTrianglesOfTheSameSurface(stride: Int) throws {
+        let engine = try MetalFusionEngine(parameters: Self.parameters)
+        let still = Self.frames(1, noise: 0)[0]
+        for frame in Self.frames() + Array(repeating: still, count: 24) { engine.integrate(frame) }
+        engine.waitUntilIdle()
+        let capacity = 400_000
+        let fine = try Self.preview(engine)
+        let mesh = try Self.preview(engine, stride: stride)
+        #expect(mesh.good > 0 && mesh.partial > 0)
+        #expect(mesh.wanted == mesh.good + mesh.partial)
+        #expect(Int(mesh.raw[0]) + Int(mesh.raw[1]) <= capacity)
+        let drawn = Self.triangles(mesh.vertices, in: 0..<mesh.good)
+            + Self.triangles(mesh.vertices, in: (capacity - mesh.partial)..<capacity)
+        let fineDrawn = Self.triangles(fine.vertices, in: 0..<fine.good)
+            + Self.triangles(fine.vertices, in: (capacity - fine.partial)..<capacity)
+
+        // A cell's triangle never leaves it: no edge longer than its diagonal.
+        let longest = Float(3).squareRoot() * Float(stride) * Self.parameters.voxelSize * 1.001
+        var slivers = 0
+        var solid: [[Float]] = []
+        for triangle in drawn {
+            let p = Self.corners(triangle)
+            let edges = [simd_distance(p[0], p[1]), simd_distance(p[1], p[2]), simd_distance(p[2], p[0])]
+            if !edges.allSatisfy({ $0.isFinite && $0 <= longest }) { slivers += 1 }
+            if simd_length(simd_cross(p[1] - p[0], p[2] - p[0])) > 0 { solid.append(triangle) }
+        }
+        #expect(slivers == 0, "\(slivers) of \(drawn.count) triangles have an edge over √3 · \(stride) voxels")
+        #expect(Set(solid).count == solid.count, "a triangle drawn twice")
+
+        // About stride² times fewer where stride 1 is whole; here only about half that: the floor far
+        // out, seen at a low angle, is patchy at stride 1, and the coarse corners fill its gaps.
+        #expect(drawn.count * stride * stride < fineDrawn.count * 2, "stride 1: \(fineDrawn.count), stride \(stride): \(drawn.count)")
+        let reference = PreviewExtraction.extract(
+            engine.field(), stride: stride, options: .init(minWeight: QuickLidarPolicy.minExtractionWeight))
+        #expect(abs(drawn.count - reference.triangleCount) <= reference.triangleCount / 50,
+                "GPU \(drawn.count), reference \(reference.triangleCount)")
+
+        let fineFloor = Self.floorArea(fineDrawn), coarseFloor = Self.floorArea(drawn)
+        #expect(abs(fineFloor - 0.84) < 0.03)
+        #expect(abs(coarseFloor - fineFloor) / fineFloor < 0.03, "floor: stride 1 \(fineFloor) m², stride \(stride) \(coarseFloor) m²")
+    }
+
+    /// The live mesh itself: when an extraction wants more than the buffer, the next goes coarser
+    /// and fits whole, and the stride then stays put.
+    @MainActor
+    @Test(.timeLimit(.minutes(1)))
+    func theLiveMeshGoesCoarserInsteadOfLeavingCubesOut() async throws {
+        let (engine, _) = try Self.fused(Self.frames())
+        let whole = try Self.preview(engine)
+        // 60 % of the scene's triangles: stride 1 would leave 40 % out.
+        let preview = try QuickLidarPreview(engine: engine, capacity: (whole.good + whole.partial) * 3 / 5)
+        #expect(preview.stride == 1)
+        preview.update()
+        #expect(await eventually { preview.updates == 1 })
+        #expect(preview.triangles.stride == 1)
+        #expect(preview.triangles.isFull)
+        #expect(preview.stride == 2)
+        for update in 2...4 {
+            preview.update()
+            #expect(await eventually { preview.updates == update })
+            #expect(preview.triangles.stride == 2)
+            #expect(!preview.triangles.isFull)
+            #expect(preview.stride == 2)
+        }
+    }
+
     @Test func theBoxCutsTheLiveMeshAndTheField() throws {
         let (engine, _) = try Self.fused(Self.frames())
         let whole = try Self.preview(engine)
@@ -178,6 +267,16 @@ struct QuickLidarMetalTests {
         #expect(cutField.triangleCount < wholeField.triangleCount / 2)
         let margin: Float = 0.02
         #expect(cutField.positions.allSatisfy { box.contains($0, margin: margin) })
+        // Coarse cells are cut by their centre too.
+        engine.bounds = nil
+        let coarse = try Self.preview(engine, stride: 2)
+        engine.bounds = box
+        let coarseCut = try Self.preview(engine, stride: 2)
+        #expect(coarseCut.good + coarseCut.partial > 0)
+        #expect(coarseCut.good + coarseCut.partial < (coarse.good + coarse.partial) / 2)
+        let drawn = Self.triangles(coarseCut.vertices, in: 0..<coarseCut.good)
+            + Self.triangles(coarseCut.vertices, in: (400_000 - coarseCut.partial)..<400_000)
+        #expect(drawn.flatMap(Self.corners).allSatisfy { box.contains($0, margin: 0.03) })
     }
 
     @Test func halfFloatsDecode() {

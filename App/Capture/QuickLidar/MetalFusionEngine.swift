@@ -5,8 +5,10 @@ import os
 
 /// Quick LiDAR's fusion on the GPU: FusionCore's `VoxelBlockMap` allocates blocks on the CPU (a
 /// depth frame is only 256×192), the `integrate` kernel updates their voxels, and `extractPreview`
-/// turns the whole volume into the live mesh. Voxels are `half2` (TSDF, weight) in one shared
-/// pool, so the final extraction reads them straight from memory with FusionCore's marching cubes.
+/// turns the whole volume into the live mesh, over every voxel or, in big scenes, every 2nd or 4th
+/// (`previewSamples`, FusionCore's `PreviewExtraction`). Voxels are `half2` (TSDF, weight) in one
+/// shared pool, so the final extraction reads them straight from memory with FusionCore's marching
+/// cubes.
 ///
 /// Threads: `integrate` and `field()` run on the capture's fusion queue; `encodePreview` on the
 /// main actor. They share the pool through the command queue's ordering; the block metadata
@@ -24,11 +26,17 @@ final class MetalFusionEngine: @unchecked Sendable {
     let queue: any MTLCommandQueue
     private let integratePipeline: any MTLComputePipelineState
     private let previewPipeline: any MTLComputePipelineState
+    private let samplesPipeline: any MTLComputePipelineState
 
     /// `capacity · 512` voxels of `half2`.
     let pool: any MTLBuffer
     private let coords: any MTLBuffer
     private let neighbours: any MTLBuffer
+    /// Each block's 26 neighbours and itself (`aroundSlots`, −1 where none): the live mesh's coarse
+    /// corners look up to 3 voxels around them, every way.
+    private let around: any MTLBuffer
+    /// The live mesh's coarse samples (stride > 1), grown with the volume (main actor).
+    private var samples: (any MTLBuffer)?
     private let table: any MTLBuffer
     private let edges: any MTLBuffer
     private let tableWidth: UInt32
@@ -65,20 +73,26 @@ final class MetalFusionEngine: @unchecked Sendable {
             throw SetupError.compile(String(describing: error))
         }
         guard let integrate = library.makeFunction(name: "integrate"),
-              let preview = library.makeFunction(name: "extractPreview")
+              let preview = library.makeFunction(name: "extractPreview"),
+              let previewSamples = library.makeFunction(name: "previewSamples")
         else { throw SetupError.compile("missing kernel") }
         integratePipeline = try device.makeComputePipelineState(function: integrate)
         previewPipeline = try device.makeComputePipelineState(function: preview)
+        samplesPipeline = try device.makeComputePipelineState(function: previewSamples)
 
         let capacity = max(1, parameters.blockCapacity)
         guard let pool = device.makeBuffer(length: capacity * VoxelBlock.voxelCount * 4, options: .storageModeShared),
               let coords = device.makeBuffer(length: capacity * 16, options: .storageModeShared),
-              let neighbours = device.makeBuffer(length: capacity * VoxelBlock.neighbourSlots * 4, options: .storageModeShared)
+              let neighbours = device.makeBuffer(length: capacity * VoxelBlock.neighbourSlots * 4, options: .storageModeShared),
+              let around = device.makeBuffer(length: capacity * Self.aroundSlots * 4, options: .storageModeShared)
         else { throw SetupError.allocation }
         pool.label = "TSDF pool"
+        // −1: no neighbour yet.
+        around.contents().initializeMemory(as: UInt8.self, repeating: 0xFF, count: around.length)
         self.pool = pool
         self.coords = coords
         self.neighbours = neighbours
+        self.around = around
 
         let flat = MarchingCubes.flatTable
         tableWidth = UInt32(MarchingCubes.maxTrianglesPerCube * 3 + 1)
@@ -187,7 +201,7 @@ final class MetalFusionEngine: @unchecked Sendable {
         return report
     }
 
-    /// New blocks: zeroed voxels, their coordinates; changed neighbour slots.
+    /// New blocks: zeroed voxels, their coordinates, their neighbours every way; changed neighbour slots.
     private func upload(_ allocation: VoxelBlockMap.Allocation) {
         guard !allocation.created.isEmpty || !allocation.neighboursChanged.isEmpty else { return }
         let poolBytes = pool.contents()
@@ -197,6 +211,18 @@ final class MetalFusionEngine: @unchecked Sendable {
             (poolBytes + block * VoxelBlock.voxelCount * 4).initializeMemory(as: UInt8.self, repeating: 0, count: VoxelBlock.voxelCount * 4)
             let c = blocks.coordinates[block]
             coordinates[block] = SIMD4(c.x, c.y, c.z, 0)
+        }
+        // Both ways: entries only go from −1 to a block (blocks are never freed).
+        let aroundPointer = around.contents().assumingMemoryBound(to: Int32.self)
+        for index in allocation.created {
+            let block = Int(index)
+            let c = blocks.coordinates[block]
+            for slot in 0..<Self.aroundSlots {
+                let offset = SIMD3<Int32>(Int32(slot % 3) - 1, Int32(slot / 3 % 3) - 1, Int32(slot / 9) - 1)
+                guard let other = blocks.index(of: c &+ offset) else { continue }
+                aroundPointer[block * Self.aroundSlots + slot] = Int32(other)
+                aroundPointer[other * Self.aroundSlots + Self.aroundSlots - 1 - slot] = index
+            }
         }
         let slotsPointer = neighbours.contents().assumingMemoryBound(to: Int32.self)
         let source = blocks.neighbours
@@ -254,6 +280,9 @@ final class MetalFusionEngine: @unchecked Sendable {
 
     // MARK: Live mesh (main actor)
 
+    /// Slots per block in `around`: offset `(dx, dy, dz)` in −1…1 at `(dx + 1) + 3 (dy + 1) + 9 (dz + 1)`.
+    static let aroundSlots = 27
+
     /// The live mesh's counters: good written, partial written, every triangle the volume has.
     static let previewCountersLength = 3 * MemoryLayout<UInt32>.stride
 
@@ -261,21 +290,49 @@ final class MetalFusionEngine: @unchecked Sendable {
     /// `PreviewVertex` (position, normal; 24 bytes a vertex). Well-observed triangles fill it from
     /// the front, partly observed ones from the back, together never more than `capacity`: past
     /// it the rest is left out. `counters` (`previewCountersLength` bytes, zeroed here) get the
-    /// counts for `previewCounts`.
-    func encodePreview(into commandBuffer: any MTLCommandBuffer, vertices: any MTLBuffer, capacity: Int, counters: any MTLBuffer) {
+    /// counts for `previewCounts`. `stride` (`QuickLidarPolicy.previewStrides`): cells that many
+    /// voxels a side, about stride² times fewer triangles. Returns the stride encoded: 1 when the
+    /// samples' buffer cannot be had.
+    @discardableResult
+    func encodePreview(
+        into commandBuffer: any MTLCommandBuffer, vertices: any MTLBuffer, capacity: Int, counters: any MTLBuffer,
+        stride requested: Int = 1
+    ) -> Int {
         let count = UInt32(allocatedBlocks)
-        guard let blit = commandBuffer.makeBlitCommandEncoder() else { return }
+        var stride = QuickLidarPolicy.previewStrides.contains(requested) ? requested : 1
+        guard let blit = commandBuffer.makeBlitCommandEncoder() else { return stride }
         blit.fill(buffer: counters, range: 0..<Self.previewCountersLength, value: 0)
         // Unused slots stay degenerate (all zero), so a stale part range draws nothing.
         blit.fill(buffer: vertices, range: 0..<min(vertices.length, capacity * 72), value: 0)
         blit.endEncoding()
-        guard count > 0, let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
+        guard count > 0, let encoder = commandBuffer.makeComputeCommandEncoder() else { return stride }
         var blockCount = count
         var triangleCapacity = UInt32(capacity)
         var width = tableWidth
         let shader = FusionShaderParameters(currentParameters)
+        // Cells per block, and past stride 1 as many lattice points: one thread each.
+        var cells = VoxelBlock.voxelCount / (stride * stride * stride)
+        var grid = pool
+        if stride > 1, let samples = samplesBuffer(length: Int(count) * cells * 4) {
+            var step = UInt32(stride)
+            encoder.setComputePipelineState(samplesPipeline)
+            encoder.setBuffer(pool, offset: 0, index: 0)
+            encoder.setBuffer(around, offset: 0, index: 1)
+            encoder.setBuffer(samples, offset: 0, index: 2)
+            encoder.setBytes(&blockCount, length: 4, index: 3)
+            encoder.setBytes(&step, length: 4, index: 4)
+            encoder.dispatchThreads(
+                MTLSize(width: Int(count) * cells, height: 1, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: min(256, samplesPipeline.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
+            grid = samples
+        } else if stride > 1 {
+            stride = 1
+            cells = VoxelBlock.voxelCount
+        }
+        var step = UInt32(stride)
+        // The encoder is serial: the extraction sees every sample written.
         encoder.setComputePipelineState(previewPipeline)
-        encoder.setBuffer(pool, offset: 0, index: 0)
+        encoder.setBuffer(grid, offset: 0, index: 0)
         encoder.setBuffer(coords, offset: 0, index: 1)
         encoder.setBuffer(neighbours, offset: 0, index: 2)
         encoder.setBuffer(table, offset: 0, index: 3)
@@ -286,10 +343,24 @@ final class MetalFusionEngine: @unchecked Sendable {
         encoder.setBytes(&blockCount, length: 4, index: 8)
         encoder.setBytes(&triangleCapacity, length: 4, index: 9)
         encoder.setBytes(&width, length: 4, index: 10)
+        encoder.setBuffer(pool, offset: 0, index: 11)
+        encoder.setBytes(&step, length: 4, index: 12)
+        encoder.setBuffer(around, offset: 0, index: 13)
         encoder.dispatchThreads(
-            MTLSize(width: Int(count) * VoxelBlock.voxelCount, height: 1, depth: 1),
+            MTLSize(width: Int(count) * cells, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: min(256, previewPipeline.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
         encoder.endEncoding()
+        return stride
+    }
+
+    /// The samples' buffer, at least `length` bytes; grown by half again, so a growing scene seldom
+    /// reallocates. A command buffer keeps the buffer it was encoded with alive.
+    private func samplesBuffer(length: Int) -> (any MTLBuffer)? {
+        if let samples, samples.length >= length { return samples }
+        guard let buffer = device.makeBuffer(length: length * 3 / 2, options: .storageModePrivate) else { return nil }
+        buffer.label = "Live mesh samples"
+        samples = buffer
+        return buffer
     }
 
     /// What a live mesh extraction wrote.
@@ -297,8 +368,10 @@ final class MetalFusionEngine: @unchecked Sendable {
         /// Triangles at the front («знято») and at the back («частково») of the buffer.
         var good = 0
         var partial = 0
-        /// Every triangle the volume has (inside the box), shown or not.
+        /// Every triangle the volume has (inside the box) at this stride, shown or not.
         var wanted = 0
+        /// The extraction's cells, voxels a side (`QuickLidarPolicy.previewStrides`).
+        var stride = 1
 
         var shown: Int { good + partial }
         /// Left out: the buffer is full.
@@ -308,10 +381,10 @@ final class MetalFusionEngine: @unchecked Sendable {
 
     /// The last preview's counts (the kernel keeps good + partial within the capacity; clamped
     /// here too, so a wrong buffer never draws outside it).
-    static func previewCounts(_ counters: any MTLBuffer, capacity: Int) -> PreviewCounts {
+    static func previewCounts(_ counters: any MTLBuffer, capacity: Int, stride: Int = 1) -> PreviewCounts {
         let values = counters.contents().assumingMemoryBound(to: UInt32.self)
         let good = min(Int(values[0]), capacity)
         let partial = min(Int(values[1]), capacity - good)
-        return PreviewCounts(good: good, partial: partial, wanted: max(Int(values[2]), good + partial))
+        return PreviewCounts(good: good, partial: partial, wanted: max(Int(values[2]), good + partial), stride: stride)
     }
 }

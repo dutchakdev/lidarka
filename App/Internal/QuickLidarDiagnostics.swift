@@ -41,10 +41,11 @@ struct QuickLidarDiagnosticsView: View {
         return lines.joined(separator: "\n")
     }
 
-    /// The live mesh's buffer: `tri 312k / 400k`; once it is full, how much is left out
-    /// (`tri 400k / 400k FULL +212k`).
+    /// The live mesh's buffer: `tri 312k / 400k`; past stride 1 the stride (`tri 140k / 400k ·2`);
+    /// once it is full, how much is left out (`tri 400k / 400k ·4 FULL +212k`).
     static func triangles(_ counts: MetalFusionEngine.PreviewCounts, capacity: Int) -> String {
-        let line = "tri \(thousands(counts.shown)) / \(thousands(capacity))"
+        var line = "tri \(thousands(counts.shown)) / \(thousands(capacity))"
+        if counts.stride > 1 { line += " ·\(counts.stride)" }
         return counts.isFull ? line + " FULL +\(thousands(counts.dropped))" : line
     }
 

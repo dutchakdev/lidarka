@@ -87,7 +87,7 @@ const journal = [
     t: 2.5, translation_m: 0.42, rotation_deg: 3, dt_ms: 33, tracking: 'limited',
   }),
   tick(3, { tri: 198000, thermal: 'serious', mem_mb: 350, dropped: 12 }),
-  tick(4, { tri: 199000, tri_wanted: 260000 }),
+  tick(4, { tri: 199000, tri_wanted: 260000, tri_stride: 2 }),
   line('2026-12-06T14:12:15.000Z', 25, 'error', 'fusion', 'ql_raw_write_failed', { error: 'NSCocoaErrorDomain 640' }),
   line('2026-12-06T14:12:16.000Z', 26, 'notice', 'quickLidar', 'ql_summary', { outcome: 'saved', seconds: 6 }),
   line('2026-12-06T14:12:20.000Z', 30, 'notice', 'quickLidar', 'ql_finalize', { final_tri: 180000, total_s: 3.2 }),
@@ -217,6 +217,10 @@ test('the CLI unpacks into <out>/<name>/ and prints every section', () => {
   assert.match(out, /^t +track +fuse +prev +blocks/m);
   assert.match(out, /limited\/excessive_motion/);
   assert.match(out, /198000\/200000 +99 /);
+  // The live mesh's stride, where the tick has it ('-' in older journals).
+  assert.match(out, /^t +track .* want +step +frames/m);
+  assert.match(out, /260000 +2 +240 /);
+  assert.match(out, /198000\/200000 +99 +- +- +180 /);
   assert.match(out, /crash \(diagnostic-20261206T000000Z-1\.json\): EXC_BAD_ACCESS \/ SIGSEGV/);
   assert.match(out, /hang \(diagnostic-20261206T000000Z-1\.json\): 3\.2 sec/);
   assert.match(out, /== Raw scan ==/);
