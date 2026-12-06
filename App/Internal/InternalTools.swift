@@ -27,6 +27,10 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
     case components
     case objectCaptureLab
     case developerReport
+    #if DEBUG || LIDARKA_INTERNAL
+    /// Spike S-AI-2: «Лише об'єкт» (Vision masks) on a Quick LiDAR scan, saved as a new version.
+    case objectCleanupLab
+    #endif
 
     var id: Self { self }
 
@@ -35,6 +39,9 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
         case .components: "Components"
         case .objectCaptureLab: "Object Capture lab"
         case .developerReport: "Developer report"
+        #if DEBUG || LIDARKA_INTERNAL
+        case .objectCleanupLab: "AI cleanup lab"
+        #endif
         }
     }
 
@@ -43,6 +50,9 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
         case .components: "square.grid.2x2"
         case .objectCaptureLab: "flask"
         case .developerReport: "ladybug"
+        #if DEBUG || LIDARKA_INTERNAL
+        case .objectCleanupLab: "wand.and.stars"
+        #endif
         }
     }
 
@@ -52,6 +62,9 @@ enum InternalTool: String, Hashable, Identifiable, CaseIterable {
         case .components: ComponentGalleryScreen()
         case .objectCaptureLab: ObjectCaptureLabScreen()
         case .developerReport: DeveloperReportScreen()
+        #if DEBUG || LIDARKA_INTERNAL
+        case .objectCleanupLab: ObjectCleanupLabScreen()
+        #endif
         }
     }
 }
