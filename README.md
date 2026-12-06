@@ -36,7 +36,7 @@
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
 | [Спайк S2 · Metal TSDF](docs/spikes/s2-metal-tsdf.md) | Швидкий LiDAR на пристрої: частоти, фіналізація, похибка розміру, пам'ять; протокол і таблиця результатів |
 | [Спайк S-AI-1 · Уточнення глибини](docs/spikes/s-ai-1-depth-refinement.md) | Prompt Depth Anything (LiDAR + RGB) для Швидкого LiDAR: ліцензії, A/B злиття на Linux ([`tools/ml`](tools/ml/README.md)), вердикт, план фази B на пристрої |
-| [Спайк S-AI-2 · «Вирізати предмет»](docs/spikes/s-ai-2-object-cleanup.md) | AI-очищення скану Швидкого LiDAR масками Vision з ключових кадрів: алгоритм (`ObjectCleanup`), синтетичні тести, Vision на Mac / Simulator, лабораторія на пристрої, вердикт, ескіз інтеграції |
+| [Спайк S-AI-2 · «Вирізати предмет»](docs/spikes/s-ai-2-object-cleanup.md) | AI-очищення скану Швидкого LiDAR масками Vision з ключових кадрів: алгоритм (`ObjectCleanup`), синтетичні тести, Vision на Mac / Simulator, лабораторія на пристрої, вердикт, ескіз інтеграції; S-AI-2b — малі й великі предмети та маршрут «AI-обробки» (предмет чи простір, `AIProcessingKind`) |
 
 ## Як ми розробляємо
 
