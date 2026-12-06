@@ -20,12 +20,14 @@ struct CaptureTipsSheet: View {
             title: CaptureL10n.tipFlipTitle, message: CaptureL10n.tipFlipMessage),
     ]
 
-    /// S12's «?»: the same sheet with Quick LiDAR's three tips (and no «Більше не показувати»:
-    /// it never opens on its own).
+    /// S12's «?»: the same sheet with Quick LiDAR's four tips (and no «Більше не показувати»:
+    /// it never opens on its own). Mirrors: the finalize removes flat ones (`MirrorFilter`); glass is
+    /// for «Обмежити» or the crop.
     static let quickLidarTips: [Tip] = [
         Tip(id: 1, symbol: "ruler", title: CaptureL10n.tipRangeTitle, message: CaptureL10n.tipRangeMessage),
         Tip(id: 2, symbol: "figure.walk.circle", title: CaptureL10n.tipSweepTitle, message: CaptureL10n.tipSweepMessage),
         Tip(id: 3, symbol: "square.grid.3x3.square", title: CaptureL10n.tipCoverageTitle, message: CaptureL10n.tipCoverageMessage),
+        Tip(id: 4, symbol: "sparkles", title: CaptureL10n.tipMirrorsTitle, message: CaptureL10n.tipMirrorsMessage),
     ]
 
     var tips: [Tip] = CaptureTipsSheet.tips
