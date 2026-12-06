@@ -10,7 +10,11 @@ import Testing
 /// the «AI-обробка» route; and, for the route, a close pass along the sofa, a pan from a few steps
 /// back and a walk through the room. Prints the numbers for the spike's document (`swift test` on the
 /// build Mac); in the Simulator Vision's models do not run and it stops at Vision's error.
-@Suite("Vision → «Вирізати предмет» and the route, small to large")
+///
+/// One scan at a time, as the older Vision test runs: side by side, the ten scans (each blocking a
+/// thread of the test runner's pool in Vision) did not finish in 45 minutes on the build Mac. Each
+/// scan's lines go out as soon as it is done.
+@Suite("Vision → «Вирізати предмет» and the route, small to large", .serialized)
 struct ObjectCleanupSizeVisionTests {
     typealias Base = ObjectCleanupVisionTests
 
@@ -43,13 +47,13 @@ struct ObjectCleanupSizeVisionTests {
         /// The keyframes, the phone held upright.
         func poses(_ scene: SyntheticTabletop) -> [RigidTransform] {
             switch self {
-            case .sofaClose: scene.closeSweep(count: 16).map(SyntheticTabletop.upright)
-            case .sofaPan: scene.wallPan(count: 24).map(SyntheticTabletop.upright)
+            case .sofaClose: scene.closeSweep(count: 12).map(SyntheticTabletop.upright)
+            case .sofaPan: scene.wallPan(count: 18).map(SyntheticTabletop.upright)
             case .roomWalk:
                 SyntheticTabletop.roomWalk(
-                    from: SIMD3(1.6, 1.4, 1.6), to: SIMD3(-1.3, 1.4, 1.2), fromYaw: 0.2, toYaw: -.pi - 0.4, count: 32
+                    from: SIMD3(1.6, 1.4, 1.6), to: SIMD3(-1.3, 1.4, 1.2), fromYaw: 0.2, toYaw: -.pi - 0.4, count: 24
                 ).map(SyntheticTabletop.upright)
-            default: scene.objectScan(perRing: 8, portrait: true)
+            default: scene.objectScan(perRing: 6, portrait: true)
             }
         }
 
@@ -150,7 +154,8 @@ struct ObjectCleanupSizeVisionTests {
         ]
         lines += vision.report.summaryLines.map { "  " + $0 }
         lines += route.lines.map { "  " + $0 }
-        print(lines.joined(separator: "\n"))
+        // Unbuffered: a run stopped halfway still shows the scans done.
+        FileHandle.standardOutput.write(Data((lines.joined(separator: "\n") + "\n").utf8))
 
         #expect(route.kind == scan.route, "\(route.lines)")
         if scan.route == .object {

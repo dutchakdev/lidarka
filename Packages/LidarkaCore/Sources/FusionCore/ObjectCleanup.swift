@@ -40,10 +40,12 @@ public struct ObjectCleanupView: Sendable {
 ///    `minObjectVotes`; the rest (seen too little) take, layer by layer, the side most of their
 ///    neighbours took.
 /// 4. **Support plane.** The lowest horizontal patch of what stays (the table around the object's
-///    base, world +Y up): its pieces that touch what was dropped (or the mesh's border) go; a patch
-///    enclosed by the object (the inside bottom of a bowl) stays.
-/// 5. **Pieces.** Only the piece at the target and pieces not much smaller than it stay; small
-///    dropped patches enclosed by the object come back.
+///    base, world +Y up): its pieces that touch the mesh's border, or a dropped level region at that
+///    height at least as large as they are (the table), go; a patch enclosed by the object (the inside
+///    bottom of a bowl) or a small thing's own flat top stays (S-AI-2b).
+/// 5. **Pieces.** Only the piece at the target, pieces not much smaller than it and smaller ones
+///    within `pieceReach(forSize:)` of it (a sofa's arms and feet) stay, before and after the support
+///    plane; small dropped patches enclosed by the object come back.
 public enum ObjectCleanup {
     public enum Target: Equatable, Sendable {
         /// The instance at the focus point in each keyframe: where the keyframes look (`focus(of:)`,
@@ -1106,10 +1108,15 @@ public enum ObjectCleanup {
         func cell(_ p: SIMD3<Float>) -> SIMD3<Int32> {
             SIMD3(Int32((p.x / reach).rounded(.down)), Int32((p.y / reach).rounded(.down)), Int32((p.z / reach).rounded(.down)))
         }
+        // The target's vertices, each once.
         var grid: [SIMD3<Int32>: [SIMD3<Float>]] = [:]
+        var added = [Bool](repeating: false, count: mesh.positions.count)
         for t in 0..<mesh.triangleCount where label[t] == target {
             for corner in 0..<3 {
-                let p = mesh.positions[Int(mesh.indices[t * 3 + corner])]
+                let vertex = Int(mesh.indices[t * 3 + corner])
+                guard !added[vertex] else { continue }
+                added[vertex] = true
+                let p = mesh.positions[vertex]
                 grid[cell(p), default: []].append(p)
             }
         }
