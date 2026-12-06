@@ -38,7 +38,7 @@ flowchart LR
 Lidarka turns your iPhone or iPad into a 3D scanner. Walk around an object, and the app guides every pass, then builds a textured 3D model right on your device.
 
 FREE, FOR REAL
-No subscription, no ads, no account, no paid features: everything is free for everyone. If Lidarka helps you, you can support the project with an optional one-time purchase. Every feature stays free; supporters see the roadmap and can suggest a feature. The source code is public on GitHub.
+No subscription, no ads, no account, no paid features: everything is free for everyone. If Lidarka helps you, you can support the project with an optional one-time purchase. Every core feature stays free; supporters see the roadmap and can suggest a feature. The source code is public on GitHub.
 
 PRIVATE BY DESIGN
 Scans never leave your device unless you export or share them. No cloud, no analytics, no tracking.
@@ -69,7 +69,7 @@ Scanning needs LiDAR: iPhone 12 Pro and later Pro models, iPad Pro 2020 and late
 Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійдіть предмет — застосунок підкаже кожен прохід і збере текстуровану 3D-модель просто на пристрої.
 
 СПРАВДІ БЕЗКОШТОВНО
-Без підписки, реклами, акаунта й платних функцій: усе безкоштовно для всіх. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. Усі функції лишаються безкоштовними, а підтримувачі бачать родмап і можуть запропонувати функцію. Код застосунку публічний, на GitHub.
+Без підписки, реклами, акаунта й платних функцій: усе безкоштовно для всіх. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. Усі основні функції лишаються безкоштовними, а підтримувачі бачать родмап і можуть запропонувати функцію. Код застосунку публічний, на GitHub.
 
 ПРИВАТНІСТЬ ЗА ЗАМОВЧУВАННЯМ
 Скани не залишають пристрій, доки ви самі їх не експортуєте чи не надішлете. Без хмари, аналітики й стеження.
@@ -131,7 +131,7 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 | Description (45) | en `Support, roadmap and feature suggestions` (40) · uk `Підтримка, родмап і пропозиції функцій` (38) |
 | Family Sharing | вимкнено: це підтримка від конкретної людини |
 | Review screenshot | екран «Підтримати проєкт» з кнопкою й ціною: `iphone69-en-light-support.png` (1320 × 2868) із задачі `screens`, див. нижче |
-| Review notes | `Optional support. Every feature of the app is free. Supporters see a roadmap screen and a Suggest a feature link that opens an email in their own mail app.` |
+| Review notes | `Optional support. Every core feature of the app is free. Supporters see a roadmap screen and a Suggest a feature link that opens an email in their own mail app.` |
 
 **Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support.png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки». ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png`. Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
 
@@ -188,7 +188,7 @@ https://github.com/dutchakdev/lidarka/issues
 Поле «Notes» в App Review Information (англійською):
 
 ```text
-Lidarka is a free 3D scanner. Every feature is free. There is one optional non-consumable in-app
+Lidarka is a free 3D scanner. Every core feature is free. There is one optional non-consumable in-app
 purchase, "Support Lidarka": a voluntary contribution (the library's "…" menu › Support the
 project, the first section of Settings, or About). As a thank-you, supporters see a small
 "SUPPORTER ♥" badge in the library, and Support the project becomes "For supporters": the

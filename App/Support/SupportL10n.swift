@@ -14,13 +14,13 @@ enum SupportL10n {
     static var supportProject: LocalizedStringResource { LocalizedStringResource("Support the project", table: "Support") }
     static var youSupport: LocalizedStringResource { LocalizedStringResource("You support Lidarka ♥", table: "Support") }
     static var aboutDetail: LocalizedStringResource {
-        LocalizedStringResource("A one-time, voluntary contribution. Every feature stays free.", table: "Support")
+        LocalizedStringResource("A one-time, voluntary contribution. Every core feature stays free.", table: "Support")
     }
 
     // Support screen
     static var pitch: LocalizedStringResource {
         LocalizedStringResource(
-            "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.",
+            "Lidarka is free for everyone, and it stays that way. Every core feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.",
             table: "Support")
     }
     static func supportFor(_ price: String) -> LocalizedStringResource {
@@ -29,7 +29,7 @@ enum SupportL10n {
     static var restore: LocalizedStringResource { LocalizedStringResource("Restore purchases", table: "Support") }
     static var smallPrint: LocalizedStringResource {
         LocalizedStringResource(
-            "A one-time purchase that supports development. Every feature of the app stays free.", table: "Support")
+            "A one-time purchase that supports development. Every core feature stays free.", table: "Support")
     }
     /// Under the pitch, for someone who hasn't supported yet: what supporters see, and nothing to come.
     static var supportersSee: LocalizedStringResource {

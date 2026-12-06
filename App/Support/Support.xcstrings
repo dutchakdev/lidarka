@@ -1,22 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "A one-time purchase that supports development. Every feature of the app stays free.": {
+    "A one-time purchase that supports development. Every core feature stays free.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разова покупка, що підтримує розробку. Усі функції застосунку лишаються безкоштовними."
+            "value": "Разова покупка, що підтримує розробку. Усі основні функції лишаються безкоштовними."
           }
         }
       }
     },
-    "A one-time, voluntary contribution. Every feature stays free.": {
+    "A one-time, voluntary contribution. Every core feature stays free.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разовий добровільний внесок. Усі функції лишаються безкоштовними."
+            "value": "Разовий добровільний внесок. Усі основні функції лишаються безкоштовними."
           }
         }
       }
@@ -151,12 +151,12 @@
         }
       }
     },
-    "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.": {
+    "Lidarka is free for everyone, and it stays that way. Every core feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lidarka безкоштовна для всіх і такою залишиться. Усі функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей."
+            "value": "Lidarka безкоштовна для всіх і такою залишиться. Усі основні функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей."
           }
         }
       }
@@ -376,7 +376,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Це план, а не обіцянка: він змінюється в дорозі. І це не те, що купує підтримка: усі звичайні функції лишаються безкоштовними для всіх."
+            "value": "Це план, а не обіцянка: він змінюється з часом. І це не те, що купує підтримка: усі звичайні функції лишаються безкоштовними для всіх."
           }
         }
       }

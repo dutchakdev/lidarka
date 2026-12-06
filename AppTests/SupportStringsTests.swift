@@ -88,8 +88,8 @@ struct SupportStringsTests {
 
     /// The owner's copy (2026-12-05), word for word; the price always comes from StoreKit.
     @Test func theOwnersCopy() {
-        #expect(Self.en(SupportL10n.pitch) == "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.")
-        #expect(Self.uk(SupportL10n.pitch) == "Lidarka безкоштовна для всіх і такою залишиться. Усі функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей.")
+        #expect(Self.en(SupportL10n.pitch) == "Lidarka is free for everyone, and it stays that way. Every core feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.")
+        #expect(Self.uk(SupportL10n.pitch) == "Lidarka безкоштовна для всіх і такою залишиться. Усі основні функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей.")
         #expect(Self.uk(SupportL10n.supportFor("4,99 $")) == "Підтримати · 4,99 $")
         #expect(Self.en(SupportL10n.supportFor("$4.99")) == "Support · $4.99")
         #expect(Self.uk(SupportL10n.restore) == "Відновити покупки")
@@ -116,8 +116,8 @@ struct SupportStringsTests {
         let stages = [SupportL10n.stageNow, SupportL10n.stageNext, SupportL10n.stageLater].map { Self.uk($0) }
         #expect(stages == ["Зараз", "Далі", "Пізніше"])
         #expect(Self.uk(SupportL10n.supportersSee) == "Підтримувачі бачать родмап і можуть запропонувати функцію.")
-        #expect(Self.en(SupportL10n.smallPrint) == "A one-time purchase that supports development. Every feature of the app stays free.")
-        #expect(Self.uk(SupportL10n.smallPrint) == "Разова покупка, що підтримує розробку. Усі функції застосунку лишаються безкоштовними.")
+        #expect(Self.en(SupportL10n.smallPrint) == "A one-time purchase that supports development. Every core feature stays free.")
+        #expect(Self.uk(SupportL10n.smallPrint) == "Разова покупка, що підтримує розробку. Усі основні функції лишаються безкоштовними.")
         // The roadmap screen says first that it is a plan, not a promise, and not what support buys.
         #expect(Self.en(SupportL10n.roadmapNote).hasPrefix("This is a plan, not a promise"))
         #expect(Self.uk(SupportL10n.roadmapNote).hasPrefix("Це план, а не обіцянка"))
