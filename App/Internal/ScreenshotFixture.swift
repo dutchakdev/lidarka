@@ -5,11 +5,12 @@ import UIKit
 import os
 
 /// The screenshot mode (docs/dev/screenshots.md): an internal tool, compiled out of App Store
-/// builds with the rest of `App/Internal`. Two launch arguments, as the UI tests
+/// builds with the rest of `App/Internal`. The launch arguments, as the UI tests
 /// (`ScreenshotTests/`) pass them:
 ///
 ///     -LKScreenshotFixture light|dark   seeds the fixture library and pins what the screens show
 ///     -LKScreenshotRoute <screen>       opens that screen at once (`Route`; default: library)
+///     -LKScreenshotSupporter yes        a supporter (PREMIUM badge, thanks); default: not yet
 ///
 /// The seed pins the appearance (the in-app setting), the dates (a fixed «now» and the Kyiv
 /// time zone) and the fixture's names in the app's language (`-AppleLanguages (uk)` or `(en)`);
@@ -18,10 +19,11 @@ import os
 /// (`Documents/Scans`) is never read or touched. Processing is a stand-in held at 42 %, the
 /// device can scan (the Simulator has no LiDAR) except on the `limited` screen, nothing asks
 /// for a permission, and StoreKit is never asked: the support screen offers the purchase at
-/// `supporterPrice` to someone who hasn't supported yet.
+/// `supporterPrice` to someone who hasn't supported yet, or thanks a supporter.
 enum ScreenshotFixture {
     static let fixtureFlag = "-LKScreenshotFixture"
     static let routeFlag = "-LKScreenshotRoute"
+    static let supporterFlag = "-LKScreenshotSupporter"
 
     enum Appearance: String, CaseIterable, Sendable {
         case light, dark
@@ -50,6 +52,9 @@ enum ScreenshotFixture {
     struct Request: Equatable, Sendable {
         var appearance: Appearance
         var route: Route
+        /// The person supports Lidarka (`-LKScreenshotSupporter yes`): the library's PREMIUM badge,
+        /// Settings' «PREMIUM · Дякуємо за підтримку ♥», the support screen's thanks.
+        var supporter = false
     }
 
     /// What the app starts with in this mode (`LidarkaApp.init`).
@@ -90,18 +95,22 @@ enum ScreenshotFixture {
         }
         guard let raw = value(after: fixtureFlag), let appearance = Appearance(rawValue: raw) else { return nil }
         let route = value(after: routeFlag).flatMap(Route.init(rawValue:)) ?? .library
-        return Request(appearance: appearance, route: route)
+        return Request(appearance: appearance, route: route, supporter: value(after: supporterFlag) == "yes")
     }
 
     /// Seeds the fixture and returns what the app starts with; nil without the launch argument.
     /// The supporter store never asks StoreKit here: it shows the offer of someone who hasn't
-    /// supported yet, at `supporterPrice`.
+    /// supported yet, at `supporterPrice`, or a supporter's thanks.
     @MainActor
     static func launch(support: SupportStore) -> Launch? {
         guard let request else { return nil }
         pinTime()
         pinSettings(request)
-        support.showScreenshotOffer(price: supporterPrice())
+        if request.supporter {
+            support.showScreenshotSupporter(price: supporterPrice())
+        } else {
+            support.showScreenshotOffer(price: supporterPrice())
+        }
 
         let real = DeviceProbe.current()
         let limited = request.route == .limited

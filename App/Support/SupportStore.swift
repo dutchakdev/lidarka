@@ -20,9 +20,10 @@ enum SupportProduct {
 }
 
 /// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, or a supporter code
-/// the owner issued (verified offline, Ed25519). It unlocks nothing: nothing in the app reads
-/// `isSupporter` except the thank-you copy and the library's prompt. No network code of our own and
-/// no receipt server: StoreKit verifies transactions on the device, CryptoKit verifies codes.
+/// the owner issued (verified offline, Ed25519). Today it unlocks nothing: `isSupporter` drives the
+/// thank-you copy, the PREMIUM badge (`entry`) and the library's prompt, and `unlocks(_:)` is the gate
+/// a future `PremiumFeature` will read. No network code of our own and no receipt server: StoreKit
+/// verifies transactions on the device, CryptoKit verifies codes.
 ///
 /// `start()` runs at launch: it listens to `Transaction.updates` (Ask to Buy approvals, purchases on
 /// another device, refunds), finishes leftovers, reads `Transaction.currentEntitlements` and loads
@@ -107,6 +108,16 @@ final class SupportStore {
     /// The library may show its prompt: the product is there and the person isn't a supporter.
     var canOffer: Bool { hasCheckedEntitlements && !isSupporter && product != nil }
 
+    /// How the library's menu and header and Settings' first section show support: the offer, or
+    /// the supporter's PREMIUM badge and thanks.
+    var entry: SupportEntry { SupportEntry(isSupporter: isSupporter) }
+
+    /// Lidarka Premium's gate: a `PremiumFeature` works for supporters only. No feature reads it
+    /// yet (docs/dev/support-purchase.md, «Коли з'явиться AI-обробка»).
+    func unlocks(_ feature: PremiumFeature) -> Bool {
+        feature.isUnlocked(isSupporter: isSupporter)
+    }
+
     // MARK: Launch
 
     /// At launch, once. Safe to call again: the listener starts only once.
@@ -156,6 +167,14 @@ final class SupportStore {
         activity = .idle
         product = nil
         offer = .available(price: price)
+    }
+
+    /// Screenshot mode only (`-LKScreenshotSupporter yes`): a supporter, as after a purchase, so the
+    /// library's PREMIUM badge, Settings' thanks and the support screen's thank-you state can be
+    /// shot. StoreKit is never asked; nothing is stored.
+    func showScreenshotSupporter(price: String) {
+        showScreenshotOffer(price: price)
+        hasPurchase = true
     }
     #endif
 

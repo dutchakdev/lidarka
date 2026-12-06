@@ -68,7 +68,18 @@ struct SupportStringsTests {
         let resource = SupportL10n.all[index]
         let ukrainian = Self.uk(resource)
         #expect(!ukrainian.isEmpty)
-        #expect(ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
+        let same = SupportL10n.sameInEveryLanguage.contains { $0.key == resource.key }
+        #expect(same || ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
+    }
+
+    /// The supporter's badge and thanks (the owner's decision of 2026-12-06).
+    @Test func premiumCopy() {
+        #expect(SupportL10n.sameInEveryLanguage.map(\.key) == ["PREMIUM"])
+        #expect(Self.en(SupportL10n.premium) == "PREMIUM")
+        #expect(Self.uk(SupportL10n.premium) == "PREMIUM")
+        #expect(Self.uk(SupportL10n.thanksForSupport) == "Дякуємо за підтримку ♥")
+        #expect(Self.en(SupportL10n.premiumLabel) == "Lidarka Premium, thank you for supporting")
+        #expect(Self.uk(SupportL10n.premiumLabel).hasPrefix("Lidarka Premium"))
     }
 
     /// The owner's copy (2026-12-05), word for word; the price always comes from StoreKit.

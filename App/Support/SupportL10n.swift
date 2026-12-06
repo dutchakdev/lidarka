@@ -89,6 +89,21 @@ enum SupportL10n {
         LocalizedStringResource("It may need a newer version of Lidarka. Update the app and try again.", table: "Support")
     }
 
+    // Lidarka Premium: the supporter's badge (the library's header) and Settings' first section
+    /// The same word in every language: the badge reads «PREMIUM» in English and Ukrainian.
+    static var premium: LocalizedStringResource { LocalizedStringResource("PREMIUM", table: "Support") }
+    /// VoiceOver's name for the badge.
+    static var premiumLabel: LocalizedStringResource {
+        LocalizedStringResource("Lidarka Premium, thank you for supporting", table: "Support")
+    }
+    static var premiumHint: LocalizedStringResource {
+        LocalizedStringResource("Opens Support the project", table: "Support")
+    }
+    /// Settings, after the badge: «PREMIUM · Дякуємо за підтримку ♥».
+    static var thanksForSupport: LocalizedStringResource {
+        LocalizedStringResource("Thank you for your support ♥", table: "Support")
+    }
+
     // The library's prompt (S04)
     static var promptTitle: LocalizedStringResource {
         LocalizedStringResource("Enjoying Lidarka? Support the project", table: "Support")
@@ -102,7 +117,11 @@ enum SupportL10n {
             unavailableTitle, unavailableMessage, tryAgain, pendingTitle, pendingMessage, thanksTitle, thanksMessage,
             purchaseFailedTitle, checkConnection, unverifiedTitle, unverifiedMessage, restoreFailedTitle,
             nothingToRestore, haveCode, codeField, activate, codeDamagedTitle, codeDamagedMessage, codeInvalidTitle,
-            codeInvalidMessage, codeUnknownKeyTitle, codeUnknownKeyMessage, promptTitle, learnMore,
+            codeInvalidMessage, codeUnknownKeyTitle, codeUnknownKeyMessage, premium, premiumLabel, premiumHint,
+            thanksForSupport, promptTitle, learnMore,
         ]
     }
+
+    /// Resources that read the same in English and Ukrainian on purpose.
+    static var sameInEveryLanguage: [LocalizedStringResource] { [premium] }
 }

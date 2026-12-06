@@ -86,13 +86,22 @@ struct LibraryScreen: View {
                     .accessibilityLabel(Text(ViewerL10n.importModel))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    AppearanceMenu()
+                    LibraryMoreMenu(entry: supportEntry) { path.append(.support) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(value: LibraryRoute.settings) {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel(Text("Settings"))
+                }
+                // A supporter's PREMIUM under the title, inline or large, whichever the bar shows.
+                if supportEntry.showsBadge {
+                    ToolbarItem(placement: .subtitle) {
+                        PremiumHeaderBadge { path.append(.support) }
+                    }
+                    ToolbarItem(placement: .largeSubtitle) {
+                        PremiumHeaderBadge { path.append(.support) }
+                    }
                 }
             }
             .internalToolsMenu()
@@ -162,6 +171,11 @@ struct LibraryScreen: View {
                 Task { await model.refresh() }
             }
         }
+    }
+
+    /// The offer, or a supporter's PREMIUM badge and thanks (the store is absent only in previews).
+    private var supportEntry: SupportEntry {
+        support?.entry ?? .offer
     }
 
     /// Recovery and the first load, then «Одразу камера при запуску» (once per launch).
@@ -443,26 +457,38 @@ struct LibraryScreen: View {
     }
 }
 
-/// The toolbar's theme switch (sheet 3, the sun button): Automatic · Light · Dark.
-struct AppearanceMenu: View {
+/// The toolbar's «…»: «Підтримати проєкт» (a supporter: «Ви підтримуєте Lidarka ♥»), then the theme
+/// switch, Automatic · Light · Dark. It takes the place of sheet 3's sun button, so the support entry
+/// adds no icon to a toolbar that already carries more than the design's two.
+struct LibraryMoreMenu: View {
+    let entry: SupportEntry
+    let onSupport: () -> Void
+
     @AppStorage(AppSettings.Key.appearance) private var appearance = AppSettings.Default.appearance
 
     var body: some View {
         let current = AppearanceSetting(stored: appearance)
         Menu {
+            Button(action: onSupport) {
+                switch entry {
+                case .offer: Label { Text(SupportL10n.supportProject) } icon: { Image(systemName: "heart") }
+                case .premium: Label { Text(SupportL10n.youSupport) } icon: { Image(systemName: "heart.fill") }
+                }
+            }
+            Divider()
             Picker(selection: $appearance) {
                 ForEach(AppearanceSetting.allCases) { option in
                     Label { Text(option.title) } icon: { Image(systemName: option.symbol) }
                         .tag(option.rawValue)
                 }
             } label: {
-                Text("Appearance")
+                Label { Text("Appearance") } icon: { Image(systemName: current.symbol) }
             }
+            .pickerStyle(.menu)
         } label: {
-            Image(systemName: current.symbol)
+            Image(systemName: "ellipsis")
         }
-        .accessibilityLabel(Text("Appearance"))
-        .accessibilityValue(Text(current.title))
+        .accessibilityLabel(Text("More"))
     }
 }
 

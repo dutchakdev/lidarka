@@ -213,16 +213,21 @@ struct SupportScreen: View {
     }
 }
 
-/// The row that opens `SupportScreen` in Settings (S23) and About (S25). A supporter sees the thanks.
+/// The row that opens `SupportScreen`: Settings' first section (S23) and About (S25). A supporter
+/// sees the thanks; in Settings, with the PREMIUM badge.
 struct SupportRow: View {
     let isSupporter: Bool
-    /// About's row explains the purchase under its title.
+    /// Settings and About explain the purchase under its title.
     var showsDetail = false
+    /// Settings: a supporter's row reads «PREMIUM · Дякуємо за підтримку ♥».
+    var showsPremium = false
 
     var body: some View {
         NavigationLink(value: LibraryRoute.support) {
             Label {
-                if isSupporter {
+                if isSupporter, showsPremium {
+                    premiumThanks
+                } else if isSupporter {
                     Text(SupportL10n.youSupport)
                 } else if showsDetail {
                     VStack(alignment: .leading, spacing: Spacing.x1) {
@@ -239,6 +244,22 @@ struct SupportRow: View {
             }
         }
         .groupedListRow()
+    }
+
+    /// The badge, then the thanks; stacked when the text is too large for one line.
+    private var premiumThanks: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.x2) {
+                PremiumBadge()
+                Text(SupportL10n.thanksForSupport).font(Typography.headline).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: Spacing.x1) {
+                PremiumBadge()
+                Text(SupportL10n.thanksForSupport).font(Typography.headline)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(SupportL10n.premiumLabel))
     }
 }
 

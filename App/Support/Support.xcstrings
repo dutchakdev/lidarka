@@ -131,6 +131,16 @@
         }
       }
     },
+    "Lidarka Premium, thank you for supporting": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka Premium, дякуємо за підтримку"
+          }
+        }
+      }
+    },
     "Lidarka is free for everyone, and it stays that way. Every feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.": {
       "localizations": {
         "uk": {
@@ -167,6 +177,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "У застосунку нічого не змінюється: ваш внесок іде в те, що буде далі."
+          }
+        }
+      }
+    },
+    "Opens Support the project": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриває «Підтримати проєкт»"
+          }
+        }
+      }
+    },
+    "PREMIUM": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PREMIUM"
           }
         }
       }
@@ -227,6 +257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Код підтримки"
+          }
+        }
+      }
+    },
+    "Thank you for your support ♥": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дякуємо за підтримку ♥"
           }
         }
       }

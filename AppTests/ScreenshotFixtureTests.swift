@@ -18,6 +18,15 @@ struct ScreenshotFixtureTests {
         #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotRoute", "nope"])?.route == .library)
     }
 
+    @Test func aSupporterOnlyWhenAsked() {
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "light"])?.supporter == false)
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotSupporter", "no"])?.supporter == false)
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "dark", "-LKScreenshotRoute", "settings", "-LKScreenshotSupporter", "yes"])
+            == ScreenshotFixture.Request(appearance: .dark, route: .settings, supporter: true))
+        // The flag alone is not screenshot mode.
+        #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotSupporter", "yes"]) == nil)
+    }
+
     @Test func eachRouteStartsOnItsScreen() {
         let vase = FixtureLibrary.vaseID
         #expect(ScreenshotFixture.start(for: .library) == AppStart(turntable: false))
@@ -109,5 +118,22 @@ struct ScreenshotSupportOfferTests {
             throw CancellationError()
         }
         #expect(store.activity == .idle)
+    }
+
+    @Test func theSupporterStateShowsTheBadgeWithoutStoreKit() {
+        let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
+        #expect(store.entry == .offer)
+        #expect(!store.unlocks(.aiRefinement))
+
+        store.showScreenshotSupporter(price: "$4.99")
+        #expect(store.isSupporter)
+        #expect(store.entry == .premium)
+        #expect(store.entry.showsBadge)
+        #expect(store.unlocks(.aiRefinement))
+        #expect(!store.canOffer)
+        #expect(store.product == nil)
+
+        store.showScreenshotOffer(price: "$4.99")
+        #expect(store.entry == .offer)
     }
 }

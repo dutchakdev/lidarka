@@ -108,7 +108,8 @@ node -e '
   const path = require("node:path");
   const dir = process.argv[1];
   const sizes = { iphone69: [1320, 2868], ipad13: [2064, 2752] };
-  const expected = { iphone69: 48, ipad13: 60 };
+  // 12 screens + 3 supporter screens: × uk/en × light/dark, and on the iPad one landscape each.
+  const expected = { iphone69: 60, ipad13: 75 };
   const rows = ["name\twidth\theight\tok"];
   const counts = {};
   let bad = 0;

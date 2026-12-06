@@ -1,4 +1,5 @@
 import Foundation
+import ScanCore
 import StoreKit
 import StoreKitTest
 import Synchronization
@@ -81,6 +82,14 @@ func bounded<T: Sendable>(
 struct SupportStoreTests {
     nonisolated static let configuration = CaptureStringsTests.Sources.repository.appending(path: "App/Lidarka.storekit")
 
+    /// A UserDefaults of the test's own, so nothing one test stores reaches another.
+    nonisolated static func isolatedDefaults() -> UserDefaults {
+        let name = "lidarka.tests.support.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
     let session: SKTestSession
 
     init() throws {
@@ -143,6 +152,26 @@ struct SupportStoreTests {
         // A new launch sees it in the entitlements.
         let relaunched = try await preparedStore()
         #expect(relaunched.isSupporter)
+    }
+
+    /// Lidarka Premium: the purchase unlocks the premium features and shows the badge; a refund
+    /// takes both back. No feature reads the gate yet.
+    @Test func thePurchaseIsThePremiumGate() async throws {
+        let store = try await preparedStore()
+        try #require(store.product != nil)
+        #expect(store.entry == .offer)
+        #expect(PremiumFeature.allCases.allSatisfy { !store.unlocks($0) })
+
+        store.start()
+        let transaction = try await buyOutsideTheApp()
+        #expect(await eventually { store.isSupporter })
+        #expect(store.entry == .premium)
+        #expect(PremiumFeature.allCases.allSatisfy { store.unlocks($0) })
+
+        try session.refundTransaction(identifier: .init(transaction.id))
+        #expect(await eventually { !store.isSupporter })
+        #expect(store.entry == .offer)
+        #expect(!store.unlocks(.aiRefinement))
     }
 
     @Test func cancellingChangesNothing() async throws {
