@@ -35,6 +35,7 @@ struct ScreenshotFixtureTests {
         #expect(ScreenshotFixture.start(for: .export).export == vase)
         #expect(ScreenshotFixture.start(for: .about).path == [.settings, .about])
         #expect(ScreenshotFixture.start(for: .support).path == [.settings, .support])
+        #expect(ScreenshotFixture.start(for: .roadmap).path == [.settings, .support, .roadmap])
         #expect(ScreenshotFixture.parse(["Lidarka", "-LKScreenshotFixture", "dark", "-LKScreenshotRoute", "support"])
             == ScreenshotFixture.Request(appearance: .dark, route: .support))
         #expect(ScreenshotFixture.start(for: .processing).path == [.processing])

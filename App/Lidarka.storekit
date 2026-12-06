@@ -20,12 +20,12 @@
       "internalID" : "6A3D5E10",
       "localizations" : [
         {
-          "description" : "A tip for the project. Unlocks nothing.",
+          "description" : "Support, roadmap and feature suggestions",
           "displayName" : "Support Lidarka",
           "locale" : "en_US"
         },
         {
-          "description" : "Підтримка проєкту. Нічого не відкриває.",
+          "description" : "Підтримка, родмап і пропозиції функцій",
           "displayName" : "Підтримати Lidarka",
           "locale" : "uk"
         }

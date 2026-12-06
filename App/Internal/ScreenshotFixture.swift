@@ -10,7 +10,7 @@ import os
 ///
 ///     -LKScreenshotFixture light|dark   seeds the fixture library and pins what the screens show
 ///     -LKScreenshotRoute <screen>       opens that screen at once (`Route`; default: library)
-///     -LKScreenshotSupporter yes        a supporter (SUPPORTER ♥ badge, thanks); default: not yet
+///     -LKScreenshotSupporter yes        a supporter (SUPPORTER ♥ badge, «Для підтримувачів»); default: not yet
 ///
 /// The seed pins the appearance (the in-app setting), the dates (a fixed «now» and the Kyiv
 /// time zone) and the fixture's names in the app's language (`-AppleLanguages (uk)` or `(en)`);
@@ -19,7 +19,7 @@ import os
 /// (`Documents/Scans`) is never read or touched. Processing is a stand-in held at 42 %, the
 /// device can scan (the Simulator has no LiDAR) except on the `limited` screen, nothing asks
 /// for a permission, and StoreKit is never asked: the support screen offers the purchase at
-/// `supporterPrice` to someone who hasn't supported yet, or thanks a supporter.
+/// `supporterPrice` to someone who hasn't supported yet, or shows a supporter «Для підтримувачів».
 enum ScreenshotFixture {
     static let fixtureFlag = "-LKScreenshotFixture"
     static let routeFlag = "-LKScreenshotRoute"
@@ -38,6 +38,8 @@ enum ScreenshotFixture {
         /// «Підтримати проєкт» with the price button (`supporterPrice`): the In-App Purchase's
         /// review screenshot.
         case support
+        /// «Родмап»: the supporters' roadmap (with `-LKScreenshotSupporter yes`).
+        case roadmap
 
         var onboardingPage: Int? {
             switch self {
@@ -53,7 +55,7 @@ enum ScreenshotFixture {
         var appearance: Appearance
         var route: Route
         /// The person supports Lidarka (`-LKScreenshotSupporter yes`): the library's SUPPORTER ♥ badge,
-        /// Settings' «SUPPORTER ♥ · Дякуємо за підтримку», the support screen's thanks.
+        /// Settings' «SUPPORTER ♥ · Дякуємо за підтримку», «Для підтримувачів» in place of the offer, the roadmap.
         var supporter = false
     }
 
@@ -100,7 +102,7 @@ enum ScreenshotFixture {
 
     /// Seeds the fixture and returns what the app starts with; nil without the launch argument.
     /// The supporter store never asks StoreKit here: it shows the offer of someone who hasn't
-    /// supported yet, at `supporterPrice`, or a supporter's thanks.
+    /// supported yet, at `supporterPrice`, or a supporter's section.
     @MainActor
     static func launch(support: SupportStore) -> Launch? {
         guard let request else { return nil }
@@ -157,6 +159,7 @@ enum ScreenshotFixture {
         case .settings: start.path = [.settings]
         case .about: start.path = [.settings, .about]
         case .support: start.path = [.settings, .support]
+        case .roadmap: start.path = [.settings, .support, .roadmap]
         case .processing: start.path = [.processing]
         case .onboarding1, .onboarding2, .onboarding3: start.onboardingPage = route.onboardingPage ?? 0
         }

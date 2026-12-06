@@ -5,41 +5,24 @@ import SwiftUI
 
 /// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings' first section (S23),
 /// About (S25), the library's «…» menu, its SUPPORTER ♥ badge and its prompt. Built like sheet 16: an
-/// elevated card with the promise, the primary button with the price from StoreKit (never
-/// hard-coded), «Відновити покупки», the small print. Monochrome: colour only on a failure. A
-/// supporter sees the thanks. docs/dev/support-purchase.md.
+/// elevated card with the promise and one line on what supporters see, the primary button with the
+/// price from StoreKit (never hard-coded), «Відновити покупки», the small print. Monochrome: colour
+/// only on a failure. A supporter sees «Для підтримувачів» instead (`SupportersSection`).
+/// docs/dev/support-purchase.md.
 struct SupportScreen: View {
     @Environment(SupportStore.self) private var store
     @Environment(\.purchase) private var purchaseAction
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.x6) {
-                card
-                if !store.isSupporter {
-                    VStack(alignment: .leading, spacing: Spacing.x3) {
-                        offer
-                        status
-                        Button {
-                            Task { await store.restore() }
-                        } label: {
-                            Text(SupportL10n.restore)
-                        }
-                        .buttonStyle(.text)
-                        .frame(maxWidth: .infinity)
-                        .disabled(store.activity == .purchasing || store.activity == .restoring)
-                    }
-                    Text(SupportL10n.smallPrint)
-                        .font(Typography.footnote)
-                        .foregroundStyle(.token(.fgSecondary))
-                }
+        Group {
+            if store.entry.showsSupportersSection {
+                SupportersSection()
+            } else {
+                offerScreen
             }
-            .frame(maxWidth: LayoutMetrics.readableWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(Spacing.screenMargin)
         }
-        .background(.token(.bgPrimary))
-        .navigationTitle(Text(SupportL10n.supportProject))
+        .navigationTitle(
+            store.entry.showsSupportersSection ? Text(SupportL10n.forSupporters) : Text(SupportL10n.supportProject))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             // Opening the screen is a quiet retry after «no network» at launch.
@@ -50,26 +33,46 @@ struct SupportScreen: View {
         }
     }
 
-    /// The promise, or the thanks with a small heart.
+    private var offerScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.x6) {
+                card
+                VStack(alignment: .leading, spacing: Spacing.x3) {
+                    offer
+                    status
+                    Button {
+                        Task { await store.restore() }
+                    } label: {
+                        Text(SupportL10n.restore)
+                    }
+                    .buttonStyle(.text)
+                    .frame(maxWidth: .infinity)
+                    .disabled(store.activity == .purchasing || store.activity == .restoring)
+                }
+                Text(SupportL10n.smallPrint)
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
+            }
+            .frame(maxWidth: LayoutMetrics.readableWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(Spacing.screenMargin)
+        }
+        .background(.token(.bgPrimary))
+    }
+
+    /// The promise, then the one honest line on what supporters see; no future feature is named.
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            Image(systemName: store.isSupporter ? "heart.fill" : "heart")
+            Image(systemName: "heart")
                 .font(Typography.title2)
                 .foregroundStyle(.token(.fgPrimary))
                 .accessibilityHidden(true)
-            if store.isSupporter {
-                Text(SupportL10n.thanksTitle)
-                    .font(Typography.title3)
-                    .foregroundStyle(.token(.fgPrimary))
-                    .accessibilityAddTraits(.isHeader)
-                Text(SupportL10n.thanksMessage)
-                    .font(Typography.body)
-                    .foregroundStyle(.token(.fgSecondary))
-            } else {
-                Text(SupportL10n.pitch)
-                    .font(Typography.body)
-                    .foregroundStyle(.token(.fgPrimary))
-            }
+            Text(SupportL10n.pitch)
+                .font(Typography.body)
+                .foregroundStyle(.token(.fgPrimary))
+            Text(SupportL10n.supportersSee)
+                .font(Typography.footnote)
+                .foregroundStyle(.token(.fgSecondary))
         }
         .padding(Spacing.x4)
         .frame(maxWidth: .infinity, alignment: .leading)

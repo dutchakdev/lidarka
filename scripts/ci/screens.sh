@@ -109,7 +109,7 @@ node -e '
   const dir = process.argv[1];
   const sizes = { iphone69: [1320, 2868], ipad13: [2064, 2752] };
   // 12 screens + 3 supporter screens: × uk/en × light/dark, and on the iPad one landscape each.
-  const expected = { iphone69: 60, ipad13: 75 };
+  const expected = { iphone69: 64, ipad13: 80 };
   const rows = ["name\twidth\theight\tok"];
   const counts = {};
   let bad = 0;

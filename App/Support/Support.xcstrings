@@ -1,22 +1,42 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "A one-time purchase. It unlocks nothing and changes nothing in the app: it only supports development.": {
+    "A one-time purchase that supports development. Every feature of the app stays free.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разова покупка. Нічого не відкриває й не змінює в застосунку — лише підтримує розробку."
+            "value": "Разова покупка, що підтримує розробку. Усі функції застосунку лишаються безкоштовними."
           }
         }
       }
     },
-    "A one-time, voluntary contribution. It unlocks nothing.": {
+    "A one-time, voluntary contribution. Every feature stays free.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разовий добровільний внесок. Нічого не відкриває."
+            "value": "Разовий добровільний внесок. Усі функції лишаються безкоштовними."
+          }
+        }
+      }
+    },
+    "Address copied": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адресу скопійовано"
+          }
+        }
+      }
+    },
+    "An email to the developer from your own mail app. Lidarka sends nothing itself.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лист розробнику з вашої власної пошти. Сама Lidarka нічого не надсилає."
           }
         }
       }
@@ -27,6 +47,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Перевірте з'єднання й спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "Copy the address": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопіювати адресу"
           }
         }
       }
@@ -61,12 +91,52 @@
         }
       }
     },
+    "Experimental features": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експериментальні функції"
+          }
+        }
+      }
+    },
+    "Experimental features will appear here": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експериментальні функції з'являтимуться тут"
+          }
+        }
+      }
+    },
+    "For supporters": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для підтримувачів"
+          }
+        }
+      }
+    },
     "If you were charged, tap Restore purchases.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Якщо кошти списано, натисніть «Відновити покупки»."
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пізніше"
           }
         }
       }
@@ -101,12 +171,42 @@
         }
       }
     },
+    "Lidarka: feature request": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka: запит на функцію"
+          }
+        }
+      }
+    },
     "Loading the price…": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Завантажуємо ціну…"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далі"
+          }
+        }
+      }
+    },
+    "No mail app is set up. Write to this address:": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пошту не налаштовано. Напишіть на цю адресу:"
           }
         }
       }
@@ -121,22 +221,22 @@
         }
       }
     },
-    "Nothing changes in the app: your contribution goes into what comes next.": {
+    "Now": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У застосунку нічого не змінюється: ваш внесок іде в те, що буде далі."
+            "value": "Зараз"
           }
         }
       }
     },
-    "Opens Support the project": {
+    "Opens For supporters": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відкриває «Підтримати проєкт»"
+            "value": "Відкриває «Для підтримувачів»"
           }
         }
       }
@@ -147,6 +247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Відновити покупки"
+          }
+        }
+      }
+    },
+    "Roadmap": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Родмап"
           }
         }
       }
@@ -167,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Покупку має схвалити хтось із родини. Ми подякуємо, щойно її схвалять."
+          }
+        }
+      }
+    },
+    "Suggest a feature": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запропонувати функцію"
           }
         }
       }
@@ -197,6 +317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Підтримати · %@"
+          }
+        }
+      }
+    },
+    "Supporters see the roadmap and can suggest a feature.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримувачі бачать родмап і можуть запропонувати функцію."
           }
         }
       }
@@ -241,6 +371,16 @@
         }
       }
     },
+    "This is a plan, not a promise: it changes as we go. It isn't what your support buys: every regular feature stays free for everyone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це план, а не обіцянка: він змінюється в дорозі. І це не те, що купує підтримка: усі звичайні функції лишаються безкоштовними для всіх."
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "uk": {
@@ -261,12 +401,32 @@
         }
       }
     },
+    "Which feature would you like in Lidarka, and what would you use it for?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яку функцію ви хотіли б у Lidarka і для чого вона вам?"
+          }
+        }
+      }
+    },
     "You support Lidarka ♥": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Ви підтримуєте Lidarka ♥"
+          }
+        }
+      }
+    },
+    "Your contribution goes into what comes next.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш внесок іде в те, що буде далі."
           }
         }
       }

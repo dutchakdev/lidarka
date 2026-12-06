@@ -19,10 +19,11 @@ enum SupportProduct {
     static var id: String { id(bundleID: Bundle.main.bundleIdentifier) }
 }
 
-/// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, nothing else. Today
-/// it unlocks nothing: `isSupporter` drives the thank-you copy, the SUPPORTER ♥ badge (`entry`) and the
-/// library's prompt, and `unlocks(_:)` is the gate a future `PremiumFeature` will read. No network
-/// code of our own and no receipt server: StoreKit verifies transactions on the device.
+/// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, nothing else.
+/// `isSupporter` drives the SUPPORTER ♥ badge and the supporters' section with its roadmap (`entry`)
+/// and the library's prompt; `unlocks(_:)` and `isActive(_:)` are the gate an experimental
+/// `PremiumFeature` will read. No network code of our own and no receipt server: StoreKit verifies
+/// transactions on the device.
 ///
 /// `start()` runs at launch: it listens to `Transaction.updates` (Ask to Buy approvals, purchases on
 /// another device, refunds, and an App Store offer code redeemed in the App Store app), finishes
@@ -103,6 +104,13 @@ final class SupportStore {
     /// yet (docs/dev/support-purchase.md, «Коли з'явиться AI-обробка»).
     func unlocks(_ feature: PremiumFeature) -> Bool {
         feature.isUnlocked(isSupporter: isSupporter)
+    }
+
+    /// An experimental feature runs: the supporter switched it on in the supporters' section, and it
+    /// is in this build (`ExperimentalFeature.inThisBuild`).
+    func isActive(_ feature: PremiumFeature, defaults: UserDefaults = .standard) -> Bool {
+        feature.isActive(
+            isSupporter: isSupporter, isOn: defaults.bool(forKey: feature.settingKey), shipped: ExperimentalFeature.shipped)
     }
 
     // MARK: Launch

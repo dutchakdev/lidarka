@@ -154,23 +154,26 @@ struct SupportStoreTests {
         #expect(relaunched.isSupporter)
     }
 
-    /// The supporters' gate: the purchase unlocks the experimental features and shows the badge; a refund
-    /// takes both back. No feature reads the gate yet.
+    /// The supporters' gate: the purchase unlocks the experimental features and shows the badge and
+    /// the supporters' section; a refund takes them back. No feature reads the gate yet.
     @Test func thePurchaseIsThePremiumGate() async throws {
         let store = try await preparedStore()
         try #require(store.product != nil)
         #expect(store.entry == .offer)
+        #expect(!store.entry.showsSupportersSection)
         #expect(PremiumFeature.allCases.allSatisfy { !store.unlocks($0) })
 
         store.start()
         let transaction = try await buyOutsideTheApp()
         #expect(await eventually { store.isSupporter })
         #expect(store.entry == .supporter)
+        #expect(store.entry.showsSupportersSection)
         #expect(PremiumFeature.allCases.allSatisfy { store.unlocks($0) })
 
         try session.refundTransaction(identifier: .init(transaction.id))
         #expect(await eventually { !store.isSupporter })
         #expect(store.entry == .offer)
+        #expect(!store.entry.showsSupportersSection)
         #expect(!store.unlocks(.aiRefinement))
     }
 

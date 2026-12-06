@@ -1,0 +1,68 @@
+{
+  "now": [
+    {
+      "title": {
+        "en": "Lidarka 1.0",
+        "uk": "Lidarka 1.0"
+      },
+      "detail": {
+        "en": "Object and Quick LiDAR scanning, the viewer and export to every format: for 3D printing, AR and games.",
+        "uk": "Сканування об'єктів і Швидкий LiDAR, переглядач і експорт у всі формати: для 3D-друку, AR та ігор."
+      }
+    },
+    {
+      "title": {
+        "en": "On-device AI, experimental",
+        "uk": "AI на пристрої, експериментально"
+      },
+      "detail": {
+        "en": "Refines the LiDAR depth on the Neural Engine for cleaner, more accurate models. Works offline; nothing is uploaded.",
+        "uk": "Уточнює глибину LiDAR на Neural Engine, щоб моделі виходили чистішими й точнішими. Працює без інтернету, нічого не завантажується."
+      }
+    }
+  ],
+  "next": [
+    {
+      "title": {
+        "en": "Rooms",
+        "uk": "Приміщення"
+      },
+      "detail": {
+        "en": "Scan a room: a textured model, a floor plan and its dimensions.",
+        "uk": "Скан кімнати: текстурована модель, план поверху й розміри."
+      }
+    },
+    {
+      "title": {
+        "en": "Measure",
+        "uk": "Вимірювання"
+      },
+      "detail": {
+        "en": "Distances, size and area on a model, with an accuracy report.",
+        "uk": "Відстані, габарити й площа на моделі, зі звітом про точність."
+      }
+    },
+    {
+      "title": {
+        "en": "Mac companion",
+        "uk": "Компаньйон для Mac"
+      },
+      "detail": {
+        "en": "Process a capture on your own Mac for the highest quality, with no cloud.",
+        "uk": "Обробка зйомки на власному Mac для найвищої якості, без хмари."
+      }
+    }
+  ],
+  "later": [
+    {
+      "title": {
+        "en": "AI tools for models",
+        "uk": "AI-інструменти для моделей"
+      },
+      "detail": {
+        "en": "Cleanup: separate the object from the floor and hands, remove stray bits. Completion: close holes and fill in what the camera didn't see.",
+        "uk": "Очищення: відділити об'єкт від підлоги й рук, прибрати зайві шматки. Доповнення: закрити діри й домалювати те, чого не бачила камера."
+      }
+    }
+  ]
+}

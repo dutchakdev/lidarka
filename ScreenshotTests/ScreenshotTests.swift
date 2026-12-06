@@ -12,7 +12,7 @@ import XCTest
 /// the layout review.
 final class ScreenshotTests: XCTestCase {
     enum Route: String {
-        case library, details, viewer, export, settings, about, support, processing
+        case library, details, viewer, export, settings, about, support, roadmap, processing
         case onboarding1, onboarding2, onboarding3, limited
 
         /// The least time to let the screen settle: the viewer loads a model, the export sheet
@@ -48,11 +48,12 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
     @MainActor func testOnboarding3() { shoot(.onboarding3) }
     @MainActor func testLimited() { shoot(.limited) }
-    // A supporter (`-LKScreenshotSupporter yes`): the SUPPORTER ♥ badge, Settings' thanks, the support
-    // screen's thank-you state. Design review only: the App Store set stays the non-supporter one.
+    // A supporter (`-LKScreenshotSupporter yes`): the SUPPORTER ♥ badge, Settings' thanks, «Для
+    // підтримувачів» and the roadmap. Design review only: the App Store set stays the non-supporter one.
     @MainActor func testLibrarySupporter() { shoot(.library, supporter: true) }
     @MainActor func testSettingsSupporter() { shoot(.settings, supporter: true) }
     @MainActor func testSupportSupporter() { shoot(.support, supporter: true) }
+    @MainActor func testRoadmapSupporter() { shoot(.roadmap, supporter: true) }
 
     // MARK: - Shooting
 
@@ -101,6 +102,9 @@ final class ScreenshotTests: XCTestCase {
             if route == .library, supporter, !Self.supporterBadge(in: app).waitForExistence(timeout: 20) {
                 XCTFail("\(name): no SUPPORTER ♥ badge in the library's header")
             }
+            if route == .support, supporter, !Self.suggestButton(in: app).waitForExistence(timeout: 20) {
+                XCTFail("\(name): no «Suggest a feature» in the supporters' section")
+            }
             Thread.sleep(forTimeInterval: route.settle)
             let shot = Self.stableScreenshot()
             let attachment = orientation.isLandscape
@@ -124,6 +128,12 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     private static func supporterBadge(in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Lidarka supporter", "Підтримувач Lidarka")).firstMatch
+    }
+
+    /// The supporters' section's «Suggest a feature» / «Запропонувати функцію».
+    @MainActor
+    private static func suggestButton(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Suggest a feature", "Запропонувати функцію")).firstMatch
     }
 
     /// The screen once two shots in a row are the same (animations done, thumbnails loaded), or

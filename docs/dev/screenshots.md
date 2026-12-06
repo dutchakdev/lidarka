@@ -21,14 +21,14 @@ bash scripts/remote-xcode/remote-xcode.sh fetch mac-mini <run-id>  # забра�
 bash scripts/ci/screens.sh                                       # прямо на Mac: build/screens/<UTC>/
 ```
 
-Задача триває ~30 хв на mac-mini: 135 запусків застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
+Задача триває ~32 хв на mac-mini: 144 запуски застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
 
 В Xcode: схема **LidarkaScreenshots** → Test, або запустіть застосунок з аргументами (Edit Scheme → Arguments):
 
 ```
 -LKScreenshotFixture light        # або dark; без нього застосунок працює як завжди
 -LKScreenshotRoute viewer         # екран (таблиця нижче); без нього — бібліотека
--LKScreenshotSupporter yes        # підтримувач: бейдж SUPPORTER ♥, подяка; без нього — ще не підтримав
+-LKScreenshotSupporter yes        # підтримувач: бейдж SUPPORTER ♥, «Для підтримувачів»; без нього — ще не підтримав
 -AppleLanguages (uk) -AppleLocale uk_UA
 ```
 
@@ -38,9 +38,9 @@ bash scripts/ci/screens.sh                                       # прямо н
 
 | `<device>` | Симулятор | Кадр | Знімків |
 |---|---|---|---|
-| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (12 екранів + 3 підтримувача) × uk/en × light/dark = 60 |
-| `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 60 |
-| `ipad13-landscape` | той самий iPad у ландшафті | 2752 × 2064 | 15 (лише uk, light: для рев'ю верстки) |
+| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (12 екранів + 4 підтримувача) × uk/en × light/dark = 64 |
+| `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 64 |
+| `ipad13-landscape` | той самий iPad у ландшафті | 2752 × 2064 | 16 (лише uk, light: для рев'ю верстки) |
 
 `screens.sh` перевіряє розмір кожного PNG (з заголовка) і кількість; `sizes.tsv` у теці запуску. Невідповідність — exit 1, але PNG лишаються для перегляду. Статус-бар закріплено: 9:41, Wi-Fi і зв'язок повні, батарея 100 %.
 
@@ -55,17 +55,19 @@ bash scripts/ci/screens.sh                                       # прямо н
 | `settings` | S23 налаштування (с. 16) | |
 | `about` | S25 про застосунок (с. 16) | |
 | `support` | «Підтримати проєкт» (з налаштувань) | пропозиція для того, хто ще не підтримав: кнопка «Підтримати · 4,99 $» / «Support · $4.99». Це review screenshot покупки в App Store Connect |
+| `roadmap` | «Родмап» (налаштування › «Для підтримувачів») | лише з `-LKScreenshotSupporter yes`: «Зараз / Далі / Пізніше» з `App/Support/Roadmap.json` |
 | `processing` | S15 черга обробки (с. 12) | пішак на «Реконструкції», 42 %, «~3 хв» |
 | `onboarding1`…`onboarding3` | S02 онбординг (с. 1) | картки 1–3 |
 | `limited` | S27 обмежений режим (с. 5) | бібліотека пристрою без LiDAR: демо-ваза й імпорт |
 
-**Підтримувач** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — ті самі маршрути в стані людини, яка купила «Підтримати проєкт». Задача знімає три з них ([Для підтримувачів](support-purchase.md#для-підтримувачів)):
+**Підтримувач** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — ті самі маршрути в стані людини, яка купила «Підтримати проєкт». Задача знімає чотири з них ([Для підтримувачів](support-purchase.md#для-підтримувачів)):
 
 | Кадр | Що видно |
 |---|---|
 | `library-supporter` | бейдж **SUPPORTER ♥** під «Скани»; UI-тест падає, якщо бейджа немає |
 | `settings-supporter` | перша секція «SUPPORTER ♥ · Дякуємо за підтримку» |
-| `support-supporter` | екран підтримки в стані подяки (сюди веде тап по бейджу) |
+| `support-supporter` | «Для підтримувачів» замість покупки (сюди веде тап по бейджу): подяка, «Експериментальні функції з'являтимуться тут», «Запропонувати функцію», «Родмап»; UI-тест падає, якщо немає «Запропонувати функцію» |
+| `roadmap-supporter` | «Родмап» |
 
 Ці кадри — для рев'ю дизайну. Набір для App Store лишається станом людини, яка ще не підтримала.
 

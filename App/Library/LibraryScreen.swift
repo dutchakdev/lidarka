@@ -9,6 +9,8 @@ enum LibraryRoute: Hashable {
     case developerReport
     /// The voluntary supporter purchase (Settings, About, the library's prompt).
     case support
+    /// The supporters' roadmap (the supporters' section).
+    case roadmap
     /// S16 · the model viewer of a scan.
     case viewer(UUID)
 }
@@ -447,6 +449,7 @@ struct LibraryScreen: View {
         case .viewer(let id): ModelViewerScreen(id: id, opensExport: start.export == id, turntable: start.turntable)
         case .processing: ProcessingScreen { isCapturing = true }
         case .support: SupportScreen()
+        case .roadmap: RoadmapScreen()
         }
     }
 }
