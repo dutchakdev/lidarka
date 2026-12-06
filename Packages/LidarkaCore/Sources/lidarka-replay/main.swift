@@ -2,7 +2,8 @@
 // prints what the mesh looks like (docs/dev/diagnostics.md, «Відтворити скан на Linux»).
 //
 //   scripts/diag/replay.sh reports/<name>                       # through Docker, as the tests run
-//   lidarka-replay <capture | report folder> [--voxel <m>] [--ply <final.ply>] [--raw-ply <raw.ply>]
+//   lidarka-replay <capture | report folder> [--voxel <m>] [--keep-mirrors] [--ply <final.ply>] [--raw-ply <raw.ply>]
+//                  [--mirrors-ply <removed.ply>]
 //
 // <capture> is a scan's `capture/` folder (with `lidar/session.json`); a report folder or a scan
 // bundle works too (`scan/capture`, `capture`). Exit 0 with a mesh, 1 without one, 2 on bad usage.
@@ -10,7 +11,7 @@ import Foundation
 import FusionCore
 import MeshCore
 
-let usage = "usage: lidarka-replay <capture-folder> [--voxel <metres>] [--ply <final.ply>] [--raw-ply <raw.ply>]"
+let usage = "usage: lidarka-replay <capture-folder> [--voxel <metres>] [--keep-mirrors] [--ply <final.ply>] [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>]"
 
 func fail(_ message: String, code: Int32) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -22,6 +23,8 @@ var folder: String?
 var voxel: Float?
 var finalPLY: String?
 var rawPLY: String?
+var keepMirrors = false
+var mirrorsPLY: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -29,9 +32,15 @@ while !arguments.isEmpty {
         guard let value = arguments.first.flatMap(Float.init), value > 0 else { fail(usage, code: 2) }
         voxel = value
         arguments.removeFirst()
+    case "--keep-mirrors":
+        keepMirrors = true
     case "--ply":
         guard let value = arguments.first else { fail(usage, code: 2) }
         finalPLY = value
+        arguments.removeFirst()
+    case "--mirrors-ply":
+        guard let value = arguments.first else { fail(usage, code: 2) }
+        mirrorsPLY = value
         arguments.removeFirst()
     case "--raw-ply":
         guard let value = arguments.first else { fail(usage, code: 2) }
@@ -81,6 +90,26 @@ func describe(_ name: String, _ stats: MeshStats, longEdge: Float) -> String {
     return line
 }
 
+func describeMirrors(_ report: QuickLidarReconstruction.GeometryReport, kept: Bool) -> String {
+    guard !kept else { return "mirrors: kept (--keep-mirrors)" }
+    let mirrors = report.mirrors
+    var line = "mirrors: \(mirrors.mirrors.count) found · \(mirrors.wallsChecked) walls checked · \(mirrors.removedTriangles) triangles removed · \(text(report.mirrorSeconds, 2)) s"
+    for wall in mirrors.walls {
+        if wall.visited {
+            line += "\n  wall   normal \(vector(wall.normal)) through \(vector(wall.centre)) (\(text(Double(wall.area), 2)) m²) · the camera was behind it: not checked"
+            continue
+        }
+        let share = wall.evidenceArea > 0 ? Double(wall.matchedArea / wall.evidenceArea) * 100 : 0
+        line += "\n  \(wall.isMirror ? "mirror" : "wall  ") normal \(vector(wall.normal)) through \(vector(wall.centre)) (\(text(Double(wall.area), 2)) m²)"
+        let tilt = acos(Double(min(1, max(-1, (wall.normal * wall.mirrorNormal).sum())))) * 180 / .pi
+        let shift = Double(wall.mirrorOffset) - Double((wall.mirrorNormal * wall.centre).sum())
+        line += " · mirror plane \(text(shift * 100, 1)) cm in front, tilted \(text(tilt, 1))°"
+        line += " · behind it \(text(Double(wall.matchedArea), 2)) of \(text(Double(wall.evidenceArea), 2)) m² match their reflection (\(text(share, 0)) %)"
+        if wall.isMirror { line += " · removed \(wall.removedTriangles) triangles, \(text(Double(wall.removedArea), 2)) m²" }
+    }
+    return line
+}
+
 func write(_ mesh: TriangleMesh?, to path: String?, label: String) {
     guard let path, let mesh else { return }
     let data = PLYWriter.binary(mesh, comments: ["lidarka-replay \(label)", "units metres, ARKit world axes (Y up)"])
@@ -98,7 +127,7 @@ guard let capture = captureFolder(folder) else {
 
 let result: QuickLidarReplayReport.Result
 do {
-    result = try QuickLidarReplayReport.run(capture: capture, voxelSize: voxel)
+    result = try QuickLidarReplayReport.run(capture: capture, voxelSize: voxel, mirrors: keepMirrors ? nil : QuickLidarPolicy.mirrors)
 } catch {
     fail("could not read the capture: \(error)", code: 1)
 }
@@ -118,7 +147,14 @@ if result.jumps.count > 20 { print("  … \(result.jumps.count - 20) more") }
 print("fusion: \(result.blocks) blocks (capacity \(result.parameters.blockCapacity), dropped \(result.droppedBlocks)) · \(result.nonFiniteVoxels) non-finite voxels · \(text(result.seconds.fuse, 2)) s")
 let longEdge = result.parameters.voxelSize * 4
 print(describe("raw mesh (marching cubes, as the live mesh)", result.raw, longEdge: longEdge) + " · \(text(result.seconds.extract, 2)) s")
+print(describeMirrors(result.geometry, kept: keepMirrors))
 print(describe("final mesh (cleaned, simplified)", result.final, longEdge: longEdge) + " · \(text(result.seconds.geometry, 2)) s")
 write(result.finalMesh, to: finalPLY, label: "final")
 write(result.rawMesh, to: rawPLY, label: "raw")
+if mirrorsPLY != nil, !keepMirrors, let raw = result.rawMesh {
+    // The cleaned surface minus what the filter kept: the reflections it took out, before simplification.
+    let cleaned = MeshCleanup.clean(raw).mesh
+    let kept = MirrorFilter.filter(cleaned, cameras: result.cameras, voxelSize: result.parameters.voxelSize, policy: QuickLidarPolicy.mirrors).mesh
+    write(MirrorFilter.difference(cleaned, kept), to: mirrorsPLY, label: "mirrors")
+}
 exit(result.final.triangles > 0 ? 0 : 1)

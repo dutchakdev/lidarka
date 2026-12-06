@@ -2,7 +2,8 @@ import Foundation
 import MeshCore
 
 /// Analytic scenes rendered into depth maps and colour images: ground truth for the fusion tests on
-/// Linux, the Metal-versus-CPU tests in the Simulator (which has no LiDAR) and the S2 lab.
+/// Linux, the Metal-versus-CPU tests in the Simulator (which has no LiDAR) and the S2 lab. Flat
+/// mirrors reflect rays the way LiDAR sees them: the depth is the whole path's length.
 public struct SyntheticScene: Sendable {
     public enum Shape: Sendable, Equatable {
         case sphere(center: SIMD3<Float>, radius: Float)
@@ -61,20 +62,77 @@ public struct SyntheticScene: Sendable {
         }
     }
 
-    public var shapes: [Shape]
+    /// A flat rectangular mirror. It reflects from its front (the side `normal` points to) and is
+    /// invisible itself, as glass is to LiDAR: a ray that meets it goes on reflected, and the depth
+    /// counts the whole path, so the room shows up again behind the mirror's plane.
+    public struct Mirror: Sendable, Equatable {
+        public var center: SIMD3<Float>
+        public var normal: SIMD3<Float>
+        /// In-plane axes: `right` is horizontal (or along x for a mirror facing up or down).
+        public var right: SIMD3<Float>
+        public var up: SIMD3<Float>
+        public var width: Float
+        public var height: Float
 
-    public init(_ shapes: [Shape]) {
-        self.shapes = shapes
+        public init(center: SIMD3<Float>, normal: SIMD3<Float>, width: Float, height: Float) {
+            self.center = center
+            self.normal = normalized(normal)
+            var right = cross(SIMD3<Float>(0, 1, 0), self.normal)
+            if length(right) < 1e-6 { right = SIMD3(1, 0, 0) }
+            self.right = normalized(right)
+            up = cross(self.normal, self.right)
+            self.width = width
+            self.height = height
+        }
+
+        /// Distance along a unit ray to the mirror, hit from its front, or nil.
+        func hit(origin: SIMD3<Float>, direction: SIMD3<Float>) -> Float? {
+            let facing = dot(direction, normal)
+            guard facing < -1e-6 else { return nil }
+            let t = dot(center - origin, normal) / facing
+            guard t > 1e-4 else { return nil }
+            let local = origin + direction * t - center
+            guard abs(dot(local, right)) <= width / 2, abs(dot(local, up)) <= height / 2 else { return nil }
+            return t
+        }
     }
 
-    /// The distance to the nearest surface (negative inside a shape).
+    public var shapes: [Shape]
+    public var mirrors: [Mirror]
+
+    public init(_ shapes: [Shape], mirrors: [Mirror] = []) {
+        self.shapes = shapes
+        self.mirrors = mirrors
+    }
+
+    /// The distance to the nearest surface (negative inside a shape). Mirrors are not surfaces.
     public func signedDistance(_ point: SIMD3<Float>) -> Float {
         shapes.map { $0.signedDistance(point) }.min() ?? .infinity
     }
 
-    /// The first hit along a unit ray.
+    /// The length of the path along a unit ray to the first surface, through up to four mirror
+    /// bounces: what LiDAR measures. The point it seems to be at is `origin + direction · length`.
     public func hit(origin: SIMD3<Float>, direction: SIMD3<Float>) -> Float? {
-        shapes.compactMap { $0.hit(origin: origin, direction: direction) }.min()
+        trace(origin: origin, direction: direction)?.length
+    }
+
+    /// Where a unit ray really ends (after its mirror bounces) and the length of its path.
+    public func trace(origin: SIMD3<Float>, direction: SIMD3<Float>) -> (point: SIMD3<Float>, length: Float)? {
+        var origin = origin, direction = direction, travelled: Float = 0
+        for _ in 0..<5 {
+            let surface = shapes.compactMap { $0.hit(origin: origin, direction: direction) }.min()
+            let mirror = mirrors.compactMap { mirror in mirror.hit(origin: origin, direction: direction).map { ($0, mirror.normal) } }
+                .min { $0.0 < $1.0 }
+            if let mirror, mirror.0 <= (surface ?? .infinity) {
+                travelled += mirror.0
+                origin += direction * mirror.0
+                direction -= 2 * dot(direction, mirror.1) * mirror.1
+                continue
+            }
+            guard let surface else { return nil }
+            return (origin + direction * surface, travelled + surface)
+        }
+        return nil
     }
 
     /// A depth map as ARKit gives it: depth along the view direction, 0 where nothing is hit.
@@ -110,8 +168,7 @@ public struct SyntheticScene: Sendable {
             for u in 0..<intrinsics.width {
                 let local = intrinsics.unproject(u: Float(u), v: Float(v), depth: 1)
                 let direction = normalized(pose.rotate(local))
-                let colour = hit(origin: pose.translation, direction: direction)
-                    .map { paint(pose.translation + direction * $0) } ?? background
+                let colour = trace(origin: pose.translation, direction: direction).map { paint($0.point) } ?? background
                 image.setTexel(u, v, colour)
             }
         }

@@ -71,6 +71,8 @@ public enum QuickLidarPolicy {
     /// The live mesh's «знято» (sheet 11 legend): every corner of the cube seen this much (about
     /// half a second of steady looking at 30 Hz); below it the surface is «частково».
     public static let goodCoverageWeight: Float = 12
+    /// The finalize's mirror filter (`MirrorFilter`, docs/dev/quick-lidar.md «Дзеркала»).
+    public static let mirrors = MirrorPolicy()
     /// Texture keyframes the finalize scores at most (evenly spread over the capture): the plan's
     /// cost grows with triangles × keyframes, and the 5-second budget (product plan §8) is tight.
     public static let maxTextureKeyframes = 48
