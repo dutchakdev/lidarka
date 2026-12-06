@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Job `test`: the portable core's tests on macOS (as on Linux), then the scheme's tests (the app's
-# and the core's) on Lidarka's own simulator, which is shut down afterwards (the build Mac is small).
+# Job `test`: the portable core's tests on macOS (as on Linux) and the AI glue's (Packages/LidarkaAI,
+# Vision), then the scheme's tests (the app's and the packages') on Lidarka's own simulator, which is shut down afterwards (the build Mac is small).
 # The app is built with VERSION as its version (checked in the built app). The Simulator has no
 # camera or LiDAR: capture is verified on devices (TestFlight).
 #   bash scripts/ci/test.sh
@@ -15,6 +15,9 @@ lk_generate
 
 lk_log "swift test: Packages/LidarkaCore (macOS)"
 swift test --package-path Packages/LidarkaCore --scratch-path "$LK_OUT/swiftpm"
+# Vision on the Mac's own Neural Engine; it prints the S-AI-2 numbers (docs/spikes/s-ai-2-object-cleanup.md).
+lk_log "swift test: Packages/LidarkaAI (macOS)"
+swift test --package-path Packages/LidarkaAI --scratch-path "$LK_OUT/swiftpm-ai"
 
 udid="$(lk_simulator)"
 trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true' EXIT

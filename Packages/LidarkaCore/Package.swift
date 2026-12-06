@@ -49,6 +49,9 @@ let package = Package(
         // by tools/ml/refine.py, or both, and measures the meshes (docs/spikes/s-ai-1-depth-refinement.md).
         .target(name: "LidarkaMLEval", dependencies: ["FusionCore", "MeshCore"]),
         .executableTarget(name: "lidarka-ml-eval", dependencies: ["LidarkaMLEval", "FusionCore", "MeshCore"]),
+        // Spike S-AI-2, a developer tool: «Лише об'єкт» (ObjectCleanup) on a capture and a mesh, with
+        // masks from files or a stand-in, timed (docs/spikes/s-ai-2-object-cleanup.md).
+        .executableTarget(name: "lidarka-cleanup", dependencies: ["FusionCore", "MeshCore"]),
         .testTarget(name: "ScanCoreTests", dependencies: ["ScanCore"]),
         // Golden/: the cube in every portable format (see GoldenFileTests).
         .testTarget(name: "MeshCoreTests", dependencies: ["MeshCore"], resources: [.copy("Golden")]),
