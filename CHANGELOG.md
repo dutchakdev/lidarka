@@ -6,6 +6,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.12.0] - 2026-12-06
+
+### Added
+
+- **ai:** cut out small and large objects, route AI processing to object or space (5f227ae)
+
+### Fixed
+
+- **ai:** a piece far from a small subject is another thing, whatever its size (6a882ac)
+
 ## [0.11.0] - 2026-12-06
 
 ### Added
