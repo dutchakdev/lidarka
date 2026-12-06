@@ -6,6 +6,30 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.8.0] - 2026-12-06
+
+### Added
+
+- **app:** PREMIUM badge for supporters, easy-to-find support entries, premium gate (e388794)
+- **capture:** live mesh goes coarser instead of dropping triangles (ab02aab)
+- **fusion:** remove the room a flat mirror shows behind its wall (1527c0e)
+- **app:** check the finalize for mirrors with the capture's camera poses (5652c8f)
+- **scripts:** mirrors in the report reader's finalize and reprocess lines (8baf485)
+- **capture:** a Quick LiDAR tip on mirrors and glass (821200e)
+- **fusion:** lidarka-ml-eval, the S-AI-1 fusion A/B of raw LiDAR and refined keyframe depth (df01085)
+- **tools:** depth refinement tooling for spike S-AI-1 (Prompt Depth Anything, Linux, CPU) (e22b675)
+- **capture:** honest shot counter, equal pass choice and lasting hints (7ee702f)
+- **app:** supporters' section with experimental features, feature requests and the roadmap (bcd2b3a)
+
+### Changed
+
+- **Breaking:** support is the in-app purchase only; remove supporter codes and Patreon (e4db7db)
+- **Breaking:** **app:** the supporter badge reads SUPPORTER ♥ (b31276e)
+
+### Fixed
+
+- **support:** say every core feature stays free, not every feature (368acba)
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
