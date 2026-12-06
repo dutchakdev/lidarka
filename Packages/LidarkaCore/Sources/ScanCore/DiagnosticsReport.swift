@@ -186,8 +186,11 @@ public struct DiagnosticsReportPlan: Equatable, Sendable {
         .sorted { $0.name < $1.name }
     }
 
+    /// The AI cleanup lab's runs inside `capture/` (`ObjectCleanupLabRun.folder` in FusionCore).
+    public static let aiLabFolder = "ai-lab"
+
     /// A scan's raw data for the report: everything under `capture/` but Object Capture's checkpoint
-    /// (its working state, not data), lidar first; the manifest with the name replaced and failure
+    /// (its working state, not data), lidar first, then the AI cleanup lab's runs (`ai-lab/`); the manifest with the name replaced and failure
     /// messages redacted. Nil when the scan has no raw data.
     public static func rawScan(of bundle: ScanBundle, fileManager: FileManager = .default) throws -> RawScan? {
         var manifest = try bundle.readManifest()
@@ -214,9 +217,12 @@ public struct DiagnosticsReportPlan: Equatable, Sendable {
             files.append(File(name: String(path.dropFirst(prefix.count)), url: url, bytes: Int64(values?.fileSize ?? 0)))
         }
         guard !files.isEmpty else { return nil }
+        // The LiDAR first, then the AI cleanup lab's runs (small, and what a lab report is about),
+        // then the pictures: under the size cap, the replayable part goes in first.
+        func rank(_ name: String) -> Int { name.hasPrefix("lidar/") ? 0 : name.hasPrefix(aiLabFolder + "/") ? 1 : 2 }
         files.sort { lhs, rhs in
-            let left = lhs.name.hasPrefix("lidar/"), right = rhs.name.hasPrefix("lidar/")
-            return left != right ? left : lhs.name < rhs.name
+            let left = rank(lhs.name), right = rank(rhs.name)
+            return left != right ? left < right : lhs.name < rhs.name
         }
         return RawScan(id: manifest.id, mode: manifest.mode, files: files, manifest: try manifest.encoded())
     }

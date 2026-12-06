@@ -95,6 +95,42 @@ public struct SyntheticTabletop: Sendable {
         }
     }
 
+    /// A sweep past the scene: the camera slides from `start` to `end` looking along `direction`, as
+    /// someone walking by records. Its axes are parallel, so they meet nowhere (`ObjectCleanup.focus(of:)` is nil).
+    public static func sweep(from start: SIMD3<Float>, to end: SIMD3<Float>, looking direction: SIMD3<Float>, count: Int) -> [RigidTransform] {
+        (0..<count).map { i in
+            let eye = start + (end - start) * (Float(i) / Float(max(1, count - 1)))
+            return RigidTransform.lookAt(eye: eye, target: eye + direction)
+        }
+    }
+
+    /// A room scan: the camera turns once around at `eye`, `pitch` radians below the horizon. Each
+    /// thing in the room is in view for a part of the turn only.
+    public static func roomSweep(eye: SIMD3<Float>, count: Int, pitch: Float = 0.35) -> [RigidTransform] {
+        (0..<count).map { i in
+            let yaw = 2 * Float.pi * Float(i) / Float(count)
+            let direction = SIMD3(cosf(pitch) * cosf(yaw), -sinf(pitch), cosf(pitch) * sinf(yaw))
+            return RigidTransform.lookAt(eye: eye, target: eye + direction)
+        }
+    }
+
+    /// Writes a Quick LiDAR capture of the scene into `captureDirectory` (`LidarCaptureFormat`): every
+    /// pose a keyframe, with its LiDAR depth and the colour camera's intrinsics. The keyframe pictures
+    /// are not written (the cleanup's replay reads saved masks, not pictures). For tests and
+    /// `lidarka-cleanup --synthetic --lab-run-out`.
+    public func writeCapture(poses: [RigidTransform], to captureDirectory: URL, bounds: FusionBounds? = nil) throws {
+        let depth = CameraIntrinsics.lidarDepth, colour = CameraIntrinsics.wideColor
+        let writer = try LidarCaptureWriter(captureDirectory: captureDirectory, info: LidarSessionInfo(
+            depthWidth: depth.width, depthHeight: depth.height, imageWidth: colour.width, imageHeight: colour.height,
+            voxelSize: 0.01, detail: .normal, bounds: bounds))
+        defer { writer.close() }
+        for (index, pose) in poses.enumerated() {
+            var frame = depthFrame(intrinsics: depth, cameraToWorld: pose)
+            frame.timestamp = Double(index) * 0.5
+            try writer.append(frame, colorIntrinsics: colour, keyframeImage: writer.nextKeyframeName)
+        }
+    }
+
     // MARK: Pictures
 
     /// LiDAR-like depth (exact, high confidence; 0 where nothing).

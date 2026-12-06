@@ -7,7 +7,9 @@
 //       errors in time order, each Quick LiDAR capture's 1 Hz telemetry as a table, the anomalies
 //       (pose jumps, preview at capacity, heat, low memory, dropped blocks, limited tracking) and
 //       MetricKit's crashes and hangs. When the report carries a scan's raw capture it prints the
-//       replay command (scripts/diag/replay.sh). --all prints every timeline line (default: 200).
+//       replay command (scripts/diag/replay.sh); with the AI cleanup lab's runs in it (capture/ai-lab/),
+//       a summary of each and their replay command (scripts/diag/ai-lab.sh). --all prints every
+//       timeline line (default: 200).
 //
 // The format is written by App/Diagnostics and Packages/LidarkaCore/Sources/ScanCore/Diagnostics*.swift.
 'use strict';
@@ -202,7 +204,41 @@ function load(root) {
     payload: readJSON(path.join(root, 'metrickit', name)),
   }));
   const capture = path.join(root, 'scan', 'capture');
-  return { root, document, sessions, metricKit, hasCapture: fs.existsSync(capture) };
+  return { root, document, sessions, metricKit, hasCapture: fs.existsSync(capture), aiLab: aiLabRuns(capture) };
+}
+
+// The AI cleanup lab's runs saved in the scan's raw data (capture/ai-lab/<run>/run.json, written by
+// ObjectCleanupLabRun in FusionCore), oldest first.
+function aiLabRuns(capture) {
+  const dir = path.join(capture, 'ai-lab');
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+    .map((name) => ({ name, run: readJSON(path.join(dir, name, 'run.json')) }));
+}
+
+// One lab run in a few lines: device, outcome, where the target came from, why keyframes were skipped.
+function aiLabText(name, run) {
+  if (!run) return [`${name}: no readable run.json`];
+  const report = run.report || {};
+  const build = run.build || {};
+  const counts = (skips) => Object.entries(skips || {}).filter(([, n]) => n > 0).map(([reason, n]) => `${reason} ${n}`).join(' · ') || 'none';
+  const lines = [
+    `${name}: ${run.created || '?'} · ${build.device || '?'} iOS ${build.system || '?'} · app ${build.version || '?'} (${build.build || '?'}) ${build.commit || ''}`.trimEnd(),
+    `  outcome ${report.outcome || '?'} · kept ${fmt(report.kept_triangles, 0)} / ${fmt(report.triangles, 0)} triangles · ${fmt((run.views || []).length, 0)} of ${fmt(run.keyframes, 0)} keyframes, ${fmt(report.views_with_instances, 0)} with an instance (Vision empty ${fmt((run.vision || {}).empty_keyframes, 0)})`,
+    `  focus ${report.focus_source || '?'}: found in ${fmt(report.focus_views_used, 0)} (needs ${fmt(report.subject_views_needed, 0)}); skipped ${counts(report.focus_skips)}`,
+  ];
+  if (report.consensus) {
+    const c = report.consensus;
+    lines.push(`  consensus: ${c.accepted ? 'subject' : 'no subject'} · ${fmt(c.seed_triangles, 0)} seed triangles, ${fmt(c.candidates, 0)} piece(s), best in ${fmt((c.coverage || 0) * 100, 0)} % of keyframes`);
+  }
+  // Without a subject nothing voted (views_used then repeats the focus pass's count).
+  const votes = report.outcome === 'no_single_subject' ? 'none (no subject)' : `used ${fmt(report.views_used, 0)}, skipped ${counts(report.skips)}`;
+  lines.push(`  target ${report.target_source || '?'} · votes: ${votes} · model vs LiDAR ${run.depth_agreement === undefined || run.depth_agreement === null ? '?' : fmt(run.depth_agreement * 1000, 1)} mm`);
+  return lines;
 }
 
 // MARK: - Analysis
@@ -474,6 +510,25 @@ function format(report, options = {}) {
     }
   }
 
+  // The AI cleanup lab: its journal events, and the runs saved with the scan's raw data.
+  const labEvents = report.sessions.flatMap((session) => session.records.filter((r) => r.category === 'ai'));
+  if (labEvents.length || report.aiLab.length) {
+    say();
+    say(`== AI cleanup lab (${report.aiLab.length} run(s) saved, ${labEvents.length} journal event(s)) ==`);
+    for (const record of labEvents) say(`${clock(record.time)} ${record.event}: ${fieldsText(record.fields)}`);
+    for (const { name, run } of report.aiLab) {
+      for (const text of aiLabText(name, run)) say(text);
+    }
+    if (report.aiLab.length) {
+      const relative = path.relative(REPO, report.root);
+      const inRepo = relative && !relative.startsWith('..') && !path.isAbsolute(relative);
+      const last = report.aiLab[report.aiLab.length - 1].name;
+      say(`replay on Linux: scripts/diag/ai-lab.sh ${inRepo ? relative : report.root} ${last}`);
+    } else if (labEvents.some((r) => r.event === 'ai_lab_run')) {
+      say('no run saved in this report: send it again with «Додати сирі дані скану» for the scan the lab ran on');
+    }
+  }
+
   say();
   say('== Anomalies ==');
   const found = anomalies(report, recordings);
@@ -557,5 +612,5 @@ if (require.main === module) process.exitCode = main(process.argv);
 
 module.exports = {
   crc32, safeName, unpack, reportRoot, parseLines, load, captures, anomalies, metricKitSummary, topFrames,
-  exceptionName, signalName, mirrorsText, format, reportName, main,
+  exceptionName, signalName, mirrorsText, aiLabRuns, aiLabText, format, reportName, main,
 };

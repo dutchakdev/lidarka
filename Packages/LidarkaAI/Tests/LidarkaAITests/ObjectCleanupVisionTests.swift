@@ -113,7 +113,7 @@ struct ObjectCleanupVisionTests {
                 results[rotation] = entry
                 if rotation == .upright {
                     uprightMasks.append(segmentation.mask)
-                    visionSize = (segmentation.visionWidth, segmentation.visionHeight)
+                    if segmentation.visionWidth > 0 { visionSize = (segmentation.visionWidth, segmentation.visionHeight) }
                 }
             }
         }

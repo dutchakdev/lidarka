@@ -54,7 +54,8 @@ public struct ObjectSegmenter: Sendable {
     public struct Segmentation: Sendable {
         /// In the keyframe's orientation, at the size asked for.
         public var mask: ObjectMask
-        /// Vision's instance count and the size of its instance mask (upright when turned).
+        /// Vision's instance count and the size of its instance mask (upright when turned); 0 × 0
+        /// when Vision returned no mask (nothing salient: the mask is then empty, of the picture's aspect).
         public var instances: Int
         public var visionWidth: Int
         public var visionHeight: Int
@@ -113,9 +114,11 @@ public struct ObjectSegmenter: Sendable {
         let picture = turnedBack ? orientation.uprightSize(width: image.width, height: image.height) : (width: image.width, height: image.height)
         let labels: (width: Int, height: Int, values: [UInt8])
         var instances = 0
+        var visionSize = (width: 0, height: 0)
         if let observation = foreground.results?.first, let read = Self.values(of: observation.instanceMask, scale: 1) {
             labels = read
             instances = observation.allInstances.count
+            visionSize = (read.width, read.height)
         } else {
             // Nothing salient: an empty mask of the picture's aspect.
             let width = 256, height = max(1, 256 * picture.height / max(1, picture.width))
@@ -146,7 +149,7 @@ public struct ObjectSegmenter: Sendable {
         let sensor = turnedBack ? ObjectMask(upright: seen, orientation: orientation) : seen
         return Segmentation(
             mask: sensor.resampled(toWidth: maskWidth, height: maskHeight), instances: instances,
-            visionWidth: labels.width, visionHeight: labels.height, timing: timing)
+            visionWidth: visionSize.width, visionHeight: visionSize.height, timing: timing)
     }
 
     /// A one-channel pixel buffer's values, rows top first. 8-bit values as they are; 32-bit floats
