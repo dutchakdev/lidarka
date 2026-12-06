@@ -16,8 +16,8 @@
         "uk": "AI на пристрої, експериментально"
       },
       "detail": {
-        "en": "AI on the Neural Engine, offline, for cleaner, more accurate models; nothing is uploaded. We're testing it now, and it ships only if it really makes models better.",
-        "uk": "AI на Neural Engine, без інтернету, щоб моделі виходили чистішими й точнішими; нічого не завантажується. Зараз ми це перевіряємо, і вийде воно, лише якщо справді покращує моделі."
+        "en": "First up: Only the object. AI separates the scanned item from the table, the room and hands. It runs on the Neural Engine, offline; nothing is uploaded. We're testing it now and ship it only if it really works well.",
+        "uk": "Спершу «Лише об'єкт»: AI відділяє предмет від столу, кімнати й рук. Працює на Neural Engine, без інтернету; нічого не завантажується. Зараз ми це перевіряємо й випустимо, лише якщо справді працює добре."
       }
     }
   ],
@@ -60,8 +60,8 @@
         "uk": "AI-інструменти для моделей"
       },
       "detail": {
-        "en": "Cleanup: separate the object from the floor and hands, remove stray bits. Completion: close holes and fill in what the camera didn't see.",
-        "uk": "Очищення: відділити об'єкт від підлоги й рук, прибрати зайві шматки. Доповнення: закрити діри й домалювати те, чого не бачила камера."
+        "en": "Cleanup: remove stray bits and surface noise. Completion: close holes and fill in what the camera didn't see.",
+        "uk": "Очищення: прибрати зайві шматки й шум поверхні. Доповнення: закрити діри й домалювати те, чого не бачила камера."
       }
     }
   ]
