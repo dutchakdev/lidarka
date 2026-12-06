@@ -6,6 +6,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.11.0] - 2026-12-06
+
+### Added
+
+- **ai:** space cleanup for room scans with ARKit labels, planes and Vision people (S-AI-3) (21bef9f)
+
+### Fixed
+
+- **cli:** list --tolerance in the space lab replay's usage (8fe59d8)
+
 ## [0.10.0] - 2026-12-06
 
 ### Added
