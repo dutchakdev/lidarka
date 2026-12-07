@@ -289,10 +289,12 @@ final class QuickLidarPipeline: @unchecked Sendable {
         let time = frame.depth.timestamp
         var keyframe: String?
         if let image = frame.image,
-           selector.consider(pose: pose, timestamp: time, motion: motion, trackingIsNormal: frame.tracking == .normal) {
+           let choice = selector.consider(pose: pose, timestamp: time, motion: motion, trackingIsNormal: frame.tracking == .normal) {
             let name = writer.nextKeyframeName
             if writeKeyframe(image.buffer, to: writer.imagesDirectory.appendingPathComponent(name)) {
                 keyframe = name
+                // The budget is full: the keyframe this one replaces goes (its picture and a line in frames.jsonl).
+                if let dropped = selector.accept(choice, name: name) { try? writer.dropKeyframe(dropped) }
             }
         }
         guard keyframe != nil || throttle.shouldRecord(pose: pose, timestamp: time) else { return }

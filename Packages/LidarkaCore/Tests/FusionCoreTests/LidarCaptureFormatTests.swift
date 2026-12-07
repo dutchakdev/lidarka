@@ -83,6 +83,40 @@ struct LidarCaptureFormatTests {
         #expect(images.map(\.cameraToWorld) == [poses[0], poses[3], poses[6]])
     }
 
+    @Test func aReplacedKeyframeLosesItsPictureButKeepsItsDepth() throws {
+        let directory = try temporaryCaptureDirectory()
+        let info = LidarSessionInfo(depthWidth: 256, depthHeight: 192, imageWidth: 1920, imageHeight: 1440, voxelSize: 0.01, detail: .normal)
+        let writer = try LidarCaptureWriter(captureDirectory: directory, info: info)
+        let poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.8, height: 0.3, count: 4)
+        var names: [String] = []
+        for (i, pose) in poses.enumerated() {
+            let name = writer.nextKeyframeName
+            try Data([0xFF, 0xD8]).write(to: writer.imagesDirectory.appendingPathComponent(name))
+            // The budget is full from the third keyframe on: it replaces the first.
+            if i == 2 { try writer.dropKeyframe(names[0]) }
+            try writer.append(Self.scene.depthFrame(intrinsics: .lidarDepth, cameraToWorld: pose, timestamp: Double(i)), colorIntrinsics: .wideColor, keyframeImage: name)
+            names.append(name)
+        }
+        writer.close()
+        // Names are never reused; the replaced picture is gone.
+        #expect(names == ["kf-000001.jpg", "kf-000002.jpg", "kf-000003.jpg", "kf-000004.jpg"])
+        #expect(writer.keyframes == 3 && writer.droppedKeyframes == 1)
+        let images = try FileManager.default.contentsOfDirectory(atPath: writer.imagesDirectory.path).sorted()
+        #expect(images == ["kf-000002.jpg", "kf-000003.jpg", "kf-000004.jpg"])
+        let lines = try String(contentsOf: directory.appendingPathComponent("lidar/frames.jsonl"), encoding: .utf8)
+        #expect(lines.contains("{\"dropped\":\"images/kf-000001.jpg\"}\n"))
+
+        let reader = try LidarCaptureReader(captureDirectory: directory)
+        #expect(reader.records.count == 4)
+        #expect(reader.droppedKeyframes == 1)
+        #expect(reader.records[0].keyframe == nil)
+        #expect(reader.keyframeRecords.map(\.keyframe) == ["images/kf-000002.jpg", "images/kf-000003.jpg", "images/kf-000004.jpg"])
+        #expect(try reader.textureKeyframes().count == 3)
+        var frames = 0
+        try reader.forEachDepthFrame { _, _ in frames += 1 }
+        #expect(frames == 4)
+    }
+
     @Test func appendingResumesAfterReopening() throws {
         let directory = try temporaryCaptureDirectory()
         let poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.8, height: 0.3, count: 4)
