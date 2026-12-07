@@ -81,7 +81,7 @@ struct CaptureScreenTests {
             libraryRoot: root, environment: Self.environment(access: access, driver: FakeCaptureSession())) { _ in }
         Self.render(view)
         Self.render(view, size: .accessibility5)
-        UIApplication.shared.isIdleTimerDisabled = false
+        IdleTimerGuard.shared.release(.capture)
     }
 
     @Test func thePermissionAndUnsupportedScreensRender() {

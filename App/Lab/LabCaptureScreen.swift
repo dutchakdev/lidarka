@@ -81,7 +81,7 @@ final class LabCaptureController {
         }
         observers.forEach { $0.cancel() }
         observers = []
-        UIApplication.shared.isIdleTimerDisabled = false
+        IdleTimerGuard.shared.release(.labCapture)
     }
 
     private func observe() {
@@ -183,7 +183,7 @@ struct LabCaptureScreen: View {
         .statusBarHidden()
         .onAppear {
             guard controller == nil else { return }
-            UIApplication.shared.isIdleTimerDisabled = true
+            IdleTimerGuard.shared.hold(.labCapture)
             let controller = LabCaptureController(run: run)
             self.controller = controller
             controller.start()

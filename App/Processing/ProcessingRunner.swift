@@ -71,6 +71,8 @@ final class ProcessingRunner {
     private let readConditions: @MainActor () -> SystemConditions
     private let now: @MainActor () -> Date
     private let systemMajorVersion: Int
+    /// Keeps the screen on while a job runs in the foreground (`updateIdleTimer`).
+    private let idleTimer: IdleTimerGuard
 
     private var journal = ProcessingJournal()
     private var conditions = ProcessingConditions()
@@ -107,7 +109,8 @@ final class ProcessingRunner {
         journal: ProcessingJournal.Store,
         readConditions: @escaping @MainActor () -> SystemConditions = { SystemConditions.current() },
         now: @escaping @MainActor () -> Date = { Date() },
-        systemMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        systemMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
+        idleTimer: IdleTimerGuard? = nil
     ) {
         library = ScanLibrary(root: root)
         self.engine = engine
@@ -119,6 +122,7 @@ final class ProcessingRunner {
         self.readConditions = readConditions
         self.now = now
         self.systemMajorVersion = systemMajorVersion
+        self.idleTimer = idleTimer ?? .shared
     }
 
     /// The app's runner: PhotogrammetrySession, continued processing, local notifications, the
@@ -212,6 +216,7 @@ final class ProcessingRunner {
     func setForeground(_ foreground: Bool) {
         guard conditions.isForeground != foreground else { return }
         conditions.isForeground = foreground
+        defer { updateIdleTimer() }
         journal.noteForeground(foreground)
         saveJournal()
         if foreground {
@@ -315,6 +320,7 @@ final class ProcessingRunner {
         lastProgressSave = nil
         lastActivityUpdate = nil
         publish()
+        updateIdleTimer()
         notifier.requestPermissionOnce()
         job = Task { [weak self] in
             await self?.run(id)
@@ -427,6 +433,14 @@ final class ProcessingRunner {
         guard running != nil, stopReason == nil else { return }
         stopReason = reason
         job?.cancel()
+        updateIdleTimer()
+    }
+
+    /// The screen stays on while a job runs in the foreground and nothing is stopping it: Object
+    /// Capture reconstruction on iPhone runs only in the foreground, and a dimmed, locked screen
+    /// stalls it. Released when the job ends, fails, pauses, is cancelled or the app leaves.
+    private func updateIdleTimer() {
+        idleTimer.set(.processing, held: running != nil && stopReason == nil && conditions.isForeground)
     }
 
     /// `job_end`: how the run ended and how long it took.
@@ -554,6 +568,8 @@ final class ProcessingRunner {
         job = nil
         publish()
         pump()
+        // After pump: a next job keeps the screen on without a flicker; none lets it dim.
+        updateIdleTimer()
     }
 
     // MARK: Background

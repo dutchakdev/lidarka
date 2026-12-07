@@ -258,7 +258,7 @@ final class LabRun: Identifiable, Hashable {
         guard !isReconstructing, !levels.isEmpty else { return }
         isReconstructing = true
         refreshDiskUsage()
-        UIApplication.shared.isIdleTimerDisabled = true
+        IdleTimerGuard.shared.hold(.labReconstruction)
         reconstruction = Task { [weak self] in
             for level in levels {
                 guard let self, !Task.isCancelled else { break }
@@ -275,7 +275,7 @@ final class LabRun: Identifiable, Hashable {
     private func reconstructionDidEnd() {
         reconstruction = nil
         isReconstructing = false
-        UIApplication.shared.isIdleTimerDisabled = false
+        IdleTimerGuard.shared.release(.labReconstruction)
         stopMonitoring()
         save()
     }

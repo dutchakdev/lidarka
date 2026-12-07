@@ -53,7 +53,7 @@ struct ObjectCaptureLabTests {
         let saved = try LabReport.decode(from: Data(contentsOf: run.reportURL))
         #expect(saved.reconstructions.first?.outcome == .rejected)
         #expect(saved.errors.count == 1)
-        #expect(!UIApplication.shared.isIdleTimerDisabled)
+        #expect(!IdleTimerGuard.shared.holds(.labReconstruction))
     }
     #endif
 

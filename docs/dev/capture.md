@@ -21,7 +21,7 @@ flowchart LR
 | Файл | Що робить |
 |---|---|
 | `CaptureFlowView.swift` | Вхідна точка й контракт для бібліотеки. Містить `CaptureGate` (недоступно → S03 → камера), екран дозволу S03 і стан «Зйомка недоступна». |
-| `CaptureScreen.swift` | Вибирає рушій режиму (`CaptureEngine`: Object Capture або Швидкий LiDAR), створює модель і монітори, передає камеру між рушіями. Відповідає за idle timer, гаптику, Magic Tap, діалог скасування, екрани пауз і збою. |
+| `CaptureScreen.swift` | Вибирає рушій режиму (`CaptureEngine`: Object Capture або Швидкий LiDAR), створює модель і монітори, передає камеру між рушіями. Відповідає за idle timer (причина `.capture` в `IdleTimerGuard`, [processing](processing.md#екран-не-гасне)), гаптику, Magic Tap, діалог скасування, екрани пауз і збою. |
 | `CaptureCameraOverlays.swift` | Елементи поверх камери: S06 (світчер, картка режиму, затвор, Авто/Ручна), S08 (рамка), S09 (HUD), чип, картка підказки, банери. |
 | `CaptureTipsSheet.swift` | S07, чотири поради. |
 | `CaptureReviewViews.swift` | S10 «між проходами» і S11 «огляд». |
