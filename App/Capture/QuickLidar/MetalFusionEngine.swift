@@ -64,21 +64,10 @@ final class MetalFusionEngine: @unchecked Sendable {
         self.queue = queue
         limit = OSAllocatedUnfairLock(initialState: parameters.bounds)
         queue.label = "Quick LiDAR fusion"
-        let options = MTLCompileOptions()
-        options.mathMode = .safe
-        let library: any MTLLibrary
-        do {
-            library = try device.makeLibrary(source: FusionShaders.source, options: options)
-        } catch {
-            throw SetupError.compile(String(describing: error))
-        }
-        guard let integrate = library.makeFunction(name: "integrate"),
-              let preview = library.makeFunction(name: "extractPreview"),
-              let previewSamples = library.makeFunction(name: "previewSamples")
-        else { throw SetupError.compile("missing kernel") }
-        integratePipeline = try device.makeComputePipelineState(function: integrate)
-        previewPipeline = try device.makeComputePipelineState(function: preview)
-        samplesPipeline = try device.makeComputePipelineState(function: previewSamples)
+        let kernels = try FusionKernels.compiled(for: device)
+        integratePipeline = kernels.integrate
+        previewPipeline = kernels.preview
+        samplesPipeline = kernels.samples
 
         let capacity = max(1, parameters.blockCapacity)
         guard let pool = device.makeBuffer(length: capacity * VoxelBlock.voxelCount * 4, options: .storageModeShared),
@@ -386,5 +375,65 @@ final class MetalFusionEngine: @unchecked Sendable {
         let good = min(Int(values[0]), capacity)
         let partial = min(Int(values[1]), capacity - good)
         return PreviewCounts(good: good, partial: partial, wanted: max(Int(values[2]), good + partial), stride: stride)
+    }
+}
+
+/// The fusion kernels, compiled once per process: `FusionShaders.source` is compiled at run time
+/// (the build has no Metal toolchain), which «Запис» used to wait for on every recording. The
+/// screen compiles them when it opens (`warmUp`); every engine after that takes them from here.
+final class FusionKernels: @unchecked Sendable {
+    let integrate: any MTLComputePipelineState
+    let preview: any MTLComputePipelineState
+    let samples: any MTLComputePipelineState
+    /// Seconds the compilation took (`ql_kernels`, once per process).
+    let compileSeconds: Double
+
+    private init(device: any MTLDevice) throws {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let options = MTLCompileOptions()
+        options.mathMode = .safe
+        let library: any MTLLibrary
+        do {
+            library = try device.makeLibrary(source: FusionShaders.source, options: options)
+        } catch {
+            throw MetalFusionEngine.SetupError.compile(String(describing: error))
+        }
+        guard let integrate = library.makeFunction(name: "integrate"),
+              let preview = library.makeFunction(name: "extractPreview"),
+              let previewSamples = library.makeFunction(name: "previewSamples")
+        else { throw MetalFusionEngine.SetupError.compile("missing kernel") }
+        self.integrate = try device.makeComputePipelineState(function: integrate)
+        self.preview = try device.makeComputePipelineState(function: preview)
+        samples = try device.makeComputePipelineState(function: previewSamples)
+        let elapsed = start.duration(to: clock.now)
+        compileSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
+    }
+
+    private static let lock = NSLock()
+    /// The device they were compiled for and the kernels (the system's one GPU in practice).
+    nonisolated(unsafe) private static var cached: (device: any MTLDevice, kernels: FusionKernels)?
+
+    /// The kernels for `device`, compiled on the first call (callers wait for it meanwhile).
+    static func compiled(for device: any MTLDevice) throws -> FusionKernels {
+        try lookUp(device).kernels
+    }
+
+    private static func lookUp(_ device: any MTLDevice) throws -> (kernels: FusionKernels, compiledNow: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached, cached.device === device { return (cached.kernels, false) }
+        let kernels = try FusionKernels(device: device)
+        cached = (device, kernels)
+        return (kernels, true)
+    }
+
+    /// Compiles them ahead of «Запис», off the main thread (once per process: `ql_kernels`); a
+    /// failure shows at «Запис» as before.
+    static func warmUp() {
+        Task.detached(priority: .utility) {
+            guard let device = MTLCreateSystemDefaultDevice(), let found = try? FusionKernels.lookUp(device), found.compiledNow else { return }
+            Log.quickLidar.info("ql_kernels", "", ["compile_s": .seconds(found.kernels.compileSeconds)])
+        }
     }
 }

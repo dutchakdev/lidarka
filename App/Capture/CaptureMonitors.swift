@@ -13,14 +13,21 @@ protocol CaptureMonitorReporting: AnyObject {
     func callChanged(isActive: Bool)
     func batteryChanged(level: Double, isCharging: Bool)
     func freeSpaceChanged(_ bytes: Int64?)
+    /// The system is short of memory (`UIApplication.didReceiveMemoryWarningNotification`).
+    func memoryWarning()
+}
+
+extension CaptureMonitorReporting {
+    /// Object Capture leaves memory to RealityKit's session; Quick LiDAR stops recording.
+    func memoryWarning() {}
 }
 
 extension CaptureModel: CaptureMonitorReporting {}
 
 /// Watches the device for S29 while the camera screen is up and reports to the model: heat
-/// (`ProcessInfo.thermalState`), battery and free space (sampled every 5 s), phone calls (CallKit)
-/// and camera interruptions (`AVCaptureSession.wasInterruptedNotification`, which the capture
-/// stack posts for the camera it holds).
+/// (`ProcessInfo.thermalState`), battery and free space (sampled every 5 s), phone calls (CallKit),
+/// camera interruptions (`AVCaptureSession.wasInterruptedNotification`, which the capture stack
+/// posts for the camera it holds) and memory warnings.
 @MainActor
 final class CaptureMonitors {
     static let sampleInterval: Duration = .seconds(5)
@@ -68,6 +75,12 @@ final class CaptureMonitors {
             forName: AVCaptureSession.interruptionEndedNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.model?.cameraInterruptionEnded() }
+        })
+
+        tokens.append(center.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.memoryWarning() }
         })
 
         callDelegate.onChange = { [weak model] isActive in model?.callChanged(isActive: isActive) }

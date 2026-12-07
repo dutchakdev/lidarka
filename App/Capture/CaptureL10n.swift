@@ -216,6 +216,8 @@ enum CaptureL10n {
     static var coverageNone: LocalizedStringResource { LocalizedStringResource("missing", table: "Capture") }
     static var issueSceneLimit: LocalizedStringResource { LocalizedStringResource("Scene limit reached", table: "Capture") }
     static var issueAimAtSurface: LocalizedStringResource { LocalizedStringResource("Aim at a surface", table: "Capture") }
+    /// Quick LiDAR: the pose jumped, fusion holds until it settles.
+    static var issueHoldStill: LocalizedStringResource { LocalizedStringResource("Hold still…", table: "Capture") }
     static var buildingModel: LocalizedStringResource { LocalizedStringResource("Building the model…", table: "Capture") }
     static var modelNotBuiltTitle: LocalizedStringResource { LocalizedStringResource("Model not built", table: "Capture") }
     static var modelNotBuiltMessage: LocalizedStringResource {
@@ -277,7 +279,7 @@ enum CaptureL10n {
             modeQuickLidar, modeQuickLidarSummary, detail, detailNormal, detailHigh, detailLockedHint, limitArea,
             limitAreaHint, distanceGood("1.8"), distanceTooClose("0.2"), distanceTooFar("3.4"), distanceUnknown,
             sceneExtent("4.2", "3.1", "2.6"), sceneSize, coverage, coverageGood, coveragePartial, coverageNone,
-            issueSceneLimit, issueAimAtSurface, buildingModel, modelNotBuiltTitle, modelNotBuiltMessage,
+            issueSceneLimit, issueAimAtSurface, issueHoldStill, buildingModel, modelNotBuiltTitle, modelNotBuiltMessage,
             recordingWillBeDeleted, quickLidarTips, tipRangeTitle, tipRangeMessage, tipSweepTitle, tipSweepMessage,
             tipCoverageTitle, tipCoverageMessage, tipMirrorsTitle, tipMirrorsMessage,
         ]

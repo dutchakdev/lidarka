@@ -131,9 +131,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
-        # Only the background GPU entitlement for on-device processing. If signing or App Store Connect
-        # refuses it, delete this one line: processing then stays on the CPU in the background
-        # (docs/dev/processing.md).
+        # The background GPU and the increased memory limit entitlements. If signing or App Store Connect
+        # refuses one, remove its key from the file; this line drops both: processing then stays on the
+        # CPU in the background, Quick LiDAR under the default memory limit (docs/dev/processing.md).
         CODE_SIGN_ENTITLEMENTS: App/Lidarka.entitlements
         # Internal tools (App/Internal) ship in TestFlight builds; drop this flag for App Store builds.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LIDARKA_INTERNAL"

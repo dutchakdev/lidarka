@@ -261,6 +261,7 @@ struct QuickLidarIssueChip: View {
     static func title(_ issue: QuickLidarModel.Issue) -> LocalizedStringResource {
         switch issue {
         case .trackingLost: CaptureL10n.issueTrackingLost
+        case .holdStill: CaptureL10n.issueHoldStill
         case .sceneLimit: CaptureL10n.issueSceneLimit
         case .movingTooFast: CaptureL10n.issueSlowDown
         case .aimAtSurface: CaptureL10n.issueAimAtSurface
@@ -270,6 +271,7 @@ struct QuickLidarIssueChip: View {
     static func symbol(_ issue: QuickLidarModel.Issue) -> String {
         switch issue {
         case .trackingLost: "xmark.circle"
+        case .holdStill: "hand.raised"
         case .sceneLimit: "square.dashed"
         case .movingTooFast: "gauge.with.dots.needle.33percent"
         case .aimAtSurface: "viewfinder"
