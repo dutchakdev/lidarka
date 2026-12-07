@@ -6,6 +6,29 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.14.0] - 2026-12-07
+
+### Added
+
+- **ci:** appstore-check job runs the App Store path up to the upload (90c3180)
+- **core:** model versions, AI cleanup availability and cut-out texture privacy (660b6e3)
+- **ai:** AI cleanup runner with cancellation (a2c107e)
+- **app:** AI cleanup action, model versions in details, supporter toggle (91790d3)
+- **mesh:** check meshes for printing and close cuts, crop corners and small holes (f2e6682)
+- **export:** the 3D print preset writes a closed copy and says what is left open (0a22f2d)
+- **about:** links to the public repository, contributors and problem reports (1aea638)
+- **site:** home page redesign after design v1, interactive sections without JavaScript (0ad5bbb)
+
+### Fixed
+
+- **release:** internal-tools scan counts menu lines only as whole strings (24458e5)
+- **app:** say every core feature is free and what works without LiDAR (ef97549)
+- **support:** roadmap's 1.0 item names Area, editing and the real export formats (a106acf)
+- **app:** read a version's size without a timestamp API; check AI and Versions copy (44ad0f6)
+- **site:** show only the 1.0 scope: no Mac processing, no Room mode, no accuracy figures, source on GitHub (0951683)
+- **export:** name the print check's log helper so it doesn't hide log() (ac825f6)
+- **mesh:** caps take nearly collinear rim vertices last, so no cap triangle flattens in the file (896ef91)
+
 ## [0.13.0] - 2026-12-07
 
 ### Added
