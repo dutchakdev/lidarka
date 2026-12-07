@@ -111,8 +111,8 @@ struct ScanDetailsSheet: View {
                 scrollsToVersions = true
             }
             .onChange(of: scrollsToVersions) { _, scrolls in
-                // «Версії моделі» whole on the screen: the storage row under it at the bottom edge.
-                if scrolls { proxy.scrollTo(Self.storageRow, anchor: .bottom) }
+                // The model's facts from the top edge, «Версії моделі» whole under them (iPhone and iPad).
+                if scrolls { proxy.scrollTo(Self.modelRow, anchor: .top) }
             }
         }
         .confirmationDialog(
@@ -174,8 +174,8 @@ struct ScanDetailsSheet: View {
 
     // MARK: Sections
 
-    /// The storage meter's row: `showsVersions` scrolls it to the bottom edge.
-    private static let storageRow = "storage"
+    /// The model's first row: `showsVersions` scrolls it to the top edge.
+    private static let modelRow = "model"
 
     private func captureSection(_ item: LibraryScan) -> some View {
         let manifest = item.manifest
@@ -197,6 +197,7 @@ struct ScanDetailsSheet: View {
         Section {
             if let size = entry.dimensionsMillimetres {
                 row(Text("Size"), value: Text(verbatim: ScanFormat.dimensions(size, units: UnitsSetting(stored: units))))
+                    .id(Self.modelRow)
             }
             if let triangles = entry.triangles {
                 row(Text("Triangles"), value: Text(verbatim: ScanFormat.count(triangles)).font(Typography.mono))
@@ -237,6 +238,7 @@ struct ScanDetailsSheet: View {
                     } label: {
                         versionRow(version)
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     .groupedListRow()
                 } else {
                     versionRow(version)
@@ -279,6 +281,8 @@ struct ScanDetailsSheet: View {
         }
         .multilineTextAlignment(.leading)
         .contentShape(.rect)
+        // The separator under the row from its leading edge, not from the «Поточна» label's title.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(version.isCurrent ? .isSelected : [])
     }
@@ -316,7 +320,6 @@ struct ScanDetailsSheet: View {
             )
             .padding(.vertical, Spacing.x2)
             .groupedListRow()
-            .id(Self.storageRow)
         } header: {
             ListSectionHeader(Text("Storage"))
         }
