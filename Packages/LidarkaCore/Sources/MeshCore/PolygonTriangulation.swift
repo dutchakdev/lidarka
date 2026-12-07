@@ -9,15 +9,20 @@
 public enum PolygonTriangulation {
     /// Triangles covering `outer` (anticlockwise) minus `holes` (each clockwise and inside it), as
     /// index triples into `points`, anticlockwise. An index may appear in two rings where they touch.
-    /// Collinear rim vertices are kept: they are cut last, as zero-area ears, only when nothing else
-    /// is left. `allows(a, b)`, when given, vetoes a new diagonal between points a and b (a mesh
-    /// that already has that edge). Nil when no ear can be found (the rings are not a simple
-    /// polygon with holes, or the vetoes leave no way).
+    /// Collinear rim vertices are kept, and so are nearly collinear ones (a cut through a mesh's
+    /// planar quads puts one on each diagonal): their ears, slivers a float rounding can flatten,
+    /// are cut only when nothing else is left. `allows(a, b)`, when given, vetoes a new diagonal
+    /// between points a and b (a mesh that already has that edge). `flatDistance`: a tip closer
+    /// than this to the line through its neighbours is flat too (the coordinates' own rounding).
+    /// Nil when no ear can be found (the rings are not a simple polygon with holes, or the vetoes
+    /// leave no way).
     public static func triangulate(
-        _ points: [SIMD2<Double>], outer: [Int], holes: [[Int]] = [], allows: ((Int, Int) -> Bool)? = nil
+        _ points: [SIMD2<Double>], outer: [Int], holes: [[Int]] = [], allows: ((Int, Int) -> Bool)? = nil,
+        flatDistance: Double = 0
     ) -> [(Int, Int, Int)]? {
         guard outer.count >= 3 else { return nil }
         var ring = Ring()
+        ring.flatDistance = flatDistance
         let start = ring.addLoop(outer, points)
         let holeStarts = holes.filter { $0.count >= 3 }.map { ring.addLoop($0, points) }
         // Rightmost hole first (Eberly): each bridge then lands on the outer ring or an earlier hole.
@@ -90,6 +95,10 @@ public enum PolygonTriangulation {
         return inside
     }
 
+    /// An ear whose tip turns by less than this (the sine of the turn) is a sliver, cut only in the
+    /// last resort. Well below a dense rim's turn (a 20 000-gon turns by 3e-4 at each vertex).
+    static let flatTurn = 1e-5
+
     /// Twice the signed area of a, b, c: positive for a left turn.
     @inline(__always)
     static func orient(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ c: SIMD2<Double>) -> Double {
@@ -116,6 +125,8 @@ private struct Ring {
     var prev: [Int] = []
     var next: [Int] = []
     var alive: [Bool] = []
+    /// A tip this close to the line through its neighbours is flat (`triangulate`'s `flatDistance`).
+    var flatDistance = 0.0
 
     func xy(_ node: Int) -> SIMD2<Double> { SIMD2(x[node], y[node]) }
 
@@ -316,8 +327,16 @@ private struct Ring {
         let a = prev[ear], c = next[ear]
         if point[a] == point[c] || point[a] == point[ear] || point[ear] == point[c] { return false }
         let turn = orient(a, ear, c)
-        if allowFlat ? turn < 0 : turn <= 0 { return false }
         let pa = xy(a), pb = xy(ear), pc = xy(c)
+        if allowFlat {
+            if turn < 0 { return false }
+        } else {
+            // turn = |ba| |bc| sin(tip's turn) = |ac| × the tip's distance from the line ac.
+            let sides = ((pa - pb) * (pa - pb)).sum() * ((pc - pb) * (pc - pb)).sum()
+            let base = ((pc - pa) * (pc - pa)).sum()
+            if turn <= 0 || turn * turn <= PolygonTriangulation.flatTurn * PolygonTriangulation.flatTurn * sides
+                || turn * turn <= flatDistance * flatDistance * base { return false }
+        }
         let low = pointwiseMin(pointwiseMin(pa, pb), pc), high = pointwiseMax(pointwiseMax(pa, pb), pc)
         return !grid.anyNode(in: low, high) { r in
             guard alive[r], r != a, r != ear, r != c else { return false }

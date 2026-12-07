@@ -287,11 +287,16 @@ struct PrintRepairTests {
     // MARK: The print preset's files
 
     /// The scenes of R2: a closed mesh in, and the STL and 3MF of «3D-друк» read back.
-    static let scenes = ["sphere floor cut", "cube cut", "cylinder cut", "tube cut", "crop corner", "small holes", "open bottom", "big hole"]
+    static let scenes = [
+        "sphere floor cut", "cube cut", "cylinder cut", "tube cut", "vase cut", "crop corner", "small holes", "open bottom",
+        "big hole",
+    ]
 
     static func scene(_ name: String) throws -> TriangleMesh {
         switch name {
         case "sphere floor cut": return try floorCutSphere()
+        // Cut through planar quads: a rim vertex on every diagonal, nearly collinear with its neighbours.
+        case "vase cut": return DemoModel.vase().clipped(keeping: Plane(normal: [0, 1, 0], point: [0, 0.02, 0]))
         case "cube cut": return try Fixtures.cube().clipped(keeping: Plane(normal: [0, 1, 0], point: [0, 0.03, 0]))
         case "cylinder cut": return try PrintFixtures.cylinder().clipped(keeping: Plane(normal: [0, 1, 0], point: [0, 0.031, 0]))
         case "tube cut": return try PrintFixtures.tube().clipped(keeping: Plane(normal: [0, 1, 0], point: [0, 0.042, 0]))
@@ -319,6 +324,8 @@ struct PrintRepairTests {
         let threeMF = try PrintFixtures.mesh(from: try MeshExporter.export(result.mesh, format: .threeMF, options: options, title: name)[0].data)
         let size = try #require(mesh.bounds).size * 1000  // mm
         for file in [stl, threeMF] {
+            // No triangle flattens to nothing on the way to millimetres (a reader drops those).
+            #expect(file.triangleCount == result.mesh.triangleCount, "\(name)")
             let report = MeshTopology.check(file)
             // Millimetres, Z up: the model's height (Y) is the file's Z.
             let bounds = try #require(file.bounds)

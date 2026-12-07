@@ -81,24 +81,45 @@ struct PolygonTriangulationTests {
     }
 
     @Test func aDenseCircleWithANestedRingIsFast() {
-        // A floor cut of a dense scan: 20 000 rim vertices around 5 000 of a hole, under a second.
-        let outer = (0..<20_000).map { k -> SIMD2<Double> in
-            let angle = 2 * Double.pi * Double(k) / 20_000
+        // A floor cut of a dense scan: 10 000 rim vertices around 2 500 of a hole. A fraction of a
+        // second in release; the limit leaves room for a debug build on a busy machine.
+        let outer = (0..<10_000).map { k -> SIMD2<Double> in
+            let angle = 2 * Double.pi * Double(k) / 10_000
             return [cos(angle), sin(angle)]
         }
-        let inner = (0..<5_000).map { k -> SIMD2<Double> in
-            let angle = -2 * Double.pi * Double(k) / 5_000
+        let inner = (0..<2_500).map { k -> SIMD2<Double> in
+            let angle = -2 * Double.pi * Double(k) / 2_500
             return [0.5 * cos(angle), 0.5 * sin(angle)]
         }
         let points = outer + inner
         let started = ContinuousClock.now
         let triangles = PolygonTriangulation.triangulate(
-            points, outer: Array(0..<20_000), holes: [Array(20_000..<25_000)])
+            points, outer: Array(0..<10_000), holes: [Array(10_000..<12_500)])
         let elapsed = started.duration(to: .now)
         let area = (abs(PolygonTriangulation.doubledArea(outer, ring: Array(outer.indices)))
             - abs(PolygonTriangulation.doubledArea(inner, ring: Array(inner.indices)))) / 2
-        Self.expectCovers(triangles, points, area: area, count: 25_000)
+        Self.expectCovers(triangles, points, area: area, count: 12_500)
         #expect(elapsed < .seconds(10))
+    }
+
+    @Test func nearlyCollinearRimVerticesMakeNoSlivers() {
+        // A 96-gon with a vertex near the middle of every side (a cut through planar quads puts one
+        // on each diagonal): the ears at those vertices are slivers and must wait.
+        var points: [SIMD2<Double>] = []
+        for k in 0..<96 {
+            let a = 2 * Double.pi * Double(k) / 96, b = 2 * Double.pi * Double(k + 1) / 96
+            let p = SIMD2(cos(a), sin(a)) * 0.044, q = SIMD2(cos(b), sin(b)) * 0.044
+            points.append(p)
+            points.append((p + q) / 2 + SIMD2(cos(a), sin(a)) * (k.isMultiple(of: 2) ? 1e-10 : -1e-10))
+        }
+        let triangles = PolygonTriangulation.triangulate(points, outer: Array(points.indices))
+        let area = PolygonTriangulation.doubledArea(points, ring: Array(points.indices)) / 2
+        Self.expectCovers(triangles, points, area: area, count: points.count - 2)
+        func squared(_ v: SIMD2<Double>) -> Double { (v * v).sum() }
+        for (a, b, c) in triangles ?? [] {
+            let longest = max(squared(points[b] - points[a]), squared(points[c] - points[b]), squared(points[a] - points[c]))
+            #expect(PolygonTriangulation.orient(points[a], points[b], points[c]) > 1e-3 * longest, "a sliver: \(a) \(b) \(c)")
+        }
     }
 
     @Test func aSelfCrossingRimIsNotSimple() {

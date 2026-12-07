@@ -330,6 +330,14 @@ private struct HoleFiller {
 
     var diagonal: Double { length(high - low) }
 
+    /// A cap's ear whose tip is closer than this to the line through its neighbours is flat: eight
+    /// float steps of the largest coordinate (the positions' own rounding) or of the model's size
+    /// (the export's millimetres), so no cap triangle rounds to a line on the way to the file.
+    var flatDistance: Double {
+        let largest = max(-low.min(), low.max(), -high.min(), high.max(), diagonal)
+        return 8 * Double(Float.ulpOfOne) * largest
+    }
+
     mutating func close(_ boundaryLoops: [[UInt32]]) {
         let loops = boundaryLoops.map(describe)
         var open = Array(repeating: true, count: loops.count)
@@ -524,7 +532,7 @@ private struct HoleFiller {
                 let edges = edges
                 guard let triangles = PolygonTriangulation.triangulate(
                     points, outer: indexRings[0], holes: Array(indexRings.dropFirst()),
-                    allows: { !edges.exists(welded[$0], welded[$1]) }),
+                    allows: { !edges.exists(welded[$0], welded[$1]) }, flatDistance: flatDistance),
                       append(triangles.map { (welded[$0.0], welded[$0.1], welded[$0.2]) }, rings: rings.map { loops[members[$0]].ring })
                 else { continue }
                 closed += rings.map { members[$0] }
@@ -629,7 +637,8 @@ private struct HoleFiller {
         let indices = Array(points.indices)
         let edges = edges
         guard PolygonTriangulation.isSimple(points, ring: indices),
-              let triangles = PolygonTriangulation.triangulate(points, outer: indices, allows: { !edges.exists(ring[$0], ring[$1]) })
+              let triangles = PolygonTriangulation.triangulate(
+                  points, outer: indices, allows: { !edges.exists(ring[$0], ring[$1]) }, flatDistance: flatDistance)
         else { return false }
         return append(triangles.map { (ring[$0.0], ring[$0.1], ring[$0.2]) }, rings: [ring])
     }
@@ -649,7 +658,8 @@ private struct HoleFiller {
             let indices = Array(points.indices)
             let edges = edges
             if PolygonTriangulation.isSimple(points, ring: indices),
-               let triangles = PolygonTriangulation.triangulate(points, outer: indices, allows: { !edges.exists(ring[$0], ring[$1]) }),
+               let triangles = PolygonTriangulation.triangulate(
+                   points, outer: indices, allows: { !edges.exists(ring[$0], ring[$1]) }, flatDistance: flatDistance),
                append(triangles.map { (ring[$0.0], ring[$0.1], ring[$0.2]) }, rings: [ring]) {
                 return true
             }
@@ -659,10 +669,13 @@ private struct HoleFiller {
     }
 
     /// Liepa's hole triangulation by weight (here: area) over the rim, O(n³). Chords that are
-    /// already edges of the mesh are not allowed (they would join three triangles).
+    /// already edges of the mesh are not allowed (they would join three triangles). A sliver (flat
+    /// by the ear clipping's measures) weighs as much as a fat triangle on its longest side, so
+    /// nearly collinear rim vertices don't buy zero-area triangles.
     func minimumAreaTriangulation(_ loop: RimLoop) -> [(UInt32, UInt32, UInt32)]? {
         let n = loop.ring.count
         let p = loop.points
+        let flat = flatDistance
         var cost = [Double](repeating: .infinity, count: n * n)
         var choice = [Int32](repeating: -1, count: n * n)
         for i in 0..<(n - 1) { cost[i * n + i + 1] = 0 }
@@ -676,7 +689,11 @@ private struct HoleFiller {
                 for m in (i + 1)..<j {
                     let sub = cost[i * n + m] + cost[m * n + j]
                     guard sub < best else { continue }
-                    let total = sub + length(cross(p[m] - p[i], p[j] - p[i])) / 2
+                    let doubled = length(cross(p[m] - p[i], p[j] - p[i]))
+                    let u = p[m] - p[i], v = p[j] - p[m], w = p[j] - p[i]
+                    let longest = max(dot(u, u), dot(v, v), dot(w, w))
+                    let sliver = doubled <= PolygonTriangulation.flatTurn * longest || doubled <= flat * longest.squareRoot()
+                    let total = sub + doubled / 2 + (sliver ? longest / 2 : 0)
                     if total < best {
                         best = total
                         pick = Int32(m)
