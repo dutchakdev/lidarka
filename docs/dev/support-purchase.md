@@ -164,7 +164,7 @@ if support.unlocks(.aiRefinement) { /* запустити обробку */ } el
 4. **Тексти в тому самому релізі, en і uk** (готові тексти нижче):
    - екран «Підтримати проєкт»: `pitch`, `smallPrint`, `supportersSee` («Підтримувачі бачать родмап…»); рядок під «Підтримати проєкт» у Налаштуваннях і «Про застосунок» (`aboutDetail`); тести `theOwnersCopy` і `supportersCopy` у `AppTests/SupportStringsTests.swift`;
    - родмап (`App/Support/Roadmap.json`): пункт про AI на пристрої з «Зараз» прибрати або переписати як те, що вже є ([як змінити](#розділ-для-підтримувачів));
-   - онбординг, остання картка: «Усе працює без оплати, і Lidarka нічого не збирає.» (`App/Onboarding/OnboardingView.swift`, `App/Localizable.xcstrings`) — звичайні функції й далі без оплати, але фраза не має обіцяти більше;
+   - онбординг, друга картка: «Усі основні функції працюють без оплати, і Lidarka нічого не збирає.» (`App/Onboarding/OnboardingView.swift`, `App/Localizable.xcstrings`) — уже чесна й з AI: AI для підтримувачів не основна функція. Так само «App Store не відповів. Усі основні функції працюють і без нього.» на екрані підтримки (`SupportL10n.unavailableMessage`);
    - сайт en і uk: головна (рядок про підтримку), FAQ підтримки; перевірка HTML ([website](website.md));
    - README, рядок про підтримку;
    - App Store ([app-store.md](../release/app-store.md)): опис, Display Name і Description покупки (ті самі тексти в `App/Lidarka.storekit`), Review notes покупки й загальні нотатки для App Review, за потреби новий review screenshot;

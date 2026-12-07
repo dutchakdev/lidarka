@@ -903,22 +903,22 @@
         }
       }
     },
+    "Every core feature works without paying, and Lidarka collects nothing.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усі основні функції працюють без оплати, і Lidarka нічого не збирає."
+          }
+        }
+      }
+    },
     "Every scan mode, processed on this device.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Усі режими сканування, обробка на цьому пристрої."
-          }
-        }
-      }
-    },
-    "Everything works without paying, and Lidarka collects nothing.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Усе працює без оплати, і Lidarka нічого не збирає."
           }
         }
       }
@@ -1323,12 +1323,12 @@
         }
       }
     },
-    "No LiDAR: view, import and export models.": {
+    "No LiDAR: import, view, edit and export models, and AR.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Без LiDAR: перегляд, імпорт і експорт моделей."
+            "value": "Без LiDAR: імпорт, перегляд, редагування й експорт моделей, AR."
           }
         }
       }
@@ -2103,12 +2103,12 @@
         }
       }
     },
-    "Scanning uses the LiDAR scanner next to the cameras. Without it you can still view models.": {
+    "Scanning uses the LiDAR scanner next to the cameras. Without it you can still import, view, edit and export models.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сканування використовує LiDAR-сканер поруч із камерами. Без нього моделі все одно можна переглядати."
+            "value": "Сканування використовує LiDAR-сканер поруч із камерами. Без нього моделі все одно можна імпортувати, переглядати, редагувати й експортувати."
           }
         }
       }
@@ -2703,12 +2703,12 @@
         }
       }
     },
-    "You can still view models here.": {
+    "You can still import, view, edit and export models and see them in AR.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Переглядати моделі можна вже зараз."
+            "value": "Імпорт, перегляд, редагування, експорт і AR працюють і тут."
           }
         }
       }

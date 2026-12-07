@@ -4,7 +4,7 @@
 # (docs/dev/remote-builds.md).
 #   bash scripts/remote-xcode/remote-xcode.sh probe
 #   bash scripts/remote-xcode/remote-xcode.sh choose <job> [--host <host>]
-#   bash scripts/remote-xcode/remote-xcode.sh run <job> [--full | --appstore] [--sha <sha>] [--host <host>]
+#   bash scripts/remote-xcode/remote-xcode.sh run <job> [--full | --appstore [--check]] [--sha <sha>] [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh stop <host> <run-id>
 #   bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>
 # Jobs (run on the Mac in the build clone's root, see remote-xcode-runner.sh):
@@ -17,8 +17,12 @@
 #               without the internal tools (also `run testflight --appstore`). Refused here, before
 #               any Mac, when the commit's project.yml names LIDARKA_INTERNAL outside a comment
 #               (scripts/release/internal-scan.cjs --spec). Otherwise as testflight: lock, number, tag.
-# test-full and appstore need a Mac whose entry and runner know them (remote-xcode-install.sh from
-# this checkout); an older one refuses them (exit 2) and runs nothing.
+#   appstore-check  bash scripts/ci/testflight.sh --appstore --check (also `run testflight --appstore
+#               --check`): the App Store path up to the upload and no further: archive, its checks,
+#               an .ipa exported on the Mac and checked, NOTHING uploaded. Refused here as appstore is;
+#               no TestFlight lock, no build number reserved, no tag.
+# test-full, appstore and appstore-check need a Mac whose entry and runner know them
+# (remote-xcode-install.sh from this checkout); an older one refuses them (exit 2) and runs nothing.
 # Hosts, per clone (git config is shared by every worktree of the clone and never committed):
 #   git config lidarka.remote.hosts   "<ssh alias> …"   the build Macs, space-separated, in tie order
 #   git config lidarka.remote.laptops "<ssh alias> …"   those of them on battery (optional)
@@ -129,7 +133,7 @@ lk_hosts_ok() {
 lk_usage() {
   local hosts
   hosts="$(IFS='|'; echo "${LK_HOSTS[*]}")"
-  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--full | --appstore] [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
+  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--full | --appstore [--check]] [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
 }
 
 # The dispatcher's ssh options, before the host: `ssh "${LK_SSH_OPTS[@]}" <host> <command…>`.
@@ -490,7 +494,21 @@ lk_tf_job() {
   [ "$1" = testflight ] || [ "$1" = appstore ]
 }
 
-# lk_remote_run <job> [--full | --appstore] [--sha <sha>] [--host <host>]: see the header.
+# lk_appstore_job <job>: whether the job builds an App Store candidate (refused for a spec that names
+# the internal tools' flag itself).
+lk_appstore_job() {
+  [ "$1" = appstore ] || [ "$1" = appstore-check ]
+}
+
+# lk_check_summary: an App Store check's outcome, from the run's private copy of its stream.
+lk_check_summary() {
+  awk '
+    /^appstore-check: (internal tools: |the \.ipa is signed by |OK: )/ { sub(/^appstore-check: /, ""); print "remote-xcode: App Store check: " $0 }
+  ' "$LK_RUN_STREAM" >"$LK_REMOTE_TMP/check"
+  lk_say_file "$LK_REMOTE_TMP/check"
+}
+
+# lk_remote_run <job> [--full | --appstore [--check]] [--sha <sha>] [--host <host>]: see the header.
 lk_remote_run() {
   local job="" sha="" host="" with_host="" repo resolved dirty pin rc=0 started seconds re_hex='^[0-9a-fA-F]{4,40}$'
   if [ $# -lt 1 ]; then
@@ -501,13 +519,15 @@ lk_remote_run() {
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
-      --full | --appstore)
-        # A job's variant: test --full is test-full, testflight --appstore is appstore.
+      --full | --appstore | --check)
+        # A job's variant: test --full is test-full, testflight --appstore is appstore, and
+        # testflight --appstore --check is appstore-check.
         case "$job $1" in
           "test --full") job=test-full ;;
           "testflight --appstore") job=appstore ;;
+          "appstore --check") job=appstore-check ;;
           *)
-            echo "remote-xcode: --full goes with test only, --appstore with testflight only" >&2
+            echo "remote-xcode: --full goes with test only, --appstore with testflight only, --check after --appstore only" >&2
             return 2
             ;;
         esac
@@ -553,7 +573,7 @@ lk_remote_run() {
   sha="$resolved"
   # An App Store candidate whose project.yml still names the internal tools' flag would only fail on
   # the Mac, after taking the lock and a build number: refused here instead.
-  if [ "$job" = appstore ] && ! git -C "$repo" show "$sha:project.yml" 2>/dev/null |
+  if lk_appstore_job "$job" && ! git -C "$repo" show "$sha:project.yml" 2>/dev/null |
     node "$LK_REMOTE_ROOT/scripts/release/internal-scan.cjs" --spec - >&2; then
     echo "remote-xcode: refused: an App Store build of this commit would carry the internal tools (project.yml above): nothing ran" >&2
     return 1
@@ -673,6 +693,7 @@ lk_remote_run() {
       ;;
   esac
   if lk_tf_job "$job"; then lk_testflight_summary || lk_say "remote-xcode: warning: the TestFlight summary could not be read"; fi
+  if [ "$job" = appstore-check ]; then lk_check_summary || lk_say "remote-xcode: warning: the check's summary could not be read"; fi
   # A screens run that ran (even one that failed: its pictures show why) hands its PNGs over.
   if [ "$job" = screens ]; then
     case "$rc" in

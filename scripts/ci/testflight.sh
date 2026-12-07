@@ -2,11 +2,18 @@
 # Job `testflight`: archives the app (Release) with cloud-managed signing through the App Store
 # Connect API key, uploads it to App Store Connect and waits until the build is VALID. It never
 # submits for review, adds testers or changes App Store metadata.
-#   bash scripts/ci/testflight.sh [--build-number <n>] [--no-wait] [--appstore]
+#   bash scripts/ci/testflight.sh [--build-number <n>] [--no-wait] [--appstore] [--check]
 # - Internal tools (App/Internal, `LIDARKA_INTERNAL`): in by default, as every TestFlight build for
 #   the team has them. --appstore (or LK_APPSTORE=1) makes the build an App Store candidate: the project
 #   is generated without the flag, and the job fails, uploading nothing, if the generated project still
 #   names it or the archived app carries any internal tool (scripts/release/internal-scan.cjs).
+# - --check: the same path up to the upload, and no further: archive, the archive's checks, then an
+#   export signed for App Store distribution written HERE (ExportOptions destination `export`, never
+#   `upload`), and the same checks on the exported .ipa (bundle, internal tools, Apple Distribution
+#   signature, get-task-allow false). Nothing is uploaded and App Store Connect is only read (the
+#   record's id). The job is then `appstore-check` (with --appstore; docs/dev/releasing.md) and its
+#   output build/testflight/check-<UTC>/; the .ipa is removed on exit. Ends with `<job>: OK: … nothing
+#   uploaded`.
 # - Build number (CFBundleVersion): --build-number (the remote dispatcher reserves one, above every
 #   number issued), else the UTC minute as YYYYMMDDHHmm. Version (CFBundleShortVersionString): VERSION
 #   (docs/dev/releasing.md); TestFlight builds between releases share it.
@@ -26,7 +33,8 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 build=""
 wait_valid=1
-LK_TF_USAGE="usage: testflight.sh [--build-number <n>] [--no-wait] [--appstore]"
+LK_TF_USAGE="usage: testflight.sh [--build-number <n>] [--no-wait] [--appstore] [--check]"
+check=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --build-number)
@@ -36,6 +44,7 @@ while [ $# -gt 0 ]; do
       ;;
     --no-wait) wait_valid=0 ;;
     --appstore) export LK_APPSTORE=1 ;;
+    --check) check=1 ;;
     *) echo "$LK_TF_USAGE" >&2; exit 2 ;;
   esac
   shift
@@ -44,6 +53,10 @@ done
 [[ "$build" =~ ^[0-9]{1,18}$ ]] || { echo "testflight: --build-number must be digits" >&2; exit 2; }
 appstore=0
 if [ "${LK_APPSTORE:-}" = 1 ]; then appstore=1; fi
+# A check uploads nothing (header): its lines say so in their prefix.
+if [ "$check" = 1 ]; then
+  if [ "$appstore" = 1 ]; then LK_JOB="appstore-check"; else LK_JOB="testflight-check"; fi
+fi
 
 lk_check_xcode
 lk_load_ids
@@ -88,8 +101,13 @@ lk_log "App Store Connect record for $LK_BUNDLE_ID"
 if ! app_id="$(asc app-id "$LK_BUNDLE_ID")"; then
   lk_die "create the App Store Connect app record for $LK_BUNDLE_ID first (docs/dev/remote-builds.md, First TestFlight build)"
 fi
+[ "$check" = 0 ] || lk_log "App Store Connect record $app_id found (read only: a check uploads nothing)"
 
-out="$LK_ROOT/build/testflight/$build"
+if [ "$check" = 1 ]; then
+  out="$LK_ROOT/build/testflight/check-$(date -u +%Y%m%dT%H%M%SZ)"
+else
+  out="$LK_ROOT/build/testflight/$build"
+fi
 [ ! -e "$out" ] || lk_die "$out exists (build $build was made already): pass another --build-number"
 mkdir -p "$out"
 derived="$out/DerivedData"
@@ -116,13 +134,17 @@ cleanup() {
   set +e
   scrub
   rm -rf "$derived" "$archive"
+  # A check's signed .ipa and its unpacked copy never stay (header).
+  if [ "$check" = 1 ]; then rm -rf "$out/export" "$out/unpacked"; fi
   exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 1' TERM INT HUP
 
 lk_generate
-if [ "$appstore" = 1 ]; then
+if [ "$appstore" = 1 ] && [ "$check" = 1 ]; then
+  lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out (App Store candidate, check only: nothing is uploaded)"
+elif [ "$appstore" = 1 ]; then
   lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out (App Store candidate)"
 else
   lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out"
@@ -171,13 +193,18 @@ else
   lk_log "internal tools: excluded"
 fi
 
+if [ "$check" = 1 ]; then
+  destination=export
+else
+  destination=upload
+fi
 printf '%s\n' \
   '<?xml version="1.0" encoding="UTF-8"?>' \
   '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
   '<plist version="1.0">' \
   '<dict>' \
   '  <key>method</key><string>app-store-connect</string>' \
-  '  <key>destination</key><string>upload</string>' \
+  "  <key>destination</key><string>$destination</string>" \
   "  <key>teamID</key><string>$LK_TEAM_ID</string>" \
   '  <key>signingStyle</key><string>automatic</string>' \
   '  <key>manageAppVersionAndBuildNumber</key><false/>' \
@@ -185,6 +212,50 @@ printf '%s\n' \
   '</dict>' \
   '</plist>' >"$out/ExportOptions.plist"
 plutil -lint "$out/ExportOptions.plist" >/dev/null
+[ "$(/usr/libexec/PlistBuddy -c "Print :destination" "$out/ExportOptions.plist")" = "$destination" ] ||
+  lk_die "ExportOptions.plist does not say destination $destination: nothing exported"
+
+if [ "$check" = 1 ]; then
+  # The export the upload would make, signed for App Store distribution, but written here (header).
+  lk_log "exporting for App Store distribution, destination export (no upload); full log: $out/export.log"
+  if ! run_masked "$out/export.log" xcodebuild -exportArchive -archivePath "$archive" \
+    -exportOptionsPlist "$out/ExportOptions.plist" -exportPath "$out/export" "${auth[@]}"; then
+    lk_die "the export failed; see $out/export.log: nothing uploaded"
+  fi
+  ipa="$(find "$out/export" -maxdepth 1 -name '*.ipa' -type f | sed -n 1p)"
+  [ -n "$ipa" ] || lk_die "the export wrote no .ipa: nothing uploaded"
+  lk_log "exported $(basename "$ipa"), $(($(stat -f %z "$ipa") / 1048576)) MiB"
+  mkdir -p "$out/unpacked"
+  ditto -x -k "$ipa" "$out/unpacked"
+  app="$out/unpacked/Payload/Lidarka.app"
+  [ -d "$app" ] || lk_die "the .ipa holds no Payload/Lidarka.app: nothing uploaded"
+  plist="$app/Info.plist"
+  ipa_line="$(read_plist CFBundleIdentifier) $(read_plist CFBundleShortVersionString) ($(read_plist CFBundleVersion)), ITSAppUsesNonExemptEncryption=$(read_plist ITSAppUsesNonExemptEncryption)"
+  lk_log "the .ipa: $ipa_line"
+  [ "$ipa_line" = "$LK_BUNDLE_ID $LK_VERSION ($build), ITSAppUsesNonExemptEncryption=false" ] ||
+    lk_die "the .ipa does not match the archive: nothing uploaded"
+  [ -f "$app/PrivacyInfo.xcprivacy" ] || lk_die "the .ipa has no PrivacyInfo.xcprivacy: nothing uploaded"
+  markers_rc=0
+  markers="$(lk_internal_markers "$app")" || markers_rc=$?
+  lk_log "the .ipa: $markers"
+  if [ "$appstore" = 1 ] && [ "$markers_rc" != 0 ]; then
+    lk_die "App Store build refused: the .ipa carries internal tools (above): nothing uploaded"
+  fi
+  authority="$(codesign -dvv "$app" 2>&1 | sed -n 's/^Authority=//p' | sed -n 1p)"
+  lk_log "the .ipa is signed by ${authority:-<nothing>}"
+  case "$authority" in
+    "Apple Distribution"* | "iPhone Distribution"*) ;;
+    *) lk_die "the .ipa is not signed for distribution: nothing uploaded" ;;
+  esac
+  codesign -d --entitlements - --xml "$app" >"$out/unpacked/entitlements.plist" 2>/dev/null ||
+    lk_die "the .ipa's entitlements cannot be read: nothing uploaded"
+  task_allow="$(/usr/libexec/PlistBuddy -c "Print :get-task-allow" "$out/unpacked/entitlements.plist" 2>/dev/null)" ||
+    task_allow="<missing>"
+  lk_log "the .ipa's get-task-allow: $task_allow"
+  [ "$task_allow" != true ] || lk_die "the .ipa allows a debugger (get-task-allow true): nothing uploaded"
+  lk_log "OK: version $LK_VERSION, build $build checked through the export; nothing uploaded (a check)"
+  exit 0
+fi
 
 lk_log "exporting and uploading to App Store Connect; full log: $out/export.log"
 if ! run_masked "$out/export.log" xcodebuild -exportArchive -archivePath "$archive" \

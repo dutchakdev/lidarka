@@ -100,9 +100,26 @@ TestFlight-білд між релізами (`remote-xcode.sh run testflight` н
 
 1. **На Linux, до Mac.** Диспетчер читає `project.yml` коміту (`scripts/release/internal-scan.cjs --spec`). Якщо `LIDARKA_INTERNAL` стоїть поза коментарем, запуск відхиляється з кодом 1. Номер білда не витрачається.
 2. **Згенерований проєкт.** Після `xcodegen generate` `common.sh` шукає `LIDARKA_INTERNAL` у `project.pbxproj`. Знайшов — `App Store build refused`, нічого не зібрано.
-3. **Бінарник.** Після архіву `internal-scan.cjs` шукає в коді застосунку назви внутрішніх типів (`ObjectCleanupLabScreen`, `SpaceCleanupLabScreen`, `ScreenshotFixture`, `FixtureLibrary`, `QuickLidarDiagnosticsView`) і рядки меню («AI cleanup lab», «AI space lab», «Internal tools»). Назви типів Swift зберігає в метаданих будь-якої збірки, де тип є, тож це надійна ознака. Короткі рядки (до 15 байт) компілятор може вбудувати в код, тому вони — лише друга перевірка. Знайшов хоч щось — `App Store build refused`, нічого не завантажено.
+3. **Бінарник.** Після архіву `internal-scan.cjs` шукає в коді застосунку назви внутрішніх типів (`ObjectCleanupLabScreen`, `SpaceCleanupLabScreen`, `ScreenshotFixture`, `FixtureLibrary`, `QuickLidarDiagnosticsView`) і рядки меню («AI cleanup lab», «AI space lab», «Internal tools»). Назви типів Swift зберігає в метаданих будь-якої збірки, де тип є, тож це надійна ознака. Короткі рядки (до 15 байт) компілятор може вбудувати в код, тому вони — лише друга перевірка, і рахуються лише як цілий C-рядок: «Lidarka AI cleanup lab» у заголовку PLY лабораторного прогону (FusionCore, є в кожній збірці) — не меню. До цього уточнення (v0.13.0) перевірка через цей рядок помилково відхиляла кожну App Store-збірку. Знайшов хоч щось — `App Store build refused`, нічого не завантажено.
 
 У лозі кожного TestFlight-білда є рядок `internal tools in Lidarka: …`, і `test` друкує такий самий для Debug-збірки симулятора. Там маркери мають знаходитись: так видно, що перевірка бачить інструменти, коли вони є.
+
+### Перевірка без завантаження
+
+`bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` (задача `appstore-check`) проходить шлях App Store до upload і зупиняється. Нічого не потрапляє в App Store Connect, номер білда не резервується, тег не ставиться. Запускайте перед релізом і після змін у `project.yml`, `App/Internal` чи підписі.
+
+1. Ті самі запобіжники 1–3, що вище.
+2. Експорт архіву, підписаний для App Store (`ExportOptions.plist`: `method` = `app-store-connect`, `destination` = `export`). `.ipa` лишається на Mac.
+3. Перевірка `.ipa`: bundle id, версія, номер, `ITSAppUsesNonExemptEncryption=false`, privacy manifest, жодного маркера внутрішніх інструментів, підпис **Apple Distribution**, `get-task-allow` = false. Потім `.ipa` видаляється.
+
+У лозі (диспетчер повторює їх у підсумку `remote-xcode: App Store check: …`):
+
+```
+appstore-check: internal tools in Lidarka: none (0 of 8 markers)
+appstore-check: internal tools: excluded (App Store candidate: the project without LIDARKA_INTERNAL, none in the binary)
+appstore-check: the .ipa is signed by Apple Distribution: …
+appstore-check: OK: version X.Y.Z, build N checked through the export; nothing uploaded (a check)
+```
 
 ```mermaid
 flowchart LR

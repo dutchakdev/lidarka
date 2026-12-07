@@ -138,7 +138,7 @@ private struct PromiseCard: View {
                     .font(Typography.title2)
                     .foregroundStyle(.token(.fgPrimary))
                     .accessibilityAddTraits(.isHeader)
-                Text("Everything works without paying, and Lidarka collects nothing.")
+                Text("Every core feature works without paying, and Lidarka collects nothing.")
                     .font(Typography.subheadline)
                     .foregroundStyle(.token(.fgSecondary))
             }
