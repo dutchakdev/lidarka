@@ -73,10 +73,10 @@ struct TextureAtlasTests {
 
     @Test func bakedTexelsShowWhatTheCamerasSaw() throws {
         let (mesh, keyframes, images) = Self.scan()
-        let plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024))
+        var plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024))
         var atlas = TextureAtlas.emptyAtlas(for: plan)
         for k in plan.usedKeyframes {
-            TextureAtlas.bake(plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
+            TextureAtlas.bake(&plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
         }
         let textured = plan.mesh
         let uvs = try #require(textured.uvs)
@@ -109,13 +109,13 @@ struct TextureAtlasTests {
 
     @Test func withoutDiffusionSurfacesNoCameraSawGetTheNeutralColour() throws {
         let (mesh, keyframes, images) = Self.frontOnlyScan()
-        let plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024, diffuses: false))
+        var plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024, diffuses: false))
         #expect(plan.palette == nil)
         #expect(plan.stats.diffusedTriangles == 0 && plan.stats.neutralTriangles == plan.unseenTriangles)
         #expect(plan.unseenTriangles > 0)
         var atlas = TextureAtlas.emptyAtlas(for: plan)
         for k in plan.usedKeyframes {
-            TextureAtlas.bake(plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
+            TextureAtlas.bake(&plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
         }
         let uvs = try #require(plan.mesh.uvs)
         for t in 0..<plan.mesh.triangleCount {
@@ -251,7 +251,7 @@ struct TextureAtlasTests {
         #expect(plan.stats.neutralTriangles == 0)
         var atlas = TextureAtlas.emptyAtlas(for: plan)
         for k in plan.usedKeyframes {
-            TextureAtlas.bake(plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
+            TextureAtlas.bake(&plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
         }
         let before = plan.mesh
         let beforeUVs = try #require(before.uvs)

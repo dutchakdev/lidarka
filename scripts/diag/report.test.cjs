@@ -212,6 +212,16 @@ test('texture lines and anomalies: the untextured share and the keyframe budgets
     '  strict pass missed: outside every frame 150 · cut by the frame 20 · too oblique 60 · occluded 50 · keyframe not chosen 20',
     'accuracy: median |model − LiDAR| 4.3 mm over 350000 pixels of 12 depth frames',
   ]);
+  // The colour step's fields: one more line before the accuracy.
+  const colour = {
+    ...fields, gain_kf: 96, gain_min: 0.912, gain_max: 1.13, gain_clamped: 0, colour_samples: 9800, colour_outliers: 412,
+    overlap_err_before: 18.3, overlap_err_after: 13.2, seam_edges: 21000, seam_err_before: 21, seam_err_gains: 16.7, seam_err_after: 7.2,
+  };
+  assert.deepEqual(tool.textureText(colour).slice(3), [
+    'colour: gains 0.912…1.130 for 96 keyframes (0 clamped) from 9800 samples, 412 outliers · overlap |Δ| 18.3 → 13.2'
+      + ' · seams (21000 edges) |Δ| 21 → gains 16.7 → levelled 7.2',
+    'accuracy: median |model − LiDAR| 4.3 mm over 350000 pixels of 12 depth frames',
+  ]);
   // A build before the coverage plan: the keyframes scored and the grey triangles only.
   const old = { keyframes: 48, unseen_tri: 82402, model_tri: 149982, final_tri: 149982 };
   assert.deepEqual(tool.textureText(old), ['texture: 48 keyframes · untextured 82402 triangle(s) (54.9 %)']);

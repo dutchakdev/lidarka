@@ -114,6 +114,12 @@ struct LidarReplayEngineTests {
         #expect(millimetres > 0 && millimetres < 10)
         #expect(report.textureFields["accuracy_mm"] == .double(millimetres))
         #expect(report.stageSeconds["accuracy"] != nil && report.stageSeconds["fill"] != nil)
+        // The colour step ran between the bake and the diffusion, and logs its seams.
+        let colour = try #require(report.colour)
+        #expect(report.stageSeconds["colour"] != nil)
+        #expect(report.textureFields["seam_edges"] == .int(colour.seamEdges))
+        #expect(report.textureFields["gain_kf"] == .int(colour.solvedKeyframes))
+        #expect(report.textureFields["seam_err_after"] != nil)
     }
 
     @Test func noCaptureFolderIsRefused() async {
