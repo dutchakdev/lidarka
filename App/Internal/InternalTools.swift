@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Tools for the team, not for users: the component gallery and the capture lab. They ship in
-/// Debug and in TestFlight builds (`LIDARKA_INTERNAL`, set in project.yml) and must be compiled
-/// out of App Store builds by dropping that flag. English only, `Text(verbatim:)`: not localized.
+/// Debug and in TestFlight builds (`LIDARKA_INTERNAL`, which scripts/ci/common.sh sets for every
+/// build but an App Store one: `testflight.sh --appstore`, docs/dev/releasing.md) and are compiled
+/// out of App Store builds. English only, `Text(verbatim:)`: not localized.
 enum InternalTools {
     static var isEnabled: Bool {
         #if DEBUG || LIDARKA_INTERNAL
@@ -80,6 +81,9 @@ struct InternalToolsMenu: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
+        // Compiled out of App Store builds, its lines too (scripts/release/internal-scan.cjs looks
+        // for them in the binary).
+        #if DEBUG || LIDARKA_INTERNAL
         if InternalTools.showsMenu {
             content
                 .toolbar {
@@ -102,6 +106,9 @@ struct InternalToolsMenu: ViewModifier {
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }
 
