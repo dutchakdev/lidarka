@@ -2,8 +2,8 @@
 // prints what the mesh looks like (docs/dev/diagnostics.md, «Відтворити скан на Linux»).
 //
 //   scripts/diag/replay.sh reports/<name>                       # through Docker, as the tests run
-//   lidarka-replay <capture | report folder> [--voxel <m>] [--keep-mirrors] [--no-pose-gate] [--ply <final.ply>]
-//                  [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>]
+//   lidarka-replay <capture | report folder> [--voxel <m>] [--keep-mirrors] [--no-pose-gate] [--every-frame]
+//                  [--ply <final.ply>] [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>] [--untextured-ply <untextured.ply>]
 //
 // <capture> is a scan's `capture/` folder (with `lidar/session.json`); a report folder or a scan
 // bundle works too (`scan/capture`, `capture`). Exit 0 with a mesh, 1 without one, 2 on bad usage.
@@ -11,7 +11,7 @@ import Foundation
 import FusionCore
 import MeshCore
 
-let usage = "usage: lidarka-replay <capture-folder> [--voxel <metres>] [--keep-mirrors] [--no-pose-gate] [--ply <final.ply>] [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>]"
+let usage = "usage: lidarka-replay <capture-folder> [--voxel <metres>] [--keep-mirrors] [--no-pose-gate] [--every-frame] [--ply <final.ply>] [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>] [--untextured-ply <untextured.ply>]"
 
 func fail(_ message: String, code: Int32) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -26,6 +26,8 @@ var rawPLY: String?
 var keepMirrors = false
 var poseGate = true
 var mirrorsPLY: String?
+var everyFrame = false
+var untexturedPLY: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -38,6 +40,12 @@ while !arguments.isEmpty {
     case "--no-pose-gate":
         // Fuse the frames held after pose jumps too: what the scan looked like before the gate.
         poseGate = false
+    case "--every-frame":
+        everyFrame = true
+    case "--untextured-ply":
+        guard let value = arguments.first else { fail(usage, code: 2) }
+        untexturedPLY = value
+        arguments.removeFirst()
     case "--ply":
         guard let value = arguments.first else { fail(usage, code: 2) }
         finalPLY = value
@@ -114,6 +122,23 @@ func describeMirrors(_ report: QuickLidarReconstruction.GeometryReport, kept: Bo
     return line
 }
 
+func describeTexture(_ texture: QuickLidarReplayReport.Texture) -> String {
+    let stats = texture.stats
+    func share(_ count: Int) -> String { "\(count) (\(text(Double(count) / Double(max(1, stats.triangles)) * 100, 1)) %)" }
+    var line = "texture: \(stats.usedKeyframes) keyframes used · \(stats.chosenKeyframes) chosen of \(stats.scoredKeyframes) scored"
+    line += " (\(texture.captureKeyframes) in the capture, \(texture.droppedKeyframes) dropped)"
+    if stats.keyframeBudgetHit { line += " · BUDGET HIT" }
+    line += " · \(texture.charts) charts · atlas \(texture.atlasSize) at \(text(Double(texture.scale), 3)) texel/px"
+    line += "\n  plan \(text(texture.seconds.plan, 2)) s · stand-in bake \(text(texture.seconds.bake, 2)) s (no JPEG decoding) · diffusion \(text(texture.seconds.fill, 2)) s"
+    line += "\n  \(stats.triangles) triangles: pictured \(share(stats.texturedTriangles)) · fallback \(share(stats.fallbackTriangles))"
+    line += " · diffused \(share(stats.diffusedTriangles)) · neutral \(share(stats.neutralTriangles))"
+    let areaShare = stats.area > 0 ? stats.unseenArea / stats.area * 100 : 0
+    line += "\n  untextured (no picture) \(share(stats.unseenTriangles)) · \(text(stats.unseenArea, 2)) of \(text(stats.area, 2)) m² (\(text(areaShare, 1)) %)"
+    line += "\n  strict pass missed: outside every frame \(stats.missOutside) · cut by the frame \(stats.missPartial) · too oblique \(stats.missOblique)"
+    line += " · occluded \(stats.missOccluded) · keyframe not chosen \(stats.missBudget)"
+    return line
+}
+
 func write(_ mesh: TriangleMesh?, to path: String?, label: String) {
     guard let path, let mesh else { return }
     let data = PLYWriter.binary(mesh, comments: ["lidarka-replay \(label)", "units metres, ARKit world axes (Y up)"])
@@ -132,7 +157,8 @@ guard let capture = captureFolder(folder) else {
 let result: QuickLidarReplayReport.Result
 do {
     result = try QuickLidarReplayReport.run(
-        capture: capture, voxelSize: voxel, mirrors: keepMirrors ? nil : QuickLidarPolicy.mirrors, holdAfterJumps: poseGate)
+        capture: capture, voxelSize: voxel, mirrors: keepMirrors ? nil : QuickLidarPolicy.mirrors, holdAfterJumps: poseGate,
+        everyFrame: everyFrame)
 } catch {
     fail("could not read the capture: \(error)", code: 1)
 }
@@ -169,8 +195,20 @@ if extraction.budgetBytes > 0 {
 }
 extractionLine += " · peak \(extraction.peakBytes / 1_000_000) MB\(extraction.truncated ? " · TRUNCATED" : "")"
 print(extractionLine)
+if let accuracy = result.accuracy {
+    print("accuracy: median |model − LiDAR| \(text(Double(accuracy.median) * 1000, 1)) mm over \(accuracy.pixels) pixels of \(accuracy.frames) depth frames · \(text(result.seconds.accuracy, 2)) s")
+} else {
+    print("accuracy: no common pixels")
+}
+if let texture = result.texture {
+    if everyFrame { print("texture planned with every recorded depth frame as a keyframe (--every-frame: poses only, no budget)") }
+    print(describeTexture(texture))
+} else {
+    print("texture: no keyframes")
+}
 write(result.finalMesh, to: finalPLY, label: "final")
 write(result.rawMesh, to: rawPLY, label: "raw")
+write(result.texture?.untextured, to: untexturedPLY, label: "untextured")
 if mirrorsPLY != nil, !keepMirrors, let raw = result.rawMesh {
     // The cleaned surface minus what the filter kept: the reflections it took out, before simplification.
     let cleaned = MeshCleanup.clean(raw).mesh

@@ -70,7 +70,31 @@ public enum QuickLidarReplayReport {
         public var cameras: [RigidTransform] = []
         public var rawMesh: TriangleMesh?
         public var finalMesh: TriangleMesh?
-        public var seconds: (fuse: Double, extract: Double, geometry: Double) = (0, 0, 0)
+        public var seconds: (fuse: Double, extract: Double, geometry: Double, accuracy: Double) = (0, 0, 0, 0)
+        /// The finalize's texture plan on the final mesh (nil without keyframes or when not asked for).
+        public var texture: Texture?
+        /// The final mesh against the recording's LiDAR, as the finalize measures the model's
+        /// `accuracyMillimetres` (nil without common pixels).
+        public var accuracy: DepthAgreement.Measurement?
+    }
+
+    /// What the finalize's texture plan does with this capture: which keyframes, how much of the
+    /// model gets no picture and why. The bake needs the JPEGs decoded (ImageIO, the app's job): here
+    /// it copies from a flat stand-in picture of the keyframe's decoded size, for its time only.
+    public struct Texture: Sendable {
+        /// Keyframes the capture has (with their image), and how many it named but no longer has
+        /// (replaced by the capture's keyframe budget, or missing).
+        public var captureKeyframes = 0
+        public var droppedKeyframes = 0
+        public var stats = TextureStats()
+        public var charts = 0
+        /// Atlas texels per keyframe pixel.
+        public var scale: Float = 0
+        public var atlasSize = 0
+        /// The plan, the stand-in bake and the diffusion, seconds.
+        public var seconds: (plan: Double, bake: Double, fill: Double) = (0, 0, 0)
+        /// The final mesh's triangles without a picture (diffused or neutral).
+        public var untextured: TriangleMesh?
     }
 
     /// Fuses the frames of `capture` (a `capture/` folder) with the live session's voxel size, or
@@ -80,7 +104,7 @@ public enum QuickLidarReplayReport {
     public static func run(
         capture: URL, voxelSize: Float? = nil, availableMemory: UInt64? = 4_000_000_000,
         thresholds: PoseJumpDetector.Thresholds = .init(), mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors,
-        holdAfterJumps: Bool = true
+        holdAfterJumps: Bool = true, texture: Bool = true, everyFrame: Bool = false
     ) throws -> Result {
         let reader = try LidarCaptureReader(captureDirectory: capture)
         var info = reader.info
@@ -130,7 +154,77 @@ public enum QuickLidarReplayReport {
         result.finalMesh = geometry.mesh
         result.final = MeshStats(geometry.mesh, longEdge: longEdge)
         result.seconds.geometry = seconds(clock.now - start)
+
+        start = clock.now
+        result.accuracy = DepthAgreement.measure(
+            geometry.mesh, frames: DepthAgreement.frames(from: reader, count: QuickLidarPolicy.accuracyFrames, skipping: held))
+        result.seconds.accuracy = seconds(clock.now - start)
+
+        if texture, geometry.mesh.triangleCount > 0 {
+            result.texture = plan(geometry.mesh, reader: reader, detail: info.detail, bake: !everyFrame, everyFrame: everyFrame, held: held)
+        }
         return result
+    }
+
+    /// The finalize's texture plan for `mesh`, as `QuickLidarModelWriter` makes it; nil without keyframes.
+    /// `everyFrame`: every recorded depth frame counts as a keyframe (poses only, no pictures, no
+    /// budget): what the texture could reach had the capture kept a picture of each. `held`: frames
+    /// left out of the fusion after a pose jump (by default `QuickLidarReplay.heldRecords`), never
+    /// keyframes.
+    public static func plan(
+        _ mesh: TriangleMesh, reader: LidarCaptureReader, detail: QuickLidarDetail, bake: Bool = true, everyFrame: Bool = false,
+        held: Set<Int>? = nil
+    ) -> Texture? {
+        let clock = ContinuousClock()
+        var start = clock.now
+        let held = held ?? QuickLidarReplay.heldRecords(reader)
+        var keyframes = QuickLidarTexturing.keyframes(from: reader, skipping: held)
+        var options = QuickLidarTexturing.options(detail)
+        if everyFrame {
+            keyframes = []
+            if let handle = try? FileHandle(forReadingFrom: reader.lidarDirectory.appendingPathComponent(LidarCaptureFormat.depthFile)) {
+                defer { try? handle.close() }
+                for record in reader.records where !held.contains(record.index) {
+                    guard let pose = record.cameraToWorld,
+                          let intrinsics = record.colorIntrinsics(width: reader.info.imageWidth, height: reader.info.imageHeight)
+                    else { continue }
+                    let keyframe = TextureKeyframe(intrinsics: intrinsics, cameraToWorld: pose, depth: reader.depthFrame(record, handle: handle))
+                    keyframes.append((keyframe, reader.captureDirectory))
+                }
+            }
+            options.maxKeyframes = .max
+        }
+        guard !keyframes.isEmpty else { return nil }
+        var plan = TextureAtlas.plan(mesh, keyframes: keyframes.map(\.keyframe), options: options)
+        var texture = Texture()
+        texture.seconds.plan = seconds(clock.now - start)
+        texture.captureKeyframes = reader.keyframeRecords.count
+        texture.droppedKeyframes = reader.droppedKeyframes
+        texture.charts = plan.charts.count
+        texture.scale = plan.scale
+        texture.atlasSize = plan.atlasSize
+        if bake {
+            start = clock.now
+            var atlas = TextureAtlas.emptyAtlas(for: plan, options: options)
+            let side = QuickLidarPolicy.keyframeDecodeSize(detail)
+            for index in plan.usedKeyframes {
+                let full = keyframes[index].keyframe.intrinsics
+                let height = max(1, side * full.height / max(1, full.width))
+                let standIn = RGBAImage(width: side, height: height, fill: SIMD3(128, 128, 128))
+                TextureAtlas.bake(plan, keyframe: index, image: standIn, fullWidth: full.width, into: &atlas)
+            }
+            texture.seconds.bake = seconds(clock.now - start)
+            start = clock.now
+            TextureAtlas.fill(&plan, atlas: &atlas)
+            texture.seconds.fill = seconds(clock.now - start)
+        }
+        texture.stats = plan.stats
+        var indices: [UInt32] = []
+        for t in 0..<mesh.triangleCount where plan.chartOf[t] < 0 {
+            indices.append(contentsOf: mesh.indices[(t * 3)..<(t * 3 + 3)])
+        }
+        texture.untextured = (try? TriangleMesh(positions: mesh.positions, indices: indices))?.compacted()
+        return texture
     }
 
     static func seconds(_ duration: Duration) -> Double {

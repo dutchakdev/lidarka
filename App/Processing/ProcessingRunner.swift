@@ -86,6 +86,8 @@ final class ProcessingRunner {
     private var diagnostics = ReconstructionDiagnostics()
     private var inputComplete = false
     private var sawSessionStage = false
+    /// The running job's `.measured` accuracy, for its model entry.
+    private var measuredAccuracy: Double?
     private var backgroundedWithoutGPU = false
     private var lastProgressSave: Date?
     private var lastActivityUpdate: Date?
@@ -320,6 +322,7 @@ final class ProcessingRunner {
         diagnostics = ReconstructionDiagnostics()
         inputComplete = false
         sawSessionStage = false
+        measuredAccuracy = nil
         backgroundedWithoutGPU = !conditions.isForeground && conditions.background != .gpu
         stopReason = nil
         spec = nil
@@ -403,6 +406,8 @@ final class ProcessingRunner {
             diagnostics.stitchingIncomplete = true
         case .automaticDownsampling:
             ProcessingLog.logger.info("processing: the session downsampled the frames")
+        case .measured(let accuracyMillimetres):
+            measuredAccuracy = accuracyMillimetres
         }
         if !sawSessionStage {
             progress.advance(to: ProcessingProgress.fallbackStage(fraction: progress.fraction, inputComplete: inputComplete))
@@ -516,7 +521,9 @@ final class ProcessingRunner {
             progress.remaining = 0
             self.progress = progress
         }
-        let metrics = await inspector.inspect(spec.outputURL)
+        var inspected = await inspector.inspect(spec.outputURL)
+        if inspected.accuracyMillimetres == nil { inspected.accuracyMillimetres = measuredAccuracy }
+        let metrics = inspected
         let major = systemMajorVersion
         let pipeline: String? = spec.mode == .quickLidar ? QuickLidarPolicy.pipelineVersion : nil
         let written = await write {

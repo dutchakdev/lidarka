@@ -600,25 +600,15 @@ public enum ObjectCleanup {
     }
 
     /// How well the mesh sits on the capture: the median |mesh − LiDAR| (metres) over the pixels both
-    /// see, from up to `sample` keyframes spread over the scan. A model scaled in the editor, or one
-    /// from another scan, is far off (centimetres); a model of this capture, a few millimetres. nil
-    /// without LiDAR frames or common pixels.
+    /// see (`DepthAgreement`), from the keyframes' LiDAR frames, every `count / sample`-th. A model
+    /// scaled in the editor, or one from another scan, is far off (centimetres); a model of this
+    /// capture, a few millimetres. nil without LiDAR frames or common pixels.
     public static func depthAgreement(_ mesh: TriangleMesh, views: [ObjectCleanupView], sample: Int = 8) -> Float? {
         let withDepth = views.compactMap(\.depth)
         guard !withDepth.isEmpty else { return nil }
         let step = max(1, withDepth.count / max(1, sample))
-        var differences: [Float] = []
-        for frame in stride(from: 0, to: withDepth.count, by: step).map({ withDepth[$0] }) {
-            let raster = MeshRasterizer.render(mesh, cameraToWorld: frame.cameraToWorld, intrinsics: frame.intrinsics)
-            for i in 0..<frame.depth.count where raster.depth[i] > 0 {
-                let measured = frame.depth[i]
-                guard measured.isFinite, measured > 0, (frame.confidence?[i] ?? DepthFrame.Confidence.high) >= DepthFrame.Confidence.high else { continue }
-                differences.append(abs(raster.depth[i] - measured))
-            }
-        }
-        guard !differences.isEmpty else { return nil }
-        differences.sort()
-        return differences[differences.count / 2]
+        let frames = stride(from: 0, to: withDepth.count, by: step).map { withDepth[$0] }
+        return DepthAgreement.measure(mesh, frames: frames)?.median
     }
 
     /// What the keyframes' centres see when their axes do not meet (a scan from one side): the
@@ -1404,7 +1394,7 @@ struct TriangleGeometry: Sendable {
 }
 
 /// Slots written from `concurrentPerform`, one index per iteration.
-private struct SharedSlots<Element>: @unchecked Sendable {
+struct SharedSlots<Element>: @unchecked Sendable {
     let base: UnsafeMutablePointer<Element>
 
     init(_ buffer: UnsafeMutableBufferPointer<Element>) {

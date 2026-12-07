@@ -147,12 +147,27 @@ public struct LidarFrameRecord: Codable, Equatable, Sendable {
     }
 }
 
+/// A line of `lidar/frames.jsonl` that is not a frame: the capture's keyframe budget
+/// (`KeyframeSelector`) replaced the keyframe `dropped` (`images/kf-….jpg`) and its image is deleted.
+/// Readers older than it skip the line (it is not a `LidarFrameRecord`), so the format stays 1.
+public struct LidarDroppedKeyframe: Codable, Equatable, Sendable {
+    public var dropped: String
+
+    public init(dropped: String) {
+        self.dropped = dropped
+    }
+}
+
 /// Appends raw frames to a bundle's `capture/` while capturing. Not thread-safe: one writer, one queue.
 public final class LidarCaptureWriter: @unchecked Sendable {
     public let captureDirectory: URL
     public private(set) var info: LidarSessionInfo
     public private(set) var recorded = 0
+    /// Keyframe images in `images/` now, and how many the budget replaced (`dropKeyframe`).
     public private(set) var keyframes = 0
+    public private(set) var droppedKeyframes = 0
+    /// Keyframe names handed out: a replaced keyframe's name is never reused.
+    private var keyframeSerial = 0
     private var frames: FileHandle?
     private var depth: FileHandle?
     private var depthOffset = 0
@@ -201,7 +216,10 @@ public final class LidarCaptureWriter: @unchecked Sendable {
         let bytes = LidarCaptureFormat.encodeDepth(frame)
         try depth.write(contentsOf: bytes)
         recorded += 1
-        if keyframeImage != nil { keyframes += 1 }
+        if keyframeImage != nil {
+            keyframes += 1
+            keyframeSerial += 1
+        }
         let record = LidarFrameRecord(
             index: recorded, time: frame.timestamp, pose: frame.cameraToWorld, intrinsics: colorIntrinsics,
             depthOffset: depthOffset, keyframe: keyframeImage.map { "images/" + $0 }, skipFusion: skipFusion)
@@ -211,7 +229,21 @@ public final class LidarCaptureWriter: @unchecked Sendable {
     }
 
     /// The next keyframe's file name.
-    public var nextKeyframeName: String { LidarCaptureFormat.keyframeName(keyframes + 1) }
+    public var nextKeyframeName: String { LidarCaptureFormat.keyframeName(keyframeSerial + 1) }
+
+    /// The keyframe budget replaced the keyframe `name` (as passed to `append`): a line says so, then
+    /// its image goes (a crash in between leaves an unused image, never a keyframe without one).
+    public func dropKeyframe(_ name: String, fileManager: FileManager = .default) throws {
+        guard let frames else { throw CocoaError(.fileWriteUnknown) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        var line = try encoder.encode(LidarDroppedKeyframe(dropped: "images/" + name))
+        line.append(0x0A)
+        try frames.write(contentsOf: line)
+        try? fileManager.removeItem(at: imagesDirectory.appendingPathComponent(name))
+        keyframes -= 1
+        droppedKeyframes += 1
+    }
 
     public func close() {
         try? frames?.synchronize()
@@ -226,11 +258,15 @@ public final class LidarCaptureWriter: @unchecked Sendable {
 }
 
 /// Reads a bundle's raw Quick LiDAR data back (reprocessing, export). Tolerant of a capture cut
-/// short: broken lines and short records are skipped.
+/// short: broken lines and short records are skipped. A frame whose keyframe the capture's budget
+/// replaced later (`LidarDroppedKeyframe`) reads as a plain depth frame.
 public struct LidarCaptureReader: Sendable {
     public let captureDirectory: URL
     public let info: LidarSessionInfo
     public let records: [LidarFrameRecord]
+    /// Keyframes the capture's budget replaced (their images are gone; their lines read as plain
+    /// depth frames).
+    public let droppedKeyframes: Int
 
     public enum ReadError: Error, Equatable {
         case missingSession
@@ -251,8 +287,23 @@ public struct LidarCaptureReader: Sendable {
         self.info = info
         let lines = (try? Data(contentsOf: lidar.appendingPathComponent(LidarCaptureFormat.framesFile))) ?? Data()
         let decoder = JSONDecoder()
-        records = lines.split(separator: 0x0A).compactMap { try? decoder.decode(LidarFrameRecord.self, from: Data($0)) }
-            .filter { $0.cameraToWorld != nil && $0.depthOffset >= 0 }
+        var records: [LidarFrameRecord] = []
+        var dropped = Set<String>()
+        for line in lines.split(separator: 0x0A) {
+            if let record = try? decoder.decode(LidarFrameRecord.self, from: Data(line)) {
+                if record.cameraToWorld != nil && record.depthOffset >= 0 { records.append(record) }
+            } else if let marker = try? decoder.decode(LidarDroppedKeyframe.self, from: Data(line)) {
+                dropped.insert(marker.dropped)
+            }
+        }
+        var count = 0
+        for i in records.indices {
+            guard let name = records[i].keyframe, dropped.contains(name) else { continue }
+            records[i].keyframe = nil
+            count += 1
+        }
+        self.records = records
+        droppedKeyframes = count
     }
 
     public var lidarDirectory: URL { captureDirectory.appendingPathComponent(LidarCaptureFormat.folder, isDirectory: true) }
@@ -299,11 +350,18 @@ public struct LidarCaptureReader: Sendable {
         }
     }
 
-    /// The texture keyframes (with their depth for the occlusion test) and their image URLs.
-    public func textureKeyframes() throws -> [(keyframe: TextureKeyframe, image: URL)] {
+    /// The texture keyframes (with their depth for the occlusion test) and their image URLs; at most
+    /// `limit`, evenly spread over the capture (only those have their depth read), none of the
+    /// `held` records (`QuickLidarReplay.heldRecords`).
+    public func textureKeyframes(limit: Int = .max, skipping held: Set<Int> = []) throws -> [(keyframe: TextureKeyframe, image: URL)] {
         let handle = try FileHandle(forReadingFrom: lidarDirectory.appendingPathComponent(LidarCaptureFormat.depthFile))
         defer { try? handle.close() }
-        return keyframeRecords.compactMap { record in
+        let usable = keyframeRecords.filter { record in
+            !held.contains(record.index) && record.keyframe.map(LidarCapturePaths.isSafe) == true
+                && record.colorIntrinsics(width: info.imageWidth, height: info.imageHeight) != nil
+        }
+        let picked = usable.count > limit ? (0..<max(0, limit)).map { usable[$0 * usable.count / limit] } : usable
+        return picked.compactMap { record in
             guard let name = record.keyframe, LidarCapturePaths.isSafe(name),
                   let pose = record.cameraToWorld,
                   let intrinsics = record.colorIntrinsics(width: info.imageWidth, height: info.imageHeight)
