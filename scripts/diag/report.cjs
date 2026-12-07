@@ -5,7 +5,8 @@
 //       A ZIP is unpacked into reports/<name>/ (git-ignored; --out picks another parent folder), a
 //       folder is read in place. Prints the device and build, the journal's sessions, the warnings and
 //       errors in time order, each Quick LiDAR capture's 1 Hz telemetry as a table, the anomalies
-//       (pose jumps, preview at capacity, heat, low memory, dropped blocks, limited tracking) and
+//       (pose jumps and the fusion held after them, preview at capacity, heat, low memory and a stop
+//       for it, dropped blocks, limited tracking, a final surface coarsened for memory) and
 //       MetricKit's crashes and hangs. When the report carries a scan's raw capture it prints the
 //       replay command (scripts/diag/replay.sh); with the AI cleanup lab's runs in it (capture/ai-lab/),
 //       a summary of each and their replay command (scripts/diag/ai-lab.sh). --all prints every
@@ -349,6 +350,8 @@ function captures(sessions) {
         current.ticks.push(record);
       } else if (record.event === 'ql_pose_jump' && current) {
         current.jumps.push(record);
+      } else if (record.event === 'ql_memory_stop' && current) {
+        current.memoryStop = record;
       } else if (record.event === 'ql_finalize') {
         if (current) current.finalize = record;
         else if (found.length) found[found.length - 1].finalize = record;
@@ -394,10 +397,26 @@ function anomalies(report, recordings) {
       out.push(`${label}: tracking not normal for ${limited.length} s (${Object.entries(reasons).map(([k, v]) => `${k} ${v}`).join(', ')})`);
     }
     if (ticks.some((f) => f.raw_write_failed)) out.push(`${label}: raw data writes failed`);
+    // Fusion held after pose jumps (PoseJumpGate): the summary's totals, else the last tick's.
+    const summary = (capture.summary && capture.summary.fields) || {};
+    const lastTick = ticks.length ? ticks[ticks.length - 1] : {};
+    const holds = summary.jump_holds !== undefined ? summary.jump_holds : lastTick.holds;
+    const heldSeconds = summary.jump_hold_s !== undefined ? summary.jump_hold_s : lastTick.hold_s;
+    if (holds > 0) out.push(`${label}: fusion held ${holds} time(s) after pose jumps, ${fmt(heldSeconds, 1)} s in all`);
+    const stop = capture.memoryStop ? capture.memoryStop.fields || {} : null;
+    if (stop || summary.memory_stop) {
+      const reason = (stop && stop.reason) || summary.memory_stop;
+      const left = stop && typeof stop.mem_mb === 'number' ? `, ${stop.mem_mb} MB left` : '';
+      out.push(`${label}: recording stopped for memory (${reason}${left})`);
+    }
+    const finalize = (capture.finalize && capture.finalize.fields) || {};
+    if (finalize.extract_truncated) out.push(`${label}: final surface cut short at the memory budget (stride ${fmt(finalize.extract_stride)})`);
+    else if (finalize.extract_stride > 1) out.push(`${label}: final surface at stride ${fmt(finalize.extract_stride)} for the memory budget`);
   });
   const count = (event) => all.filter((r) => r.event === event).length;
   for (const [event, text] of [
     ['memory_warning', 'memory warning(s)'],
+    ['ql_memory_warning', 'Quick LiDAR memory warning(s) before recording'],
     ['journal_full', 'journal session(s) hit the size cap'],
     ['ql_raw_write_failed', 'raw write failure(s)'],
   ]) {
@@ -429,6 +448,24 @@ function fieldsText(fields) {
     .join(' ');
 }
 
+// The final surface's extraction (ql_finalize, lidar_replay_finalize): its stride, the triangles
+// predicted against those extracted, the memory budget; null when it was not logged.
+function extractionText(fields) {
+  if (!fields || fields.extract_stride === undefined) return null;
+  let text = `extraction: stride ${fmt(fields.extract_stride)}`;
+  if (fields.extract_predicted_tri !== undefined) {
+    text += ` · predicted ${fmt(fields.extract_predicted_tri)} → actual ${fmt(fields.extracted_tri)} triangles`;
+    text += ` (${fmt(fields.extract_predicted_full_tri)} at stride 1)`;
+    text += ` · budget ${fmt(fields.extract_budget_mb)} MB, predicted ${fmt(fields.extract_predicted_mb)} MB`;
+  } else {
+    text += ` · ${fmt(fields.extracted_tri)} triangles, no budget`;
+  }
+  text += ` · extractor peak ${fmt(fields.extract_peak_mb)} MB`;
+  if (fields.extract_attempts > 1) text += ` · ${fmt(fields.extract_attempts)} attempts`;
+  if (fields.extract_truncated) text += ' · TRUNCATED';
+  return text;
+}
+
 // The finalize's mirror filter (ql_finalize, lidar_replay_finalize); null when it was not logged.
 function mirrorsText(fields) {
   if (!fields || fields.mirrors === undefined) return null;
@@ -456,6 +493,8 @@ const TICK_COLUMNS = [
   ['frames', (f) => fmt(f.frames)],
   ['kf', (f) => fmt(f.keyframes)],
   ['jumps', (f) => fmt(f.jumps)],
+  // Fusion held after pose jumps: holds so far / seconds in all, '*' while holding ('-' in older journals).
+  ['hold', (f) => (f.holds ? `${fmt(f.holds)}/${fmt(f.hold_s, 1)}s${f.holding ? '*' : ''}` : '-')],
   ['therm', (f) => f.thermal || '-'],
   ['mem', (f) => fmt(f.mem_mb)],
   ['dist', (f) => fmt(f.dist_m, 1)],
@@ -523,11 +562,14 @@ function format(report, options = {}) {
     } else {
       say('no telemetry');
     }
+    if (capture.memoryStop) say(`memory stop: ${fieldsText(capture.memoryStop.fields)}`);
     if (capture.summary) say(`summary: ${fieldsText(capture.summary.fields)}`);
     if (capture.sceneMesh) say(`scene mesh: ${capture.sceneMesh.event === 'ql_scene_mesh' ? '' : 'FAILED '}${fieldsText(capture.sceneMesh.fields)}`);
     if (capture.finalize) say(`finalize: ${fieldsText(capture.finalize.fields)}`);
     const mirrors = mirrorsText(capture.finalize && capture.finalize.fields);
     if (mirrors) say(mirrors);
+    const extraction = extractionText(capture.finalize && capture.finalize.fields);
+    if (extraction) say(extraction);
   });
 
   // «Обробити знову» for LiDAR: the same finalize from the raw data.
@@ -539,6 +581,9 @@ function format(report, options = {}) {
       say(`${clock(record.time)} finalize: ${fieldsText(record.fields)}`);
       const mirrors = mirrorsText(record.fields);
       if (mirrors) say(mirrors);
+      const extraction = extractionText(record.fields);
+      if (extraction) say(extraction);
+      if ((record.fields || {}).held_frames > 0) say(`held after pose jumps: ${fmt(record.fields.held_frames)} recorded frame(s) left out`);
     }
   }
 
@@ -644,5 +689,5 @@ if (require.main === module) process.exitCode = main(process.argv);
 
 module.exports = {
   crc32, safeName, unpack, reportRoot, parseLines, load, captures, anomalies, metricKitSummary, topFrames,
-  exceptionName, signalName, mirrorsText, aiLabRuns, aiLabText, spaceLabText, format, reportName, main,
+  exceptionName, signalName, mirrorsText, extractionText, aiLabRuns, aiLabText, spaceLabText, format, reportName, main,
 };
