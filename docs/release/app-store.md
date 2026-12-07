@@ -263,7 +263,7 @@ AI на пристрої політику не змінює: Vision працює
 6. **ASC › версія 1.0.0:**
    - **Build** — саме білд з тегом `build/<N>` кандидата, не TestFlight-білд з інструментами (задача `listing` білд не прикріплює);
    - **In-App Purchases** → додати «Support Lidarka» (перша покупка йде на рев'ю з версією);
-   - **App Review Information** → контакт: ім'я, телефон, email (у репозиторії їх немає);
+   - ✅ **App Review Information** → контакт (заповнено 2026-12-08; у репозиторії його немає);
    - з AI — **Attachment**: запис екрана AI-обробки (O4), бо нотатки його обіцяють.
 7. **Accessibility Nutrition Labels** (необов'язково): лише те, що пройдено на пристрої ([таблиця](#accessibility-nutrition-labels)).
 8. `run listing plan` → `0 change(s)`; переглянути сторінку версії в ASC очима (скріншоти, тексти обох локалей).
@@ -277,10 +277,11 @@ AI на пристрої політику не змінює: Vision працює
 |---|---|
 | App Information | Name, Subtitle, Privacy Policy URL — en-US і uk (uk додано); Graphics & Design + Utilities; Content Rights: без контенту третіх сторін; вікова анкета — 25 відповідей None / No |
 | Версія | `1.0.0` (була автоматична «1.0»), Prepare for Submission, Manual release, © 2026 Roman Dutchak; Description, Keywords, Promotional Text, Support і Marketing URL — en-US і uk; нотатки App Review («з AI»), Sign-in required: No |
-| Ціна й доступність | Free; 174 території і нові: **без China mainland** (потрібні ICP-реєстрація й Security Assessment, які нам недоступні; 2026-12-08, у вебі). Mac (Apple silicon) і Apple Vision Pro **вимкнено**: без LiDAR там лише перегляд, на них не тестуємо |
+| Ціна й доступність | Free; 172 території і нові: **без China mainland** (потрібні ICP-реєстрація й Security Assessment, які нам недоступні), **Росії й Білорусі** (рішення власника); 2026-12-08, у вебі. Mac (Apple silicon) і Apple Vision Pro **вимкнено**: без LiDAR там лише перегляд, на них не тестуємо |
 | Покупка `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name і Description en-US, uk; усі території; review screenshot `iphone69-en-light-support.png`; Family Sharing вимкнено |
 | Скріншоти | по 7 на локаль: iPhone 6.9″ (`APP_IPHONE_67`) і iPad 13″ (`APP_IPAD_PRO_3GEN_129`), en-US і uk, усі `COMPLETE` |
 | App Privacy | **Data Not Collected**, опубліковано 2026-12-08 (у вебі) |
-| Не зроблено (лише власник) | Paid Applications Agreement (Pending User Info: банк Processing, форма W-8BEN «Missing Tax Info»); DSA (trader status для ЄС); контакт App Review; білд; покупка на сторінці версії; запис екрана AI-обробки; Submit ([по порядку](#власник--по-порядку)) |
+| App Review Information | контакт власника (ім'я, телефон, `lidarka@aws.ci`) збережено 2026-12-08 у вебі; у репозиторії його немає |
+| Не зроблено (лише власник) | Paid Applications Agreement (Processing: банк перевіряють до 24 год; W-8BEN **Active** з 2026-12-08, договір США–Україна, ст. 12(2), 10 %); DSA: trader (ФОП), контакти введено, але форма не пройшла (схоже, ліміт запитів), повторити; білд; покупка на сторінці версії; запис екрана AI-обробки; Submit ([по порядку](#власник--по-порядку)) |
 
 `APP_IPHONE_DUO` (новий iPhone) API уже знає; кадрів під нього `screens` поки не знімає. Чи стане цей набір обов'язковим для білдів на новому SDK, перевірити перед сабмітом у ASC.
