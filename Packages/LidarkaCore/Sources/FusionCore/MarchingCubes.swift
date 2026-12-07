@@ -171,6 +171,15 @@ public enum MarchingCubes {
     /// The welded zero level set of the field: one vertex per cut voxel edge, shared by every
     /// triangle that uses it. Metres, world axes (Y up), counter-clockwise from free space.
     public static func extract(_ field: VoxelField, options: Options = Options()) -> TriangleMesh {
+        var ledger = ExtractionLedger()
+        return extract(field, options: options, maxTriangles: nil, ledger: &ledger).mesh
+    }
+
+    /// `extract`, stopping after the block that takes the surface past `maxTriangles` (`complete`
+    /// false, the mesh so far). `ledger` follows the buffers' bytes block by block.
+    public static func extract(
+        _ field: VoxelField, options: Options, maxTriangles: Int?, ledger: inout ExtractionLedger
+    ) -> (mesh: TriangleMesh, complete: Bool) {
         var positions: [SIMD3<Float>] = []
         var indices: [UInt32] = []
         var vertexByEdge: [Int64: UInt32] = [:]
@@ -178,6 +187,7 @@ public enum MarchingCubes {
         let list = options.blocks ?? (0..<Int32(blocks.count)).map { $0 }
         var values = [Float](repeating: 0, count: 8)
         let side = VoxelBlock.side
+        var complete = true
 
         for block in list {
             let blockIndex = Int(block)
@@ -227,9 +237,43 @@ public enum MarchingCubes {
                     }
                 }
             }
+            ledger.observe(ExtractionLedger.bytes(positions: positions, indices: indices, edges: vertexByEdge))
+            if let maxTriangles, indices.count / 3 > maxTriangles {
+                complete = false
+                break
+            }
         }
         // Positions are finite and indices in range by construction.
-        return (try? TriangleMesh(positions: positions, indices: indices)) ?? (try! TriangleMesh(positions: [], indices: []))
+        let mesh = (try? TriangleMesh(positions: positions, indices: indices)) ?? (try! TriangleMesh(positions: [], indices: []))
+        return (mesh, complete)
+    }
+
+    /// Triangles `extract` would make from these blocks, without making them (the same cubes and
+    /// rules; the rare triangle `extract` drops for a repeated vertex is counted).
+    public static func countTriangles(_ field: VoxelField, blocks list: [Int32], minWeight: Float) -> Int {
+        var total = 0
+        let side = VoxelBlock.side
+        for block in list {
+            let blockIndex = Int(block)
+            for z in 0..<side {
+                for y in 0..<side {
+                    cubes: for x in 0..<side {
+                        var config = 0
+                        var strongest: Float = 0
+                        for corner in 0..<8 {
+                            guard let voxel = voxel(field, block: blockIndex, x + (corner & 1), y + (corner >> 1 & 1), z + (corner >> 2 & 1)),
+                                  voxel.weight > 0
+                            else { continue cubes }
+                            strongest = max(strongest, voxel.weight)
+                            if voxel.tsdf < 0 { config |= 1 << corner }
+                        }
+                        if strongest < minWeight { continue }
+                        total += triangles[config].count
+                    }
+                }
+            }
+        }
+        return total
     }
 
     /// A voxel by block-local coordinates 0…8 (8 reaches into the +x / +y / +z neighbours).

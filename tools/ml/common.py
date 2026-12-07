@@ -151,7 +151,9 @@ class Capture:
     def open(cls, path: str | Path) -> "Capture":
         root = find_capture(path)
         info = json.loads((root / "lidar" / "session.json").read_text())
-        if info.get("formatVersion", 0) > 1:
+        # Version 2 marks the depth frames fusion held after a pose jump ("skipFusion"); they are
+        # never keyframes, so the tools here read both versions alike.
+        if info.get("formatVersion", 0) > 2:
             raise SystemExit(f"capture format {info['formatVersion']} is newer than this tool")
         records = []
         for line in (root / "lidar" / "frames.jsonl").read_bytes().split(b"\n"):

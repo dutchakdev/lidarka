@@ -11,19 +11,29 @@ public enum QuickLidarReconstruction {
         public var cleanup: MeshCleanup.Options
         /// The mirror filter's numbers; nil keeps reflections.
         public var mirrors: MirrorPolicy?
+        /// Bytes the stage may peak at (`QuickLidarPolicy.finalGeometryBudget`): the surface comes at
+        /// the finest stride that fits («Пам'ять фіналізації»). nil: every voxel, however many.
+        public var memoryBudget: Int?
+        /// Blocks counted to predict the triangles.
+        public var predictionSampleBlocks = QuickLidarPolicy.finalExtractionSampleBlocks
 
         public init(
             minWeight: Float = QuickLidarPolicy.minExtractionWeight, targetTriangles: Int = 150_000, cleanup: MeshCleanup.Options = .init(),
-            mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors
+            mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors, memoryBudget: Int? = nil
         ) {
             self.minWeight = minWeight
             self.targetTriangles = targetTriangles
             self.cleanup = cleanup
             self.mirrors = mirrors
+            self.memoryBudget = memoryBudget
         }
 
-        public static func `for`(_ detail: QuickLidarDetail) -> GeometryOptions {
-            GeometryOptions(targetTriangles: QuickLidarPolicy.targetTriangles(detail))
+        /// The finalize's options (the live «Стоп» and «Обробити знову»): the detail's budget, and a
+        /// memory budget from what the process may still use now.
+        public static func `for`(_ detail: QuickLidarDetail, availableMemory: UInt64? = ProcessMemory.available()) -> GeometryOptions {
+            GeometryOptions(
+                targetTriangles: QuickLidarPolicy.targetTriangles(detail),
+                memoryBudget: QuickLidarPolicy.finalGeometryBudget(availableMemory: availableMemory))
         }
     }
 
@@ -36,6 +46,8 @@ public enum QuickLidarReconstruction {
         /// What the mirror filter found and removed (before simplification).
         public var mirrors = MirrorFilter.Report()
         public var mirrorSeconds: Double = 0
+        /// The stride, the prediction and the memory of the extraction (`extractedTriangles` is its count).
+        public var extraction = Extraction()
 
         public init() {}
     }
@@ -46,7 +58,9 @@ public enum QuickLidarReconstruction {
         from field: VoxelField, options: GeometryOptions, cameras: [RigidTransform] = []
     ) -> (mesh: TriangleMesh, report: GeometryReport) {
         var report = GeometryReport()
-        let extracted = MarchingCubes.extract(field, options: .init(minWeight: options.minWeight))
+        let (extracted, extraction) = extractSurface(
+            field, minWeight: options.minWeight, budget: options.memoryBudget, sampleBlocks: options.predictionSampleBlocks)
+        report.extraction = extraction
         report.extractedTriangles = extracted.triangleCount
         guard extracted.triangleCount > 0 else { return (extracted, report) }
         let cleaned = MeshCleanup.clean(extracted, options: options.cleanup)
@@ -55,7 +69,9 @@ public enum QuickLidarReconstruction {
         if let policy = options.mirrors, !cameras.isEmpty {
             let clock = ContinuousClock()
             let start = clock.now
-            let filtered = MirrorFilter.filter(mesh, cameras: cameras, voxelSize: field.voxelSize, policy: policy)
+            // Its lengths are in voxels for the surface's detail: at a coarse stride, the cell's.
+            let cell = field.voxelSize * Float(extraction.stride)
+            let filtered = MirrorFilter.filter(mesh, cameras: cameras, voxelSize: cell, policy: policy)
             report.mirrors = filtered.report
             if filtered.report.removedTriangles > 0 {
                 // What was attached only to a reflection floats now.
