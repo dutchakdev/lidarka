@@ -27,8 +27,9 @@
 #    block goes.
 # 3. Each queued run, oldest first, is claimed (<id>.job renamed <id>.run) and run:
 #    - refused (exit 75) when it was queued over 120 s ago: nobody waits for it;
-#    - refused (exit 2) when its job file is not a job, a sha, a time and the job's build number (one
-#      12-digit number for testflight and appstore, none for the others);
+#    - refused (exit 2) when its job file is not a job, a sha, a time and the job's argument (one
+#      12-digit build number for testflight and appstore, <variant>:<screens run id> for listing-*,
+#      none for the others);
 #    - the job is `/bin/bash remote-xcode-runner.sh --job <id> <job> <sha> [<n>]`, in a process group
 #      of its own, without the lock's descriptor, stdout and stderr to <id>.log. It does NOTHING until
 #      the runner gives it permission over a pipe whose only write end the runner holds, and the
@@ -48,6 +49,9 @@
 #          appstore    bash scripts/ci/testflight.sh --build-number <N> --appstore
 #          appstore-check  bash scripts/ci/testflight.sh --appstore --check: the App Store path up
 #                      to the upload, an .ipa exported here and checked, nothing uploaded
+#          listing-plan / listing-apply  bash scripts/ci/listing.sh plan|apply [--variant ai|noai]
+#                      --screens ~/lk-build/screens/<run-id> (refused when that is not a real
+#                      directory): the App Store listing into App Store Connect, never submitted
 #    - <id>.stop (the entry's stop, or its lost connection) stops it: TERM to its process group, KILL
 #      after 10 s, checked gone. The run's exit is then 130.
 #    - THE FINALIZE PHASE, under the lock, with signals held until it ends: what is left of the job's
@@ -107,6 +111,7 @@ LK_RE_ID='^[0-9]{8}T[0-9]{6}Z-[0-9]{1,10}$'
 LK_RE_SHA='^[0-9a-f]{40}$'
 LK_RE_NUMBER='^[0-9]+$'
 LK_RE_BUILD='^[0-9]{12}$'
+LK_RE_LISTING='^(ai|noai|auto):[0-9]{8}T[0-9]{6}Z-[0-9]{1,10}$'
 LK_RE_BOOT='^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
 
 # The run being worked on, and its job's process (the leader of its process group).
@@ -126,7 +131,7 @@ say() { echo "remote-xcode-runner: $*"; }
 
 lk_valid_job() {
   case "$1" in
-    build | test | test-full | screens | testflight | appstore | appstore-check) return 0 ;;
+    build | test | test-full | screens | testflight | appstore | appstore-check | listing-plan | listing-apply) return 0 ;;
   esac
   return 1
 }
@@ -400,11 +405,12 @@ lk_step() {
   "$@"
 }
 
-# lk_valid_build <job> <n> <more>: the build number the job carries: testflight and appstore one
-# 12-digit number, the others none.
+# lk_valid_build <job> <n> <more>: the argument the job carries: testflight and appstore one 12-digit
+# build number, listing-* one <variant>:<screens run id>, the others none.
 lk_valid_build() {
   case "$1" in
     testflight | appstore) [[ $2 =~ $LK_RE_BUILD ]] && [ -z "$3" ] ;;
+    listing-plan | listing-apply) [[ $2 =~ $LK_RE_LISTING ]] && [ -z "$3" ] ;;
     *) [ -z "$2" ] && [ -z "$3" ] ;;
   esac
 }
@@ -447,6 +453,19 @@ lk_job() {
     testflight) lk_step bash scripts/ci/testflight.sh --build-number "$build" ;;
     appstore) lk_step bash scripts/ci/testflight.sh --build-number "$build" --appstore ;;
     appstore-check) lk_step bash scripts/ci/testflight.sh --appstore --check ;;
+    listing-plan | listing-apply)
+      # <variant>:<run-id> (checked): the pictures of that screens run, here on this Mac.
+      local variant="${build%%:*}" shots="$LK_SCREENS/${build#*:}" mode="${job#listing-}"
+      if [ -L "$LK_SCREENS" ] || [ ! -d "$LK_SCREENS" ] || [ -L "$shots" ] || [ ! -d "$shots" ]; then
+        say "refused: ~/lk-build/screens/${build#*:} is not a screens run on this Mac (the newest three are kept)"
+        return 1
+      fi
+      if [ "$variant" = auto ]; then
+        lk_step bash scripts/ci/listing.sh "$mode" --screens "$shots"
+      else
+        lk_step bash scripts/ci/listing.sh "$mode" --variant "$variant" --screens "$shots"
+      fi
+      ;;
     *) return 2 ;;
   esac
 }

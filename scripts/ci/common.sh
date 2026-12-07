@@ -1,4 +1,4 @@
-# Shared setup for the Mac jobs (build.sh, test.sh, screens.sh, testflight.sh). Sourced, never run.
+# Shared setup for the Mac jobs (build.sh, test.sh, screens.sh, testflight.sh, listing.sh). Sourced, never run.
 # shellcheck shell=bash source-path=SCRIPTDIR
 # The jobs run in a checkout's root on a Mac with the pinned Xcode (config/xcode-version),
 # XcodeGen and Node: locally, or on a build Mac through scripts/remote-xcode (docs/dev/remote-builds.md).
@@ -108,6 +108,37 @@ lk_generate() {
   if [ "${LK_APPSTORE:-}" = 1 ] && grep -q LIDARKA_INTERNAL Lidarka.xcodeproj/project.pbxproj; then
     lk_die "App Store build refused: the generated project still sets LIDARKA_INTERNAL (project.yml must take it from \${LK_INTERNAL_CONDITION} only): nothing built"
   fi
+}
+
+# lk_asc_env: the App Store Connect key for testflight.sh and listing.sh: ASC_KEY_ID, ASC_ISSUER_ID,
+# ASC_KEY_PATH; when any is unset, $LK_ASC_ENV_FILE is sourced (default ~/.appstoreconnect/lidarka.env,
+# on the build Mac only). They stay shell variables, out of every child's environment (a job hands
+# them over per command), and lk_mask hides each of them in output.
+lk_asc_env() {
+  local env_file name
+  if [ -z "${ASC_KEY_ID:-}" ] || [ -z "${ASC_ISSUER_ID:-}" ] || [ -z "${ASC_KEY_PATH:-}" ]; then
+    env_file="${LK_ASC_ENV_FILE:-$HOME/.appstoreconnect/lidarka.env}"
+    [ -r "$env_file" ] || lk_die "ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are unset and $env_file is not readable"
+    # shellcheck disable=SC1090
+    source "$env_file"
+  fi
+  for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH; do
+    [ -n "${!name:-}" ] || lk_die "$name is not set"
+  done
+  export -n ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH
+  [ -f "$ASC_KEY_PATH" ] || lk_die "the file ASC_KEY_PATH names does not exist"
+}
+
+# lk_mask: replaces every value of the key (lk_asc_env) in a stream with <masked> (xcodebuild echoes
+# its command line; nothing else should name them, and this makes sure).
+lk_mask() {
+  LK_MASK_1="$ASC_KEY_PATH" LK_MASK_2="$ASC_ISSUER_ID" LK_MASK_3="$ASC_KEY_ID" node -e '
+    const values = [process.env.LK_MASK_1, process.env.LK_MASK_2, process.env.LK_MASK_3].filter(Boolean);
+    const lines = require("node:readline").createInterface({ input: process.stdin, crlfDelay: Infinity });
+    lines.on("line", (line) => {
+      for (const value of values) line = line.split(value).join("<masked>");
+      process.stdout.write(line + "\n");
+    });'
 }
 
 # lk_internal_markers <app>: what of the internal tools the app's own code carries

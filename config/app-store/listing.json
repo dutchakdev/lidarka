@@ -1,0 +1,109 @@
+{
+  "$comment": "The App Store listing of Lidarka 1.0, the single source for App Store Connect (docs/release/app-store.md). Two variants where the texts differ: noai (1.0 without AI cleanup) and ai (with it); scripts/ci/asc-listing.cjs takes one for every field. A value given as a file name is read from this folder. Limits: scripts/ci/asc-listing.test.cjs.",
+  "version": "1.0.0",
+  "releaseType": "MANUAL",
+  "copyright": "2026 Roman Dutchak",
+  "contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+  "categories": { "primary": "GRAPHICS_AND_DESIGN", "secondary": "UTILITIES" },
+  "pricing": { "baseTerritory": "USA", "customerPrice": "0", "allTerritories": true },
+  "ageRating": {
+    "$comment": "docs/release/app-store.md, «Вікова категорія»: None / No to every question → 4+. Attributes App Store Connect asks that are not here are reported, never guessed.",
+    "none": [
+      "alcoholTobaccoOrDrugUseOrReferences",
+      "contests",
+      "gamblingSimulated",
+      "gunsOrOtherWeapons",
+      "horrorOrFearThemes",
+      "matureOrSuggestiveThemes",
+      "medicalOrTreatmentInformation",
+      "profanityOrCrudeHumor",
+      "sexualContentGraphicAndNudity",
+      "sexualContentOrNudity",
+      "violenceCartoonOrFantasy",
+      "violenceRealistic",
+      "violenceRealisticProlongedGraphicOrSadistic"
+    ],
+    "no": [
+      "advertising",
+      "ageAssurance",
+      "datingAndRelationships",
+      "gambling",
+      "healthOrWellnessTopics",
+      "lootBox",
+      "messagingAndChat",
+      "parentalControls",
+      "sharedLocation",
+      "socialMedia",
+      "unrestrictedWebAccess",
+      "userGeneratedContent"
+    ]
+  },
+  "review": {
+    "demoAccountRequired": false,
+    "notes": { "noai": "review-notes-noai.txt", "ai": "review-notes-ai.txt" }
+  },
+  "locales": {
+    "en-US": {
+      "screens": "en",
+      "name": "Lidarka: 3D LiDAR Scanner",
+      "subtitle": "Free, private 3D scans",
+      "promotionalText": {
+        "noai": "Scan objects, furniture and rooms into 3D models on your iPhone or iPad. No account, no cloud, no subscription, no ads: your scans stay on your device.",
+        "ai": "Scan objects, furniture and rooms into 3D models on your iPhone or iPad. No account, no cloud, no ads. Supporters get early access to on-device AI."
+      },
+      "keywords": "photogrammetry,object capture,usdz,stl,obj,glb,3mf,3d print,3d model,mesh,point cloud,ar,scan",
+      "description": { "noai": "en-US/description-noai.txt", "ai": "en-US/description-ai.txt" },
+      "privacyPolicyUrl": "https://dutchakdev.github.io/lidarka/privacy/",
+      "supportUrl": "https://dutchakdev.github.io/lidarka/support/",
+      "marketingUrl": "https://dutchakdev.github.io/lidarka/"
+    },
+    "uk": {
+      "screens": "uk",
+      "name": "Lidarka: 3D-сканер LiDAR",
+      "subtitle": "Безкоштовні 3D-скани без хмари",
+      "promotionalText": {
+        "noai": "Скануйте предмети, меблі й кімнати в 3D-моделі на iPhone чи iPad. Без акаунта, хмари, підписки й реклами: скани лишаються на вашому пристрої.",
+        "ai": "Скануйте предмети, меблі й кімнати в 3D-моделі на iPhone чи iPad. Без акаунта, хмари й реклами. Підтримувачі першими отримують AI на пристрої."
+      },
+      "keywords": "фотограмметрія,3d друк,3d модель,usdz,stl,obj,glb,3mf,ar,меш,скан",
+      "description": { "noai": "uk/description-noai.txt", "ai": "uk/description-ai.txt" },
+      "privacyPolicyUrl": "https://dutchakdev.github.io/lidarka/uk/privacy/",
+      "supportUrl": "https://dutchakdev.github.io/lidarka/uk/support/",
+      "marketingUrl": "https://dutchakdev.github.io/lidarka/uk/"
+    }
+  },
+  "screenshots": {
+    "$comment": "Files of a `screens` run (docs/dev/screenshots.md): <device>-<screens locale>-light-<shot>.png, in this order. The first display type App Store Connect accepts is used for a new set.",
+    "devices": {
+      "iphone69": { "width": 1320, "height": 2868, "displayTypes": ["APP_IPHONE_67"] },
+      "ipad13": { "width": 2064, "height": 2752, "displayTypes": ["APP_IPAD_PRO_3GEN_129"] }
+    },
+    "shots": {
+      "noai": ["library-noai", "viewer-noai", "export-noai", "details-noai", "processing-noai"],
+      "ai": ["library", "viewer", "ai-supporter", "export", "details", "versions-supporter", "processing"]
+    }
+  },
+  "inAppPurchase": {
+    "productId": "com.dutchakdev.lidarka.supporter",
+    "type": "NON_CONSUMABLE",
+    "referenceName": "Supporter (lifetime)",
+    "familySharable": false,
+    "price": { "territory": "USA", "customerPrice": "4.99" },
+    "allTerritories": true,
+    "reviewScreenshot": { "noai": "iphone69-en-light-support-noai.png", "ai": "iphone69-en-light-support.png" },
+    "reviewNote": {
+      "noai": "Optional support. Every core feature of the app is free. Supporters see a roadmap screen and a Suggest a feature link that opens an email in their own mail app.",
+      "ai": "Optional support. Every core feature of the app is free. As a thank-you, supporters get early access to experimental features; in this version that is On-device AI processing, which runs entirely on the device. Supporters also see a roadmap and a Suggest a feature link (an email from their own mail app)."
+    },
+    "localizations": {
+      "en-US": {
+        "name": "Support Lidarka",
+        "description": { "noai": "Support, roadmap and feature suggestions", "ai": "Tip + early access to on-device AI" }
+      },
+      "uk": {
+        "name": "Підтримати Lidarka",
+        "description": { "noai": "Підтримка, родмап і пропозиції функцій", "ai": "Підтримка й ранній доступ до AI на пристрої" }
+      }
+    }
+  }
+}

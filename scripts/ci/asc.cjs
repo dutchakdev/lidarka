@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// A minimal App Store Connect API client for the TestFlight job.
+// A minimal App Store Connect API client for the TestFlight job and the listing job.
 //   node scripts/ci/asc.cjs app-id <bundle-id>           the record's Apple ID; exit 3 when there is none
 //   node scripts/ci/asc.cjs wait <app-id> <build> [<s>]  waits until the build is VALID (exit 0),
 //                                                        INVALID/FAILED (1) or the time is up (3)
+// As a module (scripts/ci/asc-listing.cjs): request(method, path, body) and transient(error).
 // The key comes from the environment only: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (the .p8
 // file). The token is an ES256 JWT valid for 15 minutes, made per request. No value of the key is
 // ever printed; errors name the method, the path without its query, Apple's status and messages.
@@ -40,8 +41,12 @@ function token() {
   return `${head}.${body}.${b64url(signature)}`;
 }
 
-async function get(path) {
-  const response = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token()}` } });
+// One API call: a JSON body in and out (none for a 204). An error names the method, the path without
+// its query, Apple's status (also as error.status) and messages; never the token.
+async function request(method, path, body) {
+  const headers = { Authorization: `Bearer ${token()}` };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(`${API}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await response.text();
   if (!response.ok) {
     let detail = text.slice(0, 500);
@@ -50,10 +55,14 @@ async function get(path) {
         .errors.map((e) => `${e.code}: ${e.title}${e.detail ? ` (${e.detail})` : ""}`)
         .join("; ");
     } catch {}
-    throw new Error(`GET ${path.split("?")[0]} → HTTP ${response.status}: ${detail}`);
+    const error = new Error(`${method} ${path.split("?")[0]} → HTTP ${response.status}: ${detail}`);
+    error.status = response.status;
+    throw error;
   }
-  return JSON.parse(text);
+  return text ? JSON.parse(text) : null;
 }
+
+const get = (path) => request("GET", path);
 
 async function appId(bundleId) {
   const found = await get(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&fields[apps]=bundleId,name`);
@@ -115,10 +124,14 @@ async function main([command, a, b, c]) {
   usage();
 }
 
-main(process.argv.slice(2)).then(
-  (code) => process.exit(code ?? 0),
-  (error) => {
-    process.stderr.write(`asc: ${error.message}\n`);
-    process.exit(1);
-  },
-);
+module.exports = { request, transient };
+
+if (require.main === module) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code ?? 0),
+    (error) => {
+      process.stderr.write(`asc: ${error.message}\n`);
+      process.exit(1);
+    },
+  );
+}
