@@ -51,6 +51,11 @@ public enum QuickLidarReplayReport {
         /// Seconds between the first and the last recorded frame.
         public var duration: Double = 0
         public var jumps: [(index: Int, jump: PoseJump)] = []
+        /// Recorded frames left out of the fusion: held while the poses settled after a jump
+        /// (`QuickLidarReplay.heldRecords`); `heldFromMarks`: the capture's own marks said so (version 2),
+        /// not the gate run here over the recorded poses.
+        public var heldFrames = 0
+        public var heldFromMarks = false
         public var blocks = 0
         public var droppedBlocks = 0
         /// Voxels whose TSDF or weight is NaN or infinite (should be none).
@@ -92,13 +97,14 @@ public enum QuickLidarReplayReport {
         public var untextured: TriangleMesh?
     }
 
-    /// Fuses every frame of `capture` (a `capture/` folder) with the live session's voxel size, or
-    /// `voxelSize` when given. Recorded frames are a subset of the live ones (≤ 10 Hz): the jumps
-    /// found here are between recorded frames.
+    /// Fuses the frames of `capture` (a `capture/` folder) with the live session's voxel size, or
+    /// `voxelSize` when given, leaving out those held after a pose jump unless `holdAfterJumps` is
+    /// false. Recorded frames are a subset of the live ones (≤ 10 Hz): the jumps found here are
+    /// between recorded frames.
     public static func run(
         capture: URL, voxelSize: Float? = nil, availableMemory: UInt64? = 4_000_000_000,
         thresholds: PoseJumpDetector.Thresholds = .init(), mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors,
-        texture: Bool = true, everyFrame: Bool = false
+        holdAfterJumps: Bool = true, texture: Bool = true, everyFrame: Bool = false
     ) throws -> Result {
         let reader = try LidarCaptureReader(captureDirectory: capture)
         var info = reader.info
@@ -117,10 +123,15 @@ public enum QuickLidarReplayReport {
             }
         }
 
+        let held = holdAfterJumps ? QuickLidarReplay.heldRecords(reader) : []
+        result.heldFrames = held.count
+        result.heldFromMarks = holdAfterJumps && reader.marksHeldFrames
+
         let clock = ContinuousClock()
         var start = clock.now
         let volume = TSDFVolume(parameters: parameters)
-        try reader.forEachDepthFrame { _, frame in
+        try reader.forEachDepthFrame { record, frame in
+            guard !held.contains(record.index) else { return }
             result.droppedBlocks += volume.integrate(frame).droppedBlocks
         }
         result.blocks = volume.blocks.count
@@ -145,30 +156,35 @@ public enum QuickLidarReplayReport {
         result.seconds.geometry = seconds(clock.now - start)
 
         start = clock.now
-        result.accuracy = DepthAgreement.measure(geometry.mesh, frames: DepthAgreement.frames(from: reader, count: QuickLidarPolicy.accuracyFrames))
+        result.accuracy = DepthAgreement.measure(
+            geometry.mesh, frames: DepthAgreement.frames(from: reader, count: QuickLidarPolicy.accuracyFrames, skipping: held))
         result.seconds.accuracy = seconds(clock.now - start)
 
         if texture, geometry.mesh.triangleCount > 0 {
-            result.texture = plan(geometry.mesh, reader: reader, detail: info.detail, bake: !everyFrame, everyFrame: everyFrame)
+            result.texture = plan(geometry.mesh, reader: reader, detail: info.detail, bake: !everyFrame, everyFrame: everyFrame, held: held)
         }
         return result
     }
 
     /// The finalize's texture plan for `mesh`, as `QuickLidarModelWriter` makes it; nil without keyframes.
     /// `everyFrame`: every recorded depth frame counts as a keyframe (poses only, no pictures, no
-    /// budget): what the texture could reach had the capture kept a picture of each.
+    /// budget): what the texture could reach had the capture kept a picture of each. `held`: frames
+    /// left out of the fusion after a pose jump (by default `QuickLidarReplay.heldRecords`), never
+    /// keyframes.
     public static func plan(
-        _ mesh: TriangleMesh, reader: LidarCaptureReader, detail: QuickLidarDetail, bake: Bool = true, everyFrame: Bool = false
+        _ mesh: TriangleMesh, reader: LidarCaptureReader, detail: QuickLidarDetail, bake: Bool = true, everyFrame: Bool = false,
+        held: Set<Int>? = nil
     ) -> Texture? {
         let clock = ContinuousClock()
         var start = clock.now
-        var keyframes = QuickLidarTexturing.keyframes(from: reader)
+        let held = held ?? QuickLidarReplay.heldRecords(reader)
+        var keyframes = QuickLidarTexturing.keyframes(from: reader, skipping: held)
         var options = QuickLidarTexturing.options(detail)
         if everyFrame {
             keyframes = []
             if let handle = try? FileHandle(forReadingFrom: reader.lidarDirectory.appendingPathComponent(LidarCaptureFormat.depthFile)) {
                 defer { try? handle.close() }
-                for record in reader.records {
+                for record in reader.records where !held.contains(record.index) {
                     guard let pose = record.cameraToWorld,
                           let intrinsics = record.colorIntrinsics(width: reader.info.imageWidth, height: reader.info.imageHeight)
                     else { continue }

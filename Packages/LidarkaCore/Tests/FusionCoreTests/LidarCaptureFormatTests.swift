@@ -117,6 +117,41 @@ struct LidarCaptureFormatTests {
         #expect(frames == 4)
     }
 
+    @Test func aReplacedKeyframeAndAHeldFrameAreBothLeftOutOfTheTextureAndTheAccuracy() throws {
+        // Format 2: one keyframe replaced by the budget, one frame held after a pose jump (a keyframe
+        // the live capture would not take; an older capture replayed through the gate could have one).
+        let directory = try temporaryCaptureDirectory()
+        let info = LidarSessionInfo(depthWidth: 256, depthHeight: 192, imageWidth: 1920, imageHeight: 1440, voxelSize: 0.01, detail: .normal)
+        #expect(info.formatVersion == 2)
+        let writer = try LidarCaptureWriter(captureDirectory: directory, info: info)
+        let poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.8, height: 0.3, count: 5)
+        var names: [String] = []
+        for (i, pose) in poses.enumerated() {
+            let name = writer.nextKeyframeName
+            try Data([0xFF, 0xD8]).write(to: writer.imagesDirectory.appendingPathComponent(name))
+            if i == 2 { try writer.dropKeyframe(names[0]) }
+            try writer.append(
+                Self.scene.depthFrame(intrinsics: .lidarDepth, cameraToWorld: pose, timestamp: Double(i)), colorIntrinsics: .wideColor,
+                keyframeImage: name, skipFusion: i == 3 ? LidarFrameRecord.heldAfterPoseJump : nil)
+            names.append(name)
+        }
+        writer.close()
+
+        let reader = try LidarCaptureReader(captureDirectory: directory)
+        #expect(reader.records.count == 5)
+        #expect(reader.droppedKeyframes == 1)
+        #expect(reader.records[3].skipFusion == LidarFrameRecord.heldAfterPoseJump)
+        let held = QuickLidarReplay.heldRecords(reader)
+        #expect(held == [reader.records[3].index])
+        // The texture: neither the replaced keyframe (no picture) nor the held one (its pose may be off).
+        let keyframes = QuickLidarTexturing.keyframes(from: reader)
+        #expect(keyframes.map(\.image.lastPathComponent) == ["kf-000002.jpg", "kf-000003.jpg", "kf-000005.jpg"])
+        #expect(QuickLidarTexturing.keyframes(from: reader, skipping: []).count == 4)
+        // The accuracy: every frame the fusion took, the replaced keyframe's depth included.
+        let frames = DepthAgreement.frames(from: reader, count: 12, skipping: held)
+        #expect(frames.map(\.timestamp) == [0, 1, 2, 4])
+    }
+
     @Test func appendingResumesAfterReopening() throws {
         let directory = try temporaryCaptureDirectory()
         let poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.8, height: 0.3, count: 4)

@@ -6,7 +6,8 @@ import Foundation
 ///     capture/
 ///       images/kf-000001.jpg …     colour keyframes, full camera resolution, sensor orientation
 ///       lidar/session.json         LidarSessionInfo: format version, sizes, voxel size, detail, box
-///       lidar/frames.jsonl         one LidarFrameRecord per line, in capture order
+///       lidar/frames.jsonl         one LidarFrameRecord per line, in capture order (version 2:
+///                                  frames the live fusion held after a pose jump say so)
 ///       lidar/depth.bin            per recorded frame: depth (UInt16 LE, millimetres, 0 = none)
 ///                                  then confidence (UInt8, ARKit levels), row-major, top row first
 ///
@@ -16,7 +17,10 @@ import Foundation
 /// Appending a line and a record is crash-safe: a reader ignores a half-written last line and a
 /// record whose bytes are not all there.
 public enum LidarCaptureFormat {
-    public static let version = 1
+    /// 2: `frames.jsonl` marks the frames the live fusion held back after a pose jump
+    /// (`LidarFrameRecord.skipFusion`), and the replay leaves out exactly those. A version 1 capture
+    /// has no marks: the replay runs the same gate over its recorded poses. Readers take both.
+    public static let version = 2
     public static let folder = "lidar"
     public static let sessionFile = "session.json"
     public static let framesFile = "frames.jsonl"
@@ -106,14 +110,24 @@ public struct LidarFrameRecord: Codable, Equatable, Sendable {
     public var depthOffset: Int
     /// `images/kf-000001.jpg` when this frame is a keyframe.
     public var keyframe: String?
+    /// Why the live fusion left this frame out, when it did (version 2): `pose_jump`, the poses were
+    /// settling after a jump (`PoseJumpGate`). The replay leaves it out too; the export keeps it.
+    public var skipFusion: String?
 
-    public init(index: Int, time: Double, pose: RigidTransform, intrinsics: CameraIntrinsics, depthOffset: Int, keyframe: String? = nil) {
+    /// `skipFusion` for a frame held after a pose jump.
+    public static let heldAfterPoseJump = "pose_jump"
+
+    public init(
+        index: Int, time: Double, pose: RigidTransform, intrinsics: CameraIntrinsics, depthOffset: Int, keyframe: String? = nil,
+        skipFusion: String? = nil
+    ) {
         self.index = index
         self.time = time
         self.pose = pose.columnMajor
         self.intrinsics = [intrinsics.fx, intrinsics.fy, intrinsics.cx, intrinsics.cy]
         self.depthOffset = depthOffset
         self.keyframe = keyframe
+        self.skipFusion = skipFusion
     }
 
     public var cameraToWorld: RigidTransform? { RigidTransform(columnMajor: pose) }
@@ -192,9 +206,12 @@ public final class LidarCaptureWriter: @unchecked Sendable {
     }
 
     /// Appends a depth frame (and names its keyframe image, which the caller writes to
-    /// `imagesDirectory` itself). Returns the record.
+    /// `imagesDirectory` itself). `skipFusion`: the live fusion left the frame out, and why
+    /// (`LidarFrameRecord.heldAfterPoseJump`). Returns the record.
     @discardableResult
-    public func append(_ frame: DepthFrame, colorIntrinsics: CameraIntrinsics, keyframeImage: String? = nil) throws -> LidarFrameRecord {
+    public func append(
+        _ frame: DepthFrame, colorIntrinsics: CameraIntrinsics, keyframeImage: String? = nil, skipFusion: String? = nil
+    ) throws -> LidarFrameRecord {
         guard let frames, let depth else { throw CocoaError(.fileWriteUnknown) }
         let bytes = LidarCaptureFormat.encodeDepth(frame)
         try depth.write(contentsOf: bytes)
@@ -205,7 +222,7 @@ public final class LidarCaptureWriter: @unchecked Sendable {
         }
         let record = LidarFrameRecord(
             index: recorded, time: frame.timestamp, pose: frame.cameraToWorld, intrinsics: colorIntrinsics,
-            depthOffset: depthOffset, keyframe: keyframeImage.map { "images/" + $0 })
+            depthOffset: depthOffset, keyframe: keyframeImage.map { "images/" + $0 }, skipFusion: skipFusion)
         depthOffset += bytes.count
         try frames.write(contentsOf: record.line())
         return record
@@ -293,8 +310,12 @@ public struct LidarCaptureReader: Sendable {
 
     public var keyframeRecords: [LidarFrameRecord] { records.filter { $0.keyframe != nil } }
 
-    /// The camera of every recorded frame (camera to world): the mirror filter's viewpoints.
-    public var cameraPoses: [RigidTransform] { records.compactMap(\.cameraToWorld) }
+    /// The live fusion's verdict is in the frames (`LidarFrameRecord.skipFusion`, version 2+).
+    public var marksHeldFrames: Bool { info.formatVersion >= 2 }
+
+    /// The camera of every recorded frame the fusion took (camera to world): the mirror filter's
+    /// viewpoints. A frame held after a pose jump is left out, its pose may be off.
+    public var cameraPoses: [RigidTransform] { records.filter { $0.skipFusion == nil }.compactMap(\.cameraToWorld) }
 
     /// The keyframes' images and poses in capture order, without their depth (the thumbnail).
     public var keyframeImages: [(image: URL, cameraToWorld: RigidTransform)] {
@@ -330,12 +351,13 @@ public struct LidarCaptureReader: Sendable {
     }
 
     /// The texture keyframes (with their depth for the occlusion test) and their image URLs; at most
-    /// `limit`, evenly spread over the capture (only those have their depth read).
-    public func textureKeyframes(limit: Int = .max) throws -> [(keyframe: TextureKeyframe, image: URL)] {
+    /// `limit`, evenly spread over the capture (only those have their depth read), none of the
+    /// `held` records (`QuickLidarReplay.heldRecords`).
+    public func textureKeyframes(limit: Int = .max, skipping held: Set<Int> = []) throws -> [(keyframe: TextureKeyframe, image: URL)] {
         let handle = try FileHandle(forReadingFrom: lidarDirectory.appendingPathComponent(LidarCaptureFormat.depthFile))
         defer { try? handle.close() }
         let usable = keyframeRecords.filter { record in
-            record.keyframe.map(LidarCapturePaths.isSafe) == true
+            !held.contains(record.index) && record.keyframe.map(LidarCapturePaths.isSafe) == true
                 && record.colorIntrinsics(width: info.imageWidth, height: info.imageHeight) != nil
         }
         let picked = usable.count > limit ? (0..<max(0, limit)).map { usable[$0 * usable.count / limit] } : usable

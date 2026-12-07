@@ -104,15 +104,18 @@ enum QuickLidarModelWriter {
         var mesh = geometry
         var report = Report(metrics: ProcessedModelMetrics(), geometry: geometryReport)
         // How far the model strays from the depth it was made of: the scan's «точність».
+        // Frames the fusion held after a pose jump: neither compared with nor pictured.
+        let held = reader.map { QuickLidarReplay.heldRecords($0) } ?? []
         if let reader {
-            report.accuracy = DepthAgreement.measure(geometry, frames: DepthAgreement.frames(from: reader, count: QuickLidarPolicy.accuracyFrames))
+            report.accuracy = DepthAgreement.measure(
+                geometry, frames: DepthAgreement.frames(from: reader, count: QuickLidarPolicy.accuracyFrames, skipping: held))
             report.metrics.accuracyMillimetres = report.accuracy.map { (Double($0.median) * 10_000).rounded() / 10 }
             report.captureKeyframes = reader.keyframeRecords.count
             report.droppedKeyframes = reader.droppedKeyframes
         }
         endStage("accuracy")
         if isCancelled() { throw CancellationError() }
-        let keyframes = QuickLidarTexturing.keyframes(from: reader)
+        let keyframes = QuickLidarTexturing.keyframes(from: reader, skipping: held)
         report.keyframes = keyframes.count
         if !keyframes.isEmpty {
             let options = QuickLidarTexturing.options(detail)

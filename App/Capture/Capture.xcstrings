@@ -955,6 +955,16 @@
         }
       }
     },
+    "Hold still…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай нерухомо…"
+          }
+        }
+      }
+    },
     "In dim light the model comes out worse: turn on a lamp or move to a window.": {
       "localizations": {
         "uk": {

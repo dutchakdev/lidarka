@@ -8,8 +8,12 @@ public enum QuickLidarTexturing {
     /// The capture's keyframes the plan scores: all of them, or `QuickLidarPolicy.maxScoredKeyframes`
     /// evenly spread when there are more. The plan itself chooses which to use
     /// (`QuickLidarPolicy.maxTextureKeyframes`, for coverage).
-    public static func keyframes(from reader: LidarCaptureReader?) -> [(keyframe: TextureKeyframe, image: URL)] {
-        (try? reader?.textureKeyframes(limit: QuickLidarPolicy.maxScoredKeyframes)) ?? []
+    /// Keyframes of frames held after a pose jump (`held`, by default `QuickLidarReplay.heldRecords`)
+    /// are left out, as the fusion left them out: their poses may be off. A version 2 capture has
+    /// none (the live capture takes no keyframe while it holds); a version 1 capture may.
+    public static func keyframes(from reader: LidarCaptureReader?, skipping held: Set<Int>? = nil) -> [(keyframe: TextureKeyframe, image: URL)] {
+        guard let reader else { return [] }
+        return (try? reader.textureKeyframes(limit: QuickLidarPolicy.maxScoredKeyframes, skipping: held ?? QuickLidarReplay.heldRecords(reader))) ?? []
     }
 
     /// The atlas options for a scan's detail.

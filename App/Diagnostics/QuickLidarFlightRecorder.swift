@@ -42,6 +42,11 @@ final class QuickLidarFlightRecorder {
         var thermalMax = CaptureThermalState.nominal
         var memoryMin: UInt64?
         var jumps = 0
+        // Fusion held after pose jumps (`PoseJumpGate`): how often, seconds in all.
+        var jumpHolds = 0
+        var jumpHoldSeconds = 0.0
+        // Recording stopped itself for memory: `warning` (the system's) or `threshold` (ours).
+        var memoryStop: String?
         var pauses = 0
         var interruptions = 0
         var limitUsed = false
@@ -183,6 +188,12 @@ final class QuickLidarFlightRecorder {
             "ar_hz": .double(stats.cameraRate), "skipped": .int(stats.skippedFrames),
         ]
         if let reason = stats.trackingReason { fields["reason"] = .string(reason) }
+        // Fusion holds after pose jumps: so far, seconds in all, and whether it holds now.
+        if stats.jumpHolds > 0 {
+            fields["holds"] = .int(stats.jumpHolds)
+            fields["hold_s"] = .double((stats.jumpHoldSeconds * 10).rounded() / 10)
+        }
+        if stats.isHoldingAfterJump { fields["holding"] = true }
         if let sceneMesh {
             fields["mesh_anchors"] = .int(sceneMesh.anchors)
             fields["mesh_retired"] = .int(sceneMesh.retired)
@@ -218,6 +229,8 @@ final class QuickLidarFlightRecorder {
         totals.capacity = max(totals.capacity, stats.capacity)
         totals.dropped = stats.droppedBlocks
         totals.jumps = stats.poseJumps
+        totals.jumpHolds = stats.jumpHolds
+        totals.jumpHoldSeconds = stats.jumpHoldSeconds
         totals.fused = stats.fusedFrames
         totals.frames = stats.recordedFrames
         totals.keyframes = stats.keyframes
@@ -257,9 +270,30 @@ final class QuickLidarFlightRecorder {
         log.info("ql_resume")
     }
 
-    /// «Стоп» (or a stop forced by the disk or the camera).
+    /// The system warned about memory (`reason` "warning") or the process may allocate less than
+    /// `QuickLidarPolicy.memoryStopBytes` ("threshold"): recording stops with what it has, as on
+    /// «Стоп» (`stopping`), or, before recording, it is only noted.
+    func memoryPressure(reason: String, availableMemory: UInt64?, stats: QuickLidarStats, stopping: Bool) {
+        var fields: Log.Fields = [
+            "reason": .string(reason), "recording": .bool(stopping),
+            "blocks": .int(stats.blocks), "frames": .int(stats.recordedFrames),
+        ]
+        if let availableMemory { fields["mem_mb"] = .megabytes(availableMemory) }
+        guard stopping, isOpen else {
+            log.warning("ql_memory_warning", "", fields)
+            return
+        }
+        totals.memoryStop = reason
+        log.error("ql_memory_stop", "", fields)
+    }
+
+    /// «Стоп» (or a stop forced by the disk, memory or the camera).
     func stopped(_ stats: QuickLidarStats, recordedSeconds: Int) {
         guard isOpen else { return }
+        // The last second's jumps and holds, which no tick has written yet.
+        totals.jumps = stats.poseJumps
+        totals.jumpHolds = stats.jumpHolds
+        totals.jumpHoldSeconds = stats.jumpHoldSeconds
         log.notice("ql_stop", "", [
             "seconds": .int(recordedSeconds), "fused": .int(stats.fusedFrames), "frames": .int(stats.recordedFrames),
             "keyframes": .int(stats.keyframes), "blocks": .int(stats.blocks),
@@ -294,6 +328,7 @@ final class QuickLidarFlightRecorder {
         if let scan { fields["scan"] = .string(scan.uuidString) }
         for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
         fields.merge(report.mirrorFields) { current, _ in current }
+        fields.merge(report.geometry.extractionFields) { current, _ in current }
         fields.merge(report.textureFields) { current, _ in current }
         log.notice(QuickLidarDiagnosticsEvent.finalize, "", fields)
         finish(outcome: "saved")
@@ -347,7 +382,11 @@ final class QuickLidarFlightRecorder {
         if let memory = t.memoryMin { fields["mem_min_mb"] = .megabytes(memory) }
         if t.wantedMax > 0 { fields["tri_wanted_max"] = .int(t.wantedMax) }
         if t.strideMax > 0 { fields["tri_stride_max"] = .int(t.strideMax) }
+        fields["jump_holds"] = .int(t.jumpHolds)
+        fields["jump_hold_s"] = .double((t.jumpHoldSeconds * 10).rounded() / 10)
+        if let memoryStop = t.memoryStop { fields["memory_stop"] = .string(memoryStop) }
         let problem = outcome == "failed" || t.jumps > 0 || t.previewFullSeconds > 0 || t.dropped > 0 || t.thermalMax >= .serious
+            || t.memoryStop != nil
         if problem { log.warning(QuickLidarDiagnosticsEvent.summary, "", fields) } else { log.notice(QuickLidarDiagnosticsEvent.summary, "", fields) }
         DiagnosticsSink.shared.flush()
     }

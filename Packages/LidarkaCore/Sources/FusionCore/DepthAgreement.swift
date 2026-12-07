@@ -79,9 +79,10 @@ public enum DepthAgreement {
         return values[k]
     }
 
-    /// Up to `count` depth frames spread evenly over a capture's recording (first to last).
-    public static func frames(from reader: LidarCaptureReader, count: Int) -> [DepthFrame] {
-        let records = reader.records
+    /// Up to `count` depth frames spread evenly over a capture's recording (first to last), without
+    /// the `held` ones (`QuickLidarReplay.heldRecords`: fusion left them out, their poses may be off).
+    public static func frames(from reader: LidarCaptureReader, count: Int, skipping held: Set<Int> = []) -> [DepthFrame] {
+        let records = held.isEmpty ? reader.records : reader.records.filter { !held.contains($0.index) }
         guard count > 0, !records.isEmpty,
               let handle = try? FileHandle(forReadingFrom: reader.lidarDirectory.appendingPathComponent(LidarCaptureFormat.depthFile))
         else { return [] }

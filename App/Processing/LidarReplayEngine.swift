@@ -45,7 +45,10 @@ struct LidarReplayEngine: ReconstructionEngine {
                 ]
                 for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
                 fields.merge(report.mirrorFields) { current, _ in current }
+                fields.merge(report.geometry.extractionFields) { current, _ in current }
                 fields.merge(report.textureFields) { current, _ in current }
+                // Frames left out as the live fusion left them: held after a pose jump.
+                fields["held_frames"] = .int(QuickLidarReplay.heldRecords(reader).count)
                 Log.processing.notice("lidar_replay_finalize", "", fields)
                 if let accuracy = report.metrics.accuracyMillimetres { await events(.measured(accuracyMillimetres: accuracy)) }
                 await fraction.flush()
