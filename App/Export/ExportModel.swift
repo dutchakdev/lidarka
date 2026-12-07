@@ -264,11 +264,11 @@ final class ExportModel {
         Task {
             let result = await task.value
             printClosed = result
-            Self.log(result, scan: scan, seconds: AppUptime.seconds(started.duration(to: .now)))
+            Self.logPrintCheck(result, scan: scan, seconds: AppUptime.seconds(started.duration(to: .now)))
         }
     }
 
-    private static func log(_ result: PrintRepair.Result, scan: UUID, seconds: Double) {
+    private static func logPrintCheck(_ result: PrintRepair.Result, scan: UUID, seconds: Double) {
         let report = result.report
         Log.export.info("print_check", "", [
             "scan": .string(scan.uuidString), "triangles": .int(report.triangleCount),
