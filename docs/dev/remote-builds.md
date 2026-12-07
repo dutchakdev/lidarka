@@ -44,6 +44,7 @@ bash scripts/remote-xcode/remote-xcode.sh run test --full            # усе: �
 bash scripts/remote-xcode/remote-xcode.sh run screens                # скріншоти iPhone + iPad → build/screens/<run-id>/
 bash scripts/remote-xcode/remote-xcode.sh run testflight             # архів → upload → VALID
 bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore  # кандидат для App Store: без внутрішніх інструментів
+bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check  # той самий шлях до upload, нічого не завантажує
 bash scripts/remote-xcode/remote-xcode.sh stop build-mac 20261205T120651Z-18496348   # зупинити осиротілий запуск
 bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496348  # забрати PNG запуску screens вручну
 ```
@@ -56,8 +57,9 @@ bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496
 | `screens` | `bash scripts/ci/screens.sh` з `LK_SCREENS_OUT=~/lk-build/screens/<run-id>`: UI-тести `LidarkaScreenshots` на «LK iPhone 18 Pro Max» і «LK iPad Pro 13-inch», PNG з перевіркою розмірів. Диспетчер одразу забирає їх у `build/screens/<run-id>/` ([скріншоти](screenshots.md)) |
 | `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)). Внутрішні інструменти в білді є |
 | `appstore` | `bash scripts/ci/testflight.sh --build-number <N> --appstore` (або `run testflight --appstore`): кандидат для App Store, без внутрішніх інструментів. Падає й нічого не завантажує, якщо прапорець `LIDARKA_INTERNAL` лишився в згенерованому проєкті або інструменти знайшлись у бінарнику. Ще до Mac диспетчер відмовляє, якщо `project.yml` коміту називає прапорець сам ([релізи й версії](releasing.md#збірка-для-app-store)). Далі все як у `testflight`: lock, номер, тег |
+| `appstore-check` | `bash scripts/ci/testflight.sh --appstore --check` (або `run testflight --appstore --check`): шлях `appstore` до upload і не далі. Архів, ті самі перевірки, потім `.ipa`, підписаний для App Store (`destination` = `export`, не `upload`), записується на Mac і перевіряється ще раз: внутрішні інструменти, підпис Apple Distribution, `get-task-allow` = false. **Нічого не завантажується**; ASC лише читається (чи є запис застосунку). Без TestFlight-lock, без номера білда, без тегу; `.ipa` видаляється одразу. Останній рядок: `appstore-check: OK: … nothing uploaded` ([релізи й версії](releasing.md#перевірка-без-завантаження)) |
 
-`test-full` і `appstore` з'явились пізніше за решту. Mac знає їх лише після повторного встановлення Mac-частини ([нижче](#перше-встановлення-на-mac)); стара копія відмовляє з кодом 2 і нічого не запускає.
+`test-full`, `appstore` і `appstore-check` з'явились пізніше за решту. Mac знає їх лише після повторного встановлення Mac-частини ([нижче](#перше-встановлення-на-mac)); стара копія відмовляє з кодом 2 і нічого не запускає.
 
 У прикладах `build-mac` — SSH-аліас вашого Mac з `~/.ssh/config`.
 
@@ -141,7 +143,7 @@ Mac придатний, якщо виконуються всі умови. Пе�
 
 **Ліміт часу.** Mac спільний, тож зависання має валити тест, а не тримати чергу пів години. Сюїти застосунку, що чекають на асинхронний стан (черга обробки, бібліотека й сховище, зйомка, переглядач, лабораторія Object Capture, діагностика, StoreKit), мають `.timeLimit(.minutes(1))` на кожен тест. Ліміт лише скасовує задачу тесту, тож очікування в тесті мають на скасування реагувати: `ProcessingRunner.waitUntilSettled()` тоді скасовує задачу, на яку чекає, і повертається. Нова сюїта з `await` на стан — з тим самим трейтом.
 
-| Запуск `run test` на mac-mini | До (v0.12.0) | Після (з потоками B і C, більше тестів) |
+| Запуск `run test` на build-Mac | До (v0.12.0) | Після (з потоками B і C, більше тестів) |
 |---|---|---|
 | `swift test` ядра на macOS | ~8 хв (FusionCore 469 с) | — (Linux, ~2 хв) |
 | `swift test` LidarkaAI | 263 с, 10 сцен | 125 с, 4 сцени |
@@ -187,7 +189,7 @@ sequenceDiagram
 - зупиняє й перевіряє, що від групи процесів задачі нічого не лишилось;
 - прибирає:
   - згенеровані `Lidarka.xcodeproj` і `App/Info.plist`;
-  - `build/ci/DerivedData`, `build/testflight/*/DerivedData` і `*.xcarchive`;
+  - `build/ci/DerivedData`, `build/testflight/*/DerivedData` і `*.xcarchive`, а також `.ipa` перевірки (`build/testflight/check-*/export`, `unpacked`);
   - `test-*.xcresult`, крім 5 найновіших, і `screens-*.xcresult`, крім 4 найновіших (два запуски);
   - `~/lk-build/DerivedData`;
 - вимикає симулятори «LK iPhone 18 Pro Max» і «LK iPad Pro 13-inch», якщо задача лишила їх запущеними (на Mac з малою пам'яттю вони заважають наступним задачам);

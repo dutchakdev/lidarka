@@ -40,7 +40,7 @@ enum SupportL10n {
         LocalizedStringResource("Support isn't available right now", table: "Support")
     }
     static var unavailableMessage: LocalizedStringResource {
-        LocalizedStringResource("The App Store didn't answer. Everything in Lidarka works without it.", table: "Support")
+        LocalizedStringResource("The App Store didn't answer. Every core feature works without it.", table: "Support")
     }
     static var tryAgain: LocalizedStringResource { LocalizedStringResource("Try again", table: "Support") }
     static var pendingTitle: LocalizedStringResource { LocalizedStringResource("Waiting for approval", table: "Support") }

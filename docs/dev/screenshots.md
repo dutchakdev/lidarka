@@ -17,11 +17,11 @@ flowchart LR
 
 ```sh
 bash scripts/remote-xcode/remote-xcode.sh run screens          # з Linux: PNG прийдуть у build/screens/<run-id>/
-bash scripts/remote-xcode/remote-xcode.sh fetch mac-mini <run-id>  # забрати ще раз (якщо fetch не вдався)
+bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>  # забрати ще раз (якщо fetch не вдався)
 bash scripts/ci/screens.sh                                       # прямо на Mac: build/screens/<UTC>/
 ```
 
-Задача триває ~32 хв на mac-mini: 144 запуски застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
+Задача триває ~32 хв на build-Mac (M2, 8 ГБ): 144 запуски застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
 
 В Xcode: схема **LidarkaScreenshots** → Test, або запустіть застосунок з аргументами (Edit Scheme → Arguments):
 

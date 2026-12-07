@@ -66,7 +66,7 @@ extension DeviceTier {
         switch self {
         case .full: "Every scan mode, processed on this device."
         case .lidar: ScopedText.lidarTierSummary()
-        case .limited: "No LiDAR: view, import and export models."
+        case .limited: "No LiDAR: import, view, edit and export models, and AR."
         }
     }
 }
