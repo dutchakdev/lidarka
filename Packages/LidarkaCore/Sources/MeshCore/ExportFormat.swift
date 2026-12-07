@@ -59,6 +59,10 @@ public enum ExportFormat: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// STL and 3MF: geometry for slicers. The «3D-друк» preset closes the model before writing
+    /// them (`PrintRepair`).
+    public var isForPrinting: Bool { self == .stl || self == .threeMF }
+
     /// True for every format: USDZ too (`USDZWriter`, a USDA layer in a 64-byte-aligned ZIP).
     public var hasPortableWriter: Bool { true }
 
@@ -106,6 +110,10 @@ public enum ExportPreset: String, CaseIterable, Codable, Sendable {
         case .rawData: []
         }
     }
+
+    /// The preset closes the model (cuts, small holes, winding) on the export copy before writing
+    /// its print formats: `PrintRepair`, docs/dev/export-formats.md «Друк».
+    public var closesMeshForPrinting: Bool { self == .print3D }
 
     /// The options the card starts with (the user can change them in «Розширено»).
     public var defaultOptions: ExportOptions {
