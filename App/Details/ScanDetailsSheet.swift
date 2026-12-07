@@ -9,6 +9,8 @@ import SwiftUI
 /// the scan is gone. «Обробити на Mac» stays hidden until the Mac companion exists.
 struct ScanDetailsSheet: View {
     let id: UUID
+    /// Opens scrolled down to «Версії моделі» (the screenshot mode's versions screen).
+    var showsVersions = false
     /// «Відкрити модель» opens the viewer (S16) through this, after the sheet closes; without it,
     /// Quick Look.
     var openModel: (() -> Void)? = nil
@@ -31,6 +33,8 @@ struct ScanDetailsSheet: View {
     @State private var showsVersionActions = false
     @State private var deletingVersion: ModelVersion?
     @State private var showsVersionDeletion = false
+    /// `showsVersions`: set once the sheet is laid out.
+    @State private var scrollsToVersions = false
 
     var body: some View {
         NavigationStack {
@@ -71,35 +75,46 @@ struct ScanDetailsSheet: View {
     }
 
     private func content(_ item: LibraryScan) -> some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: Spacing.x2) {
-                    Text(verbatim: item.manifest.name)
-                        .font(Typography.title2)
-                        .foregroundStyle(.token(.fgPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                    if let badge = item.badge {
-                        StatusBadge(badge)
+        ScrollViewReader { proxy in
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: Spacing.x2) {
+                        Text(verbatim: item.manifest.name)
+                            .font(Typography.title2)
+                            .foregroundStyle(.token(.fgPrimary))
+                            .accessibilityAddTraits(.isHeader)
+                        if let badge = item.badge {
+                            StatusBadge(badge)
+                        }
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
 
-            captureSection(item)
-            if let entry = item.availableModel ?? item.manifest.bestModel {
-                modelSection(entry, mode: item.manifest.mode)
+                captureSection(item)
+                if let entry = item.availableModel ?? item.manifest.bestModel {
+                    modelSection(entry, mode: item.manifest.mode)
+                }
+                if item.versions.count > 1 {
+                    versionsSection(item)
+                }
+                if let failure = item.manifest.failure {
+                    failureSection(failure, item: item)
+                }
+                storageSection(item)
+                actionsSection(item)
             }
-            if item.versions.count > 1 {
-                versionsSection(item)
+            .groupedListStyle()
+            .task {
+                guard showsVersions, item.versions.count > 1 else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                scrollsToVersions = true
             }
-            if let failure = item.manifest.failure {
-                failureSection(failure, item: item)
+            .onChange(of: scrollsToVersions) { _, scrolls in
+                // The model's facts from the top edge, «Версії моделі» whole under them (iPhone and iPad).
+                if scrolls { proxy.scrollTo(Self.modelRow, anchor: .top) }
             }
-            storageSection(item)
-            actionsSection(item)
         }
-        .groupedListStyle()
         .confirmationDialog(
             Text("Delete the raw data?"), isPresented: $confirmsRawDeletion, titleVisibility: .visible
         ) {
@@ -159,6 +174,9 @@ struct ScanDetailsSheet: View {
 
     // MARK: Sections
 
+    /// The model's first row: `showsVersions` scrolls it to the top edge.
+    private static let modelRow = "model"
+
     private func captureSection(_ item: LibraryScan) -> some View {
         let manifest = item.manifest
         return Section {
@@ -179,6 +197,7 @@ struct ScanDetailsSheet: View {
         Section {
             if let size = entry.dimensionsMillimetres {
                 row(Text("Size"), value: Text(verbatim: ScanFormat.dimensions(size, units: UnitsSetting(stored: units))))
+                    .id(Self.modelRow)
             }
             if let triangles = entry.triangles {
                 row(Text("Triangles"), value: Text(verbatim: ScanFormat.count(triangles)).font(Typography.mono))
@@ -219,6 +238,7 @@ struct ScanDetailsSheet: View {
                     } label: {
                         versionRow(version)
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     .groupedListRow()
                 } else {
                     versionRow(version)
@@ -261,6 +281,8 @@ struct ScanDetailsSheet: View {
         }
         .multilineTextAlignment(.leading)
         .contentShape(.rect)
+        // The separator under the row from its leading edge, not from the «Поточна» label's title.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(version.isCurrent ? .isSelected : [])
     }

@@ -162,6 +162,9 @@ targets:
     sources: [ScreenshotTests]
     dependencies:
       - target: Lidarka
+      # `ReleaseScope.current`: a build without AI cleanup skips the AI screens.
+      - package: LidarkaCore
+        product: ScanCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "${LK_BUNDLE_ID}.screenshots"

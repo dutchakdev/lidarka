@@ -13,6 +13,9 @@ struct ModelViewerScreen: View {
     let id: UUID
     /// Opens the export sheet as soon as the model shows (the screenshot mode's export screen).
     var opensExport = false
+    /// Opens «AI-обробка» as soon as the model shows, with its finished run if given (the screenshot
+    /// mode's AI screen). Nothing opens when this release or this person has no AI cleanup.
+    var aiCleanup: AICleanupStart?
     /// The first-open turntable; off for a still screenshot.
     var turntable = true
 
@@ -74,6 +77,21 @@ struct ModelViewerScreen: View {
             if turntable, !reduceMotion { model?.camera.turntable() }
             if let model { Announcer.post(String(localized: summary(model))) }
             if opensExport, model?.item != nil { isExporting = true }
+            if aiCleanup != nil, model?.item != nil, aiText != nil, aiAvailability.showsAction {
+                let cleanup = openAI()
+                #if DEBUG || LIDARKA_INTERNAL
+                if let result = aiCleanup?.result { cleanup.showFinished(result) }
+                // The model turned a little and moved up above the half-height sheet, as one would
+                // drag it to see both (the screenshot mode's AI screen).
+                if let camera = model?.camera {
+                    camera.orbit(by: CGSize(width: 60, height: 20))
+                    camera.zoom(by: 0.85)
+                    camera.raise(by: 0.2)
+                }
+                #else
+                _ = cleanup
+                #endif
+            }
         }
         .sheet(isPresented: $showsDetails, onDismiss: {
             // «Версії моделі» may have made another version current.
@@ -104,7 +122,9 @@ struct ModelViewerScreen: View {
             guard supportAfterAI else { return }
             supportAfterAI = false
             showsSupport = true
-        }) {
+        }) { [ai] in
+            // `ai` read here, in the body: the sheet's first open (`openAI` sets it and opens the sheet
+            // at once) sees the model, not the nil before it (a blank sheet otherwise).
             if let aiText, let ai, let item = currentItem {
                 AICleanupSheet(
                     text: aiText, item: item, availability: aiAvailability, model: ai,
@@ -278,9 +298,12 @@ struct ModelViewerScreen: View {
         return AICleanupAvailability(item, isSupporter: support?.isSupporter ?? false, isOn: aiSwitch)
     }
 
-    private func openAI() {
-        if ai == nil { ai = AICleanupModel(engine: DeviceAICleanupEngine(library: library.library)) }
+    @discardableResult
+    private func openAI() -> AICleanupModel {
+        let model = ai ?? AICleanupModel(engine: DeviceAICleanupEngine(library: library.library))
+        ai = model
         showsAI = true
+        return model
     }
 
     // MARK: Top bar
