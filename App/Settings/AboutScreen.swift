@@ -4,8 +4,8 @@ import UIKit
 
 /// S25 · About (sheet 16): the icon, the version (prominent) and the 12-digit build number (small,
 /// copied on tap; design review fix 7), the privacy promise, the licence (PolyForm Perimeter: the
-/// source is available, not open source). The rows for the source code, contributors and problem
-/// reports appear once their addresses exist. The last card opens the voluntary supporter purchase.
+/// source is available, not open source), and links to the public repository: the source code,
+/// contributors and problem reports. The last card opens the voluntary supporter purchase.
 struct AboutScreen: View {
     /// Public addresses; `nil` hides the row.
     struct Links {
@@ -13,8 +13,12 @@ struct AboutScreen: View {
         var contributors: URL?
         var reportProblem: URL?
 
-        /// None of them exists yet (the repository is not public yet).
-        static let current = Links()
+        /// The public repository (CONTRIBUTING.md: issues are the contact for problem reports).
+        static let current = Links(
+            sourceCode: URL(string: "https://github.com/dutchakdev/lidarka"),
+            contributors: URL(string: "https://github.com/dutchakdev/lidarka/graphs/contributors"),
+            reportProblem: URL(string: "https://github.com/dutchakdev/lidarka/issues/new/choose")
+        )
     }
 
     var links: Links = .current
