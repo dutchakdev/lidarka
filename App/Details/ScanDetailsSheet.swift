@@ -419,8 +419,8 @@ struct ScanDetailsSheet: View {
     }
 
     static func fileSize(of entry: ModelEntry, in item: LibraryScan) -> Int64 {
-        let size = try? FileManager.default.attributesOfItem(atPath: item.bundle.url(of: entry).path)[.size] as? NSNumber
-        return size?.int64Value ?? 0
+        // A resource value, not `attributesOfItem`: that also reads timestamps (required-reason API).
+        Int64((try? item.bundle.url(of: entry).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
 
     private func show(_ error: any Error) {

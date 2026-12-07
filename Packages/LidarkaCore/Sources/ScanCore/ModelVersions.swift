@@ -136,7 +136,9 @@ extension ScanLibrary {
         let entry = item.manifest.models[index]
         guard !entry.isOriginal else { throw ModelVersionError.original }
         let file = item.bundle.url(of: entry)
-        let bytes = ((try? fileManager.attributesOfItem(atPath: file.path))?[.size] as? NSNumber)?.int64Value ?? 0
+        // The size alone, through a resource value: `attributesOfItem` also reads timestamps, a
+        // required-reason API for the privacy manifest (App/PrivacyInfo.xcprivacy).
+        let bytes = Int64((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
         var manifest = item.manifest
         manifest.models.remove(at: index)
         if manifest.currentModelPath == path { manifest.currentModelPath = nil }
