@@ -3,7 +3,9 @@ import MeshCore
 
 /// Holes in the structure's planes for `SpaceCleanup` (spike S-AI-3): the kept mesh's border loops
 /// that lie on one plane, go round a hole (not the scan's outer edge) and are small, filled flat by
-/// ear clipping with no new vertices (the fill meets the rim exactly).
+/// ear clipping with no new vertices (the fill meets the rim exactly). The ear clipping is
+/// MeshCore's `PolygonTriangulation`; objects' holes and cuts are closed by MeshCore's
+/// `PrintRepair` at export (docs/dev/export-formats.md «Друк»).
 enum SpaceHoles {
     /// A loop with more vertices than this is not a hole worth filling.
     static let maxLoopVertices = 1500
@@ -205,56 +207,9 @@ enum SpaceHoles {
 
     // MARK: - Ear clipping
 
-    /// Triangles (indices into `polygon`) covering a simple anticlockwise polygon, nil when it is not one.
+    /// Triangles (indices into `polygon`) covering a simple anticlockwise polygon, nil when it is not
+    /// one: MeshCore's `PolygonTriangulation`, the triangulation the print repair's caps use too.
     static func earClip(_ polygon: [SIMD2<Float>]) -> [(Int, Int, Int)]? {
-        let n = polygon.count
-        guard n >= 3 else { return nil }
-        @inline(__always) func turn(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) -> Float {
-            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-        }
-        let lower = polygon.reduce(SIMD2<Float>(repeating: .greatestFiniteMagnitude)) { pointwiseMin($0, $1) }
-        let upper = polygon.reduce(SIMD2<Float>(repeating: -.greatestFiniteMagnitude)) { pointwiseMax($0, $1) }
-        let size = max(upper.x - lower.x, upper.y - lower.y)
-        let epsilon = 1e-9 * size * size
-        var ring = Array(0..<n)
-        var triangles: [(Int, Int, Int)] = []
-        triangles.reserveCapacity(n - 2)
-        func inside(_ p: SIMD2<Float>, _ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>) -> Bool {
-            turn(a, b, p) >= -epsilon && turn(b, c, p) >= -epsilon && turn(c, a, p) >= -epsilon
-        }
-        func isEar(_ i: Int, allowFlat: Bool) -> Bool {
-            let m = ring.count
-            let ia = ring[(i + m - 1) % m], ib = ring[i], ic = ring[(i + 1) % m]
-            let a = polygon[ia], b = polygon[ib], c = polygon[ic]
-            let t = turn(a, b, c)
-            guard allowFlat ? t >= -epsilon : t > epsilon else { return false }
-            for j in ring where j != ia && j != ib && j != ic {
-                let p = polygon[j]
-                if p == a || p == b || p == c { continue }
-                if t > epsilon, inside(p, a, b, c) { return false }
-            }
-            return true
-        }
-        var cursor = 0
-        while ring.count > 3 {
-            let m = ring.count
-            var found = -1
-            for step in 0..<m where isEar((cursor + step) % m, allowFlat: false) {
-                found = (cursor + step) % m
-                break
-            }
-            if found < 0 {
-                for step in 0..<m where isEar((cursor + step) % m, allowFlat: true) {
-                    found = (cursor + step) % m
-                    break
-                }
-            }
-            guard found >= 0 else { return nil }
-            triangles.append((ring[(found + m - 1) % m], ring[found], ring[(found + 1) % m]))
-            ring.remove(at: found)
-            cursor = found % ring.count
-        }
-        triangles.append((ring[0], ring[1], ring[2]))
-        return triangles
+        PolygonTriangulation.triangulate(polygon)
     }
 }

@@ -143,6 +143,7 @@ struct ReleaseScopeTextTests {
     static let catalogs = [
         "App/Localizable.xcstrings", "App/Capture/Capture.xcstrings", "App/Viewer/Viewer.xcstrings",
         "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings", "App/AI/AI.xcstrings", "App/Details/Versions.xcstrings",
+        "App/Export/Export.xcstrings",
         "Packages/LidarkaUI/Sources/LidarkaUI/Resources/Localizable.xcstrings",
     ]
 

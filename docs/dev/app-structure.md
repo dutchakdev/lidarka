@@ -47,7 +47,7 @@ flowchart LR
 | `App/Viewer/` | S16 `ModelViewerScreen` + `ViewerModel`, `ModelViewport` (RealityView, orbit-камера, жести), `SceneFactory` (entity, матеріали, світло), S21 `ARQuickLook`, рядки `ViewerL10n` / `Viewer.xcstrings`. Деталі — [viewer-export.md](viewer-export.md) |
 | `App/Edit/` | S17: `EditScreen`, `EditModel` (правки й нова версія моделі), `EditOverlay` (ручки X/Y/Z) |
 | `App/AI/` | «AI-обробка» в переглядачі: `AICleanupModel` (етапи, скасування, екран не гасне), `DeviceAICleanupEngine` (Vision → предмет або простір → нова версія, журнал), `AICleanupSheet`, тексти `AIText` / `AI.xcstrings` лише з `ReleaseScope.aiProcessing` ([ai-cleanup](ai-cleanup.md)) |
-| `App/Export/` | S20: `ExportSheet`, `ExportModel`, `ExportPipeline` (файли, ZIP, сирі дані), `FileHandoff` (share sheet, «Файли») |
+| `App/Export/` | S20: `ExportSheet`, `ExportModel`, `ExportPipeline` (файли, ZIP, сирі дані, замкнена копія для «3D-друк»), `FileHandoff` (share sheet, «Файли»), рядки `ExportL10n` / `Export.xcstrings`. Друк — [export-formats.md § Друк](export-formats.md#друк-замкнена-модель-printrepair) |
 | `App/Import/` | S28: `ImportModel`, `ModelImporter` (файл → бандл), картки прогресу й помилки |
 | `App/Model/` | файл моделі → `TriangleMesh`: `ModelFileLoader` (усі формати, ZIP), `ModelIOLoader` (USDZ / OBJ), `ImageCoding` (текстури, мініатюри) |
 | `App/Onboarding/` | S02: три картки, рядки можливостей пристрою |
