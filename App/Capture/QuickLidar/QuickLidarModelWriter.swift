@@ -27,11 +27,13 @@ enum QuickLidarModelWriter {
         var droppedKeyframes = 0
         /// The texture plan's numbers; nil without keyframes.
         var texture: TextureStats?
+        /// The colour step's numbers (`TextureAtlas.harmonize`): gains, seams before and after.
+        var colour: TextureColourStats?
         /// The model against its recording's LiDAR (`DepthAgreement`); nil without common pixels.
         var accuracy: DepthAgreement.Measurement?
         var seconds: Double = 0
-        /// Seconds per step: `geometry`, `accuracy`, `plan`, `bake`, `fill`, `encode`, `write` (the
-        /// flight recorder's `ql_finalize`).
+        /// Seconds per step: `geometry`, `accuracy`, `plan`, `bake`, `colour`, `fill`, `encode`, `write`
+        /// (the flight recorder's `ql_finalize`).
         var stageSeconds: [String: Double] = [:]
 
         /// Triangles without a picture of their own (diffused or neutral).
@@ -40,7 +42,7 @@ enum QuickLidarModelWriter {
         /// The texture's and the accuracy's fields of `ql_finalize` and `lidar_replay_finalize`
         /// (docs/dev/diagnostics.md): keyframes scored, chosen, used and whether a budget stopped
         /// them; triangles pictured, by the fallback, diffused, neutral; why the strict pass missed;
-        /// the median |model − LiDAR|.
+        /// the keyframes' gains and the colour steps across seams and overlaps; the median |model − LiDAR|.
         var textureFields: Log.Fields {
             var fields: Log.Fields = [
                 "keyframes": .int(keyframes), "capture_kf": .int(captureKeyframes), "kf_dropped": .int(droppedKeyframes),
@@ -56,6 +58,17 @@ enum QuickLidarModelWriter {
                     "miss_outside_tri": .int(texture.missOutside), "miss_partial_tri": .int(texture.missPartial),
                     "miss_oblique_tri": .int(texture.missOblique), "miss_occluded_tri": .int(texture.missOccluded),
                     "miss_budget_tri": .int(texture.missBudget),
+                ]) { current, _ in current }
+            }
+            if let colour {
+                func levels(_ value: Double) -> DiagnosticsValue { .double((value * 10).rounded() / 10) }
+                fields.merge([
+                    "gain_kf": .int(colour.solvedKeyframes), "gain_min": .double(Double((colour.minGain * 1000).rounded() / 1000)),
+                    "gain_max": .double(Double((colour.maxGain * 1000).rounded() / 1000)), "gain_clamped": .int(colour.clampedGains),
+                    "colour_samples": .int(colour.samples), "colour_outliers": .int(colour.outliers),
+                    "overlap_err_before": levels(colour.overlapBefore), "overlap_err_after": levels(colour.overlapAfter),
+                    "seam_edges": .int(colour.seamEdges), "seam_err_before": levels(colour.seamBefore),
+                    "seam_err_gains": levels(colour.seamGains), "seam_err_after": levels(colour.seamAfter),
                 ]) { current, _ in current }
             }
             if let accuracy {
@@ -130,11 +143,15 @@ enum QuickLidarModelWriter {
                 if isCancelled() { throw CancellationError() }
                 let keyframe = keyframes[index]
                 if let image = decodeKeyframe(keyframe.image, maxPixelSide: QuickLidarPolicy.keyframeDecodeSize(detail)) {
-                    TextureAtlas.bake(plan, keyframe: index, image: image, fullWidth: keyframe.keyframe.intrinsics.width, into: &atlas)
+                    TextureAtlas.bake(&plan, keyframe: index, image: image, fullWidth: keyframe.keyframe.intrinsics.width, into: &atlas)
                 }
                 progress(0.6 + 0.25 * Double(step + 1) / Double(max(used.count, 1)))
             }
             endStage("bake")
+            // The keyframes' exposure and white balance evened out, the seams levelled.
+            TextureAtlas.harmonize(&plan, atlas: &atlas)
+            report.colour = plan.colour
+            endStage("colour")
             // What no keyframe saw takes its neighbours' colours.
             TextureAtlas.fill(&plan, atlas: &atlas)
             mesh = plan.mesh

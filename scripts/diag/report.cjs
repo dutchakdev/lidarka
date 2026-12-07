@@ -544,6 +544,14 @@ function textureText(fields) {
     lines.push(`  strict pass missed: outside every frame ${fmt(fields.miss_outside_tri)} · cut by the frame ${fmt(fields.miss_partial_tri)}`
       + ` · too oblique ${fmt(fields.miss_oblique_tri)} · occluded ${fmt(fields.miss_occluded_tri)} · keyframe not chosen ${fmt(fields.miss_budget_tri)}`);
   }
+  if (fields.seam_err_before !== undefined) {
+    // The colour step (0.15+): the keyframes' gains, then the colour steps across overlaps and seams.
+    lines.push(`colour: gains ${fmt(fields.gain_min, 3)}…${fmt(fields.gain_max, 3)} for ${fmt(fields.gain_kf)} keyframes`
+      + ` (${fmt(fields.gain_clamped)} clamped) from ${fmt(fields.colour_samples)} samples, ${fmt(fields.colour_outliers)} outliers`
+      + ` · overlap |Δ| ${fmt(fields.overlap_err_before, 1)} → ${fmt(fields.overlap_err_after, 1)}`
+      + ` · seams (${fmt(fields.seam_edges)} edges) |Δ| ${fmt(fields.seam_err_before, 1)} → gains ${fmt(fields.seam_err_gains, 1)}`
+      + ` → levelled ${fmt(fields.seam_err_after, 1)}`);
+  }
   if (fields.accuracy_mm !== undefined) {
     lines.push(`accuracy: median |model − LiDAR| ${fmt(fields.accuracy_mm, 1)} mm over ${fmt(fields.accuracy_px)} pixels of ${fmt(fields.accuracy_frames)} depth frames`);
   }
