@@ -53,7 +53,7 @@ node --test scripts/ci/asc-listing.test.cjs                                # т�
 | Description | [базовий текст](#description-4000) | базовий + [заміни для AI](#з-ai-заміни-в-описі) |
 | Скріншоти | [5 кадрів](#скріншоти), файли `…-noai.png` | [7 кадрів](#скріншоти): ті самі 5 без суфікса + `ai-supporter`, `versions-supporter` |
 | Покупка: Description, Review notes, review screenshot | [таблиця](#покупка-в-застосунку-підтримати-проєкт), колонка «без AI» | колонка «з AI» |
-| Нотатки для App Review | [без AI](#без-ai) | [з AI](#з-ai) |
+| Нотатки для App Review | [`review-notes-noai.txt`](#нотатки-для-app-review) | [`review-notes-ai.txt`](#нотатки-для-app-review) |
 | Застосунок: екран підтримки, родмап | як зараз | тексти з [support-purchase](../dev/support-purchase.md#тексти-для-10) у тому ж релізі |
 
 ## Лістинг
