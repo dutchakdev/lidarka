@@ -66,13 +66,31 @@ async function appId(bundleId) {
   return 0;
 }
 
+// A network error (fetch throws a TypeError, "fetch failed") or HTTP 429 / 5xx: worth another try.
+// Anything else (401, 403, a bad request) is not going to get better by waiting.
+function transient(error) {
+  return error instanceof TypeError || /→ HTTP (429|5\d\d):/.test(error.message);
+}
+
+const RETRIES = 10;
+
 async function wait(app, build, timeout) {
   const deadline = Date.now() + timeout * 1000;
   let last = "";
+  let failures = 0;
   for (;;) {
-    const found = await get(
-      `/v1/builds?filter[app]=${app}&filter[version]=${build}&fields[builds]=version,processingState&limit=5`,
-    );
+    let found;
+    try {
+      found = await get(
+        `/v1/builds?filter[app]=${app}&filter[version]=${build}&fields[builds]=version,processingState&limit=5`,
+      );
+      failures = 0;
+    } catch (error) {
+      if (!transient(error) || ++failures > RETRIES || Date.now() > deadline) throw error;
+      process.stderr.write(`asc: ${error.message}; trying again in 30 s (${failures}/${RETRIES})\n`);
+      await new Promise((resolve) => setTimeout(resolve, 30_000));
+      continue;
+    }
     const b = found.data[0];
     const now = b ? b.attributes.processingState : "NOT_FOUND";
     if (now !== last) {
