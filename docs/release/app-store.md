@@ -271,4 +271,15 @@ AI на пристрої політику не змінює: Vision працює
 
 ## Стан ASC
 
-_Заповнюється після `run listing apply`._
+2026-12-08, варіант **з AI**, скріншоти запуску `screens` `20261207T221002Z-16997142` (коміт `3e566dd`): `run listing apply` зробив 21 зміну, наступний `run listing plan` — `0 change(s) to make`.
+
+| Що | Стан |
+|---|---|
+| App Information | Name, Subtitle, Privacy Policy URL — en-US і uk (uk додано); Graphics & Design + Utilities; Content Rights: без контенту третіх сторін; вікова анкета — 25 відповідей None / No |
+| Версія | `1.0.0` (була автоматична «1.0»), Prepare for Submission, Manual release, © 2026 Roman Dutchak; Description, Keywords, Promotional Text, Support і Marketing URL — en-US і uk; нотатки App Review («з AI»), Sign-in required: No |
+| Ціна й доступність | Free; усі 175 територій і нові |
+| Покупка `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name і Description en-US, uk; усі території; review screenshot `iphone69-en-light-support.png`; Family Sharing вимкнено |
+| Скріншоти | по 7 на локаль: iPhone 6.9″ (`APP_IPHONE_67`) і iPad 13″ (`APP_IPAD_PRO_3GEN_129`), en-US і uk, усі `COMPLETE` |
+| Не зроблено (лише власник) | App Privacy; Paid Applications Agreement, банк, податки; контакт App Review; білд; покупка на сторінці версії; запис екрана AI-обробки; Submit ([по порядку](#власник--по-порядку)) |
+
+`APP_IPHONE_DUO` (новий iPhone) API уже знає; кадрів під нього `screens` поки не знімає. Чи стане цей набір обов'язковим для білдів на новому SDK, перевірити перед сабмітом у ASC.
