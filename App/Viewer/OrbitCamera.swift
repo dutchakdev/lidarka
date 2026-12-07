@@ -149,6 +149,19 @@ final class OrbitCamera {
         pose = next
     }
 
+    #if DEBUG || LIDARKA_INTERNAL
+    /// Moves the model up on screen by `fraction` of the view's height, as a two-finger drag up
+    /// would, without the view's size (the screenshot mode's AI screen: the viewport has not laid out
+    /// yet when the model is framed).
+    func raise(by fraction: Float) {
+        stopAnimation()
+        let viewHeight = 2 * pose.distance * tan(Self.fieldOfViewDegrees * .pi / 180 / 2)
+        var next = pose
+        next.target -= pose.rotation.act(SIMD3<Float>(0, 1, 0)) * viewHeight * fraction
+        pose = next
+    }
+    #endif
+
     /// The double tap (S16): the orbit's centre moves to `point` on the model and the camera
     /// comes a little closer.
     func focus(on point: SIMD3<Float>, animated: Bool) {

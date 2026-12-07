@@ -85,7 +85,8 @@ struct ModelViewerScreen: View {
                 // drag it to see both (the screenshot mode's AI screen).
                 if let camera = model?.camera {
                     camera.orbit(by: CGSize(width: 60, height: 20))
-                    camera.pan(by: CGSize(width: 0, height: -0.2 * camera.viewSize.height))
+                    camera.zoom(by: 0.85)
+                    camera.raise(by: 0.2)
                 }
                 #else
                 _ = cleanup
