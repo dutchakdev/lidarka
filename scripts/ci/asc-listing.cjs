@@ -384,7 +384,7 @@ class Connect {
 const EDITABLE_VERSION = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
 const LIVE_INFO = ["READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "REPLACED_WITH_NEW_INFO"];
 /** Age rating attributes that are not None/No questions: never set here. */
-const AGE_OTHER = ["kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "socialMediaAgeRestricted", "gamblingAndContests", "seventeenPlus"];
+const AGE_OTHER = ["kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "socialMediaAgeRestricted", "gamblingAndContests", "seventeenPlus", "gracRatingClassificationNumber"];
 const versionState = (v) => v.attributes.appVersionState ?? v.attributes.appStoreState;
 const infoState = (i) => i.attributes.state ?? i.attributes.appStoreState;
 
