@@ -28,6 +28,10 @@ public struct ScanManifest: Codable, Equatable, Sendable {
     public var models: [ModelEntry]
     /// Not captured here: imported from a file or the demo. Absent (nil) for captured scans.
     public var origin: ScanOrigin?
+    /// The model the person chose as current («Версії моделі» in the details, `ModelVersions`): a
+    /// path in `models`. Absent: the newest of the best quality (`currentModel(exists:)`). A new
+    /// edit or AI version sets it to itself; a new reconstruction clears it.
+    public var currentModelPath: String?
 
     public init(
         id: UUID = UUID(),
@@ -39,7 +43,8 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         capture: CaptureStats? = nil,
         failure: ScanFailure? = nil,
         models: [ModelEntry] = [],
-        origin: ScanOrigin? = nil
+        origin: ScanOrigin? = nil,
+        currentModelPath: String? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.id = id
@@ -52,10 +57,12 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         self.failure = failure
         self.models = models
         self.origin = origin
+        self.currentModelPath = currentModelPath
     }
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, id, name, createdAt, mode, device, status, capture, failure, models, origin
+        case currentModelPath = "currentModel"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -71,6 +78,7 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         failure = try container.decodeIfPresent(ScanFailure.self, forKey: .failure)
         models = try container.decodeIfPresent([ModelEntry].self, forKey: .models) ?? []
         origin = try container.decodeIfPresent(ScanOrigin.self, forKey: .origin)
+        currentModelPath = try container.decodeIfPresent(String.self, forKey: .currentModelPath)
     }
 
     /// The newest model of the best quality available: `max` over `on-device` over `preview`.
@@ -107,6 +115,9 @@ public struct ScanManifest: Codable, Equatable, Sendable {
     public func validate() throws {
         for model in models where !Self.isSafeRelativePath(model.path) {
             throw ScanManifestError.invalidModelPath(model.path)
+        }
+        if let currentModelPath, !Self.isSafeRelativePath(currentModelPath) {
+            throw ScanManifestError.invalidModelPath(currentModelPath)
         }
     }
 

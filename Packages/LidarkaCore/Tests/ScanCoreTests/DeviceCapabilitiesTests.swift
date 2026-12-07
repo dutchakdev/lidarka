@@ -28,9 +28,10 @@ struct DeviceCapabilitiesTests {
         }
     }
 
-    /// 1.0 has neither rooms nor the Mac app: nothing says a mode works here when it doesn't.
+    /// 1.0 has neither rooms nor the Mac app: nothing says a mode works here when it doesn't. AI
+    /// cleanup is in while its iPhone gate holds (docs/release/1.0-plan.md, G2).
     @Test func thisReleaseHasNoRoomsAndNoMacApp() {
-        #expect(ReleaseScope.current == ReleaseScope(roomMode: false, macApp: false))
+        #expect(ReleaseScope.current == ReleaseScope(roomMode: false, macApp: false, aiProcessing: true))
         #expect(ReleaseScope.current.listedModes == [.object, .quickLidar, .area])
         #expect(ReleaseScope.everything.listedModes == CaptureMode.allCases)
         #expect(Self.iPhoneProWithLiDAR.availability(of: .room) == .unavailable(.notInRelease))
