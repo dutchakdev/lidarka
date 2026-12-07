@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lidarka: безкоштовний 3D-сканер LiDAR для iPhone та iPad</title>
-<meta name="description" content="Lidarka перетворює iPhone чи iPad з LiDAR на 3D-сканер. Безкоштовно, приватно, код на GitHub: без акаунта, хмари й стеження.">
+<title>Lidarka — безкоштовний 3D-сканер LiDAR для iPhone та iPad</title>
+<meta name="description" content="Lidarka перетворює iPhone чи iPad з LiDAR на точний 3D-сканер. Безкоштовно, приватно, код на GitHub: без акаунта, хмари, реклами й підписок.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F8F8F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F0F0F" media="(prefers-color-scheme: dark)">
@@ -15,8 +15,9 @@
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
-<body>
+<body class="landing">
 <a class="skip" href="#main">Перейти до змісту</a>
+
 <header class="site-header">
   <div class="wrap">
     <a class="brand" href="../uk/"><img src="../assets/favicon-32.png" srcset="../assets/favicon-32.png 1x, ../assets/apple-touch-icon.png 2x" width="32" height="32" alt="">Lidarka</a>
@@ -30,48 +31,1070 @@
     </nav>
   </div>
 </header>
-<main id="main">
-  <div class="wrap">
-<section class="hero" aria-labelledby="title">
-  <img class="icon" src="../assets/icon-256.png" srcset="../assets/icon-256.png 1x, ../assets/icon-512.png 2x" width="128" height="128" alt="">
-  <h1 id="title">Lidarka</h1>
-  <p class="lead">Безкоштовний 3D-сканер для iPhone та iPad з LiDAR. Обійдіть предмет — і Lidarka збере модель у правильному масштабі для 3D-друку чи AR просто на пристрої.</p>
-  <div class="actions">
-    <!-- App Store: замінити цю заглушку офіційним бейджем Apple і посиланням на застосунок після виходу. -->
-    <p class="button placeholder">App Store: незабаром</p>
-    <a class="button secondary" href="https://github.com/dutchakdev/lidarka">Код на GitHub</a>
-  </div>
-  <p class="muted">Для iPhone та iPad з iOS / iPadOS 26 і новіше.</p>
-</section>
 
-<ul class="features">
-  <li>
-    <h2>Справді безкоштовно</h2>
-    <p>Без підписок, реклами, водяних знаків і лімітів: усі основні функції безкоштовні. Якщо Lidarka вам допомагає, добровільна разова покупка в застосунку підтримає проєкт. Підтримувачі бачать родмап і можуть запропонувати функцію.</p>
-  </li>
-  <li>
-    <h2>Приватність за замовчуванням</h2>
-    <p>Без акаунта, хмари, аналітики й стеження. Скани лишаються на пристрої, доки ви самі їх не експортуєте чи не надішлете.</p>
-  </li>
-  <li>
-    <h2>Створено для LiDAR</h2>
-    <p>Зйомка з підказками й покриттям у реальному часі, LiDAR і Apple Object Capture для точного масштабу, реконструкція на пристрої.</p>
-  </li>
-  <li>
-    <h2>Відкриті формати</h2>
-    <p>Експорт USDZ, OBJ, STL, GLB, PLY і 3MF з пресетами для 3D-друку, AR і вебу, ігор і сирих даних.</p>
-  </li>
-  <li>
-    <h2>Код на GitHub</h2>
-    <p>Native Swift. Читайте код, збирайте для себе, повідомляйте про проблеми й долучайтеся на <a href="https://github.com/dutchakdev/lidarka">GitHub</a>.</p>
-  </li>
-  <li>
-    <h2>Які пристрої</h2>
-    <p>Для сканування потрібен LiDAR: iPhone 12 Pro і новіші Pro-моделі, iPad Pro 2020 і новіші. На інших пристроях можна переглядати, імпортувати й експортувати моделі. <a href="../uk/support/">Докладніше в Підтримці</a>.</p>
-  </li>
-</ul>
+<main id="main">
+  <!-- 1. HERO -->
+  <section class="landing-hero" aria-labelledby="hero-title">
+    <div class="wrap-wide hero-grid">
+      <div class="hero-copy">
+        <div class="hero-pill">
+          <span class="hero-pill-dot" aria-hidden="true"></span>
+          <span>iPhone Pro · iPad Pro · iOS 26+</span>
+        </div>
+        <h1 id="hero-title">Скануй що завгодно.</h1>
+        <p class="lead">Безкоштовний 3D-сканер для iPhone та iPad з LiDAR. Обійди предмет — і Lidarka збере текстуровану модель у реальному масштабі для 3D-друку чи AR просто на пристрої.</p>
+        <div class="actions">
+          <!-- App Store: замінити цю заглушку офіційним бейджем Apple і посиланням на застосунок після виходу. -->
+          <p class="button placeholder">
+            <svg width="16" height="19" viewBox="0 0 16 19" fill="currentColor" aria-hidden="true"><path d="M13.3 10.1c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.3 1 8.4.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7 1.3 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.4-.1 0-2.2-.8-2.2-3.4zM11.2 3.8c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"/></svg>
+            <span>App Store</span>
+            <span class="tag">незабаром</span>
+          </p>
+          <a class="button secondary" href="https://github.com/dutchakdev/lidarka">
+            <span>Код на GitHub</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <dl class="hero-specs">
+          <div class="hero-spec">
+            <dt>1:1</dt>
+            <dd>Масштаб LiDAR</dd>
+          </div>
+          <div class="hero-spec">
+            <dt>6</dt>
+            <dd>Відкритих форматів</dd>
+          </div>
+          <div class="hero-spec">
+            <dt>0</dt>
+            <dd>Хмари й трекерів</dd>
+          </div>
+          <div class="hero-spec">
+            <dt>∞</dt>
+            <dd>Сканів без ліміту</dd>
+          </div>
+        </dl>
+        <p class="hero-support"><span class="heart" aria-hidden="true">♥</span><span><strong>Без пейволів.</strong> Добровільна разова покупка в застосунку підтримує розробку: підтримувачі отримують бейдж <span class="supporter-pill">SUPPORTER ♥</span> і ранній доступ до експериментальних функцій.</span></p>
+      </div>
+
+      <div class="hero-stage" aria-hidden="true">
+        <div class="hero-float-badge">
+          <svg width="28" height="36" viewBox="0 0 28 36" fill="none">
+            <defs>
+              <linearGradient id="hero-badge-grad" x1="14" y1="2" x2="26" y2="30" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#D4D4D0"/>
+                <stop offset="55%" stop-color="#6A6A66"/>
+                <stop offset="100%" stop-color="#222220"/>
+              </linearGradient>
+              <pattern id="hero-badge-dots" width="3.5" height="3.5" patternUnits="userSpaceOnUse">
+                <circle cx="1.75" cy="1.75" r="1.05" fill="currentColor"/>
+              </pattern>
+              <clipPath id="hero-badge-left"><rect x="0" y="0" width="13.5" height="36"/></clipPath>
+              <clipPath id="hero-badge-right"><rect x="14.5" y="0" width="13.5" height="36"/></clipPath>
+            </defs>
+            <ellipse cx="14" cy="33" rx="9" ry="2" fill="currentColor" opacity="0.14"/>
+            <path d="M11 3h6l.8 4.2c3.5 3 5.2 6.8 5.2 11.3 0 5.3-2.4 9.7-4.8 13.5H9.8C7.4 28.2 5 23.8 5 18.5c0-4.5 1.7-8.3 5.2-11.3L11 3z" fill="url(#hero-badge-dots)" clip-path="url(#hero-badge-left)"/>
+            <path d="M11 3h6l.8 4.2c3.5 3 5.2 6.8 5.2 11.3 0 5.3-2.4 9.7-4.8 13.5H9.8C7.4 28.2 5 23.8 5 18.5c0-4.5 1.7-8.3 5.2-11.3L11 3z" fill="url(#hero-badge-grad)" clip-path="url(#hero-badge-right)"/>
+            <line x1="14" y1="1.5" x2="14" y2="33.5" stroke="currentColor" stroke-width="0.9" opacity="0.5"/>
+          </svg>
+          <div>
+            <strong>LiDAR + Object Capture</strong>
+            <span>Точність у міліметрах</span>
+          </div>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="hud-top">
+              <div class="phone-island"></div>
+              <div class="hud-row">
+                <span class="hud-circle">✕</span>
+                <span class="hud-chip warn">Повільніше</span>
+                <span class="hud-circle">?</span>
+              </div>
+              <div class="hud-row">
+                <span class="hud-chip">Прохід 1 з 3</span>
+                <span class="hud-chip mono">84 / 200</span>
+              </div>
+            </div>
+
+            <div class="hud-stage">
+              <svg class="stage-svg" viewBox="0 26 260 196" fill="none">
+                <defs>
+                  <radialGradient id="hero-floor" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#3E3E39"/>
+                    <stop offset="100%" stop-color="#1F1F1D"/>
+                  </radialGradient>
+                  <radialGradient id="hero-shadow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#000000" stop-opacity="0.9"/>
+                    <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                  </radialGradient>
+                  <pattern id="hero-clay-dots" width="5.2" height="5.2" patternUnits="userSpaceOnUse">
+                    <circle cx="2.6" cy="2.6" r="1.55" fill="#FFFFFF" opacity="0.9"/>
+                  </pattern>
+                </defs>
+                <ellipse cx="130" cy="168" rx="120" ry="52" fill="url(#hero-floor)"/>
+                <ellipse cx="130" cy="160" rx="46" ry="14" fill="url(#hero-shadow)"/>
+                <g class="settle">
+                  <g stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.95">
+                    <line x1="130" y1="196" x2="130" y2="210"/>
+                    <line x1="109" y1="195" x2="106" y2="208"/>
+                    <line x1="89" y1="192" x2="83" y2="204"/>
+                    <line x1="70" y1="187" x2="62" y2="197"/>
+                    <line x1="54" y1="181" x2="44" y2="188"/>
+                    <line x1="42" y1="172" x2="30" y2="177"/>
+                    <line x1="34" y1="163" x2="21" y2="164"/>
+                    <line x1="31" y1="153" x2="18" y2="151"/>
+                    <line x1="34" y1="143" x2="22" y2="138"/>
+                    <line x1="41" y1="134" x2="31" y2="126"/>
+                    <line x1="52" y1="126" x2="45" y2="116"/>
+                    <line x1="66" y1="119" x2="62" y2="108"/>
+                    <line x1="82" y1="114" x2="80" y2="102"/>
+                    <line x1="100" y1="111" x2="100" y2="99"/>
+                    <line x1="160" y1="111" x2="160" y2="99"/>
+                    <line x1="178" y1="114" x2="180" y2="102"/>
+                    <line x1="194" y1="119" x2="198" y2="108"/>
+                    <line x1="208" y1="126" x2="215" y2="116"/>
+                    <line x1="219" y1="134" x2="229" y2="126"/>
+                    <line x1="226" y1="143" x2="238" y2="138"/>
+                    <line x1="229" y1="153" x2="242" y2="151"/>
+                    <line x1="226" y1="163" x2="239" y2="164"/>
+                    <line x1="218" y1="172" x2="230" y2="177"/>
+                    <line x1="206" y1="181" x2="216" y2="188"/>
+                    <line x1="190" y1="187" x2="198" y2="197"/>
+                    <line x1="171" y1="192" x2="177" y2="204"/>
+                    <line x1="151" y1="195" x2="154" y2="208"/>
+                  </g>
+                </g>
+                <path d="M116 60h28l3.4 10c12.6 10 20.6 25.6 20.6 45 0 24-6 48-13.6 68h-48.4c-7.6-20-13.6-44-13.6-68 0-19.4 8-35 20.6-45z" fill="#8E8E89"/>
+                <path d="M116 60h28l3.4 10c12.6 10 20.6 25.6 20.6 45 0 24-6 48-13.6 68h-48.4c-7.6-20-13.6-44-13.6-68 0-19.4 8-35 20.6-45z" fill="url(#hero-clay-dots)"/>
+              </svg>
+            </div>
+
+            <div class="hud-bottom">
+              <div class="hud-seg">
+                <span class="active">Авто</span>
+                <span>Ручна</span>
+              </div>
+              <div class="hud-controls">
+                <span class="hud-circle">❚❚</span>
+                <div class="hud-ring"><div class="hud-ring-inner">64 %</div></div>
+                <span class="hud-finish">Завершити</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-float-card">
+          <div class="hero-float-head">
+            <span class="hero-float-title">Деталі скану</span>
+            <span class="accuracy-pill">±2 mm</span>
+          </div>
+          <dl class="spec-mini-list">
+            <div class="spec-mini-row"><dt>Режим</dt><dd>Об'єкт</dd></div>
+            <div class="spec-mini-row"><dt>Кадри · проходи</dt><dd>186 · 3</dd></div>
+            <div class="spec-mini-row"><dt>Розміри</dt><dd>14.4 × 14.4 × 24.6 cm</dd></div>
+            <div class="spec-mini-row"><dt>Трикутники</dt><dd>248 316</dd></div>
+            <div class="spec-mini-row"><dt>Текстура</dt><dd>1 × 4K</dd></div>
+            <div class="spec-mini-row"><dt>Сховище</dt><dd>86 MB + 1.1 GB</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. MANIFESTO (PDF Page 1, S02) -->
+  <section class="section" aria-labelledby="manifesto-title">
+    <div class="wrap-wide manifesto-grid">
+      <div class="manifesto-intro">
+        <div class="section-eyebrow">01 · Принципи</div>
+        <h2 id="manifesto-title">Твоє — назавжди.</h2>
+        <p>Lidarka нічого не продає і нічого не збирає. Усі режими зйомки, редагування та експорт у шість форматів відкриті для кожного з першого запуску.</p>
+        <div class="manifesto-mark">
+          <img src="../assets/icon-256.png" srcset="../assets/icon-256.png 1x, ../assets/icon-512.png 2x" width="52" height="52" alt="">
+          <p><strong>Добровільна підтримка.</strong> Разова покупка в застосунку допомагає розвитку й відкриває родмап для підтримувачів — але жодна основна функція не закрита за пейволом.</p>
+        </div>
+      </div>
+
+      <ul class="manifesto-list">
+        <li>
+          <span class="manifesto-term">Безкоштовно</span>
+          <span class="manifesto-note">без підписок і лімітів</span>
+        </li>
+        <li>
+          <span class="manifesto-term">Без акаунта</span>
+          <span class="manifesto-note">жодних входів</span>
+        </li>
+        <li>
+          <span class="manifesto-term">Без реклами</span>
+          <span class="manifesto-note">ніколи</span>
+        </li>
+        <li>
+          <span class="manifesto-term">На пристрої</span>
+          <span class="manifesto-note">кадри не йдуть у хмару</span>
+        </li>
+        <li>
+          <span class="manifesto-term">Публічний код</span>
+          <span class="manifesto-note">PolyForm Perimeter</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 3. INTERACTIVE CAPTURE MODES (PDF Pages 7, 8, 10, 11, 19) -->
+  <section class="section" aria-labelledby="modes-title">
+    <div class="wrap-wide">
+      <div class="section-head">
+        <div class="section-eyebrow">02 · Захоплення</div>
+        <h2 id="modes-title">Три режими для будь-якого масштабу</h2>
+        <p>Від маленької керамічної фігурки на столі до дивана, автомобіля чи цілої кімнати — інтерфейс веде тебе на кожному кроці.</p>
+      </div>
+
+      <input class="sr-only" type="radio" name="capture-mode" id="mode-object" checked>
+      <input class="sr-only" type="radio" name="capture-mode" id="mode-lidar">
+      <input class="sr-only" type="radio" name="capture-mode" id="mode-area">
+
+      <div class="pill-switcher" role="group" aria-label="Режими сканування">
+        <label for="mode-object">Об'єкт</label>
+        <label for="mode-lidar">Швидкий LiDAR</label>
+        <label for="mode-area">Ділянка</label>
+      </div>
+
+      <div class="mode-panels">
+        <!-- Panel 1: Object -->
+        <div class="mode-panel panel-object">
+          <div class="mode-visual" aria-hidden="true">
+            <div class="hud-row">
+              <span class="hud-chip">Підлаштуй рамку</span>
+              <span class="hud-chip mono">Прохід 1 з 3</span>
+            </div>
+            <div class="hud-stage">
+              <svg class="stage-svg" viewBox="0 0 320 220" fill="none">
+                <defs>
+                  <linearGradient id="obj-vase-grad" x1="125" y1="36" x2="195" y2="176" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#F7F7F4"/>
+                    <stop offset="48%" stop-color="#BFBFBA"/>
+                    <stop offset="100%" stop-color="#4A4A47"/>
+                  </linearGradient>
+                </defs>
+                <ellipse cx="160" cy="182" rx="126" ry="30" fill="#2E2E2B" opacity="0.72"/>
+                <ellipse cx="160" cy="176" rx="28" ry="8" fill="#0E0E0D"/>
+                <!-- Back wireframe edges -->
+                <path d="M160 22v124M104 54l56-32 56 32M104 166l56-20 56 20" stroke="#FFFFFF" stroke-opacity="0.34" stroke-dasharray="4 4" stroke-width="1.4"/>
+                <!-- Vase -->
+                <path d="M145 44h30l3 16c15 12 22 29 22 49 0 23-10 46-21 65h-38c-11-19-21-42-21-65 0-20 7-37 22-49l3-16z" fill="url(#obj-vase-grad)"/>
+                <!-- Front wireframe bounding box -->
+                <polygon points="104,54 160,84 216,54 216,166 160,196 104,166" stroke="#FFFFFF" stroke-width="1.6" fill="none"/>
+                <line x1="160" y1="84" x2="160" y2="196" stroke="#FFFFFF" stroke-width="1.6"/>
+                <!-- Corner handles -->
+                <circle cx="160" cy="22" r="4.5" fill="#FFFFFF"/>
+                <circle cx="104" cy="54" r="4.5" fill="#FFFFFF"/>
+                <circle cx="216" cy="54" r="4.5" fill="#FFFFFF"/>
+                <circle cx="104" cy="166" r="4.5" fill="#FFFFFF"/>
+                <circle cx="216" cy="166" r="4.5" fill="#FFFFFF"/>
+                <circle cx="160" cy="196" r="4.5" fill="#FFFFFF"/>
+              </svg>
+            </div>
+            <div class="hud-row">
+              <span class="hud-chip">Коло є! Переверни предмет на бік</span>
+              <span class="hud-chip mono">186 кадрів</span>
+            </div>
+          </div>
+
+          <div class="mode-copy">
+            <h3>Об'єкт — для 3D-друку й AR</h3>
+            <p class="lead">Постав предмет до ~1 м на стіл і обійди його по колу. Apple Object Capture і LiDAR разом будують високодеталізовану текстуровану модель у масштабі 1:1.</p>
+            <ul class="mode-points">
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Живе кільце покриття:</strong> одразу видно, які кути вже знято, а де бракує кадрів.</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Перевертання між проходами:</strong> Lidarka підкаже перевернути предмет на бік для закритого дна під 3D-друк.</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Автозйомка і захист від переривань:</strong> дзвінок або перегрів не втратять кадри — зйомка продовжиться з того ж місця.</span>
+              </li>
+            </ul>
+            <div class="mode-meta-bar">
+              <span class="meta-tag">Apple Object Capture</span>
+              <span class="meta-tag">±2 мм масштаб</span>
+              <span class="meta-tag">3 проходи</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 2: Quick LiDAR (PDF Page 11, S12) -->
+        <div class="mode-panel panel-lidar">
+          <div class="mode-visual" aria-hidden="true">
+            <div class="hud-row">
+              <span class="hud-chip mono">1,8 м · добре</span>
+              <span class="hud-chip mono">● 0:32</span>
+              <span class="hud-chip mono">4,2 × 3,1 × 2,6 м</span>
+            </div>
+            <div class="hud-stage">
+              <svg class="stage-svg" viewBox="0 0 320 205" fill="none">
+                <defs>
+                  <pattern id="lidar-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+                    <line x1="0" y1="0" x2="0" y2="7" stroke="#E8E8E4" stroke-opacity="0.45" stroke-width="1.6"/>
+                  </pattern>
+                </defs>
+                <!-- Back wall tiles -->
+                <rect x="20" y="18" width="280" height="86" fill="#2A2A28"/>
+                <!-- Missing (hatched) top & side wall tiles -->
+                <rect x="20" y="18" width="280" height="24" fill="url(#lidar-hatch)"/>
+                <rect x="20" y="42" width="38" height="62" fill="url(#lidar-hatch)"/>
+                <rect x="234" y="42" width="66" height="62" fill="url(#lidar-hatch)"/>
+                <!-- Partial gray wall tiles -->
+                <rect x="58" y="42" width="144" height="22" fill="#8D8E89"/>
+                <rect x="202" y="42" width="32" height="62" fill="#777873"/>
+                <rect x="58" y="64" width="28" height="40" fill="#8D8E89"/>
+                <!-- Captured bright wall tiles -->
+                <rect x="86" y="64" width="116" height="40" fill="#DCDCD8"/>
+                <!-- Floor perspective tiles -->
+                <polygon points="20,104 300,104 320,198 0,198" fill="#6D6E6A"/>
+                <polygon points="48,104 205,104 260,198 6,198" fill="#D5D5D1"/>
+                <polygon points="205,104 300,104 320,148 232,148" fill="url(#lidar-hatch)"/>
+                <!-- Perspective mesh grid lines -->
+                <g stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1">
+                  <line x1="20" y1="18" x2="300" y2="18"/>
+                  <line x1="20" y1="42" x2="300" y2="42"/>
+                  <line x1="20" y1="64" x2="300" y2="64"/>
+                  <line x1="20" y1="104" x2="300" y2="104"/>
+                  <line x1="58" y1="18" x2="58" y2="104"/>
+                  <line x1="86" y1="18" x2="86" y2="104"/>
+                  <line x1="124" y1="18" x2="124" y2="104"/>
+                  <line x1="162" y1="18" x2="162" y2="104"/>
+                  <line x1="202" y1="18" x2="202" y2="104"/>
+                  <line x1="234" y1="18" x2="234" y2="104"/>
+                  <line x1="268" y1="18" x2="268" y2="104"/>
+                  <line x1="10" y1="138" x2="310" y2="138"/>
+                  <line x1="3" y1="172" x2="317" y2="172"/>
+                  <line x1="86" y1="104" x2="48" y2="198"/>
+                  <line x1="162" y1="104" x2="162" y2="198"/>
+                  <line x1="234" y1="104" x2="274" y2="198"/>
+                </g>
+              </svg>
+            </div>
+            <div class="hud-row">
+              <div class="hud-seg">
+                <span class="active">Звичайна</span>
+                <span>Висока</span>
+              </div>
+              <div class="cov-legend">
+                <div class="cov-legend-row"><span class="cov-swatch good"></span><span>знято</span></div>
+                <div class="cov-legend-row"><span class="cov-swatch partial"></span><span>частково</span></div>
+                <div class="cov-legend-row"><span class="cov-swatch none"></span><span>немає</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-copy">
+            <h3>Швидкий LiDAR — меш у реальному часі</h3>
+            <p class="lead">Жива Metal TSDF-поверхня росте просто перед очима, поки ти ходиш навколо меблів, авто, скульптури чи кімнати. Модель готова за секунди після натискання «Стоп».</p>
+            <ul class="mode-points">
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Монохромне покриття зі штрихуванням:</strong> чітко читається без червоного й зеленого — яскравість + патерн штрихів для прогалин.</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Живі габарити в кадрі:</strong> відстань до поверхні й розмір об'єму в метрах оновлюються на льоту.</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Сирі дані для COLMAP і Nerfstudio:</strong> експортуй кадри, глибину та пози камери для власних 3D-пайплайнів.</span>
+              </li>
+            </ul>
+            <div class="mode-meta-bar">
+              <span class="meta-tag">Metal TSDF</span>
+              <span class="meta-tag">Готово за секунди</span>
+              <span class="meta-tag">COLMAP / Nerfstudio</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Area (PDF Page 19, S13) -->
+        <div class="mode-panel panel-area">
+          <div class="mode-visual" aria-hidden="true">
+            <div class="hud-row">
+              <span class="hud-chip mono">46 / 200</span>
+              <span class="hud-chip warn">Понад 2 м — краще Швидкий LiDAR</span>
+            </div>
+            <div class="hud-stage">
+              <svg class="stage-svg" viewBox="0 0 320 205" fill="none">
+                <!-- Muted brick / architectural surface -->
+                <g opacity="0.72">
+                  <rect x="14" y="14" width="66" height="30" rx="5" fill="#5D6457"/>
+                  <rect x="86" y="14" width="66" height="30" rx="5" fill="#68666E"/>
+                  <rect x="158" y="14" width="66" height="30" rx="5" fill="#5E706A"/>
+                  <rect x="230" y="14" width="76" height="30" rx="5" fill="#6E5A58"/>
+
+                  <rect x="44" y="50" width="66" height="30" rx="5" fill="#6F5D59"/>
+                  <rect x="116" y="50" width="66" height="30" rx="5" fill="#5F6D63"/>
+                  <rect x="188" y="50" width="66" height="30" rx="5" fill="#676270"/>
+                  <rect x="260" y="50" width="46" height="30" rx="5" fill="#5D6769"/>
+
+                  <rect x="14" y="86" width="66" height="30" rx="5" fill="#68616F"/>
+                  <rect x="86" y="86" width="66" height="30" rx="5" fill="#6D5E58"/>
+                  <rect x="158" y="86" width="66" height="30" rx="5" fill="#5B6E68"/>
+                  <rect x="230" y="86" width="76" height="30" rx="5" fill="#69656D"/>
+
+                  <rect x="44" y="122" width="66" height="30" rx="5" fill="#5E6A60"/>
+                  <rect x="116" y="122" width="66" height="30" rx="5" fill="#6D5C5C"/>
+                  <rect x="188" y="122" width="66" height="30" rx="5" fill="#5E686D"/>
+                  <rect x="260" y="122" width="46" height="30" rx="5" fill="#6A616C"/>
+
+                  <rect x="14" y="158" width="66" height="30" rx="5" fill="#6D5F5A"/>
+                  <rect x="86" y="158" width="66" height="30" rx="5" fill="#5C6C66"/>
+                  <rect x="158" y="158" width="66" height="30" rx="5" fill="#686371"/>
+                  <rect x="230" y="158" width="76" height="30" rx="5" fill="#5F695E"/>
+                </g>
+                <!-- Feature point overlay -->
+                <g fill="#FFFFFF" opacity="0.92">
+                  <circle cx="54" cy="28" r="2.2"/><circle cx="72" cy="36" r="1.8"/><circle cx="102" cy="24" r="2"/>
+                  <circle cx="118" cy="38" r="2.3"/><circle cx="134" cy="29" r="1.6"/><circle cx="172" cy="33" r="2.2"/>
+                  <circle cx="204" cy="26" r="1.8"/><circle cx="248" cy="32" r="2"/><circle cx="76" cy="64" r="2.1"/>
+                  <circle cx="96" cy="70" r="1.8"/><circle cx="132" cy="62" r="2.2"/><circle cx="156" cy="72" r="1.9"/>
+                  <circle cx="198" cy="64" r="2.3"/><circle cx="222" cy="68" r="1.7"/><circle cx="52" cy="102" r="2"/>
+                  <circle cx="108" cy="98" r="2.2"/><circle cx="144" cy="106" r="1.9"/><circle cx="176" cy="96" r="2.1"/>
+                  <circle cx="212" cy="108" r="2"/><circle cx="256" cy="100" r="1.8"/><circle cx="88" cy="138" r="2.2"/>
+                  <circle cx="126" cy="132" r="1.8"/><circle cx="164" cy="144" r="2.1"/><circle cx="206" cy="136" r="2"/>
+                  <circle cx="64" cy="172" r="1.9"/><circle cx="118" cy="168" r="2.2"/><circle cx="182" cy="176" r="2"/>
+                </g>
+              </svg>
+            </div>
+            <div class="hud-row">
+              <span class="hud-chip">Без рамки · перекриття 70 %</span>
+              <span class="hud-finish">Готово</span>
+            </div>
+          </div>
+
+          <div class="mode-copy">
+            <h3>Ділянка — зйомка без обмежувальної рамки</h3>
+            <p class="lead">Коли об'єкт не поставиш на стіл: барельєфи, скульптури, фасади, текстури каменю чи куток кімнати. Повна свобода руху з розумними підказками дистанції.</p>
+            <ul class="mode-points">
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Без жорсткої коробки:</strong> знімай довільну ділянку поверхні чи архітектурний фрагмент.</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Підказки переключення:</strong> якщо відійшов далі 2 м, застосунок м'яко порадить Швидкий LiDAR.</span>
+              </li>
+              <li>
+                <span class="check-icon" aria-hidden="true">✓</span>
+                <span><strong>Висока роздільність текстур:</strong> зберігає рельєф цегли, дерева, штукатурки й тканини.</span>
+              </li>
+            </ul>
+            <div class="mode-meta-bar">
+              <span class="meta-tag">Без рамки</span>
+              <span class="meta-tag">70 % перекриття</span>
+              <span class="meta-tag">Текстури й рельєф</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. INTERACTIVE 3D STUDIO & EDITING (PDF Pages 13 & 14) -->
+  <section class="section" aria-labelledby="studio-title">
+    <div class="wrap-wide">
+      <div class="studio-card">
+        <input class="sr-only" type="radio" name="viewer-mode" id="view-texture" checked>
+        <input class="sr-only" type="radio" name="viewer-mode" id="view-clay">
+        <input class="sr-only" type="radio" name="viewer-mode" id="view-wire">
+        <input class="sr-only" type="radio" name="viewer-mode" id="view-edit">
+
+        <div class="studio-top">
+          <div>
+            <div class="section-eyebrow studio-eyebrow">03 · Переглядач і редактор</div>
+            <h2 id="studio-title">Оглядай, обрізай, став у кімнату через AR</h2>
+            <p>Перемикай режими відображення, прибирай підлогу й зайвий фон без втрати оригіналу — і перевіряй реальні розміри прямо на екрані.</p>
+          </div>
+          <div class="studio-picker" role="group" aria-label="Режими переглядача 3D">
+            <label for="view-texture">Текстура</label>
+            <label for="view-clay">Глина</label>
+            <label for="view-wire">Сітка</label>
+            <label for="view-edit">Обрізати X·Y·Z</label>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <div class="studio-viewport">
+            <div class="studio-canvas" aria-hidden="true">
+              <!-- Layer 1: Texture (PDF Page 13) -->
+              <svg class="viewer-layer layer-texture stage-svg" viewBox="0 0 260 250" fill="none">
+                <defs>
+                  <linearGradient id="tex-vase" x1="88" y1="24" x2="176" y2="206" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#D4D4CF"/>
+                    <stop offset="32%" stop-color="#FFFFFF"/>
+                    <stop offset="68%" stop-color="#8B8B86"/>
+                    <stop offset="100%" stop-color="#383835"/>
+                  </linearGradient>
+                </defs>
+                <ellipse cx="130" cy="218" rx="64" ry="13" fill="#080807" opacity="0.72"/>
+                <path d="M111 26h38l4 21c19 16 29 38 29 64 0 30-14 60-28 96h-48c-14-36-28-66-28-96 0-26 10-48 29-64l4-21z" fill="url(#tex-vase)"/>
+              </svg>
+
+              <!-- Layer 2: Clay -->
+              <svg class="viewer-layer layer-clay stage-svg" viewBox="0 0 260 250" fill="none">
+                <defs>
+                  <radialGradient id="clay-vase" cx="38%" cy="34%" r="68%">
+                    <stop offset="0%" stop-color="#DDDCD6"/>
+                    <stop offset="56%" stop-color="#9A9993"/>
+                    <stop offset="100%" stop-color="#555551"/>
+                  </radialGradient>
+                </defs>
+                <ellipse cx="130" cy="218" rx="64" ry="13" fill="#080807" opacity="0.72"/>
+                <path d="M111 26h38l4 21c19 16 29 38 29 64 0 30-14 60-28 96h-48c-14-36-28-66-28-96 0-26 10-48 29-64l4-21z" fill="url(#clay-vase)"/>
+              </svg>
+
+              <!-- Layer 3: Wireframe -->
+              <svg class="viewer-layer layer-wire stage-svg" viewBox="0 0 260 250" fill="none">
+                <defs>
+                  <clipPath id="wire-clip">
+                    <path d="M111 26h38l4 21c19 16 29 38 29 64 0 30-14 60-28 96h-48c-14-36-28-66-28-96 0-26 10-48 29-64l4-21z"/>
+                  </clipPath>
+                  <pattern id="wire-mesh" width="16" height="16" patternUnits="userSpaceOnUse">
+                    <path d="M0 0L16 16M16 0L0 16M0 8H16M8 0V16" stroke="#F8F8F6" stroke-opacity="0.52" stroke-width="0.9"/>
+                  </pattern>
+                </defs>
+                <ellipse cx="130" cy="218" rx="64" ry="13" fill="#080807" opacity="0.72"/>
+                <path d="M111 26h38l4 21c19 16 29 38 29 64 0 30-14 60-28 96h-48c-14-36-28-66-28-96 0-26 10-48 29-64l4-21z" fill="#2A2A27"/>
+                <rect x="70" y="20" width="120" height="196" fill="url(#wire-mesh)" clip-path="url(#wire-clip)"/>
+                <path d="M111 26h38l4 21c19 16 29 38 29 64 0 30-14 60-28 96h-48c-14-36-28-66-28-96 0-26 10-48 29-64l4-21z" stroke="#FFFFFF" stroke-width="1.5"/>
+              </svg>
+
+              <!-- Layer 4: Edit & XYZ Gizmo (PDF Page 14, S17) -->
+              <svg class="viewer-layer layer-edit stage-svg" viewBox="0 0 260 250" fill="none">
+                <defs>
+                  <linearGradient id="edit-vase" x1="88" y1="30" x2="176" y2="200" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#E2E2DD"/>
+                    <stop offset="65%" stop-color="#A8A8A3"/>
+                    <stop offset="100%" stop-color="#5B5B57"/>
+                  </linearGradient>
+                </defs>
+                <!-- Back dashed floor of crop box -->
+                <path d="M62 192l68-22 68 22" stroke="#FFFFFF" stroke-opacity="0.32" stroke-dasharray="4 4" stroke-width="1.4"/>
+                <!-- Vase inside cage -->
+                <path d="M112 32h36l4 20c18 15 27 36 27 60 0 28-13 56-26 90h-46c-13-34-26-62-26-90 0-24 9-45 27-60l4-20z" fill="url(#edit-vase)"/>
+                <!-- 3D crop bounding box -->
+                <polygon points="62,48 130,24 198,48 198,192 130,216 62,192" stroke="#FFFFFF" stroke-width="1.6" fill="none"/>
+                <polyline points="62,48 130,72 198,48" stroke="#FFFFFF" stroke-width="1.6" fill="none"/>
+                <line x1="130" y1="72" x2="130" y2="216" stroke="#FFFFFF" stroke-width="1.6"/>
+                <!-- X axis (Red #EE4A41) -->
+                <rect x="194" y="102" width="8" height="24" rx="4" fill="#EE4A41"/>
+                <line x1="202" y1="114" x2="230" y2="114" stroke="#EE4A41" stroke-width="2.4"/>
+                <circle cx="241" cy="114" r="11" fill="#EE4A41"/>
+                <text x="241" y="118" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, SF Mono, monospace" font-size="11" font-weight="700">X</text>
+                <!-- Y axis (Green #2FD159) -->
+                <rect x="118" y="198" width="24" height="8" rx="4" fill="#2FD159"/>
+                <line x1="130" y1="198" x2="130" y2="154" stroke="#2FD159" stroke-width="2.4"/>
+                <circle cx="130" cy="142" r="11" fill="#2FD159"/>
+                <text x="130" y="146" text-anchor="middle" fill="#171717" font-family="ui-monospace, SF Mono, monospace" font-size="11" font-weight="700">Y</text>
+                <!-- Z axis (Blue #0985FE) -->
+                <line x1="164" y1="204" x2="184" y2="222" stroke="#0985FE" stroke-width="2.4"/>
+                <circle cx="193" cy="230" r="11" fill="#0985FE"/>
+                <text x="193" y="234" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, SF Mono, monospace" font-size="11" font-weight="700">Z</text>
+              </svg>
+            </div>
+
+            <div class="studio-readout">
+              <div class="studio-dims">
+                <strong>14,4 × 14,4 × 24,6 см</strong>
+                <span>248 тис. ▲ · 86 МБ · ±2 мм</span>
+              </div>
+              <div class="axis-bar">
+                <span class="axis-item"><span class="axis-badge x">X</span>144 мм</span>
+                <span class="axis-item"><span class="axis-badge y">Y</span>231 мм</span>
+                <span class="axis-item"><span class="axis-badge z">Z</span>144 мм</span>
+              </div>
+            </div>
+
+            <div class="studio-actionbar" aria-hidden="true">
+              <span class="studio-action">Обрізати</span>
+              <span class="studio-action">Підлога</span>
+              <span class="studio-action">Масштаб</span>
+              <span class="studio-action">AR</span>
+              <span class="studio-action primary">Експорт</span>
+            </div>
+          </div>
+
+          <div class="studio-features">
+            <div class="studio-feature">
+              <h3>Недеструктивне редагування</h3>
+              <p>Обрізай зайве по осях X, Y, Z, прибирай поверхню столу чи підлоги та коригуй масштаб. Оригінальний скан завжди лишається недоторканим.</p>
+            </div>
+            <div class="studio-feature">
+              <h3>AR Quick Look в один дотик</h3>
+              <p>Постав відскановану модель у кімнату в натуральну величину, щоб перевірити габарити меблів або декору ще до друку чи покупки.</p>
+            </div>
+            <div class="studio-feature">
+              <h3>Імпорт із Файлів та AirDrop</h3>
+              <p>Відкривай сторонні 3D-моделі у форматах USDZ, OBJ (+ZIP з текстурами), GLB, PLY і STL — навіть на iPhone чи iPad без LiDAR.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. BENTO: ON-DEVICE PROCESSING & HONEST STORAGE (PDF Pages 6, 12, 16) -->
+  <section class="section" aria-labelledby="engine-title">
+    <div class="wrap-wide">
+      <div class="section-head">
+        <div class="section-eyebrow">04 · На пристрої</div>
+        <h2 id="engine-title">Швидка реконструкція без черги в хмарі</h2>
+        <p>Усе рахується на чипі Apple Silicon у твоєму iPhone або iPad, продовжується у фоні й зберігається прозоро у «Файлах».</p>
+
+        <div class="section-eyebrow" style="margin-top: var(--x10);">04b · Бібліотека</div>
+        <h3 id="library-title">Твоя власна бібліотека сканів</h3>
+        <p>Кожен скан — за один дотик: пошук, окремі фільтри для об'єктів, великих сцен, ділянок і приміщень, чесні мініатюри, поки модель ще обробляється.</p>
+      </div>
+
+      <div class="bento-grid">
+        <!-- Bento Card A: Background Processing (PDF Page 12, S15) -->
+        <article class="bento-card">
+          <div>
+            <h3>Обробка у фоні й відновлення</h3>
+            <p>Закрий застосунок або прийми дзвінок — реконструкція продовжується через фонові задачі iOS із прогресом, а після переривання підхоплює з останнього етапу.</p>
+          </div>
+          <div class="ui-mock" aria-hidden="true">
+            <div class="queue-head">
+              <div class="queue-thumb">
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                  <defs>
+                    <pattern id="bust-dots" width="3.5" height="3.5" patternUnits="userSpaceOnUse">
+                      <circle cx="1.75" cy="1.75" r="1.05" fill="currentColor"/>
+                    </pattern>
+                    <clipPath id="bust-left"><rect x="0" y="0" width="18" height="36"/></clipPath>
+                    <clipPath id="bust-right"><rect x="18" y="0" width="18" height="36"/></clipPath>
+                  </defs>
+                  <path d="M18 5c3.5 0 6 2.8 6 6.8 0 2.7-1.1 5-2.6 6.2v2.4c3.6 1.2 7.6 3.2 8.6 6.6V31H6v-4c1-3.4 5-5.4 8.6-6.6V18C13.1 16.8 12 14.5 12 11.8 12 7.8 14.5 5 18 5z" fill="url(#bust-dots)" clip-path="url(#bust-left)"/>
+                  <path d="M18 5c3.5 0 6 2.8 6 6.8 0 2.7-1.1 5-2.6 6.2v2.4c3.6 1.2 7.6 3.2 8.6 6.6V31H6v-4c1-3.4 5-5.4 8.6-6.6V18C13.1 16.8 12 14.5 12 11.8 12 7.8 14.5 5 18 5z" fill="currentColor" opacity="0.28" clip-path="url(#bust-right)"/>
+                </svg>
+              </div>
+              <div>
+                <strong>Голова, етюд</strong>
+                <span>Реконструкція · 42 % · ~3 хв</span>
+              </div>
+            </div>
+            <div class="stages-bar">
+              <div class="stage-seg">
+                <div class="stage-track"><div class="stage-fill full"></div></div>
+                <span class="stage-label">Кадри</span>
+              </div>
+              <div class="stage-seg">
+                <div class="stage-track"><div class="stage-fill half"></div></div>
+                <span class="stage-label active">Реконструкція</span>
+              </div>
+              <div class="stage-seg">
+                <div class="stage-track"><div class="stage-fill zero"></div></div>
+                <span class="stage-label">Текстури</span>
+              </div>
+              <div class="stage-seg">
+                <div class="stage-track"><div class="stage-fill zero"></div></div>
+                <span class="stage-label">Збереження</span>
+              </div>
+            </div>
+            <div class="queue-foot">
+              <span>⚡</span>
+              <span>Сирі дані збережено — нічого не втрачено</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bento Card B: Transparent Storage (PDF Page 6 & 16, S05 & S24) -->
+        <article class="bento-card">
+          <div>
+            <h3>Прозоре сховище у «Файлах»</h3>
+            <p>Кожен скан лежить у відкритій теці на твоєму пристрої. Бачиш окремо вагу готових моделей і заштрихованих сирих даних — і звільняєш гігабайти одним дотиком.</p>
+          </div>
+          <div class="ui-mock" aria-hidden="true">
+            <div class="storage-total">
+              <strong>12,6 ГБ</strong>
+              <span>На iPhone › Lidarka</span>
+            </div>
+            <div class="storage-meter">
+              <div class="seg-models"></div>
+              <div class="seg-raw"></div>
+              <div class="seg-cache"></div>
+            </div>
+            <dl class="storage-legend">
+              <div class="storage-row">
+                <dt class="storage-key"><span class="storage-swatch models"></span>Моделі</dt>
+                <dd class="storage-val">2,8 ГБ</dd>
+              </div>
+              <div class="storage-row">
+                <dt class="storage-key"><span class="storage-swatch raw"></span>Сирі дані</dt>
+                <dd class="storage-val">8,8 ГБ</dd>
+              </div>
+              <div class="storage-row">
+                <dt class="storage-key"><span class="storage-swatch cache"></span>Кеш</dt>
+                <dd class="storage-val">1,0 ГБ</dd>
+              </div>
+            </dl>
+          </div>
+        </article>
+
+        <article class="bento-card shoot-card">
+          <div>
+            <h3>Оглянь зйомку до обробки</h3>
+            <p>Кожен прохід завершується чесним підсумком зйомки: кадри, проходи, покриття. Обери обробку на пристрої, максимум на Mac або збережи сирі дані на потім.</p>
+          </div>
+          <div class="ui-mock shoot-mock" aria-hidden="true">
+            <div class="shoot-head">
+              <span class="shoot-title">Огляд зйомки</span>
+              <span class="hud-circle">‹</span>
+            </div>
+            <div class="shoot-thumb">
+              <svg viewBox="0 0 120 150" fill="none">
+                <defs>
+                  <pattern id="review-dots" width="6" height="6" patternUnits="userSpaceOnUse">
+                    <circle cx="3" cy="3" r="1.8" fill="#FFFFFF" opacity="0.92"/>
+                  </pattern>
+                  <clipPath id="review-clip">
+                    <path d="M48 18h24l3 14c12 11 19 27 19 45 0 20-6 38-13 55H39c-7-17-13-35-13-55 0-18 7-34 19-45l3-14z"/>
+                  </clipPath>
+                </defs>
+                <ellipse cx="60" cy="140" rx="30" ry="5" fill="#FFFFFF" opacity="0.14"/>
+                <path d="M48 18h24l3 14c12 11 19 27 19 45 0 20-6 38-13 55H39c-7-17-13-35-13-55 0-18 7-34 19-45l3-14z" fill="#8E8E89"/>
+                <rect x="24" y="14" width="72" height="124" fill="url(#review-dots)" clip-path="url(#review-clip)"/>
+              </svg>
+            </div>
+            <div class="shoot-stats">
+              <div><strong>186</strong><span>кадрів</span></div>
+              <div><strong>3</strong><span>проходів</span></div>
+              <div><strong>92 %</strong><span>покриття</span></div>
+            </div>
+            <p class="shoot-note"><span class="ico warn" aria-hidden="true">⚠</span>Мало кадрів знизу</p>
+            <p class="shoot-note"><span class="ico" aria-hidden="true">i</span>6 розмитих кадрів буде виключено</p>
+            <div class="opt-list">
+              <div class="opt is-on">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M10 19h4" stroke-linecap="round"/></svg>
+                <div><strong>На пристрої</strong><span>~3–5 хв · до 50 тис. трикутників</span></div>
+                <span class="opt-check" aria-hidden="true">✓</span>
+              </div>
+              <div class="opt">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12" rx="2"/><path d="M8 20h8" stroke-linecap="round"/></svg>
+                <div><strong>Максимум на Mac</strong><span>MacBook Pro поруч · до 16K текстур</span></div>
+              </div>
+              <div class="opt">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/></svg>
+                <div><strong>Пізніше</strong><span>Збережемо сирі дані</span></div>
+              </div>
+            </div>
+            <div class="field-row"><span>Скан 5 гру 14:32</span><span class="field-hint">назва</span></div>
+            <div class="shoot-actions">
+              <span class="shoot-btn">Доснімати</span>
+              <span class="shoot-btn primary">Обробити</span>
+            </div>
+          </div>
+        </article>
+
+  <div class="library-mock">
+    <div class="library-head">
+      <span class="library-title">Скани</span>
+      <span class="theme-dots" aria-hidden="true">
+        <span class="theme-dot dark">☾</span>
+        <span class="theme-dot">☀</span>
+      </span>
+    </div>
+    <div class="library-search" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4" stroke-linecap="round"/></svg>
+      <span>Пошук</span>
+    </div>
+    <div class="library-filters" aria-hidden="true">
+      <span class="filter-chip on">Усі · 24</span>
+      <span class="filter-chip">Об'єкти</span>
+      <span class="filter-chip">Великі</span>
+      <span class="filter-chip">Ділянки</span>
+      <span class="filter-chip">Приміщення</span>
+    </div>
+    <div class="library-grid" aria-hidden="true">
+      <div class="lib-tile">
+        <div class="lib-thumb uk-organs">
+          <span class="lib-badge">Обробляється 42 %</span>
+        </div>
+        <div class="lib-meta"><strong>Голова, етюд</strong><span>Сьогодні 14:32 · 2,1 ГБ</span></div>
+      </div>
+      <div class="lib-tile">
+        <div class="lib-thumb uk-vase">
+          <span class="lib-badge">Максимум · Mac</span>
+        </div>
+        <div class="lib-meta"><strong>Керамічна ваза</strong><span>18 лист · 86 МБ</span></div>
+      </div>
+      <div class="lib-tile">
+        <div class="lib-thumb uk-lamp"></div>
+        <div class="lib-meta"><strong>Настільна лампа</strong><span>12 лист · 54 МБ</span></div>
+      </div>
+      <div class="lib-tile">
+        <div class="lib-thumb uk-room"></div>
+        <div class="lib-meta"><strong>Вітальня</strong><span>Приміщення · 42 м² · 18 МБ</span></div>
+      </div>
+      <div class="lib-tile">
+        <div class="lib-thumb uk-foot">
+          <span class="lib-badge warn">Тільки сирі дані</span>
+        </div>
+        <div class="lib-meta"><strong>Кросівок</strong><span>9 лист · 1,4 ГБ</span></div>
+      </div>
+      <div class="lib-tile">
+        <div class="lib-thumb uk-mug">
+          <span class="lib-badge err">Помилка</span>
+        </div>
+        <div class="lib-meta"><strong>Чашка</strong><span>2 лист · 640 МБ</span></div>
+      </div>
+    </div>
   </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. INTERACTIVE EXPORT SHEET (PDF Page 15, S20) -->
+  <section class="section" aria-labelledby="export-title">
+    <div class="wrap-wide export-grid">
+      <div>
+        <div class="section-eyebrow">05 · Експорт</div>
+        <h2 id="export-title">Відкриті формати. Жодної прив'язки.</h2>
+        <p class="lead">Вибери готовий пресет під свою задачу або налаштуй вручну деталізацію сітки, вісь «вгору» та одиниці вимірювання.</p>
+        <p class="muted">Оцінку розміру файлу видно ще до збереження. Спрощення мешу працює на пристрої через meshoptimizer, без водяних знаків і обмежень кількості експортів.</p>
+      </div>
+
+      <div class="export-sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-title">
+          <strong>Експорт</strong>
+          <span>1:1 · мм · без лімітів</span>
+        </div>
+
+        <input class="sr-only" type="radio" name="export-preset" id="exp-print">
+        <input class="sr-only" type="radio" name="export-preset" id="exp-ar" checked>
+        <input class="sr-only" type="radio" name="export-preset" id="exp-game">
+        <input class="sr-only" type="radio" name="export-preset" id="exp-cloud">
+        <input class="sr-only" type="radio" name="export-preset" id="exp-raw">
+
+        <div class="preset-tiles" role="group" aria-label="Пресети експорту">
+          <label class="preset-tile" for="exp-print">
+            <svg class="preset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="6" rx="1"/></svg>
+            <strong>3D-друк</strong>
+            <span>3MF · STL</span>
+          </label>
+          <label class="preset-tile" for="exp-ar">
+            <svg class="preset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 7l4.5 2.6v5.2L12 17.4l-4.5-2.6V9.6L12 7z"/></svg>
+            <strong>AR і сайти</strong>
+            <span>USDZ + GLB</span>
+          </label>
+          <label class="preset-tile" for="exp-game">
+            <svg class="preset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 10v4M6 12h4M15.5 11h.01M17.5 13h.01" stroke-linecap="round"/></svg>
+            <strong>Гра, 3D-редактор</strong>
+            <span>GLB · OBJ + текстури</span>
+          </label>
+          <label class="preset-tile" for="exp-cloud">
+            <svg class="preset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="15" cy="7" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="7" cy="15" r="1.4" fill="currentColor"/><circle cx="16" cy="15" r="1.4" fill="currentColor"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg>
+            <strong>Хмара точок</strong>
+            <span>PLY</span>
+          </label>
+          <label class="preset-tile wide" for="exp-raw">
+            <svg class="preset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+            <span class="preset-text">
+              <strong>Сирі дані</strong>
+              <span>Кадри + пози · COLMAP, Nerfstudio</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="format-chips" aria-hidden="true">
+          <span class="fmt-chip fmt-usdz">USDZ</span>
+          <span class="fmt-chip fmt-glb">GLB</span>
+          <span class="fmt-chip fmt-obj">OBJ</span>
+          <span class="fmt-chip fmt-stl">STL</span>
+          <span class="fmt-chip fmt-3mf">3MF</span>
+          <span class="fmt-chip fmt-ply">PLY</span>
+        </div>
+
+        <div class="export-summaries">
+          <div class="export-summary sum-print">
+            <div class="export-summary-top">
+              <span>3MF 8,4 МБ · STL 14,1 МБ</span>
+              <span>Z-up · мм</span>
+            </div>
+            <p>Точний масштаб у міліметрах, готовий для Bambu Studio, PrusaSlicer та OrcaSlicer.</p>
+          </div>
+          <div class="export-summary sum-ar">
+            <div class="export-summary-top">
+              <span>USDZ 11,2 МБ · GLB 9,8 МБ</span>
+              <span>120 000 ▲ · Y-up</span>
+            </div>
+            <p>Оптимізований для AR Quick Look на iOS і швидкого завантаження у Three.js чи model-viewer.</p>
+          </div>
+          <div class="export-summary sum-game">
+            <div class="export-summary-top">
+              <span>GLB 14,6 МБ · OBJ + 4K текстури</span>
+              <span>PBR · Y-up</span>
+            </div>
+            <p>Чистий меш із розгорткою й текстурами для Blender, Cinema 4D, Unreal Engine та Unity.</p>
+          </div>
+          <div class="export-summary sum-cloud">
+            <div class="export-summary-top">
+              <span>PLY 6,2 МБ · колір вершин</span>
+              <span>1:1 · м</span>
+            </div>
+            <p>Кольорова хмара точок для аналізу геометрії в CloudCompare або MeshLab.</p>
+          </div>
+          <div class="export-summary sum-raw">
+            <div class="export-summary-top">
+              <span>ZIP · RGB + глибина + пози</span>
+              <span>COLMAP · Nerfstudio</span>
+            </div>
+            <p>Повний набір кадрів і камер із Швидкого LiDAR для власних досліджень і Gaussian Splatting.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="export-extras">
+        <div class="extras-head">Розширено <span aria-hidden="true">⌄</span></div>
+        <div class="extras-grid">
+          <div>
+            <div class="decim-track" aria-hidden="true"><div class="decim-fill"></div><div class="decim-knob"></div></div>
+            <p class="mono" style="font-size: 0.8125rem; display: flex; justify-content: space-between; margin-bottom: var(--x3);"><span>120 000 ▲</span><span>11,2 МБ</span></p>
+            <div class="mini-setting"><span>Текстура</span><span class="mini-seg"><span>1K</span><span class="on">2K</span><span>4K</span><span>Ориг.</span></span></div>
+            <div class="mini-setting"><span>Одиниці</span><span class="mini-seg"><span class="on">мм</span><span>см</span><span>м</span></span></div>
+            <div class="mini-setting"><span>Вісь «вгору»</span><span class="mini-seg"><span class="on">Y</span><span>Z</span></span></div>
+            <div class="mini-setting"><span>Центрувати в нулі</span><span class="switch on" aria-hidden="true"></span></div>
+            <div class="mini-setting"><span>Файл</span><span class="mono">keramichna-vaza.usdz</span></div>
+            <p class="muted" style="font-size: 0.8125rem; margin: var(--x4) 0 0;">STL недоступний для хмари точок — спершу обробка в меш.</p>
+          </div>
+          <div class="extras-notes">
+            <h3>Спрощення meshoptimizer</h3>
+            <p>Зменшуй кількість трикутників для AR, ігор чи друку без повторної зйомки; 120 тис. — оптимум для більшості моделей.</p>
+            <h3>Справжні одиниці, обидві осі</h3>
+            <p>Міліметри за замовчуванням, Y-up чи Z-up для твого інструмента — модель лягає саме так, як треба.</p>
+            <h3>Поділитися одним дотиком</h3>
+            <p class="last">Меню «Поділитися», Файли або AirDrop. Без водяних знаків, лімітів експорту й акаунта.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. COMPATIBLE DEVICES (PDF Page 1 S02 & Page 5 S27) -->
+  <section class="section" aria-labelledby="devices-title">
+    <div class="wrap-wide">
+      <div class="section-head">
+        <div class="section-eyebrow">06 · Пристрої</div>
+        <h2 id="devices-title">Працює на всіх пристроях із LiDAR — і не тільки</h2>
+        <p>Нативний Swift 6, SwiftUI, RealityKit, ARKit і Metal для iOS та iPadOS 26 і новіше.</p>
+      </div>
+
+      <div class="devices-grid">
+        <article class="device-card">
+          <div class="device-card-head">
+            <h3>Повне 3D-сканування</h3>
+            <span class="status-pill">LiDAR є</span>
+          </div>
+          <ul class="cap-list">
+            <li><span>iPhone 12 Pro – 16 Pro / Pro Max та новіші Pro</span><span>iOS 26+</span></li>
+            <li><span>iPad Pro 11″ (2-го пок.+) та 12,9″ (4-го пок.+)</span><span>iPadOS 26+</span></li>
+            <li><span>Об'єкт · Швидкий LiDAR · Ділянка</span><span>✓</span></li>
+            <li><span>Реконструкція й редагування на пристрої</span><span>✓</span></li>
+          </ul>
+          <p class="device-foot">Повний набір режимів, живий меш Metal TSDF та автоматична шкала 1:1.</p>
+        </article>
+
+        <article class="device-card">
+          <div class="device-card-head">
+            <h3>Переглядач і конвертер</h3>
+            <span class="status-pill outline">Без LiDAR</span>
+          </div>
+          <ul class="cap-list">
+            <li><span>Будь-який iPhone та iPad з iOS / iPadOS 26+</span><span>Обмежений режим</span></li>
+            <li><span>Імпорт USDZ, OBJ (+ZIP), GLB, PLY, STL</span><span>✓</span></li>
+            <li><span>Обрізання, підлога, масштаб, AR Quick Look</span><span>✓</span></li>
+            <li><span>Повний експорт у всі 6 форматів</span><span>✓</span></li>
+          </ul>
+          <p class="device-foot">Спробуй переглядач на вбудованій демо-моделі або відкрий будь-який 3D-файл із Файлів. <a href="../uk/support/">Докладніше в Підтримці</a>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7b. НАЛАШТУВАННЯ Й ПІДТРИМКА (PDF стор. 16, S26) -->
+  <section class="section" aria-labelledby="settings-title">
+    <div class="wrap-wide settings-grid">
+      <div>
+        <div class="section-eyebrow">06b · Налаштування й підтримка</div>
+        <h2 id="settings-title">Налаштовано під твій пристрій</h2>
+        <p class="lead">Автозйомка, галтика кадрів і тони покриття, якість на пристрої чи на Mac, пресети експорту й одиниці: один екран, без прихованих регуляторів.</p>
+        <div class="support-card">
+          <span class="support-heart" aria-hidden="true">♥</span>
+          <div>
+            <strong>Підтримати проєкт</strong>
+            <p>Разова покупка в застосунку, без підписки й без пейволу на основні функції. Підтримувачі бачать родмап, можуть пропонувати функції та отримують бейдж <span class="supporter-pill">SUPPORTER ♥</span>.</p>
+          </div>
+        </div>
+        <p class="device-note">Обробка триває у фоні — прогрес на Dynamic Island і на екрані блокування.</p>
+      </div>
+
+      <div class="settings-mock" aria-hidden="true">
+        <div class="app-identity">
+          <img src="../assets/icon-256.png" srcset="../assets/icon-256.png 1x, ../assets/icon-512.png 2x" width="52" height="52" alt="">
+          <div><strong>Lidarka</strong><span>Версія 1.0 · PolyForm Perimeter</span></div>
+        </div>
+        <div class="set-group">
+          <div class="set-group-label">Сканування</div>
+          <div class="set-row"><strong>Автозйомка</strong><span class="switch on"></span></div>
+          <div class="set-row"><strong>Галтика кадрів</strong><span class="switch on"></span></div>
+          <div class="set-row"><strong>Тони покриття</strong><span class="switch"></span></div>
+          <div class="set-row"><strong>Одразу камера при запуску</strong><span class="switch"></span></div>
+        </div>
+        <div class="set-group">
+          <div class="set-group-label">Обробка та експорт</div>
+          <div class="set-row"><strong>Якість</strong><span class="set-val">На пристрої</span></div>
+          <div class="set-row"><strong>Пресет експорту</strong><span class="set-val">AR і сайти</span></div>
+          <div class="set-row"><strong>Одиниці</strong><span class="set-val">мм · см · м</span></div>
+        </div>
+        <div class="set-group">
+          <div class="set-row">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3.5v5.2c0 4.6-3.3 8.2-8 9.3-4.7-1.1-8-4.7-8-9.3V6.5L12 3z"/></svg>
+            <strong>Приватність</strong><span class="set-chev">›</span>
+          </div>
+          <div class="set-row">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18l-6-6 6-6M15 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>Відкритий код на GitHub</strong><span class="set-chev">›</span>
+          </div>
+          <div class="set-row">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-linecap="round"/></svg>
+            <strong>Повідомити про проблему</strong><span class="set-chev">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. CLOSING CTA BAND -->
+  <section class="section" aria-labelledby="cta-title">
+    <div class="wrap-wide">
+      <div class="cta-band">
+        <img class="icon" src="../assets/icon-256.png" srcset="../assets/icon-256.png 1x, ../assets/icon-512.png 2x" width="84" height="84" alt="">
+        <h2 id="cta-title">Скани належать тільки тобі.</h2>
+        <p>Безкоштовний 3D-сканер без серверів, акаунтів і прихованих лімітів. Читай код, збирай для себе або долучайся до розробки на GitHub.</p>
+        <div class="actions">
+          <!-- App Store: замінити цю заглушку офіційним бейджем Apple і посиланням на застосунок після виходу. -->
+          <p class="button on-dark placeholder">
+            <span>App Store</span>
+            <span class="tag">незабаром</span>
+          </p>
+          <a class="button on-dark-secondary" href="https://github.com/dutchakdev/lidarka">Код на GitHub ↗</a>
+        </div>
+        <p class="cta-footnote">Є питання про пристрої чи формати? Зазирни у <a href="../uk/support/">Підтримку</a> або <a href="../uk/privacy/">Політику приватності</a>.</p>
+      </div>
+    </div>
+  </section>
 </main>
+
 <footer class="site-footer">
   <div class="wrap">
     <nav aria-label="Посилання">
