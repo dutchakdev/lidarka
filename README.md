@@ -32,6 +32,7 @@
 | [Перевірка на iPhone](docs/dev/device-test-protocol.md) | протокол ручних тестів: «Object», «Quick LiDAR» (предмети й кімнати), AI-лабораторії, розміри рулеткою, як надіслати звіт; поріг для AI в 1.0 |
 | [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
 | [Розробка: скріншоти](docs/dev/screenshots.md) | режим скріншотів (фікстура, маршрути), UI-тести, задача `screens` (iPhone + iPad, uk/en, світла/темна), розміри для App Store |
+| [План релізу 1.0](docs/release/1.0-plan.md) | що лишилося до 1.0: розробка (AI-обробка, друк, рев'ю), задачі власника, ворота G1/G2 і поріг для AI |
 | [Реліз в App Store](docs/release/app-store.md) | лістинг en/uk, приватність (privacy manifest, nutrition label), нотатки для App Review, чекліст сабміту |
 | [Розробка: сайт](docs/dev/website.md) | статичний сайт на GitHub Pages (`site/`, en/uk): головна, приватність, підтримка; деплой і базова адреса |
 | [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
