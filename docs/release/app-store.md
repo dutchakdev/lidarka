@@ -339,7 +339,7 @@ from StoreKit the app makes no network requests.
 
 ### Власник — по порядку
 
-1. **O3 · Рішення про публікацію репозиторію й сайту.** Без цього Privacy Policy URL і Support URL не відкриваються, а «код на GitHub» в описі й застосунку неправдивий. Блокер сабміту.
+1. ✅ **O3 · Репозиторій і сайт публічні** (2026-12-07): `github.com/dutchakdev/lidarka`, `<base>/privacy/` і `<base>/support/` відкриваються.
 2. **ASC › Business:** Paid Applications Agreement підписана, банк і податки активні.
 3. **ASC › App Information:** Name, Subtitle, категорії, Content Rights («не містить контенту третіх сторін»), Age Rating за [анкетою](#вікова-категорія) (4+), Privacy Policy URL `<base>/privacy/`.
 4. **ASC › App Privacy:** Data Not Collected → Publish.
