@@ -234,7 +234,7 @@ struct ProcessingHarness {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
         while !condition() {
-            if clock.now >= deadline { return false }
+            if clock.now >= deadline || Task.isCancelled { return false }
             try? await Task.sleep(for: .milliseconds(5))
         }
         return true
@@ -251,7 +251,7 @@ extension SampleLibrary.Sample {
 
 /// The processing queue (step 4) over a real library on disk, with a scripted engine.
 @MainActor
-@Suite("Processing runner")
+@Suite("Processing runner", .timeLimit(.minutes(1)))
 struct ProcessingRunnerTests {
     @Test func quickLidarScansGoToTheLidarEngine() async throws {
         let engine = FakeEngine()
@@ -626,9 +626,12 @@ struct ProcessingRunnerTests {
 
         var waiting = FakeEngine.Script()
         waiting.gate = Gate()
-        let cancelled = try ProcessingHarness(samples: [.queued("Dropped", daysAgo: 0)], engine: FakeEngine(scripts: [waiting]))
+        let dropping = FakeEngine(scripts: [waiting])
+        let cancelled = try ProcessingHarness(samples: [.queued("Dropped", daysAgo: 0)], engine: dropping)
         try await cancelled.start()
         #expect(cancelled.screen.holds(.processing))
+        // Cancel inside the engine run, so the gated script is the one the cancel ends.
+        #expect(await cancelled.until { !dropping.requests.isEmpty })
         // Released the moment the person cancels, before the engine has wound down.
         await cancelled.runner.cancel(try cancelled.id("Dropped"))
         #expect(!cancelled.screen.holds(.processing))
@@ -670,8 +673,12 @@ struct ProcessingRunnerTests {
         // Without a background task the job pauses; returning starts it again and holds the screen.
         var paused = FakeEngine.Script()
         paused.gate = Gate()
-        let pausing = try ProcessingHarness(samples: [.queued("Chair", daysAgo: 0)], engine: FakeEngine(scripts: [paused]))
+        let interrupted = FakeEngine(scripts: [paused])
+        let pausing = try ProcessingHarness(samples: [.queued("Chair", daysAgo: 0)], engine: interrupted)
         try await pausing.start()
+        // Leave only once the engine runs. A stop before that ends the job without calling the
+        // engine, so the restarted job would get the gated script, which nobody opens: a hang.
+        #expect(await pausing.until { !interrupted.requests.isEmpty })
         pausing.runner.setForeground(false)
         #expect(!pausing.screen.holds(.processing))
         await pausing.runner.waitUntilSettled()
@@ -679,6 +686,7 @@ struct ProcessingRunnerTests {
         pausing.runner.setForeground(true)
         #expect(pausing.screen.holds(.processing))
         await pausing.runner.waitUntilSettled()
+        #expect(interrupted.requests.count == 2)
         #expect(pausing.screenLog.applied == [true, false, true, false])
 
         // With a CPU task the job carries on in the background, but the screen isn't held there.

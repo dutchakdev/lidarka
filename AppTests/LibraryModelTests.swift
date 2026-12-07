@@ -6,7 +6,7 @@ import Testing
 
 /// The library screen's model over a seeded library on disk (`SampleLibrary`).
 @MainActor
-@Suite("Library model")
+@Suite("Library model", .timeLimit(.minutes(1)))
 struct LibraryModelTests {
     static let plentyFree: Int64 = 50_000_000_000
 
@@ -193,7 +193,7 @@ struct LibraryModelTests {
 
 /// Storage (S24) over the same seeded library.
 @MainActor
-@Suite("Storage model")
+@Suite("Storage model", .timeLimit(.minutes(1)))
 struct StorageModelTests {
     static func model() throws -> (StorageModel, URL) {
         let root = try SampleLibrary.make()

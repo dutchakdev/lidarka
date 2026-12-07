@@ -266,9 +266,15 @@ final class ProcessingRunner {
     }
 
     /// Tests: waits until no job runs (a job that ends may start the next; this waits for it too).
+    /// A cancelled wait (a test over its time limit) cancels the job it waits on and returns: a job
+    /// that never ends fails its test instead of holding the whole run.
     func waitUntilSettled() async {
-        while let current = job {
-            await current.value
+        while let current = job, !Task.isCancelled {
+            await withTaskCancellationHandler {
+                await current.value
+            } onCancel: {
+                current.cancel()
+            }
         }
     }
 

@@ -7,7 +7,7 @@ import UIKit
 
 /// The lab's store, its runs and its screen, on whatever runs the tests (the Simulator in CI).
 @MainActor
-@Suite("Object Capture lab")
+@Suite("Object Capture lab", .timeLimit(.minutes(1)))
 struct ObjectCaptureLabTests {
     let root: URL
 

@@ -6,7 +6,7 @@ import Testing
 /// The capture flow end to end on a fake session: the bundle, the steps, the passes, the review
 /// and the status it leaves, cancelling and a failed session (docs/dev/capture.md).
 @MainActor
-@Suite("Capture flow")
+@Suite("Capture flow", .timeLimit(.minutes(1)))
 struct CaptureModelTests {
     // MARK: Start
 
