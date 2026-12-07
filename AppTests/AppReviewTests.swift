@@ -12,9 +12,11 @@ import Testing
 struct AppReviewTests {
     static let repository = CaptureStringsTests.Sources.repository
 
-    static func uk(_ resource: LocalizedStringResource) -> String {
+    static func uk(_ resource: LocalizedStringResource) -> String { text(resource, "uk") }
+
+    static func text(_ resource: LocalizedStringResource, _ language: String) -> String {
         var resource = resource
-        resource.locale = Locale(identifier: "uk")
+        resource.locale = Locale(identifier: language)
         return String(localized: resource)
     }
 
@@ -31,7 +33,7 @@ struct AppReviewTests {
             #expect(availability.explanation != nil, "\(mode)")
         }
         // What the device can do instead, in plain words, in both languages.
-        #expect(String(localized: DeviceTier.limited.summary).hasPrefix("No LiDAR"))
+        #expect(Self.text(DeviceTier.limited.summary, "en") == "No LiDAR: import, view, edit and export models, and AR.")
         #expect(Self.uk(DeviceTier.limited.summary) == "Без LiDAR: імпорт, перегляд, редагування й експорт моделей, AR.")
         #expect(Self.uk("Scanning needs an iPhone Pro or iPad Pro with LiDAR") == "Для сканування потрібен iPhone Pro або iPad Pro з LiDAR")
         #expect(Self.uk("You can still import, view, edit and export models and see them in AR.")
@@ -98,7 +100,8 @@ struct AppReviewTests {
 
         let code = try Self.shippedCode()
         for (category, patterns) in Self.requiredReasonAPIs {
-            let hits = code.filter { file in patterns.contains { file.text.contains(try! Regex($0)) } }.map(\.path)
+            let regexes = try patterns.map { try Regex($0) }
+            let hits = code.filter { file in regexes.contains { file.text.contains($0) } }.map(\.path)
             if hits.isEmpty {
                 #expect(declared[category] == nil, "\(category) is declared, but no code calls its APIs")
             } else {
@@ -117,9 +120,10 @@ struct AppReviewTests {
             #"^\s*import\s+Network\b"#, #"\bWKWebView\b"#, #"\bSFSafariViewController\b"#, #"\bCFStream"#,
             #"\bASWebAuthenticationSession\b"#, #"\bMultipeerConnectivity\b"#,
         ]
+        let regexes = try network.map { (pattern: $0, regex: try Regex($0).anchorsMatchLineEndings()) }
         for file in try Self.shippedCode() {
-            for pattern in network {
-                #expect(!file.text.contains(try Regex(pattern).anchorsMatchLineEndings()), "\(file.path): \(pattern)")
+            for (pattern, regex) in regexes {
+                #expect(!file.text.contains(regex), "\(file.path): \(pattern)")
             }
         }
     }
