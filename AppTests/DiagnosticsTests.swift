@@ -183,6 +183,21 @@ struct DiagnosticsTests {
 
     // MARK: Quick LiDAR's flight recorder
 
+    /// The person's own cancel is not a failure: it would bury real ones among the report's errors.
+    @Test func aCancelledObjectCaptureIsInfoAndRealFailuresStayErrors() {
+        let cancelled = ObjectCaptureFlightRecorder.record(of: .cancelled)
+        #expect(cancelled.level == .info)
+        #expect(cancelled.event == "oc_cancelled")
+        let failures: [CaptureSessionFailure] = [
+            .insufficientStorage(requiredBytes: 1), .sensorFailed, .trackingFailed, .directoryNotEmpty, .other("x"),
+        ]
+        for failure in failures {
+            let record = ObjectCaptureFlightRecorder.record(of: failure)
+            #expect(record.level == .error, "\(failure)")
+            #expect(record.event == "oc_failed", "\(failure)")
+        }
+    }
+
     @MainActor
     @Test func aRecordingEndsInOneSummaryInTheJournal() async throws {
         let recorder = QuickLidarFlightRecorder()
