@@ -6,6 +6,26 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.13.0] - 2026-12-07
+
+### Added
+
+- **diag:** lidarka-replay plans the texture and prints the untextured share (dd07bf4)
+- **app:** promise only what this release ships (3c4f97c)
+- **processing:** keep the screen on while a job runs in the foreground (3657c61)
+- **fusion:** hold fusion after pose jumps, bound the final extraction by memory (d4baef4)
+- **quick-lidar:** hold-still chip, stop on low memory, 10 Hz live mesh (1db10ed)
+- **diag:** report pose-jump holds, memory stops and the final extraction (55eff84)
+- **capture:** spread keyframes over the whole scan with a replacing budget (668e9f7)
+- **quick-lidar:** texture by coverage with fallback and diffusion, accuracy against LiDAR (a0da0eb)
+- **diag:** report texture, accuracy and keyframe budget anomalies (a96fdcc)
+- **app:** show Quick LiDAR's number as a match with LiDAR, not accuracy (27d1b40)
+
+### Fixed
+
+- **diagnostics:** log a cancelled Object Capture session as info (210de13)
+- **processing:** hand the measured accuracy to the manifest write as a constant (f8f4359)
+
 ## [0.12.0] - 2026-12-06
 
 ### Added
