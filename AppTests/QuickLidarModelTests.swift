@@ -20,6 +20,7 @@ struct QuickLidarHarness {
     let recorder = QuickLidarRecorder()
     let world = CaptureWorld()
     let clock = TestClock()
+    let memory = MemoryLeft()
 
     /// A clock the tests move by hand.
     @MainActor
@@ -27,10 +28,17 @@ struct QuickLidarHarness {
         var now: Duration = .zero
     }
 
+    /// What `os_proc_available_memory` says, set by hand.
+    @MainActor
+    final class MemoryLeft {
+        var available: UInt64 = 1_000_000_000
+    }
+
     func makeModel(modes: [CaptureMode] = [.object, .quickLidar, .area]) -> QuickLidarModel {
         let recorder = recorder
         let world = world
         let clock = clock
+        let memory = memory
         return QuickLidarModel(
             libraryRoot: root,
             modes: modes,
@@ -39,7 +47,7 @@ struct QuickLidarHarness {
             now: { MainActor.assumeIsolated { world.now } },
             uptime: { MainActor.assumeIsolated { clock.now } },
             freeBytes: { MainActor.assumeIsolated { world.freeBytes } },
-            availableMemory: { 1_000_000_000 },
+            availableMemory: { MainActor.assumeIsolated { memory.available } },
             makePreview: { _ in nil },
             onHandOff: { mode in MainActor.assumeIsolated { recorder.handOffs.append(mode) } },
             onClose: { id in MainActor.assumeIsolated { recorder.closed.append(id) } })
@@ -313,5 +321,85 @@ struct QuickLidarModelTests {
         #expect(harness.recorder.closed == [id])
         // Without the internal switch nothing more is recorded.
         #expect(!SceneMeshFormat.exists(captureDirectory: try #require(model.bundle).captureURL))
+    }
+
+    @Test func aMemoryWarningStopsAndKeepsWhatWasCaptured() async throws {
+        let harness = QuickLidarHarness()
+        defer { harness.cleanUp() }
+        let model = try await harness.recording(frames: 20)
+        let bundle = try #require(model.bundle)
+        let id = try harness.manifest(model).id
+        model.memoryWarning()
+        #expect(model.step == .finalizing)
+        #expect(harness.session.calls.contains("pause"))
+        #expect(await eventually(timeout: .seconds(90)) { !harness.recorder.closed.isEmpty })
+        #expect(harness.recorder.closed == [id])
+        let manifest = try bundle.readManifest()
+        #expect(manifest.status == .ready)
+        #expect(manifest.models.count == 1)
+    }
+
+    @Test func runningOutOfMemoryStopsAtTheThreshold() async throws {
+        let harness = QuickLidarHarness()
+        defer { harness.cleanUp() }
+        let model = try await harness.recording(frames: 20)
+        let bundle = try #require(model.bundle)
+        // Above the threshold nothing happens; under it the next tick stops.
+        harness.memory.available = QuickLidarPolicy.memoryStopBytes + 1
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.step == .recording)
+        harness.memory.available = QuickLidarPolicy.memoryStopBytes - 1
+        #expect(await eventually { model.step != .recording })
+        #expect(await eventually(timeout: .seconds(90)) { !harness.recorder.closed.isEmpty })
+        #expect(try bundle.readManifest().status == .ready)
+    }
+
+    @Test func aMemoryWarningBeforeRecordingChangesNothing() async throws {
+        let harness = QuickLidarHarness()
+        defer { harness.cleanUp() }
+        let model = try await harness.ready()
+        model.memoryWarning()
+        #expect(model.step == .ready)
+        #expect(model.bundle == nil)
+        model.discard()
+    }
+
+    /// ARKit snaps the pose 0.6 m (3 m/s between frames 0.2 s apart): fusion holds with «Тримай
+    /// нерухомо…» until three steady steps over 0.5 s, and the held frames are marked in the raw data.
+    @Test func aPoseJumpHoldsFusionUntilThePosesSettle() async throws {
+        let harness = QuickLidarHarness()
+        defer { harness.cleanUp() }
+        let model = try await harness.recording(frames: 8)
+        let bundle = try #require(model.bundle)
+        func snapped(_ index: Int) -> QuickLidarFrame {
+            var frame = QuickLidarFixtures.frame(index)
+            frame.depth.cameraToWorld.translation += SIMD3(0.6, 0, 0)
+            return frame
+        }
+        // Frame 100 comes after a gap (not judged), 101 is a steady step, 102 the snap.
+        try await harness.send(model, [QuickLidarFixtures.frame(100), QuickLidarFixtures.frame(101)])
+        #expect(model.stats.poseJumps == 0)
+        let fused = model.stats.fusedFrames
+        try await harness.send(model, [snapped(102)])
+        #expect(model.stats.poseJumps == 1)
+        #expect(model.stats.isHoldingAfterJump)
+        #expect(model.issue == .holdStill)
+        try await harness.send(model, [snapped(103), snapped(104)])
+        #expect(model.issue == .holdStill)
+        #expect(model.stats.fusedFrames == fused)
+        // The third steady step, 0.6 s after the snap: fusion is back.
+        try await harness.send(model, [snapped(105)])
+        #expect(!model.stats.isHoldingAfterJump)
+        #expect(model.issue != .holdStill)
+        #expect(model.stats.fusedFrames == fused + 1)
+        #expect(model.stats.poseJumps == 1 && model.stats.jumpHolds == 1)
+        #expect(abs(model.stats.jumpHoldSeconds - 0.6) < 1e-6)
+
+        let reader = try LidarCaptureReader(captureDirectory: bundle.captureURL)
+        #expect(reader.marksHeldFrames)
+        let held = reader.records.filter { $0.skipFusion == LidarFrameRecord.heldAfterPoseJump }
+        #expect(held.map(\.time) == [102, 103, 104].map { Double($0) * 0.2 })
+        #expect(held.allSatisfy { $0.keyframe == nil })
+        model.discard()
     }
 }

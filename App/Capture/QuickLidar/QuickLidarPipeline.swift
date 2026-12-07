@@ -32,6 +32,11 @@ struct QuickLidarStats: Equatable, Sendable {
     var recordingFailed = false
     /// Pose jumps between consecutive frames since recording started (`PoseJumpDetector`).
     var poseJumps = 0
+    /// Fusion holds after a jump until the poses settle (`PoseJumpGate`): now, how many times since
+    /// recording started and for how long in all, seconds.
+    var isHoldingAfterJump = false
+    var jumpHolds = 0
+    var jumpHoldSeconds: Double = 0
     /// Camera frames that reached the pipeline over the last second (ARKit's rate: 60 when it keeps
     /// up), and frames the mailbox dropped since recording started because the fusion queue was
     /// still busy: the flight recorder's measure of what a capture's extra work costs.
@@ -83,8 +88,9 @@ final class QuickLidarPipeline: @unchecked Sendable {
     private var extentBlocks: (min: SIMD3<Int32>, max: SIMD3<Int32>)?
     private var extentScanned = 0
     private var stats = QuickLidarStats()
-    // The flight recorder's pose jumps (docs/dev/diagnostics.md): logged at most 3 a second.
-    private var poseJumps = PoseJumpDetector()
+    // Pose jumps hold fusion until the poses settle (docs/dev/quick-lidar.md «Стрибки пози»); the
+    // flight recorder logs them at most 3 a second (docs/dev/diagnostics.md).
+    private var gate = PoseJumpGate()
     private var recordingStartTime: Double?
     private var jumpLogTimes: [Double] = []
     private var unloggedJumps = 0
@@ -169,9 +175,12 @@ final class QuickLidarPipeline: @unchecked Sendable {
         stats.droppedBlocks = 0
         stats.recordingFailed = false
         stats.poseJumps = 0
+        stats.isHoldingAfterJump = false
+        stats.jumpHolds = 0
+        stats.jumpHoldSeconds = 0
         stats.skippedFrames = 0
         replacedAtStart = lock.withLock { replaced }
-        poseJumps = PoseJumpDetector()
+        gate = PoseJumpGate()
         recordingStartTime = nil
         jumpLogTimes = []
         unloggedJumps = 0
@@ -185,7 +194,7 @@ final class QuickLidarPipeline: @unchecked Sendable {
             guard self.phase == .recording else { return }
             self.phase = .paused
             self.motion.reset()
-            self.poseJumps.reset()
+            self.gate.reset()
         }
     }
 
@@ -262,34 +271,43 @@ final class QuickLidarPipeline: @unchecked Sendable {
         stats.tracking = frame.tracking
         stats.trackingReason = frame.trackingReason
         stats.isMovingTooFast = QuickLidarFeedback.isMovingTooFast(motion)
+        // Every frame is judged, fused or not, so a hold ends on the poses alone.
+        var held = false
         if phase == .recording {
             if recordingStartTime == nil { recordingStartTime = time }
-            if let jump = poseJumps.update(pose: pose, timestamp: time) { noteJump(jump, at: time, tracking: frame) }
+            let step = gate.update(pose: pose, timestamp: time, trackingIsNormal: frame.tracking == .normal)
+            held = !step.fuse
+            stats.poseJumps = gate.jumps
+            stats.isHoldingAfterJump = gate.isHolding
+            stats.jumpHolds = gate.holds
+            stats.jumpHoldSeconds = gate.heldSeconds
+            if let jump = step.jump { noteJump(jump, at: time, tracking: frame) }
         }
 
         if phase == .recording, frame.tracking == .normal, let engine {
             // Frames come at 60 Hz; a small tolerance keeps every second one at 30 Hz.
-            if lastIntegration.map({ time - $0 >= 0.9 / integrationRate }) ?? true {
+            if !held, lastIntegration.map({ time - $0 >= 0.9 / integrationRate }) ?? true {
                 lastIntegration = time
                 let report = engine.integrate(depth)
                 stats.fusedFrames += 1
                 stats.droppedBlocks += report.droppedBlocks
                 rateWindow.append(time)
             }
-            record(frame)
+            record(frame, held: held)
         }
         publishIfDue(time)
     }
 
     /// Raw data for the reprocess and the export: depth when the camera moved enough, and the
-    /// colour image when the frame is a keyframe.
-    private func record(_ frame: QuickLidarFrame) {
+    /// colour image when the frame is a keyframe. A frame fusion held after a pose jump is recorded
+    /// marked (the replay leaves it out too) and is never a keyframe: its pose may be off.
+    private func record(_ frame: QuickLidarFrame, held: Bool) {
         guard let writer, !stats.recordingFailed else { return }
         let pose = frame.depth.cameraToWorld
         let time = frame.depth.timestamp
         var keyframe: String?
         if let image = frame.image,
-           selector.consider(pose: pose, timestamp: time, motion: motion, trackingIsNormal: frame.tracking == .normal) {
+           selector.consider(pose: pose, timestamp: time, motion: motion, trackingIsNormal: frame.tracking == .normal && !held) {
             let name = writer.nextKeyframeName
             if writeKeyframe(image.buffer, to: writer.imagesDirectory.appendingPathComponent(name)) {
                 keyframe = name
@@ -297,7 +315,9 @@ final class QuickLidarPipeline: @unchecked Sendable {
         }
         guard keyframe != nil || throttle.shouldRecord(pose: pose, timestamp: time) else { return }
         do {
-            try writer.append(frame.depth, colorIntrinsics: frame.colorIntrinsics, keyframeImage: keyframe)
+            try writer.append(
+                frame.depth, colorIntrinsics: frame.colorIntrinsics, keyframeImage: keyframe,
+                skipFusion: held ? LidarFrameRecord.heldAfterPoseJump : nil)
             stats.recordedFrames = writer.recorded
             stats.keyframes = writer.keyframes
         } catch {
@@ -319,7 +339,6 @@ final class QuickLidarPipeline: @unchecked Sendable {
 
     /// A pose jump: counted always, logged with its numbers at most three times a second.
     private func noteJump(_ jump: PoseJump, at time: Double, tracking frame: QuickLidarFrame) {
-        stats.poseJumps += 1
         jumpLogTimes.removeAll { time - $0 > 1 }
         guard jumpLogTimes.count < 3 else {
             unloggedJumps += 1
@@ -333,6 +352,7 @@ final class QuickLidarPipeline: @unchecked Sendable {
             "dt_ms": .double(jump.interval * 1000),
             "tracking": .string(QuickLidarPipeline.trackingName(frame.tracking)),
             "n": .int(stats.poseJumps),
+            "holds": .int(stats.jumpHolds),
         ]
         if let reason = frame.trackingReason { fields["reason"] = .string(reason) }
         if unloggedJumps > 0 {

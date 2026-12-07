@@ -341,3 +341,65 @@ test('the AI space lab: a space run in a few lines, the scene mesh and the camer
   assert.match(out, /^1 +ok +30 .* 1\.5 +60 +3 +41000$/m);
   assert.match(out, /^scene mesh: anchors=14 faces=52000 size_mb=1\.2000$/m);
 });
+
+test('pose-jump holds, a stop for memory and the final surface extraction are reported', () => {
+  const journalLines = [
+    line('2026-12-06T14:12:09.000Z', 19, 'notice', 'quickLidar', 'ql_record_start', { detail: 'standard', block_cap: 196608 }),
+    tick(1),
+    line('2026-12-06T14:12:11.600Z', 21.6, 'warning', 'quickLidar', 'ql_pose_jump', {
+      t: 1.6, translation_m: 0.12, rotation_deg: 0, dt_ms: 17, tracking: 'normal', n: 1, holds: 1,
+    }),
+    tick(2, { jumps: 2, holds: 1, hold_s: 0.4, holding: true }),
+    tick(3, { jumps: 2, holds: 1, hold_s: 0.8, mem_mb: 280 }),
+    line('2026-12-06T14:12:13.500Z', 23.5, 'error', 'quickLidar', 'ql_memory_stop', {
+      reason: 'threshold', recording: true, mem_mb: 280, blocks: 39000, frames: 120,
+    }),
+    line('2026-12-06T14:12:14.000Z', 24, 'warning', 'quickLidar', 'ql_summary', {
+      outcome: 'saved', jumps: 2, jump_holds: 1, jump_hold_s: 0.8, memory_stop: 'threshold',
+    }),
+    line('2026-12-06T14:12:20.000Z', 30, 'notice', 'quickLidar', 'ql_finalize', {
+      extracted_tri: 2980000, final_tri: 150000, extract_stride: 2, extract_predicted_tri: 3047424,
+      extract_predicted_full_tri: 12189696, extract_budget_mb: 805, extract_predicted_mb: 609, extract_peak_mb: 160,
+      extract_attempts: 1,
+    }),
+    line('2026-12-06T14:13:05.000Z', 75, 'notice', 'processing', 'lidar_replay_finalize', {
+      extracted_tri: 2990000, final_tri: 150000, extract_stride: 2, extract_predicted_tri: 3047424,
+      extract_predicted_full_tri: 12189696, extract_budget_mb: 805, extract_predicted_mb: 609, extract_peak_mb: 158,
+      extract_attempts: 1, held_frames: 7,
+    }),
+  ].join('\n') + '\n';
+  const { records } = tool.parseLines(journalLines);
+  const sessions = [{ name: 's.jsonl', records, bad: 0 }];
+  const report = { root: '/tmp/r', document: null, sessions, metricKit: [], hasCapture: false, aiLab: [] };
+  const [capture] = tool.captures(sessions);
+  assert.equal(capture.memoryStop.fields.reason, 'threshold');
+
+  const found = tool.anomalies(report, [capture]).join('\n');
+  assert.match(found, /capture 1: 1 pose jump\(s\); largest 0\.12 m/);
+  assert.match(found, /capture 1: fusion held 1 time\(s\) after pose jumps, 0\.8 s in all/);
+  assert.match(found, /capture 1: recording stopped for memory \(threshold, 280 MB left\)/);
+  assert.match(found, /capture 1: final surface at stride 2 for the memory budget/);
+
+  assert.equal(
+    tool.extractionText(capture.finalize.fields),
+    'extraction: stride 2 · predicted 3047424 → actual 2980000 triangles (12189696 at stride 1) · budget 805 MB, predicted 609 MB · extractor peak 160 MB',
+  );
+  // A finalize from before the budget says nothing; a surface cut short says so.
+  assert.equal(tool.extractionText({ final_tri: 1 }), null);
+  assert.match(
+    tool.extractionText({ extract_stride: 4, extracted_tri: 4100000, extract_predicted_tri: 900000, extract_attempts: 3, extract_truncated: true }),
+    / · 3 attempts · TRUNCATED$/,
+  );
+  const cut = tool.anomalies({ sessions: [] }, [{ ...capture, memoryStop: null, summary: null, finalize: { fields: { extract_stride: 4, extract_truncated: true } } }]);
+  assert.ok(cut.some((text) => /final surface cut short at the memory budget \(stride 4\)/.test(text)));
+
+  const out = tool.format(report);
+  assert.match(out, /^t +track .* jumps +hold +therm/m);
+  assert.match(out, / 2 +1\/0\.4s\* +nominal /);
+  assert.match(out, / 0 +- +nominal /);
+  assert.match(out, /^memory stop: blocks=39000 frames=120 mem_mb=280 reason=threshold recording=true$/m);
+  assert.match(out, /^extraction: stride 2 · predicted 3047424 → actual 2980000 triangles .* extractor peak 160 MB$/m);
+  assert.match(out, /^extraction: stride 2 · predicted 3047424 → actual 2990000 triangles .* extractor peak 158 MB$/m);
+  assert.match(out, /^held after pose jumps: 7 recorded frame\(s\) left out$/m);
+  assert.match(out, /^- capture 1: recording stopped for memory/m);
+});
