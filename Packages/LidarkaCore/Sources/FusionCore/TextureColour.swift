@@ -181,6 +181,7 @@ extension TextureAtlas {
         let probes = plan.colourProbes
         stats.keyframes = probes.baked.filter { $0 }.count
         let gains = solveGains(probes, stats: &stats)
+        plan.keyframeGains = gains
         plan.colourProbes.colour = []
         plan.colourProbes.corners = []
         plan.colourProbes.sample = []
@@ -271,7 +272,7 @@ extension TextureAtlas {
     /// The pull of a chart's offset to 0, as a share of its seams' weight.
     static let chartOffsetPrior: Double = 0.05
     /// The largest offset a chart gets, levels.
-    static let maxChartOffset: Float = 48
+    static let maxChartOffset: Float = 96
 
     /// One offset per chart and channel: least squares of the steps across every seam sample (weighted
     /// by length and `seamStep`), plus a weak pull to 0; conjugate gradients over the charts' graph.
@@ -371,7 +372,7 @@ extension TextureAtlas {
     // MARK: Gains
 
     /// The regularisation: a keyframe's log gain is pulled to 0 as strongly as this many samples would.
-    static let gainPrior: Double = 2
+    static let gainPrior: Double = 8
     static let maxLogGain: Float = logf(2)
     static let maxLogTint: Float = logf(1.25)
     /// Fewer usable samples than this (triangles seen by two or more keyframes): no solve.
@@ -565,7 +566,7 @@ extension TextureAtlas {
     static let seamSamples = 4
     /// A step across a seam bigger than this (levels, any channel, after the gains) is not levelled:
     /// it is the picture (detail the keyframes do not agree on), not the light.
-    static let maxSeamStep: Float = 64
+    static let maxSeamStep: Float = 160
     /// Steps of this size count half in a vertex's mean (smaller ones agree with each other).
     static let seamStepScale: Float = 32
     /// Rings of vertices the levelling fades over, into each chart.

@@ -99,6 +99,8 @@ public struct TextureAtlasPlan: Sendable {
     public internal(set) var colour: TextureColourStats?
     /// Whether `harmonize` has run (it runs once).
     public internal(set) var isHarmonized = false
+    /// Per keyframe (the plan's index), the gain `harmonize` gave its charts; empty before it ran.
+    public internal(set) var keyframeGains: [SIMD3<Float>] = []
     /// `Options.harmonizesColour` of the plan.
     var harmonizesColour = true
     /// Where the bake samples the keyframes' colours for the gains.
