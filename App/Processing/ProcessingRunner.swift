@@ -501,8 +501,9 @@ final class ProcessingRunner {
             progress.remaining = 0
             self.progress = progress
         }
-        var metrics = await inspector.inspect(spec.outputURL)
-        if metrics.accuracyMillimetres == nil { metrics.accuracyMillimetres = measuredAccuracy }
+        var inspected = await inspector.inspect(spec.outputURL)
+        if inspected.accuracyMillimetres == nil { inspected.accuracyMillimetres = measuredAccuracy }
+        let metrics = inspected
         let major = systemMajorVersion
         let pipeline: String? = spec.mode == .quickLidar ? QuickLidarPolicy.pipelineVersion : nil
         let written = await write {
