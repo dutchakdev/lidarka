@@ -55,6 +55,24 @@ struct DeviceCapabilitiesTests {
         }
     }
 
+    /// The screenshot run shoots the 1.0 set without AI cleanup from the same build: in the screenshot
+    /// mode only, `-LKScreenshotAI no` switches it off; nothing else changes (docs/dev/screenshots.md).
+    @Test func theScreenshotModeCanSwitchAICleanupOff() {
+        let scope = ReleaseScope(roomMode: false, macApp: false, aiProcessing: true)
+        let off = ReleaseScope(roomMode: false, macApp: false, aiProcessing: false)
+        #expect(scope.screenshotVariant(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotAI", "no"]) == off)
+        #expect(scope.screenshotVariant(["Lidarka", "-LKScreenshotAI", "no", "-LKScreenshotFixture", "dark"]) == off)
+        // Without the screenshot mode, with another value or without one: as built.
+        #expect(scope.screenshotVariant(["Lidarka", "-LKScreenshotAI", "no"]) == scope)
+        #expect(scope.screenshotVariant(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotAI", "yes"]) == scope)
+        #expect(scope.screenshotVariant(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotAI"]) == scope)
+        #expect(scope.screenshotVariant(["Lidarka"]) == scope)
+        // It never switches anything on.
+        #expect(off.screenshotVariant(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotAI", "yes"]) == off)
+        #expect(ReleaseScope.everything.screenshotVariant(["Lidarka", "-LKScreenshotFixture", "light", "-LKScreenshotAI", "no"])
+            == ReleaseScope(roomMode: true, macApp: true, aiProcessing: false))
+    }
+
     @Test func withTheMacAppTheLidarTierCapturesObjectsForTheMac() {
         let device = Self.iPadPro2020
         #expect(device.availability(of: .quickLidar, in: .everything) == .available)

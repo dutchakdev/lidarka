@@ -11,6 +11,8 @@ import os
 ///     -LKScreenshotFixture light|dark   seeds the fixture library and pins what the screens show
 ///     -LKScreenshotRoute <screen>       opens that screen at once (`Route`; default: library)
 ///     -LKScreenshotSupporter yes        a supporter (SUPPORTER ♥ badge, «Для підтримувачів»); default: not yet
+///     -LKScreenshotAI no                the 1.0 variant without AI cleanup (`ReleaseScope.screenshotVariant`,
+///                                       Debug builds); default: as built
 ///
 /// The seed pins the appearance (the in-app setting), the dates (a fixed «now» and the Kyiv
 /// time zone) and the fixture's names in the app's language (`-AppleLanguages (uk)` or `(en)`);
@@ -40,6 +42,14 @@ enum ScreenshotFixture {
         case support
         /// «Родмап»: the supporters' roadmap (with `-LKScreenshotSupporter yes`).
         case roadmap
+        /// «AI-обробка» in the viewer of «Синій диван» (`FixtureAICleanup`): a supporter sees the
+        /// finished run («Предмет вирізано»), someone else the early access.
+        case ai
+        /// «Синій диван»'s details at «Версії моделі»: the original and the AI version, current.
+        case versions
+
+        /// The library has «Синій диван» too (only here: the other screens stay as they were).
+        var showsAICleanup: Bool { self == .ai || self == .versions }
 
         var onboardingPage: Int? {
             switch self {
@@ -124,6 +134,7 @@ enum ScreenshotFixture {
 
         let root = FileManager.default.temporaryDirectory.appending(path: "ScreenshotFixture", directoryHint: .isDirectory)
         let scans = root.appending(path: "Scans", directoryHint: .isDirectory)
+        var opening = Self.start(for: request.route)
         do {
             if FileManager.default.fileExists(atPath: root.path) {
                 try FileManager.default.removeItem(at: root)
@@ -133,6 +144,11 @@ enum ScreenshotFixture {
             try FixtureLibrary.seed(
                 in: scans, scans: limited ? FixtureLibrary.limited : FixtureLibrary.full, device: device,
                 language: FixtureLibrary.Language.current)
+            if request.route.showsAICleanup {
+                let run = try FixtureAICleanup.seed(in: scans, device: device, language: FixtureLibrary.Language.current)
+                // Only a supporter can have run it; someone else sees the early access.
+                if request.supporter { opening.aiCleanup?.result = run }
+            }
         } catch {
             logger.error("screenshots: the fixture could not be written: \(String(describing: error), privacy: .public)")
         }
@@ -142,7 +158,7 @@ enum ScreenshotFixture {
         })
         let processing = FixtureProcessing.runner(
             root: scans, journal: root.appending(path: "Processing", directoryHint: .isDirectory))
-        return Launch(library: library, probe: probe, processing: processing, start: start(for: request.route))
+        return Launch(library: library, probe: probe, processing: processing, start: opening)
     }
 
     /// The start screen of a route; the viewer never turns the model (a still screenshot).
@@ -160,6 +176,12 @@ enum ScreenshotFixture {
         case .about: start.path = [.settings, .about]
         case .support: start.path = [.settings, .support]
         case .roadmap: start.path = [.settings, .support, .roadmap]
+        case .ai:
+            start.path = [.viewer(FixtureAICleanup.sofaID)]
+            start.aiCleanup = AICleanupStart(scan: FixtureAICleanup.sofaID)
+        case .versions:
+            start.details = FixtureAICleanup.sofaID
+            start.detailsShowsVersions = true
         case .processing: start.path = [.processing]
         case .onboarding1, .onboarding2, .onboarding3: start.onboardingPage = route.onboardingPage ?? 0
         }

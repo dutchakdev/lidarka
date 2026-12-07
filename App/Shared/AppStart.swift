@@ -10,10 +10,21 @@ struct AppStart: Equatable {
     var path: [LibraryRoute] = []
     /// The scan whose details sheet is open at launch.
     var details: UUID?
+    /// That details sheet opens scrolled down to «Версії моделі».
+    var detailsShowsVersions = false
     /// The viewer of this scan opens its export sheet as soon as its model is shown.
     var export: UUID?
+    /// The viewer of this scan opens «AI-обробка» as soon as its model is shown.
+    var aiCleanup: AICleanupStart?
     /// The viewer turns the model once when it first shows it (S16); a still start for screenshots.
     var turntable = true
+}
+
+/// «AI-обробка» open at launch (the screenshot mode's AI screen): the scan, and the finished run its
+/// sheet shows at once (`AICleanupModel.showFinished`); without one, the sheet as it opens.
+struct AICleanupStart: Equatable {
+    var scan: UUID
+    var result: AICleanupResult?
 }
 
 /// The current time, for what the screens show («Сьогодні 14:32»). The screenshot mode pins it,

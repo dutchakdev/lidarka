@@ -9,6 +9,8 @@ import SwiftUI
 /// the scan is gone. «Обробити на Mac» stays hidden until the Mac companion exists.
 struct ScanDetailsSheet: View {
     let id: UUID
+    /// Opens scrolled down to «Версії моделі» (the screenshot mode's versions screen).
+    var showsVersions = false
     /// «Відкрити модель» opens the viewer (S16) through this, after the sheet closes; without it,
     /// Quick Look.
     var openModel: (() -> Void)? = nil
@@ -31,6 +33,8 @@ struct ScanDetailsSheet: View {
     @State private var showsVersionActions = false
     @State private var deletingVersion: ModelVersion?
     @State private var showsVersionDeletion = false
+    /// `showsVersions`: set once the sheet is laid out.
+    @State private var scrollsToVersions = false
 
     var body: some View {
         NavigationStack {
@@ -71,35 +75,46 @@ struct ScanDetailsSheet: View {
     }
 
     private func content(_ item: LibraryScan) -> some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: Spacing.x2) {
-                    Text(verbatim: item.manifest.name)
-                        .font(Typography.title2)
-                        .foregroundStyle(.token(.fgPrimary))
-                        .accessibilityAddTraits(.isHeader)
-                    if let badge = item.badge {
-                        StatusBadge(badge)
+        ScrollViewReader { proxy in
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: Spacing.x2) {
+                        Text(verbatim: item.manifest.name)
+                            .font(Typography.title2)
+                            .foregroundStyle(.token(.fgPrimary))
+                            .accessibilityAddTraits(.isHeader)
+                        if let badge = item.badge {
+                            StatusBadge(badge)
+                        }
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
 
-            captureSection(item)
-            if let entry = item.availableModel ?? item.manifest.bestModel {
-                modelSection(entry, mode: item.manifest.mode)
+                captureSection(item)
+                if let entry = item.availableModel ?? item.manifest.bestModel {
+                    modelSection(entry, mode: item.manifest.mode)
+                }
+                if item.versions.count > 1 {
+                    versionsSection(item)
+                }
+                if let failure = item.manifest.failure {
+                    failureSection(failure, item: item)
+                }
+                storageSection(item)
+                actionsSection(item)
             }
-            if item.versions.count > 1 {
-                versionsSection(item)
+            .groupedListStyle()
+            .task {
+                guard showsVersions, item.versions.count > 1 else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                scrollsToVersions = true
             }
-            if let failure = item.manifest.failure {
-                failureSection(failure, item: item)
+            .onChange(of: scrollsToVersions) { _, scrolls in
+                // «Версії моделі» whole on the screen: the storage row under it at the bottom edge.
+                if scrolls { proxy.scrollTo(Self.storageRow, anchor: .bottom) }
             }
-            storageSection(item)
-            actionsSection(item)
         }
-        .groupedListStyle()
         .confirmationDialog(
             Text("Delete the raw data?"), isPresented: $confirmsRawDeletion, titleVisibility: .visible
         ) {
@@ -158,6 +173,9 @@ struct ScanDetailsSheet: View {
     }
 
     // MARK: Sections
+
+    /// The storage meter's row: `showsVersions` scrolls it to the bottom edge.
+    private static let storageRow = "storage"
 
     private func captureSection(_ item: LibraryScan) -> some View {
         let manifest = item.manifest
@@ -298,6 +316,7 @@ struct ScanDetailsSheet: View {
             )
             .padding(.vertical, Spacing.x2)
             .groupedListRow()
+            .id(Self.storageRow)
         } header: {
             ListSectionHeader(Text("Storage"))
         }

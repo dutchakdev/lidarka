@@ -13,6 +13,9 @@ struct ModelViewerScreen: View {
     let id: UUID
     /// Opens the export sheet as soon as the model shows (the screenshot mode's export screen).
     var opensExport = false
+    /// Opens «AI-обробка» as soon as the model shows, with its finished run if given (the screenshot
+    /// mode's AI screen). Nothing opens when this release or this person has no AI cleanup.
+    var aiCleanup: AICleanupStart?
     /// The first-open turntable; off for a still screenshot.
     var turntable = true
 
@@ -74,6 +77,12 @@ struct ModelViewerScreen: View {
             if turntable, !reduceMotion { model?.camera.turntable() }
             if let model { Announcer.post(String(localized: summary(model))) }
             if opensExport, model?.item != nil { isExporting = true }
+            if aiCleanup != nil, model?.item != nil, aiText != nil, aiAvailability.showsAction {
+                openAI()
+                #if DEBUG || LIDARKA_INTERNAL
+                if let result = aiCleanup?.result { ai?.showFinished(result) }
+                #endif
+            }
         }
         .sheet(isPresented: $showsDetails, onDismiss: {
             // «Версії моделі» may have made another version current.

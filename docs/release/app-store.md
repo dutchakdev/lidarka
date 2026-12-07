@@ -21,8 +21,8 @@ flowchart LR
 |---|---|---|
 | Promotional text | [без AI](#лістинг) | [з AI](#лістинг) |
 | Description | [базовий текст](#description-4000) | базовий + [заміни для AI](#з-ai-заміни-в-описі) |
-| Скріншоти | [5 кадрів](#скріншоти) | ті самі + кадр AI, якщо R1 додасть маршрут |
-| Покупка: Description, Review notes, review screenshot | [таблиця](#покупка-в-застосунку-підтримати-проєкт), колонка «без AI» | колонка «з AI», новий знімок `support` |
+| Скріншоти | [5 кадрів](#скріншоти), файли `…-noai.png` | [7 кадрів](#скріншоти): ті самі 5 без суфікса + `ai-supporter`, `versions-supporter` |
+| Покупка: Description, Review notes, review screenshot | [таблиця](#покупка-в-застосунку-підтримати-проєкт), колонка «без AI» | колонка «з AI» |
 | Нотатки для App Review | [без AI](#без-ai) | [з AI](#з-ai) |
 | Застосунок: екран підтримки, родмап | як зараз | тексти з [support-purchase](../dev/support-purchase.md#тексти-для-10) у тому ж релізі |
 
@@ -147,20 +147,23 @@ Every core feature is free for everyone: every scan mode, every export format, u
 
 Менші дисплеї ASC масштабує з цих.
 
-**Пайплайн:** `bash scripts/remote-xcode/remote-xcode.sh run screens` знімає з симуляторів iPhone 18 Pro Max і iPad Pro 13″ кожен екран фікстурної бібліотеки, uk і en, світла й темна тема, і кладе PNG у `build/screens/<run-id>/` з перевіреними розмірами ([скріншоти](../dev/screenshots.md)). Для стору беремо `iphone69-<locale>-light-<screen>.png` і `ipad13-<locale>-light-<screen>.png` (не `ipad13-landscape`, не `-supporter`), окремо для кожної локалі ASC.
+**Пайплайн:** `bash scripts/remote-xcode/remote-xcode.sh run screens` знімає з симуляторів iPhone 18 Pro Max і iPad Pro 13″ кожен екран фікстурної бібліотеки, uk і en, світла й темна тема, і кладе PNG у `build/screens/<run-id>/` з перевіреними розмірами ([скріншоти](../dev/screenshots.md)). **Один запуск знімає обидва варіанти:** кадри без суфікса — білд як є (з AI, поки `ReleaseScope.aiProcessing` увімкнено), кадри `-noai` — той самий білд з вимкненою AI-обробкою (аргумент лише режиму скріншотів, [як це працює](../dev/screenshots.md#два-варіанти-з-ai-і-без-ai)). Перезнімати після рішення G2 не треба.
 
-**Фінальний набір** (однаковий для iPhone 6.9″ і iPad 13″, у цьому порядку):
+**Фінальний набір**, однаковий для iPhone 6.9″ (`iphone69-…`) і iPad 13″ (`ipad13-…`, не `ipad13-landscape`), окремо для кожної локалі ASC (`en` → English (U.S.), `uk` → Ukrainian), світла тема, у цьому порядку:
 
-| # | Екран | `<screen>` | Що видно |
+| # | Без AI | З AI | Що видно |
 |---|---|---|---|
-| 1 | бібліотека | `library` | 8 сканів: об'єкти, Швидкий LiDAR (вітальня, стіл у саду), сирі дані, помилка, імпорт GLB; банер обробки |
-| 2 | переглядач | `viewer` | текстурована керамічна ваза, розміри, AR і експорт під рукою |
-| 3 | експорт | `export` | пресети «Друк / AR-Веб / Гра / Сирі дані», формати |
-| 4 | деталі скану | `details` | розміри, трикутники, текстура, обсяги на диску |
-| 5 | обробка на пристрої | `processing` | черга: пішак на «Реконструкції», 42 %, «~3 хв» |
-| 6 *(з AI)* | AI-обробка | — | аркуш «AI cleanup» у переглядачі (кнопка в нижній панелі); маршруту для `screens` ще немає, без нього набір лишається з 5 кадрів |
+| 1 | `<d>-<l>-light-library-noai.png` | `<d>-<l>-light-library.png` | 8 сканів: об'єкти, Швидкий LiDAR (вітальня, стіл у саду), сирі дані, помилка, імпорт GLB; банер обробки |
+| 2 | `<d>-<l>-light-viewer-noai.png` | `<d>-<l>-light-viewer.png` | текстурована керамічна ваза, розміри, AR і експорт під рукою; з AI — ще кнопка AI-обробки з позначкою раннього доступу |
+| 3 | — | `<d>-<l>-light-ai-supporter.png` | аркуш AI-обробки над переглядачем «Синього дивана»: «Предмет вирізано» / «Object cut out», що прибрано (частка, стіл і кімната), нова версія, оригінал лишився |
+| 4 | `<d>-<l>-light-export-noai.png` | `<d>-<l>-light-export.png` | пресети «Друк / AR-Веб / Гра / Сирі дані», формати |
+| 5 | `<d>-<l>-light-details-noai.png` | `<d>-<l>-light-details.png` | розміри, трикутники, текстура, обсяги на диску |
+| 6 | — | `<d>-<l>-light-versions-supporter.png` | «Деталі» дивана, «Версії моделі»: «Оригінал» і «AI: вирізаний предмет» (поточна) |
+| 7 | `<d>-<l>-light-processing-noai.png` | `<d>-<l>-light-processing.png` | черга: пішак на «Реконструкції», 42 %, «~3 хв» |
 
-**Чого на кадрах немає, перевірено в коді фікстури:** режиму «Приміщення» (жодного скану з `mode: .room`, тож і фільтра «Приміщення»; «Вітальня» — Швидкий LiDAR), Mac (жодної моделі якості `.max`, тож ні «Максимум · Mac», ні «LiDAR + Mac»), внутрішніх інструментів (меню-ключ у режимі скріншотів вимкнено, `InternalTools.showsMenu`), бейджа SUPPORTER ♥ (набір для стору — стан людини, яка ще не підтримала). Темні кадри (`-dark-`) годяться так само; беремо одну тему на весь набір.
+`<d>` — `iphone69` або `ipad13`, `<l>` — `en` або `uk`. Разом: без AI — 5 кадрів × 2 пристрої × 2 локалі = 20 файлів, з AI — 7 × 2 × 2 = 28. Завантажувати в ASC › версія 1.0 › Previews and Screenshots: iPhone 6.9″ Display і iPad 13″ Display, для кожної локалі свої, тим самим порядком.
+
+**Чого на кадрах немає, перевірено в коді фікстури:** режиму «Приміщення» (жодного скану з `mode: .room`, тож і фільтра «Приміщення»; «Вітальня» й диван — Швидкий LiDAR), Mac (жодної моделі якості `.max`, тож ні «Максимум · Mac», ні «LiDAR + Mac»), внутрішніх інструментів (меню-ключ у режимі скріншотів вимкнено, `InternalTools.showsMenu`), чисел точності, крім «Відповідність LiDAR ±N мм». Кадри 1, 2, 4, 5, 7 — стан людини, яка ще не підтримала (без бейджа SUPPORTER ♥). Кадри 3 і 6 — стан підтримувача, бо AI-обробка — ранній доступ для підтримувачів; бейдж на цих екранах не видно. У кадрах `-noai` UI-тест падає, якщо на екрані є хоч слово про AI-обробку чи ранній доступ. Темні кадри (`-dark-`) є лише для варіанта «з AI» і годяться так само; беремо одну тему на весь набір.
 
 Зйомку з покриттям (S09) симулятор не знімає: немає камери й LiDAR. Її кадр, якщо потрібен, — з пристрою вручну, тим самим розміром.
 
@@ -177,12 +180,12 @@ Every core feature is free for everyone: every scan mode, every export format, u
 | Display Name (30) | en `Support Lidarka` · uk `Підтримати Lidarka` | те саме |
 | Description (45) | en `Support, roadmap and feature suggestions` (40) · uk `Підтримка, родмап і пропозиції функцій` (38) | en `Tip + early access to on-device AI` (34) · uk `Підтримка й ранній доступ до AI на пристрої` (43) |
 | Family Sharing | вимкнено: це підтримка від конкретної людини | те саме |
-| Review screenshot | `iphone69-en-light-support.png` (1320 × 2868) | той самий маршрут, знятий з білда з AI-текстами |
+| Review screenshot | `iphone69-en-light-support-noai.png` (1320 × 2868) | `iphone69-en-light-support.png` (1320 × 2868) |
 | Review notes | `Optional support. Every core feature of the app is free. Supporters see a roadmap screen and a Suggest a feature link that opens an email in their own mail app.` | `Optional support. Every core feature of the app is free. As a thank-you, supporters get early access to experimental features; in this version that is On-device AI processing, which runs entirely on the device. Supporters also see a roadmap and a Suggest a feature link (an email from their own mail app).` |
 
-Ті самі Display Name і Description — у `App/Lidarka.storekit` (з AI — оновити в тому ж релізі).
+У `App/Lidarka.storekit` (локальний StoreKit для тестів і Xcode) — Display Name і Description з колонки «з AI», бо 1.0 зараз збирається з AI-обробкою. Якщо G2 вирішить «без AI», в одному коміті з вимкненням `ReleaseScope.aiProcessing` замінити там `description` на тексти колонки «без AI»; Product ID у ньому той самий, що в ASC (тест `ScreenshotSupportOfferTests.theStoreKitProductIsTheAppStoreConnectOne`).
 
-**Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support.png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки». ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png`. Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
+**Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support[-noai].png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки»; з AI — ще й рядок про ранній доступ до AI на пристрої, у `-noai` його немає. ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png` (з AI) або `iphone69-en-light-support-noai.png` (без AI). Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
 
 **Що потрібно до першого продажу:**
 - У ASC › Business підписана **Paid Applications Agreement**, заповнені банківські й податкові дані. Без цього продукт не продається, а в sandbox його може не бути видно.
@@ -335,7 +338,7 @@ from StoreKit the app makes no network requests.
 - [x] **Тексти en/uk звірено з обсягом 1.0**: лістинг вище; у застосунку «усі основні функції» замість «усе» (онбординг, екран підтримки), обмежений режим називає імпорт, перегляд, редагування, експорт і AR; родмап називає справжні формати. Тести `AppReviewTests.noLineOverPromises` і `ReleaseScopeTextTests`.
 - [x] **Без LiDAR**: банер з причиною, «Сумісні пристрої», рядки режимів «Потрібен LiDAR»; демо «Керамічна ваза» (процедурна, з коду MeshCore: у застосунку не займає місця, скан ≈ 2 МБ) у порожній бібліотеці на кожному пристрої. Тести `AppReviewTests` (демо мале, відкривається знову, експортується в усі формати).
 - [x] **Приватність**: manifest збігається з кодом, мережевого коду немає, експортне шифрування — `false` в архіві й `.ipa`.
-- [x] **Скріншоти**: набір і маршрути вище, `screens` їх знімає; Room, Mac і внутрішніх інструментів на кадрах немає.
+- [x] **Скріншоти**: набори обох варіантів і маршрути вище, `screens` знімає обидва за один запуск (з AI — ще `ai-supporter` і `versions-supporter`); Room, Mac, внутрішніх інструментів і чисел точності, крім «Відповідність LiDAR ±N мм», на кадрах немає. `App/Lidarka.storekit` — тексти покупки «з AI», Product ID як в ASC.
 
 ### Власник — по порядку
 
@@ -345,8 +348,8 @@ from StoreKit the app makes no network requests.
 4. **ASC › App Privacy:** Data Not Collected → Publish.
 5. **ASC › Pricing and Availability:** Free, усі території.
 6. **ASC › In-App Purchases:** створити «Підтримати Lidarka» за [таблицею](#покупка-в-застосунку-підтримати-проєкт), Ready to Submit, review screenshot.
-7. **O1 · протокол на iPhone** на TestFlight-збірці з R1–R3 → **G1** (основні флоу) і **G2** (поріг AI) → вибрати варіант «з AI» чи «без AI» для всіх полів цього документа. Перевірити покупку в TestFlight (sandbox) і обмежений режим на пристрої без LiDAR (або в симуляторі).
+7. **O1 · протокол на iPhone** на TestFlight-збірці з R1–R3 → **G1** (основні флоу) і **G2** (поріг AI) → вибрати варіант «з AI» чи «без AI» для всіх полів цього документа. «Без AI» в коді — один рядок: `aiProcessing: false` у `ReleaseScope.current` (`Packages/LidarkaCore/Sources/ScanCore/ReleaseScope.swift`), разом з очікуваннями двох тестів, що його закріплюють (`DeviceCapabilitiesTests`, `ReleaseScopeTextTests`), і `description` покупки в `App/Lidarka.storekit`; скріншоти — набір `-noai` з того самого запуску `screens`. Перевірити покупку в TestFlight (sandbox) і обмежений режим на пристрої без LiDAR (або в симуляторі).
 8. **Кандидат:** на релізному коміті `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` → `OK`; потім `bash scripts/release/release.sh major --appstore` → `v1.0.0`, білд VALID, тег `build/<N>`. У ASC для рев'ю вибирати саме цей білд, не TestFlight-білд з інструментами.
-9. **ASC › версія 1.0:** скріншоти iPhone 6.9″ та iPad 13″ (обидві локалі), Promotional Text, Description, Keywords, Support URL `<base>/support/`, Marketing URL `<base>/`, білд, **In-App Purchases → додати «Підтримати Lidarka»**, App Review Information (нотатки, контакт, з AI — запис екрана), Version Release — **Manually release this version**.
+9. **ASC › версія 1.0:** скріншоти iPhone 6.9″ та iPad 13″ (обидві локалі) — [набір обраного варіанта](#скріншоти), Promotional Text, Description, Keywords, Support URL `<base>/support/`, Marketing URL `<base>/`, білд, **In-App Purchases → додати «Підтримати Lidarka»**, App Review Information (нотатки, контакт, з AI — запис екрана), Version Release — **Manually release this version**.
 10. **Accessibility Nutrition Labels** (необов'язково): лише те, що пройдено на пристрої ([таблиця](#accessibility-nutrition-labels)).
 11. **Submit for Review**, після Approve — **Release**.

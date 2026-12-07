@@ -122,6 +122,16 @@ final class AICleanupModel {
         phase = .idle
     }
 
+    #if DEBUG || LIDARKA_INTERNAL
+    /// The screenshot mode's AI screen (`ScreenshotFixture`): `result` as a run that has just ended
+    /// shows it. Vision does not run in the Simulator; the fixture's run is the cleanup's own on a
+    /// synthetic scene (`FixtureAICleanup`). Internal builds only.
+    func showFinished(_ result: AICleanupResult) {
+        guard !isRunning else { return }
+        phase = .finished(result)
+    }
+    #endif
+
     private func advance(_ stage: AICleanupStage) {
         // A late update after a cancel or the end changes nothing.
         guard case .running = phase else { return }

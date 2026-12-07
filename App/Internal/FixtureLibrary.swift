@@ -152,7 +152,7 @@ enum FixtureLibrary {
     }
 
     /// A file of `bytes` that takes (almost) no disk: its size is set, nothing is written.
-    private static func sparseFile(at url: URL, bytes: Int64) throws {
+    static func sparseFile(at url: URL, bytes: Int64) throws {
         guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -240,13 +240,23 @@ final class FixtureAssets {
     }
 
     private func cached(_ name: String, make: () throws -> Data) throws -> Data {
+        try cached([name]) { [try make()] }[0]
+    }
+
+    /// Files made together (`FixtureAICleanup`'s): from the cache when every one is there, else
+    /// `make` makes them all, one `Data` per name in order.
+    func cached(_ names: [String], make: () throws -> [Data]) throws -> [Data] {
         guard let cache else { return try make() }
-        let url = cache.appending(path: name)
-        if let data = try? Data(contentsOf: url) { return data }
-        let data = try make()
+        let urls = names.map { cache.appending(path: $0) }
+        let found = urls.compactMap { try? Data(contentsOf: $0) }
+        if found.count == names.count { return found }
+        let made = try make()
+        precondition(made.count == names.count, "one file per name")
         try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
-        return data
+        for (data, url) in zip(made, urls) {
+            try? data.write(to: url, options: .atomic)
+        }
+        return made
     }
 }
 #endif

@@ -20,12 +20,12 @@
       "internalID" : "6A3D5E10",
       "localizations" : [
         {
-          "description" : "Support, roadmap and feature suggestions",
+          "description" : "Tip + early access to on-device AI",
           "displayName" : "Support Lidarka",
           "locale" : "en_US"
         },
         {
-          "description" : "Підтримка, родмап і пропозиції функцій",
+          "description" : "Підтримка й ранній доступ до AI на пристрої",
           "displayName" : "Підтримати Lidarka",
           "locale" : "uk"
         }

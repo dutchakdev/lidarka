@@ -6,7 +6,8 @@
 # Not part of `test`: only this job runs the UI tests.
 #   bash scripts/ci/screens.sh
 # Output: $LK_SCREENS_OUT (default build/screens/<UTC>, git-ignored): the PNGs, named
-# <device>-<locale>-<appearance>-<screen>.png, and sizes.tsv. Result bundles:
+# <device>-<locale>-<appearance>-<screen>[-supporter][-noai].png (-noai: the 1.0 variant without AI
+# cleanup), and sizes.tsv. Result bundles:
 # $LK_OUT/screens-<UTC>-<device>.xcresult. Exit 1 when a test failed, a picture is missing or a size
 # is not the device's (the PNGs that were made stay, for a look).
 LK_JOB="screens"
@@ -108,10 +109,15 @@ node -e '
   const path = require("node:path");
   const dir = process.argv[1];
   const sizes = { iphone69: [1320, 2868], ipad13: [2064, 2752] };
-  // 12 screens + 3 supporter screens: × uk/en × light/dark, and on the iPad one landscape each.
-  const expected = { iphone69: 64, ipad13: 80 };
+  // As built: 12 screens + 4 supporter screens × uk/en × light/dark, and on the iPad one landscape
+  // each; without AI (-noai): 7 screens × uk/en, light. The AI screens (ai, versions: 2 supporter
+  // screens, 8 on the iPhone, 10 on the iPad) only when the build has AI cleanup: all or none.
+  const expected = { iphone69: 64 + 14, ipad13: 80 + 14 };
+  const expectedAI = { iphone69: 8, ipad13: 10 };
+  const isAI = (name) => /-(ai|versions)-supporter\.png$/.test(name);
   const rows = ["name\twidth\theight\tok"];
   const counts = {};
+  const aiCounts = {};
   let bad = 0;
   for (const name of fs.readdirSync(dir).filter((n) => n.endsWith(".png")).sort()) {
     const b = fs.readFileSync(path.join(dir, name));
@@ -122,14 +128,16 @@ node -e '
     const want = sizes[device];
     const ok = !!want && (landscape ? w === want[1] && h === want[0] : w === want[0] && h === want[1]);
     if (!ok) bad += 1;
-    counts[device] = (counts[device] ?? 0) + 1;
+    if (isAI(name)) aiCounts[device] = (aiCounts[device] ?? 0) + 1;
+    else counts[device] = (counts[device] ?? 0) + 1;
     rows.push(`${name}\t${w}\t${h}\t${ok ? "yes" : "NO"}`);
   }
   fs.writeFileSync(path.join(dir, "sizes.tsv"), `${rows.join("\n")}\n`);
   for (const [device, [w, h]] of Object.entries(sizes)) {
     const n = counts[device] ?? 0;
-    console.log(`screens: ${device}: ${n}/${expected[device]} screenshots, ${w}x${h} expected`);
-    if (n !== expected[device]) bad += 1;
+    const ai = aiCounts[device] ?? 0;
+    console.log(`screens: ${device}: ${n}/${expected[device]} screenshots and ${ai}/${expectedAI[device]} AI ones (or none), ${w}x${h} expected`);
+    if (n !== expected[device] || (ai !== 0 && ai !== expectedAI[device])) bad += 1;
   }
   if (bad > 0) {
     console.log(`screens: ${bad} problem(s): see sizes.tsv`);

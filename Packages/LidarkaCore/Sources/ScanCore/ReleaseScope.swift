@@ -1,3 +1,5 @@
+import Foundation
+
 /// What this release ships beyond the core: one switch per part that is designed (and partly built)
 /// but not in 1.0, or in 1.0 only if it passes its gate. A switch that is off means the app never
 /// mentions that part: no capability row, no onboarding line, no «in development» teaser (product
@@ -23,8 +25,30 @@ public struct ReleaseScope: Equatable, Sendable {
 
     /// This build: neither rooms nor the Mac app are in 1.0; AI cleanup is, while its gate holds.
     public static let current = ReleaseScope(roomMode: false, macApp: false, aiProcessing: true)
+        .screenshotVariant(ProcessInfo.processInfo.arguments)
     /// Every switch on: the scope the plan aims at (tests check the switched-on texts with it).
     public static let everything = ReleaseScope(roomMode: true, macApp: true, aiProcessing: true)
+
+    /// The screenshot mode's argument for the 1.0 variant without AI cleanup: `-LKScreenshotAI no`.
+    public static let screenshotAIFlag = "-LKScreenshotAI"
+
+    /// This scope as a screenshot-mode launch asks for it (docs/dev/screenshots.md, «Два варіанти»):
+    /// `-LKScreenshotFixture … -LKScreenshotAI no` switches AI cleanup off for that launch, so one
+    /// screenshot run shoots the App Store set of both 1.0 variants from the same build. Debug builds
+    /// only (the screenshot run's): a release build, TestFlight's included, reads no argument here,
+    /// and outside the screenshot mode the flag changes nothing.
+    public func screenshotVariant(_ arguments: [String]) -> ReleaseScope {
+        #if DEBUG
+        guard arguments.contains("-LKScreenshotFixture"), let flag = arguments.firstIndex(of: Self.screenshotAIFlag),
+              arguments.indices.contains(flag + 1), arguments[flag + 1] == "no"
+        else { return self }
+        var scope = self
+        scope.aiProcessing = false
+        return scope
+        #else
+        return self
+        #endif
+    }
 
     /// The capture modes this release names anywhere (capability rows, onboarding), in their order.
     public var listedModes: [CaptureMode] {

@@ -1,3 +1,4 @@
+import ScanCore
 import XCTest
 
 /// The screenshot run (docs/dev/screenshots.md): every screen of the fixture library
@@ -10,21 +11,34 @@ import XCTest
 /// `TEST_RUNNER_LK_SCREENS_DEVICE`: `iphone69`, `ipad13`); without it, `iphone` or `ipad`. On an
 /// iPad every screen is shot once more in landscape (`<device>-landscape`, Ukrainian, light) for
 /// the layout review.
+///
+/// Two 1.0 variants (docs/dev/screenshots.md, «Два варіанти»): the screens as built, and the App
+/// Store set once more with AI cleanup switched off (`-LKScreenshotAI no`, `-noai` at the end of the
+/// name; light, portrait). A build without AI cleanup skips the AI screens.
 final class ScreenshotTests: XCTestCase {
     enum Route: String {
         case library, details, viewer, export, settings, about, support, roadmap, processing
         case onboarding1, onboarding2, onboarding3, limited
+        case ai, versions
 
         /// The least time to let the screen settle: the viewer loads a model, the export sheet
-        /// waits for it, then slides up.
+        /// waits for it, then slides up; the AI sheet too; the versions scroll into view.
         var settle: TimeInterval {
             switch self {
             case .viewer: 4
-            case .export: 5
+            case .export, .ai: 5
             case .details: 2.5
+            case .versions: 3
             default: 1.5
             }
         }
+    }
+
+    enum Variant {
+        /// As built (`ReleaseScope.current`): with AI cleanup while 1.0 has it.
+        case asBuilt
+        /// `-LKScreenshotAI no`: AI cleanup switched off for the launch; the name ends in `-noai`.
+        case withoutAI
     }
 
     static let locales = ["uk", "en"]
@@ -54,20 +68,49 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testSettingsSupporter() { shoot(.settings, supporter: true) }
     @MainActor func testSupportSupporter() { shoot(.support, supporter: true) }
     @MainActor func testRoadmapSupporter() { shoot(.roadmap, supporter: true) }
+    // AI cleanup (with it in the build): «Синій диван»'s finished run and its model versions.
+    @MainActor func testAICleanupSupporter() throws {
+        try Self.requireAICleanup()
+        shoot(.ai, supporter: true)
+    }
+    @MainActor func testVersionsSupporter() throws {
+        try Self.requireAICleanup()
+        shoot(.versions, supporter: true)
+    }
+    // The 1.0 variant without AI cleanup: the App Store set, the purchase's review screenshot and
+    // the supporters' section. Not the roadmap: by design it names AI as a plan.
+    @MainActor func testLibraryWithoutAI() { shoot(.library, variant: .withoutAI) }
+    @MainActor func testViewerWithoutAI() { shoot(.viewer, variant: .withoutAI) }
+    @MainActor func testExportWithoutAI() { shoot(.export, variant: .withoutAI) }
+    @MainActor func testDetailsWithoutAI() { shoot(.details, variant: .withoutAI) }
+    @MainActor func testProcessingWithoutAI() { shoot(.processing, variant: .withoutAI) }
+    @MainActor func testSupportWithoutAI() { shoot(.support, variant: .withoutAI) }
+    @MainActor func testSupportSupporterWithoutAI() { shoot(.support, supporter: true, variant: .withoutAI) }
+
+    /// The AI screens need AI cleanup in the build (`ReleaseScope.aiProcessing`): without it, skipped.
+    private static func requireAICleanup() throws {
+        guard ReleaseScope.current.aiProcessing else {
+            throw XCTSkip("AI cleanup is not in this build (ReleaseScope.aiProcessing): no AI screens")
+        }
+    }
 
     // MARK: - Shooting
 
     @MainActor
-    private func shoot(_ route: Route, supporter: Bool = false) {
+    private func shoot(_ route: Route, supporter: Bool = false, variant: Variant = .asBuilt) {
         let device = Self.device
+        // The variant without AI: the store's theme only (light), no landscape layout review.
+        let appearances = variant == .withoutAI ? ["light"] : Self.appearances
         for locale in Self.locales {
-            for appearance in Self.appearances {
-                capture(route, supporter: supporter, device: device, locale: locale, appearance: appearance, orientation: .portrait)
+            for appearance in appearances {
+                capture(
+                    route, supporter: supporter, variant: variant, device: device, locale: locale, appearance: appearance,
+                    orientation: .portrait)
             }
         }
-        if UIDevice.current.userInterfaceIdiom == .pad {
+        if UIDevice.current.userInterfaceIdiom == .pad, variant == .asBuilt {
             capture(
-                route, supporter: supporter, device: "\(device)-landscape", locale: "uk", appearance: "light",
+                route, supporter: supporter, variant: variant, device: "\(device)-landscape", locale: "uk", appearance: "light",
                 orientation: .landscapeLeft)
         }
         XCUIDevice.shared.orientation = .portrait
@@ -75,9 +118,11 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor
     private func capture(
-        _ route: Route, supporter: Bool, device: String, locale: String, appearance: String, orientation: UIDeviceOrientation
+        _ route: Route, supporter: Bool, variant: Variant, device: String, locale: String, appearance: String,
+        orientation: UIDeviceOrientation
     ) {
         let name = "\(device)-\(locale)-\(appearance)-\(route.rawValue)\(supporter ? "-supporter" : "")"
+            + (variant == .withoutAI ? "-noai" : "")
         XCTContext.runActivity(named: name) { activity in
             XCUIDevice.shared.orientation = orientation
             let app = XCUIApplication()
@@ -89,6 +134,9 @@ final class ScreenshotTests: XCTestCase {
                 "-AppleLocale", locale == "uk" ? "uk_UA" : "en_US",
                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             ]
+            if variant == .withoutAI {
+                app.launchArguments += [ReleaseScope.screenshotAIFlag, "no"]
+            }
             app.launchEnvironment = ["LK_SCREENSHOT_CACHE": Self.cacheToken, "TZ": "Europe/Kyiv"]
             app.launch()
             guard app.wait(for: .runningForeground, timeout: 60) else {
@@ -105,7 +153,16 @@ final class ScreenshotTests: XCTestCase {
             if route == .support, supporter, !Self.suggestButton(in: app).waitForExistence(timeout: 20) {
                 XCTFail("\(name): no «Suggest a feature» in the supporters' section")
             }
+            if route == .ai, supporter, variant == .asBuilt, !Self.text(in: app, "Object cut out", "Предмет вирізано").waitForExistence(timeout: 60) {
+                XCTFail("\(name): no «Object cut out» in the AI cleanup sheet")
+            }
+            if route == .versions, variant == .asBuilt, !Self.text(in: app, "AI: object cut out", "AI: вирізаний предмет").waitForExistence(timeout: 60) {
+                XCTFail("\(name): no AI version in «Model versions»")
+            }
             Thread.sleep(forTimeInterval: route.settle)
+            if variant == .withoutAI, Self.aiCleanupText(in: app).exists {
+                XCTFail("\(name): AI cleanup on a screen of the variant without it: «\(Self.aiCleanupText(in: app).label)»")
+            }
             let shot = Self.stableScreenshot()
             let attachment = orientation.isLandscape
                 ? XCTAttachment(uniformTypeIdentifier: "public.png", name: name, payload: Self.upright(shot.image), userInfo: nil)
@@ -128,6 +185,23 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     private static func supporterBadge(in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Lidarka supporter", "Підтримувач Lidarka")).firstMatch
+    }
+
+    /// An element whose label starts with this, in English or Ukrainian: a text, or a row that
+    /// combines its texts («Версії моделі»).
+    @MainActor
+    private static func text(in app: XCUIApplication, _ english: String, _ ukrainian: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", english, ukrainian)).firstMatch
+    }
+
+    /// Anything that names AI cleanup or its early access, in either language (as
+    /// `ReleaseScopeTextTests.aiPatterns` does for the code).
+    @MainActor
+    private static func aiCleanupText(in app: XCUIApplication) -> XCUIElement {
+        let names = ["AI cleanup", "AI-обробк", "early access", "ранній доступ", "Neural Engine", "AI: "]
+        let format = names.map { _ in "label CONTAINS[c] %@" }.joined(separator: " OR ")
+        return app.descendants(matching: .any).matching(NSPredicate(format: format, argumentArray: names)).firstMatch
     }
 
     /// The supporters' section's «Suggest a feature» / «Запропонувати функцію».

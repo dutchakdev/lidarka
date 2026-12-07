@@ -18,6 +18,8 @@ enum LibraryRoute: Hashable {
 /// The scan a details sheet is open for.
 struct DetailsTarget: Identifiable, Hashable {
     let id: UUID
+    /// Opens scrolled down to «Версії моделі» (the screenshot mode's versions screen).
+    var showsVersions = false
 }
 
 /// S04 · the library, the app's root: the scans on disk in a grid with search and mode chips, the
@@ -49,7 +51,7 @@ struct LibraryScreen: View {
     init(start: AppStart = AppStart()) {
         self.start = start
         _path = State(initialValue: start.path)
-        _details = State(initialValue: start.details.map { DetailsTarget(id: $0) })
+        _details = State(initialValue: start.details.map { DetailsTarget(id: $0, showsVersions: start.detailsShowsVersions) })
     }
 
     var body: some View {
@@ -141,7 +143,7 @@ struct LibraryScreen: View {
             }
         }
         .sheet(item: $details) { target in
-            ScanDetailsSheet(id: target.id) {
+            ScanDetailsSheet(id: target.id, showsVersions: target.showsVersions) {
                 path.append(.viewer(target.id))
             }
         }
@@ -454,7 +456,9 @@ struct LibraryScreen: View {
         case .developerReport: DeveloperReportScreen()
         case .license: LicenseScreen()
         case .thirdPartyLicenses: ThirdPartyLicensesScreen()
-        case .viewer(let id): ModelViewerScreen(id: id, opensExport: start.export == id, turntable: start.turntable)
+        case .viewer(let id): ModelViewerScreen(
+            id: id, opensExport: start.export == id, aiCleanup: start.aiCleanup?.scan == id ? start.aiCleanup : nil,
+            turntable: start.turntable)
         case .processing: ProcessingScreen { isCapturing = true }
         case .support: SupportScreen()
         case .roadmap: RoadmapScreen()
