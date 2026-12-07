@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Job `testflight`: archives the app (Release) with cloud-managed signing through the App Store
-# Connect API key, uploads it to App Store Connect and waits until the build is VALID. Internal
-# testing only: it never submits for review, adds testers or changes App Store metadata.
-#   bash scripts/ci/testflight.sh [--build-number <n>] [--no-wait]
+# Connect API key, uploads it to App Store Connect and waits until the build is VALID. It never
+# submits for review, adds testers or changes App Store metadata.
+#   bash scripts/ci/testflight.sh [--build-number <n>] [--no-wait] [--appstore]
+# - Internal tools (App/Internal, `LIDARKA_INTERNAL`): in by default, as every TestFlight build for
+#   the team has them. --appstore (or LK_APPSTORE=1) makes the build an App Store candidate: the project
+#   is generated without the flag, and the job fails, uploading nothing, if the generated project still
+#   names it or the archived app carries any internal tool (scripts/release/internal-scan.cjs).
 # - Build number (CFBundleVersion): --build-number (the remote dispatcher reserves one, above every
 #   number issued), else the UTC minute as YYYYMMDDHHmm. Version (CFBundleShortVersionString): VERSION
 #   (docs/dev/releasing.md); TestFlight builds between releases share it.
@@ -12,7 +16,7 @@
 # - Before building: the App Store Connect record for LK_BUNDLE_ID must exist (asc.cjs app-id).
 #   Before uploading: the archived Info.plist must carry that bundle id, VERSION's version, this build
 #   number, ITSAppUsesNonExemptEncryption=false and an icon, and the app its PrivacyInfo.xcprivacy;
-#   the log says whether the internal tools (LIDARKA_INTERNAL) are in it.
+#   the log says which internal tools are in it (`internal tools in Lidarka: …`).
 # - Output: build/testflight/<n>/ (git-ignored): the masked logs and ExportOptions.plist; the
 #   DerivedData and the archive are removed on exit.
 set -euo pipefail
@@ -22,7 +26,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 build=""
 wait_valid=1
-LK_TF_USAGE="usage: testflight.sh [--build-number <n>] [--no-wait]"
+LK_TF_USAGE="usage: testflight.sh [--build-number <n>] [--no-wait] [--appstore]"
 while [ $# -gt 0 ]; do
   case "$1" in
     --build-number)
@@ -31,12 +35,15 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     --no-wait) wait_valid=0 ;;
+    --appstore) export LK_APPSTORE=1 ;;
     *) echo "$LK_TF_USAGE" >&2; exit 2 ;;
   esac
   shift
 done
 [ -n "$build" ] || build="$(date -u +%Y%m%d%H%M)"
 [[ "$build" =~ ^[0-9]{1,18}$ ]] || { echo "testflight: --build-number must be digits" >&2; exit 2; }
+appstore=0
+if [ "${LK_APPSTORE:-}" = 1 ]; then appstore=1; fi
 
 lk_check_xcode
 lk_load_ids
@@ -115,7 +122,11 @@ trap cleanup EXIT
 trap 'exit 1' TERM INT HUP
 
 lk_generate
-lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out"
+if [ "$appstore" = 1 ]; then
+  lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out (App Store candidate)"
+else
+  lk_log "version $LK_VERSION, build $build of $LK_BUNDLE_ID → $out"
+fi
 auth=(
   -allowProvisioningUpdates
   -authenticationKeyPath "$ASC_KEY_PATH"
@@ -146,10 +157,16 @@ fi
   lk_die "the archived app has no PrivacyInfo.xcprivacy (App/PrivacyInfo.xcprivacy): nothing uploaded"
 # The commit the developer report and About show (LidarkaCommit): logged, never a reason to stop.
 lk_check_app_commit "$(dirname "$plist")"
-# The internal tools' menu (App/Internal) ships when LIDARKA_INTERNAL is set; an App Store candidate
-# must say "excluded" here (docs/release/app-store.md, submission checklist).
-if grep -q LIDARKA_INTERNAL Lidarka.xcodeproj/project.pbxproj; then
-  lk_log "internal tools: included (LIDARKA_INTERNAL): TestFlight only, not for App Store review"
+# The internal tools (App/Internal) ship when LIDARKA_INTERNAL is set: in TestFlight builds for the
+# team, never in an App Store candidate (docs/release/app-store.md, submission checklist).
+markers_rc=0
+markers="$(lk_internal_markers "$(dirname "$plist")")" || markers_rc=$?
+lk_log "$markers"
+if [ "$appstore" = 1 ]; then
+  [ "$markers_rc" = 0 ] || lk_die "App Store build refused: the archived app carries internal tools (above): nothing uploaded"
+  lk_log "internal tools: excluded (App Store candidate: the project without LIDARKA_INTERNAL, none in the binary)"
+elif grep -q LIDARKA_INTERNAL Lidarka.xcodeproj/project.pbxproj; then
+  lk_log "internal tools: included (LIDARKA_INTERNAL): TestFlight only, not for App Store review (--appstore builds without)"
 else
   lk_log "internal tools: excluded"
 fi

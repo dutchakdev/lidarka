@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Cuts a Lidarka release on the Linux dev host (docs/dev/releasing.md): the next semantic version from
 # the conventional commits since the last release tag, written to VERSION and CHANGELOG.md, committed
-# and tagged; then, with --testflight, a TestFlight build of the release commit.
-#   bash scripts/release/release.sh [auto|major|minor|patch] [--dry-run] [--testflight]
+# and tagged; then, with --testflight, a TestFlight build of the release commit, or with --appstore,
+# an App Store candidate of it.
+#   bash scripts/release/release.sh [auto|major|minor|patch] [--dry-run] [--testflight | --appstore]
 # - auto (the default): the level the commits call for (release.cjs, POLICY); none: nothing to
 #   release (exit 0). major|minor|patch: that level, whatever the commits (0.x → 1.0.0 is `major`).
 # - Refused (exit 1, nothing changed): a dirty working tree (changed or untracked files); a detached
@@ -13,13 +14,17 @@
 #   by name, `chore(release): vX.Y.Z`, and an annotated tag vX.Y.Z on it holding the section.
 # - --dry-run: prints the plan (versions, levels, the CHANGELOG.md section) and changes nothing.
 # - --testflight: then `bash scripts/remote-xcode/remote-xcode.sh run testflight` on the release
-#   commit; its exit code is this script's. It tags the build `build/<N>` once VALID.
+#   commit; its exit code is this script's. It tags the build `build/<N>` once VALID. The build has
+#   the internal tools (App/Internal), as every TestFlight build for the team.
+# - --appstore: the same with `run appstore`: the build App Store review gets, without the internal
+#   tools; it fails, uploading nothing, when they would be in it (docs/dev/releasing.md). One of the
+#   two only.
 # - Nothing is pushed: `git push origin main vX.Y.Z` (and build tags, if wanted) is the owner's step.
 # Needs git and node (no npm dependencies).
 set -euo pipefail
 
 LK_RELEASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LK_RELEASE_USAGE="usage: release.sh [auto|major|minor|patch] [--dry-run] [--testflight]"
+LK_RELEASE_USAGE="usage: release.sh [auto|major|minor|patch] [--dry-run] [--testflight | --appstore]"
 
 die() {
   echo "release: $*" >&2
@@ -29,6 +34,8 @@ die() {
 level=""
 dry_run=0
 testflight=0
+# The dispatcher's job for the build after the release: testflight or appstore (none: no build).
+build_job=""
 for arg in "$@"; do
   case "$arg" in
     auto | major | minor | patch)
@@ -36,7 +43,16 @@ for arg in "$@"; do
       level="$arg"
       ;;
     --dry-run) dry_run=1 ;;
-    --testflight) testflight=1 ;;
+    --testflight | --appstore)
+      job="${arg#--}"
+      if [ -n "$build_job" ] && [ "$build_job" != "$job" ]; then
+        echo "release: --testflight and --appstore: one build only" >&2
+        echo "release: $LK_RELEASE_USAGE" >&2
+        exit 2
+      fi
+      build_job="$job"
+      testflight=1
+      ;;
     -h | --help)
       echo "$LK_RELEASE_USAGE"
       exit 0
@@ -81,7 +97,7 @@ if [ "$next" = - ]; then
     echo "release: nothing to release: no feat, fix, perf or breaking commit since $last (force a level: release.sh patch|minor|major)"
   fi
   if [ "$testflight" = 1 ]; then
-    echo "release: no TestFlight build either; for one of $current as it is: bash scripts/remote-xcode/remote-xcode.sh run testflight"
+    echo "release: no $build_job build either; for one of $current as it is: bash scripts/remote-xcode/remote-xcode.sh run $build_job"
   fi
   exit 0
 fi
@@ -98,7 +114,7 @@ sed 's/^/  | /' "$section"
 
 if [ "$dry_run" = 1 ]; then
   echo "release: dry run: would write VERSION ($next) and CHANGELOG.md, commit \"chore(release): v$next\", tag v$next"
-  if [ "$testflight" = 1 ]; then echo "release: dry run: would then run: bash scripts/remote-xcode/remote-xcode.sh run testflight"; fi
+  if [ "$testflight" = 1 ]; then echo "release: dry run: would then run: bash scripts/remote-xcode/remote-xcode.sh run $build_job"; fi
   echo "release: dry run: nothing changed"
   exit 0
 fi
@@ -120,8 +136,8 @@ fi
 echo "release: released v$next at $(git rev-parse --short HEAD) (commit and tag are local: git push origin main v$next)"
 
 if [ "$testflight" = 1 ]; then
-  echo "release: TestFlight build of v$next"
+  if [ "$build_job" = appstore ]; then echo "release: App Store build of v$next"; else echo "release: TestFlight build of v$next"; fi
   rc=0
-  bash scripts/remote-xcode/remote-xcode.sh run testflight || rc=$?
+  bash scripts/remote-xcode/remote-xcode.sh run "$build_job" || rc=$?
   exit "$rc"
 fi

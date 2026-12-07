@@ -78,7 +78,7 @@ struct PoseJumpGateTests {
     // MARK: A wall scanned through a pose glitch
 
     /// The live fusion (30 Hz, like the GPU), and the replay of what it recorded (≤ 10 Hz).
-    @Test func aGlitchLeavesNoSecondWallWithTheHold() throws {
+    @Test(.tags(.heavy), .heavyRuns) func aGlitchLeavesNoSecondWallWithTheHold() throws {
         let truth = WallGlitch.measure(WallGlitch.live(glitch: false, gated: true).volume.field)
         let held = WallGlitch.live(glitch: true, gated: true)
         let unheld = WallGlitch.live(glitch: true, gated: false)
@@ -98,7 +98,7 @@ struct PoseJumpGateTests {
         #expect(held.heldFrames > 0)
     }
 
-    @Test func theReplayLeavesOutTheFramesTheLiveFusionHeld() throws {
+    @Test(.tags(.heavy), .heavyRuns) func theReplayLeavesOutTheFramesTheLiveFusionHeld() throws {
         let directory = try temporaryCaptureDirectory()
         let live = WallGlitch.live(glitch: true, gated: true, recordTo: directory)
         let reader = try LidarCaptureReader(captureDirectory: directory)
@@ -129,7 +129,7 @@ struct PoseJumpGateTests {
         #expect(report.heldFrames == held.count && report.heldFromMarks)
     }
 
-    @Test func aVersionOneCaptureRunsTheGateOverItsRecordedPoses() throws {
+    @Test(.tags(.heavy), .heavyRuns) func aVersionOneCaptureRunsTheGateOverItsRecordedPoses() throws {
         let directory = try temporaryCaptureDirectory()
         let scene = SyntheticScene([.sphere(center: SIMD3(0, 1, 0), radius: 0.2), .floor(height: 0.78)])
         var poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.8, height: 0.3, count: 16)

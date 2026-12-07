@@ -292,8 +292,8 @@ struct ModelViewerScreen: View {
     }
 }
 
-/// The info chip (sheet 13): the size in the chosen units over «248 тис. ▲ · 86 МБ · ±2 мм».
-/// A tap folds it to the size alone.
+/// The info chip (sheet 13): the size in the chosen units over «248 тис. ▲ · 86 МБ · ±2 мм»; for
+/// Quick LiDAR, «Відповідність LiDAR ±4 мм» on a line below instead. A tap folds it to the size alone.
 struct InfoChip: View {
     let facts: ModelFacts
     let units: UnitsSetting
@@ -313,6 +313,11 @@ struct InfoChip: View {
                 }
                 if isExpanded, let detail = Self.detail(facts, units: units) {
                     Text(verbatim: detail)
+                        .font(Typography.footnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                }
+                if isExpanded, let match = Self.lidarMatch(facts, units: units) {
+                    Text(match)
                         .font(Typography.footnote)
                         .foregroundStyle(.token(.fgSecondary))
                 }
@@ -340,10 +345,17 @@ struct InfoChip: View {
         if let bytes = facts.fileBytes {
             parts.append(ScanFormat.bytes(bytes))
         }
-        if let accuracy = facts.accuracyMillimetres {
+        if let accuracy = facts.accuracyMillimetres, facts.accuracyMethod != nil, facts.accuracyMethod != .lidarAgreement {
             parts.append("±" + ViewerFormat.length(millimetres: accuracy, units: units))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// «Відповідність LiDAR ±4 мм», on a line of its own: Quick LiDAR's number is how closely the
+    /// model follows its own depth, not an accuracy (`CaptureMode.accuracyMethod(of:)`).
+    static func lidarMatch(_ facts: ModelFacts, units: UnitsSetting) -> LocalizedStringResource? {
+        guard facts.accuracyMethod == .lidarAgreement, let accuracy = facts.accuracyMillimetres else { return nil }
+        return ViewerL10n.matchesLiDAR("±" + ViewerFormat.length(millimetres: accuracy, units: units))
     }
 }
 

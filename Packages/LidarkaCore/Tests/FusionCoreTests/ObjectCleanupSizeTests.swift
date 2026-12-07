@@ -6,7 +6,7 @@ import Testing
 /// Spike S-AI-2b: «Вирізати предмет» for small subjects (3–10 cm, scanned from 20–40 cm), the vase
 /// (medium) and large ones (a chair, a sofa against the wall; 0.8–2 m, from 1–2 m), on the scenes' own
 /// meshes and fused as on the phone.
-@Suite("Object cleanup: small, medium and large subjects")
+@Suite("Object cleanup: small, medium and large subjects", .tags(.heavy), .heavyRuns)
 struct ObjectCleanupSizeTests {
     typealias Base = ObjectCleanupTests
     typealias Subject = SyntheticTabletop.Subject

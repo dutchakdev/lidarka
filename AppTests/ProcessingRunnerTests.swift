@@ -154,6 +154,12 @@ final class FakeNotifier: ProcessingNotifying {
     }
 }
 
+/// What an `IdleTimerGuard` applied (true: the screen stays on), in order.
+@MainActor
+final class ScreenLog {
+    var applied: [Bool] = []
+}
+
 /// Heat and Low Power Mode as the runner reads them.
 @MainActor
 final class FakeDevice {
@@ -170,6 +176,9 @@ struct ProcessingHarness {
     let device: FakeDevice
     let inspector: FakeInspector
     let journal: ProcessingJournal.Store
+    /// The runner's own idle-timer guard (never the app's) and what it applied, in order.
+    let screen: IdleTimerGuard
+    let screenLog: ScreenLog
 
     init(
         samples: [SampleLibrary.Sample], engine: any ReconstructionEngine,
@@ -182,16 +191,20 @@ struct ProcessingHarness {
         let device = device ?? FakeDevice()
         let notifier = FakeNotifier()
         let inspector = FakeInspector()
+        let screenLog = ScreenLog()
+        let screen = IdleTimerGuard { screenLog.applied.append($0) }
         runner = ProcessingRunner(
             root: root, engine: engine, lidarEngine: lidarEngine ?? FakeEngine(), inspector: inspector,
             background: host, notifier: notifier,
-            journal: journal, readConditions: { device.conditions }, systemMajorVersion: 27)
+            journal: journal, readConditions: { device.conditions }, systemMajorVersion: 27, idleTimer: screen)
         self.root = root
         self.journal = journal
         self.host = host
         self.device = device
         self.notifier = notifier
         self.inspector = inspector
+        self.screen = screen
+        self.screenLog = screenLog
     }
 
     var items: [LibraryScan] {
@@ -221,7 +234,7 @@ struct ProcessingHarness {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
         while !condition() {
-            if clock.now >= deadline { return false }
+            if clock.now >= deadline || Task.isCancelled { return false }
             try? await Task.sleep(for: .milliseconds(5))
         }
         return true
@@ -238,7 +251,7 @@ extension SampleLibrary.Sample {
 
 /// The processing queue (step 4) over a real library on disk, with a scripted engine.
 @MainActor
-@Suite("Processing runner")
+@Suite("Processing runner", .timeLimit(.minutes(1)))
 struct ProcessingRunnerTests {
     @Test func quickLidarScansGoToTheLidarEngine() async throws {
         let engine = FakeEngine()
@@ -578,6 +591,120 @@ struct ProcessingRunnerTests {
         #expect(try harness.manifest(resuming).status == .ready)
         #expect(harness.runner.resumed.isEmpty)
         #expect(engine.requests.count == 1)
+    }
+
+    // MARK: The screen stays on while a job runs in the foreground
+
+    @Test func aQueueKeepsTheScreenOnUntilItEmpties() async throws {
+        let gate = Gate()
+        var first = FakeEngine.Script()
+        first.gate = gate
+        let harness = try ProcessingHarness(
+            samples: [.queued("First", daysAgo: 2), .queued("Second", daysAgo: 1)], engine: FakeEngine(scripts: [first]))
+
+        try await harness.start()
+        #expect(harness.runner.running != nil)
+        #expect(harness.screen.holds(.processing))
+        #expect(harness.screenLog.applied == [true])
+
+        // From one job to the next the screen doesn't flicker; it lets go once, when the queue empties.
+        gate.open()
+        await harness.runner.waitUntilSettled()
+        #expect(harness.runner.queue.isEmpty)
+        #expect(!harness.screen.holds(.processing))
+        #expect(harness.screenLog.applied == [true, false])
+    }
+
+    @Test func aFailureOrACancelLetsTheScreenDim() async throws {
+        var failing = FakeEngine.Script()
+        failing.result = .failed(.other, message: "boom")
+        let failed = try ProcessingHarness(samples: [.queued("Broken", daysAgo: 0)], engine: FakeEngine(scripts: [failing]))
+        try await failed.start()
+        await failed.runner.waitUntilSettled()
+        #expect(try failed.manifest(try failed.id("Broken")).status == .failed)
+        #expect(failed.screenLog.applied == [true, false])
+
+        var waiting = FakeEngine.Script()
+        waiting.gate = Gate()
+        let dropping = FakeEngine(scripts: [waiting])
+        let cancelled = try ProcessingHarness(samples: [.queued("Dropped", daysAgo: 0)], engine: dropping)
+        try await cancelled.start()
+        #expect(cancelled.screen.holds(.processing))
+        // Cancel inside the engine run, so the gated script is the one the cancel ends.
+        #expect(await cancelled.until { !dropping.requests.isEmpty })
+        // Released the moment the person cancels, before the engine has wound down.
+        await cancelled.runner.cancel(try cancelled.id("Dropped"))
+        #expect(!cancelled.screen.holds(.processing))
+        await cancelled.runner.waitUntilSettled()
+        #expect(cancelled.screenLog.applied == [true, false])
+    }
+
+    @Test func aHeatPauseLetsTheScreenDimAndTheResumeHoldsItAgain() async throws {
+        let device = FakeDevice()
+        var hot = FakeEngine.Script()
+        hot.events = [.progress(0.1), .inputComplete, .progress(0.3)]
+        hot.beforeEvent = { index in
+            if index == 1 { await MainActor.run { device.conditions.thermal = .critical } }
+        }
+        let harness = try ProcessingHarness(samples: [.queued("Warm", daysAgo: 0)], engine: FakeEngine(scripts: [hot]), device: device)
+
+        try await harness.start()
+        await harness.runner.waitUntilSettled()
+        #expect(harness.runner.hold == .thermal)
+        #expect(!harness.screen.holds(.processing))
+        #expect(harness.screenLog.applied == [true, false])
+
+        device.conditions.thermal = .fair
+        harness.runner.systemConditionsChanged()
+        #expect(harness.screen.holds(.processing))
+        await harness.runner.waitUntilSettled()
+        #expect(harness.screenLog.applied == [true, false, true, false])
+    }
+
+    @Test func aHeldQueueNeverHoldsTheScreen() async throws {
+        let harness = try ProcessingHarness(samples: [.queued("Lamp", daysAgo: 0)], engine: FakeEngine())
+        harness.device.conditions.isLowPowerMode = true
+        try await harness.start()
+        #expect(harness.runner.hold == .lowPower)
+        #expect(harness.screenLog.applied.isEmpty)
+    }
+
+    @Test func leavingTheAppLetsGoOfTheScreenEvenWhenTheJobRunsOn() async throws {
+        // Without a background task the job pauses; returning starts it again and holds the screen.
+        var paused = FakeEngine.Script()
+        paused.gate = Gate()
+        let interrupted = FakeEngine(scripts: [paused])
+        let pausing = try ProcessingHarness(samples: [.queued("Chair", daysAgo: 0)], engine: interrupted)
+        try await pausing.start()
+        // Leave only once the engine runs. A stop before that ends the job without calling the
+        // engine, so the restarted job would get the gated script, which nobody opens: a hang.
+        #expect(await pausing.until { !interrupted.requests.isEmpty })
+        pausing.runner.setForeground(false)
+        #expect(!pausing.screen.holds(.processing))
+        await pausing.runner.waitUntilSettled()
+        #expect(pausing.runner.hold == .background)
+        pausing.runner.setForeground(true)
+        #expect(pausing.screen.holds(.processing))
+        await pausing.runner.waitUntilSettled()
+        #expect(interrupted.requests.count == 2)
+        #expect(pausing.screenLog.applied == [true, false, true, false])
+
+        // With a CPU task the job carries on in the background, but the screen isn't held there.
+        let gate = Gate()
+        var carried = FakeEngine.Script()
+        carried.events = [.inputComplete, .progress(0.3)]
+        carried.gate = gate
+        let host = FakeBackgroundHost(capability: .cpuOnly, grant: .cpu)
+        let carrying = try ProcessingHarness(
+            samples: [.queued("Shoe", daysAgo: 0)], engine: FakeEngine(scripts: [carried]), host: host)
+        try await carrying.start()
+        #expect(await carrying.until { carrying.runner.backgroundAllowance == .cpu })
+        carrying.runner.setForeground(false)
+        #expect(carrying.runner.running != nil)
+        #expect(!carrying.screen.holds(.processing))
+        gate.open()
+        await carrying.runner.waitUntilSettled()
+        #expect(carrying.screenLog.applied == [true, false])
     }
 
     @Test func aScanDeletedWhileItRunsLeavesTheQueue() async throws {

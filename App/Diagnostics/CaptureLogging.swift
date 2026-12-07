@@ -19,7 +19,9 @@ final class ObjectCaptureFlightRecorder {
         case .state(let state):
             switch state {
             case .failed(let failure):
-                log.error("oc_failed", Log.redact(failure.message), ["failure": .string(Self.name(failure))])
+                let record = Self.record(of: failure)
+                let message = record.level == .error ? Log.redact(failure.message) : ""
+                log.log(record.level, record.event, message, ["failure": .string(Self.name(failure))])
             default:
                 log.info("oc_state", "", ["state": .string(Self.name(state))])
             }
@@ -58,6 +60,14 @@ final class ObjectCaptureFlightRecorder {
                 log.warning("oc_tracking", "", ["normal": false])
             }
         }
+    }
+
+    /// How a session's end through `.failed` is written. The session confirms its own `cancel()`
+    /// (the person cancelled, or the capture screen closed) as `.failed(.cancelled)`: that is
+    /// `oc_cancelled` at `info`. Everything else is a real failure, `oc_failed` at `error`.
+    nonisolated static func record(of failure: CaptureSessionFailure) -> (level: DiagnosticsLevel, event: String) {
+        if case .cancelled = failure { return (.info, "oc_cancelled") }
+        return (.error, "oc_failed")
     }
 
     static func name(_ state: CaptureSessionState) -> String {

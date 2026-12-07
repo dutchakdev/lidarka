@@ -9,7 +9,7 @@ import Testing
 
 /// MVP step 5 on the Simulator: export to files, loading back through Model I/O, import into a
 /// library, the orbit camera's math, the edit's manifest entry, the licences.
-@Suite("Viewer, editing, export and import: the app layer")
+@Suite("Viewer, editing, export and import: the app layer", .timeLimit(.minutes(1)))
 struct ViewerExportTests {
     static let vase = DemoModel.vase()
 

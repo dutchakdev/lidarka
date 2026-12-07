@@ -52,10 +52,11 @@ Lidarka версіонується за [semver](https://semver.org/). Верс�
 bash scripts/release/release.sh --dry-run          # план: версії, рівень, секція CHANGELOG; нічого не змінює
 bash scripts/release/release.sh                    # auto: реліз, якщо є feat / fix / perf / breaking
 bash scripts/release/release.sh --testflight       # реліз, потім TestFlight-білд релізного коміту
+bash scripts/release/release.sh --appstore         # реліз, потім білд для App Store (без внутрішніх інструментів)
 bash scripts/release/release.sh minor              # примусовий рівень: major | minor | patch
 git push origin main v0.2.0                        # публікація релізу — вручну
 git push origin 'refs/tags/build/*'                # build-теги — за бажанням
-node --test scripts/release/release.test.cjs       # тести логіки версій і changelog
+node --test scripts/release/*.test.cjs            # тести логіки версій і changelog, release.sh, перевірки App Store
 ```
 
 `release.sh` **відмовляє** (exit 1, нічого не змінено), якщо:
@@ -67,7 +68,7 @@ node --test scripts/release/release.test.cjs       # тести логіки в�
 
 `LK_RELEASE_ALLOW_BRANCH=1` знімає перевірку гілки. Це **лише для тестування самого скрипта**, наприклад `LK_RELEASE_ALLOW_BRANCH=1 bash scripts/release/release.sh --dry-run` на feature-гілці. Справжній реліз — тільки з `main`.
 
-Коди виходу: 0 — реліз зроблено або релізувати нічого; 1 — відмова чи помилка; 2 — неправильні аргументи. З `--testflight` код виходу — це код диспетчера (див. [коди виходу](remote-builds.md#коди-виходу)). Якщо TestFlight-запуск не вдався, реліз (коміт і тег) лишається: білд можна повторити через `bash scripts/remote-xcode/remote-xcode.sh run testflight`.
+Коди виходу: 0 — реліз зроблено або релізувати нічого; 1 — відмова чи помилка; 2 — неправильні аргументи (зокрема `--testflight` разом з `--appstore`). З `--testflight` чи `--appstore` код виходу — це код диспетчера (див. [коди виходу](remote-builds.md#коди-виходу)). Якщо TestFlight-запуск не вдався, реліз (коміт і тег) лишається: білд можна повторити через `bash scripts/remote-xcode/remote-xcode.sh run testflight`.
 
 ## Потік
 
@@ -84,6 +85,37 @@ flowchart LR
 ```
 
 TestFlight-білд між релізами (`remote-xcode.sh run testflight` напряму) несе поточну `VERSION` і так само отримує тег `build/<N>`.
+
+## Збірка для App Store
+
+Внутрішні інструменти (`App/Internal`: галерея компонентів, лабораторії, режим скріншотів) компілюються лише з прапорцем `LIDARKA_INTERNAL`. `project.yml` не пише його сам, а бере з `${LK_INTERNAL_CONDITION}`. `scripts/ci/common.sh` задає цю змінну перед `xcodegen generate`:
+
+| Збірка | `LK_INTERNAL_CONDITION` | Інструменти |
+|---|---|---|
+| `build`, `test`, `screens`, `testflight` | `LIDARKA_INTERNAL` | є, як і досі в кожному TestFlight-білді для команди |
+| `appstore` (`testflight.sh --appstore`, `LK_APPSTORE=1`) | порожня | немає |
+| `xcodegen generate` вручну, без змінної | порожня | лише в Debug (`#if DEBUG \|\| LIDARKA_INTERNAL`) |
+
+Білд для App Store — це `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore` або `release.sh --appstore`. Він проходить той самий шлях, що й TestFlight (номер, архів, upload, VALID, тег `build/<N>`), і так само нічого не подає на рев'ю. Подати білд на рев'ю власник вибирає в App Store Connect. Три запобіжники, кожен зупиняє все до upload:
+
+1. **На Linux, до Mac.** Диспетчер читає `project.yml` коміту (`scripts/release/internal-scan.cjs --spec`). Якщо `LIDARKA_INTERNAL` стоїть поза коментарем, запуск відхиляється з кодом 1. Номер білда не витрачається.
+2. **Згенерований проєкт.** Після `xcodegen generate` `common.sh` шукає `LIDARKA_INTERNAL` у `project.pbxproj`. Знайшов — `App Store build refused`, нічого не зібрано.
+3. **Бінарник.** Після архіву `internal-scan.cjs` шукає в коді застосунку назви внутрішніх типів (`ObjectCleanupLabScreen`, `SpaceCleanupLabScreen`, `ScreenshotFixture`, `FixtureLibrary`, `QuickLidarDiagnosticsView`) і рядки меню («AI cleanup lab», «AI space lab», «Internal tools»). Назви типів Swift зберігає в метаданих будь-якої збірки, де тип є, тож це надійна ознака. Короткі рядки (до 15 байт) компілятор може вбудувати в код, тому вони — лише друга перевірка. Знайшов хоч щось — `App Store build refused`, нічого не завантажено.
+
+У лозі кожного TestFlight-білда є рядок `internal tools in Lidarka: …`, і `test` друкує такий самий для Debug-збірки симулятора. Там маркери мають знаходитись: так видно, що перевірка бачить інструменти, коли вони є.
+
+```mermaid
+flowchart LR
+  A["run testflight --appstore"] --> S{"project.yml коміту<br/>називає LIDARKA_INTERNAL?"}
+  S -->|так| X1["exit 1 на Linux<br/>номер не витрачено"]
+  S -->|ні| G["Mac: xcodegen з порожнім<br/>LK_INTERNAL_CONDITION"]
+  G --> P{"прапорець у pbxproj?"}
+  P -->|так| X2["refused, нічого не зібрано"]
+  P -->|ні| AR["archive (Release)"]
+  AR --> B{"маркери в бінарнику?"}
+  B -->|так| X3["refused, нічого не завантажено"]
+  B -->|ні| U["upload → VALID → тег build/N"]
+```
 
 ## Як читати `CHANGELOG.md`
 

@@ -135,8 +135,12 @@ targets:
         # refuses one, remove its key from the file; this line drops both: processing then stays on the
         # CPU in the background, Quick LiDAR under the default memory limit (docs/dev/processing.md).
         CODE_SIGN_ENTITLEMENTS: App/Lidarka.entitlements
-        # Internal tools (App/Internal) ship in TestFlight builds; drop this flag for App Store builds.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LIDARKA_INTERNAL"
+        # Internal tools (App/Internal) ship in TestFlight builds: scripts/ci/common.sh generates the
+        # project with LK_INTERNAL_CONDITION=LIDARKA_INTERNAL, and with it empty for an App Store
+        # build (`testflight.sh --appstore`, which fails if the flag is still in the project or the
+        # tools in the binary; docs/dev/releasing.md). By hand, unset, a Release build has no tools.
+        # Never write the flag here literally: `remote-xcode.sh run appstore` refuses such a commit.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) ${LK_INTERNAL_CONDITION}"
 
   LidarkaTests:
     type: bundle.unit-test
@@ -183,7 +187,8 @@ schemes:
         - package: LidarkaCore/FusionCoreTests
         - package: LidarkaCore/DesignTokensTests
         - package: LidarkaUI/LidarkaUITests
-        - package: LidarkaAI/LidarkaAITests
+        # LidarkaAITests is not here: Vision's models do not run in the Simulator, so its tests run
+        # once, natively on the Mac (`swift test --package-path Packages/LidarkaAI`, scripts/ci/test.sh).
     archive:
       config: Release
   LidarkaScreenshots:

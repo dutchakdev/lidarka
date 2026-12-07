@@ -112,7 +112,7 @@ Lidarka перетворює iPhone чи iPad на 3D-сканер. Обійді
 | 1 | бібліотека | `library` |
 | 2 | обробка на пристрої | `processing` |
 | 3 | переглядач із моделлю | `viewer` |
-| 4 | деталі скану (розміри, точність) | `details` |
+| 4 | деталі скану (розміри, якість, обсяги) | `details` |
 | 5 | експорт із пресетами | `export` |
 
 Зйомку з покриттям (S09) симулятор не знімає: немає камери й LiDAR. Її кадр, якщо потрібен, — з пристрою вручну, тим самим розміром.
@@ -217,8 +217,8 @@ Sign-in required: **No**. Contact information: ім'я, телефон, email в
 
 1. **Обсяг релізу погоджено.** Опис, keywords і скріншоти відповідають саме йому.
 2. **Пристрої:** пройдено чеклісти [захоплення](../dev/capture.md) і [обробки](../dev/processing.md) на iPhone з LiDAR. Спайк [S1](../spikes/s1-object-capture.md) закрито. Обмежений режим перевірено на пристрої або симуляторі без LiDAR.
-3. **Внутрішні інструменти вимкнено.** Прибрати `LIDARKA_INTERNAL` з `SWIFT_ACTIVE_COMPILATION_CONDITIONS` у `project.yml` у коміті перед релізом, інакше в App Store потрапить меню з галереєю й лабораторією. Наступним TestFlight-білдам прапорець можна повернути.
-4. **Версія:** `bash scripts/release/release.sh major --testflight` → `v1.0.0`, білд VALID, тег `build/<N>`.
+3. **Внутрішні інструменти вимкнено.** Білд для рев'ю збирає лише шлях App Store: `release.sh … --appstore` або `remote-xcode.sh run testflight --appstore`. Він генерує проєкт без `LIDARKA_INTERNAL` і падає, нічого не завантаживши, якщо прапорець лишився в проєкті чи інструменти знайшлись у бінарнику. У лозі: `internal tools: excluded (App Store candidate …)` ([релізи й версії](../dev/releasing.md#збірка-для-app-store)). `project.yml` правити не треба. Звичайні TestFlight-білди лишаються з інструментами.
+4. **Версія:** `bash scripts/release/release.sh major --appstore` → `v1.0.0`, білд VALID, тег `build/<N>`. У ASC для рев'ю вибирати саме цей білд, не TestFlight-білд з інструментами.
 5. **ASC › App Information:** Name, Subtitle, категорії, Content Rights («не містить контенту третіх сторін»), Age Rating 4+, Privacy Policy URL (`<base>/privacy/`).
 6. **ASC › App Privacy:** Data Not Collected → Publish.
 7. **ASC › Pricing and Availability:** Free, усі території. **ASC › Business:** Paid Applications Agreement, банк, податки — активні.

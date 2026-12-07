@@ -50,20 +50,22 @@ enum FixtureLibrary {
     private static let hour: TimeInterval = 3_600
     private static let day: TimeInterval = 86_400
 
-    /// The library of a device that scans: newest first, as the grid shows it.
+    /// The library of a device that scans: newest first, as the grid shows it. Only what 1.0 makes
+    /// (`ReleaseScope`): no room-mode scan (the living room is Quick LiDAR's), and a «±N мм» only
+    /// where the app measures one: Quick LiDAR's match with its depth, shown as «Відповідність LiDAR».
     static let full: [Scan] = [
         Scan(
             id: id(2), uk: "Шаховий пішак", en: "Chess pawn", mode: .object, status: .processing,
             age: 2 * hour - 2 * 60, frames: 186, frameBytes: 11_300_000, object: .pawn),
         Scan(
             id: vaseID, uk: "Керамічна ваза", en: "Ceramic vase", mode: .object, status: .ready,
-            age: day - 25 * 60, frames: 186, frameBytes: 6_050_000, object: .vase, model: .onDevice, accuracy: 2),
+            age: day - 25 * 60, frames: 186, frameBytes: 6_050_000, object: .vase, model: .onDevice),
         Scan(
             id: id(3), uk: "Настільна лампа", en: "Table lamp", mode: .object, status: .ready,
-            age: 7 * day + 3 * hour, frames: 120, frameBytes: 4_400_000, object: .lamp, model: .onDevice, accuracy: 3),
+            age: 7 * day + 3 * hour, frames: 120, frameBytes: 4_400_000, object: .lamp, model: .onDevice),
         Scan(
-            id: id(4), uk: "Вітальня", en: "Living room", mode: .room, status: .ready,
-            age: 15 * day + 5 * hour, object: .room, model: .onDevice),
+            id: id(4), uk: "Вітальня", en: "Living room", mode: .quickLidar, status: .ready,
+            age: 15 * day + 5 * hour, lidarBytes: 640_000_000, passes: 1, object: .room, model: .onDevice),
         Scan(
             id: id(5), uk: "Керамічна миска", en: "Ceramic bowl", mode: .object, status: .captured,
             age: 17 * day + 2 * hour, frames: 96, frameBytes: 14_600_000, object: .bowl),

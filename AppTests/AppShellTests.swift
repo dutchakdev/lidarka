@@ -49,8 +49,44 @@ struct ScanFormatTests {
         for quality in ModelQuality.allCases {
             #expect(!String(localized: quality.title).isEmpty)
         }
-        #expect(ModelQuality.max.accuracyMethod == .lidarAndMac)
-        #expect(ModelQuality.onDevice.accuracyMethod == .lidar)
+        #expect(CaptureMode.object.accuracyMethod(of: .max) == .lidarAndMac)
+    }
+
+    /// Quick LiDAR's number is the model's agreement with its own depth: shown as that, never as an
+    /// accuracy. Object Capture on the device has no number at all.
+    @Test func onlyQuickLidarShowsANumberAndItReadsAsAMatchWithLiDAR() {
+        for quality in [ModelQuality.preview, .onDevice] {
+            #expect(CaptureMode.quickLidar.accuracyMethod(of: quality) == .lidarAgreement)
+            #expect(CaptureMode.object.accuracyMethod(of: quality) == nil)
+            #expect(CaptureMode.area.accuracyMethod(of: quality) == nil)
+        }
+        func uk(_ key: String.LocalizationValue) -> String {
+            var resource = LocalizedStringResource(key)
+            resource.locale = Locale(identifier: "uk")
+            return String(localized: resource)
+        }
+        #expect(uk("Matches LiDAR") == "Відповідність LiDAR")
+        #expect(uk("How the match with LiDAR is measured") == "Як вимірюємо відповідність LiDAR")
+    }
+
+    @MainActor @Test func theViewerChipSaysMatchesLiDARForQuickLidar() throws {
+        var facts = ModelFacts()
+        facts.triangles = 248_000
+        facts.fileBytes = 86_000_000
+        facts.accuracyMillimetres = 4
+        facts.accuracyMethod = .lidarAgreement
+        let detail = try #require(InfoChip.detail(facts, units: .millimetres))
+        #expect(!detail.contains("±"))
+        var match = try #require(InfoChip.lidarMatch(facts, units: .millimetres))
+        match.locale = Locale(identifier: "uk")
+        #expect(String(localized: match).hasPrefix("Відповідність LiDAR ±4"))
+
+        // An estimate from the Mac keeps the short «±2 мм» in the line; no method, no number.
+        facts.accuracyMethod = .lidarAndMac
+        #expect(InfoChip.detail(facts, units: .millimetres)?.contains("±") == true)
+        #expect(InfoChip.lidarMatch(facts, units: .millimetres) == nil)
+        facts.accuracyMethod = nil
+        #expect(InfoChip.detail(facts, units: .millimetres)?.contains("±") == false)
     }
 }
 
@@ -92,11 +128,15 @@ struct SettingsOptionsTests {
         #expect(lidarOnly.canScan)
     }
 
+    /// Without the Mac app (1.0), the iPad Pro 2020 says plainly it doesn't do objects; with it, the
+    /// row is «partial»: captured here, processed on the Mac.
     @Test func capabilityRowsAreHonestAboutTheMac() {
         let ipad2020 = DeviceCapabilities(
             hasLiDAR: true, supportsObjectCapture: false, supportsRoomPlan: true, supportsNativeSplatRendering: false)
-        #expect(ipad2020.availability(of: .object).rowStatus == .partial)
+        #expect(ipad2020.availability(of: .object).rowStatus == .unavailable)
         #expect(ipad2020.availability(of: .object).explanation != nil)
+        #expect(ipad2020.availability(of: .object, in: .everything).rowStatus == .partial)
+        #expect(ipad2020.availability(of: .object, in: .everything).explanation != nil)
         #expect(ipad2020.availability(of: .quickLidar).rowStatus == .available)
         #expect(ipad2020.availability(of: .quickLidar).explanation == nil)
         let phone = SampleLibrary.limitedProbe.capabilities

@@ -53,7 +53,7 @@ struct CaptureScreen: View {
         .onDisappear {
             tearDown()
             monitors?.stop()
-            UIApplication.shared.isIdleTimerDisabled = false
+            IdleTimerGuard.shared.release(.capture)
         }
         .onChange(of: scenePhase) { _, phase in
             switch engine {
@@ -82,7 +82,7 @@ struct CaptureScreen: View {
             onClose(nil)
             return
         }
-        UIApplication.shared.isIdleTimerDisabled = true
+        IdleTimerGuard.shared.hold(.capture)
     }
 
     /// Starts a mode's engine; false when its camera cannot be made.

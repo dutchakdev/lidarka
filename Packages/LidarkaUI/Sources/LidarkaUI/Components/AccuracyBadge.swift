@@ -1,9 +1,14 @@
 import SwiftUI
 
 /// The model's accuracy and how it was obtained (sheets 6, 13; S05, S16): «±2 мм · LiDAR + Mac ⓘ».
+/// For `.lidarAgreement`, how closely the model follows the sensor: «±4 мм · медіана ⓘ», read out
+/// as «Відповідність LiDAR».
 public struct AccuracyBadge: View {
     public enum Method: Hashable, Sendable {
         case lidar, calibration, mac, lidarAndMac
+        /// The median distance between the model and the LiDAR depth recorded during the scan:
+        /// agreement with the sensor, not accuracy against a tape measure.
+        case lidarAgreement
 
         var title: LocalizedStringResource {
             switch self {
@@ -11,7 +16,13 @@ public struct AccuracyBadge: View {
             case .calibration: L10n.methodCalibration
             case .mac: L10n.methodMac
             case .lidarAndMac: L10n.methodLiDARAndMac
+            case .lidarAgreement: L10n.methodMedian
             }
+        }
+
+        /// What VoiceOver calls the number.
+        var name: LocalizedStringResource {
+            self == .lidarAgreement ? L10n.matchesLiDAR : L10n.accuracy
         }
     }
 
@@ -44,7 +55,7 @@ public struct AccuracyBadge: View {
                     .foregroundStyle(.token(.fgSecondary))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(L10n.accuracy))
+            .accessibilityLabel(Text(method.name))
             .accessibilityValue(Text(verbatim: String(localized: value) + ", " + String(localized: method.title)))
 
             if let onInfo {
@@ -66,6 +77,7 @@ public struct AccuracyBadge: View {
     VStack(alignment: .leading) {
         AccuracyBadge(millimeters: 2, method: .lidarAndMac) {}
         AccuracyBadge(millimeters: 1.5, method: .calibration)
+        AccuracyBadge(millimeters: 4, method: .lidarAgreement) {}
     }
     .padding(Spacing.x4)
     .background(.token(.bgElevated))

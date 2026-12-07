@@ -321,6 +321,16 @@
         }
       }
     },
+    "Matches LiDAR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відповідність LiDAR"
+          }
+        }
+      }
+    },
     "Maximum · Mac": {
       "localizations": {
         "uk": {
@@ -657,6 +667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зйомку збережено. Продовжимо, щойно пристрій охолоне."
+          }
+        }
+      }
+    },
+    "median": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "медіана"
           }
         }
       }

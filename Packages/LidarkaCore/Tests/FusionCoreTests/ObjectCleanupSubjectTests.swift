@@ -6,7 +6,7 @@ import Testing
 /// Spike S-AI-2, the lab's self-diagnosis: where the target came from, why keyframes did not vote,
 /// the masks' consensus when the focus misses, «no single subject» for a room, the run bundle the lab
 /// saves and its replay, the masks' contact sheet.
-@Suite("Object cleanup: the subject, skip reasons and the lab's run")
+@Suite("Object cleanup: the subject, skip reasons and the lab's run", .tags(.heavy), .heavyRuns)
 struct ObjectCleanupSubjectTests {
     typealias Base = ObjectCleanupTests
 

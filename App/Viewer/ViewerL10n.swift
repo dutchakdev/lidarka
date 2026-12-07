@@ -46,7 +46,11 @@ enum ViewerL10n {
     static var more: LocalizedStringResource { LocalizedStringResource("More", table: "Viewer") }
     static var collapseHint: LocalizedStringResource { LocalizedStringResource("Shows less", table: "Viewer") }
     static var expandHint: LocalizedStringResource {
-        LocalizedStringResource("Shows the triangles, file size and accuracy", table: "Viewer")
+        LocalizedStringResource("Shows the triangles, file size and the match with LiDAR", table: "Viewer")
+    }
+    /// Quick LiDAR's agreement with its own depth (`InfoChip.lidarMatch`); the value is «±4 мм».
+    static func matchesLiDAR(_ value: String) -> LocalizedStringResource {
+        LocalizedStringResource("Matches LiDAR within \(value)", table: "Viewer")
     }
     static func pointsCompact(_ count: String) -> LocalizedStringResource {
         LocalizedStringResource("\(count) points", table: "Viewer")
@@ -257,7 +261,8 @@ enum ViewerL10n {
             openingModel, missingTitle, missingMessage, unreadableTitle, unreadableMessage, backToLibrary, texture,
             modeColors, modeClay, modeWireframe, displayMode, edit, export, openAR, resetView, zoomIn, zoomOut,
             viewportHint, viewportSummary("Керамічна ваза", "14,4 × 14,4 × 24,6 см", "Текстура"), rename, details,
-            delete, more, collapseHint, expandHint, pointsCompact("1,2 млн"), maximumOnMac, importedFormat("OBJ"),
+            delete, more, collapseHint, expandHint, matchesLiDAR("±4 мм"), pointsCompact("1,2 млн"), maximumOnMac,
+            importedFormat("OBJ"),
             demo, edited, arHintTitle, arHintMessage, cancel, close, ok, gotIt, toolCrop, toolFloor, toolScale, done,
             undo, redo, working, editUnavailableTitle, editUnavailableMessage, editViewportSummary, discardTitle,
             discard, saveFailedTitle, saveFailedMessage, savedAsNewVersion, nothingLeftTitle, nothingLeftMessage,

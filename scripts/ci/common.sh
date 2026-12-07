@@ -89,13 +89,32 @@ lk_load_version() {
 
 # Generates Lidarka.xcodeproj, then checks it carries VERSION and nothing else as MARKETING_VERSION
 # (a copy left in project.yml, or an unset LK_VERSION, fails here).
+# The internal tools (App/Internal, `LIDARKA_INTERNAL`) are in every job's build, as TestFlight's,
+# unless LK_APPSTORE=1 (`testflight.sh --appstore`): then project.yml's ${LK_INTERNAL_CONDITION} is
+# empty, and a generated project that still names LIDARKA_INTERNAL fails here (docs/dev/releasing.md).
 lk_generate() {
   local found
-  lk_log "xcodegen generate"
+  if [ "${LK_APPSTORE:-}" = 1 ]; then
+    export LK_INTERNAL_CONDITION=""
+    lk_log "xcodegen generate (App Store: without the internal tools)"
+  else
+    export LK_INTERNAL_CONDITION="LIDARKA_INTERNAL"
+    lk_log "xcodegen generate"
+  fi
   xcodegen generate --spec project.yml --quiet
   found="$(grep -o 'MARKETING_VERSION = [^;]*;' Lidarka.xcodeproj/project.pbxproj | tr -d '"' | sort -u)"
   [ "$found" = "MARKETING_VERSION = $LK_VERSION;" ] ||
     lk_die "the generated project's MARKETING_VERSION is not VERSION's $LK_VERSION (found: $(printf '%s' "$found" | tr '\n' ' ')): project.yml must take it from \${LK_VERSION}"
+  if [ "${LK_APPSTORE:-}" = 1 ] && grep -q LIDARKA_INTERNAL Lidarka.xcodeproj/project.pbxproj; then
+    lk_die "App Store build refused: the generated project still sets LIDARKA_INTERNAL (project.yml must take it from \${LK_INTERNAL_CONDITION} only): nothing built"
+  fi
+}
+
+# lk_internal_markers <app>: what of the internal tools the app's own code carries
+# (scripts/release/internal-scan.cjs), one line; exit 1 when it carries any, 0 when none, 2 when the
+# app cannot be read.
+lk_internal_markers() {
+  node scripts/release/internal-scan.cjs "$1"
 }
 
 # lk_check_app_version <app>: the built app's CFBundleShortVersionString is VERSION's.

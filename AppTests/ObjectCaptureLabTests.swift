@@ -7,7 +7,7 @@ import UIKit
 
 /// The lab's store, its runs and its screen, on whatever runs the tests (the Simulator in CI).
 @MainActor
-@Suite("Object Capture lab")
+@Suite("Object Capture lab", .timeLimit(.minutes(1)))
 struct ObjectCaptureLabTests {
     let root: URL
 
@@ -53,7 +53,7 @@ struct ObjectCaptureLabTests {
         let saved = try LabReport.decode(from: Data(contentsOf: run.reportURL))
         #expect(saved.reconstructions.first?.outcome == .rejected)
         #expect(saved.errors.count == 1)
-        #expect(!UIApplication.shared.isIdleTimerDisabled)
+        #expect(!IdleTimerGuard.shared.holds(.labReconstruction))
     }
     #endif
 

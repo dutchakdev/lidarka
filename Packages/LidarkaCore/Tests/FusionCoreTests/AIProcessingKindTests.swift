@@ -6,7 +6,7 @@ import Testing
 /// Spike S-AI-2b: «AI-обробка» routes a scan to «Вирізати предмет» (object) or to the space cleanup
 /// (S-AI-3). Object scans of every size go to object (`ObjectCleanupSizeTests` checks each subject's
 /// own scan); room scans, a pan from a few steps back and a pass by go to space.
-@Suite("AI processing: object or space")
+@Suite("AI processing: object or space", .tags(.heavy), .heavyRuns)
 struct AIProcessingKindTests {
     typealias Sizes = ObjectCleanupSizeTests
 

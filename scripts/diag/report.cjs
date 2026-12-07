@@ -199,11 +199,23 @@ function readJSON(file) {
   }
 }
 
+// Older builds wrote the person's own cancel of an Object Capture session as an error
+// (`oc_failed`, failure=cancelled). It reads as the newer builds write it, `oc_cancelled` at info,
+// so it doesn't bury real failures among the errors.
+function normalize(record) {
+  if (record.category === 'objectCapture' && record.event === 'oc_failed' &&
+      record.fields && record.fields.failure === 'cancelled') {
+    const { message, ...rest } = record;
+    return { ...rest, level: 'info', event: 'oc_cancelled' };
+  }
+  return record;
+}
+
 function load(root) {
   const document = readJSON(path.join(root, 'report.json'));
   const sessions = listFiles(path.join(root, 'journal'), '.jsonl').map((name) => {
     const { records, bad } = parseLines(fs.readFileSync(path.join(root, 'journal', name), 'utf8'));
-    return { name, records, bad };
+    return { name, records: records.map(normalize), bad };
   });
   const metricKit = listFiles(path.join(root, 'metrickit'), '.json').map((name) => ({
     name,
@@ -756,7 +768,7 @@ function main(argv) {
 if (require.main === module) process.exitCode = main(process.argv);
 
 module.exports = {
-  crc32, safeName, unpack, reportRoot, parseLines, load, captures, anomalies, metricKitSummary, topFrames,
+  crc32, safeName, unpack, reportRoot, parseLines, normalize, load, captures, anomalies, metricKitSummary, topFrames,
   exceptionName, signalName, mirrorsText, extractionText, textureText, unseenShare, aiLabRuns, aiLabText, spaceLabText, format,
   reportName, main,
 };

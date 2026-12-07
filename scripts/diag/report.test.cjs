@@ -394,6 +394,30 @@ test('the AI space lab: a space run in a few lines, the scene mesh and the camer
   assert.match(out, /^scene mesh: anchors=14 faces=52000 size_mb=1\.2000$/m);
 });
 
+test("the person's own Object Capture cancel is info, older journals included; real failures stay errors", () => {
+  const dir = tempDir();
+  fs.mkdirSync(path.join(dir, 'journal'));
+  fs.writeFileSync(path.join(dir, 'journal', 'session-a.jsonl'), [
+    line('2026-12-06T14:11:50.000Z', 0.01, 'notice', 'app', 'session_start', header),
+    // An older build: the cancel as an error.
+    line('2026-12-06T14:12:00.000Z', 10, 'error', 'objectCapture', 'oc_failed', { failure: 'cancelled' }, 'cancelled'),
+    // A newer build writes it as info.
+    line('2026-12-06T14:12:30.000Z', 40, 'info', 'objectCapture', 'oc_cancelled', { failure: 'cancelled' }),
+    line('2026-12-06T14:13:00.000Z', 70, 'error', 'objectCapture', 'oc_failed', { failure: 'tracking_failed' }, 'trackingFailed'),
+  ].join('\n') + '\n');
+
+  const report = tool.load(dir);
+  const events = report.sessions[0].records.map((r) => `${r.level} ${r.event}`);
+  assert.deepEqual(events, ['notice session_start', 'info oc_cancelled', 'info oc_cancelled', 'error oc_failed']);
+  assert.equal(report.sessions[0].records[1].message, undefined);
+  assert.equal(tool.normalize({ category: 'capture', event: 'oc_failed', level: 'error', fields: { failure: 'cancelled' } }).level, 'error');
+
+  const out = tool.format(report);
+  assert.match(out, /warnings 0 {2}errors 1 {2}faults 0/);
+  assert.match(out, /ERROR {3}objectCapture\/oc_failed trackingFailed failure=tracking_failed/);
+  assert.doesNotMatch(out, /oc_failed.*failure=cancelled/);
+});
+
 test('pose-jump holds, a stop for memory and the final surface extraction are reported', () => {
   const journalLines = [
     line('2026-12-06T14:12:09.000Z', 19, 'notice', 'quickLidar', 'ql_record_start', { detail: 'standard', block_cap: 196608 }),

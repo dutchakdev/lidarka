@@ -9,7 +9,8 @@ import Testing
 /// Vision on them, «Вирізати предмет» on the scan fused at Quick LiDAR's voxel for the distance, and
 /// the «AI-обробка» route; and, for the route, a close pass along the sofa, a pan from a few steps
 /// back and a walk through the room. Prints the numbers for the spike's document (`swift test` on the
-/// build Mac); in the Simulator Vision's models do not run and it stops at Vision's error.
+/// build Mac); in the Simulator Vision's models do not run and it stops at Vision's error. A run takes
+/// four of the ten scans unless asked for all (`Scan.selected`).
 ///
 /// One scan at a time, as the older Vision test runs: side by side, the ten scans (each blocking a
 /// thread of the test runner's pool in Vision) did not finish in 45 minutes on the build Mac. Each
@@ -57,6 +58,13 @@ struct ObjectCleanupSizeVisionTests {
             }
         }
 
+        /// The scans a run takes: by default one of each size and the pan that routes to a space
+        /// (about 2 of the 4½ minutes the ten take on the build Mac); all ten with `LIDARKA_TEST_FULL=1`
+        /// (`remote-xcode.sh run test --full`, docs/dev/remote-builds.md).
+        static var selected: [Scan] {
+            ProcessInfo.processInfo.environment["LIDARKA_TEST_FULL"] == "1" ? allCases : [.cup, .vase, .sofa, .sofaPan]
+        }
+
         /// Fused inside the scan's box for the object scans, the whole room for the room's.
         func bounds(_ scene: SyntheticTabletop) -> FusionBounds {
             switch self {
@@ -80,7 +88,7 @@ struct ObjectCleanupSizeVisionTests {
         return total > 0 ? kept / total : 0
     }
 
-    @Test(arguments: Scan.allCases)
+    @Test(arguments: Scan.selected)
     func visionOnEverySize(_ scan: Scan) throws {
         let scene = SyntheticTabletop(.init(subject: scan.subject))
         let poses = scan.poses(scene)

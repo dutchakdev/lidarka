@@ -65,7 +65,7 @@ extension DeviceTier {
     var summary: LocalizedStringResource {
         switch self {
         case .full: "Every scan mode, processed on this device."
-        case .lidar: "Quick LiDAR here; objects are captured here and processed on your Mac."
+        case .lidar: ScopedText.lidarTierSummary()
         case .limited: "No LiDAR: view, import and export models."
         }
     }
@@ -95,9 +95,11 @@ extension ModeAvailability {
     var title: LocalizedStringResource {
         switch self {
         case .available: "Available"
-        case .captureOnly: "Capture here, process on Mac"
+        case .captureOnly: ScopedText.captureOnlyTitle
         case .unavailable(.noLiDAR): "Needs LiDAR"
         case .unavailable(.noRoomPlan): "RoomPlan unsupported"
+        case .unavailable(.noObjectCapture): "Object Capture unsupported"
+        case .unavailable(.notInRelease): "Not in this version"
         }
     }
 
@@ -129,9 +131,12 @@ extension ModeAvailability {
     var explanation: Text? {
         switch self {
         case .available: nil
-        case .captureOnly: Text("Capture here; processing needs the Mac app, which is in development.")
+        case .captureOnly: Text(ScopedText.captureOnlyExplanation)
         case .unavailable(.noLiDAR): Text("Needs LiDAR")
         case .unavailable(.noRoomPlan): Text("This device doesn't support RoomPlan.")
+        case .unavailable(.noObjectCapture): Text("This device doesn't support Object Capture.")
+        // Never listed (`ReleaseScope.listedModes`).
+        case .unavailable(.notInRelease): nil
         }
     }
 }

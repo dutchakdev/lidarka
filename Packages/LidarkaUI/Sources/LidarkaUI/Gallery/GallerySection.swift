@@ -386,6 +386,7 @@ private struct AccuracyBadgeSamples: View {
             AccuracyBadge(millimeters: 2, method: .lidarAndMac) {}
             AccuracyBadge(millimeters: 1.5, method: .calibration) {}
             AccuracyBadge(millimeters: 5, method: .lidar)
+            AccuracyBadge(millimeters: 4, method: .lidarAgreement) {}
         }
         .padding(Spacing.x4)
         .frame(maxWidth: .infinity, alignment: .leading)

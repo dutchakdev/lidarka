@@ -86,14 +86,21 @@ extension ModelQuality {
         case .max: "Maximum"
         }
     }
-
-    /// How the accuracy was estimated (`AccuracyBadge`).
-    var accuracyMethod: AccuracyBadge.Method {
-        self == .max ? .lidarAndMac : .lidar
-    }
 }
 
 extension CaptureMode {
+    /// How a model's `accuracyMillimetres` was obtained (`AccuracyBadge`), or nil: then no number is
+    /// shown, since nothing measured it.
+    /// - `.max`, the Mac app's full detail: LiDAR and the Mac (`ReleaseScope.macApp`, not in 1.0).
+    /// - Quick LiDAR: how closely the model follows the LiDAR depth recorded during the scan, the
+    ///   median distance over its depth frames. Agreement with the sensor, not accuracy against a
+    ///   tape measure, so it reads «Відповідність LiDAR».
+    /// - Object Capture on the device: none.
+    func accuracyMethod(of quality: ModelQuality) -> AccuracyBadge.Method? {
+        if quality == .max { return .lidarAndMac }
+        return self == .quickLidar ? .lidarAgreement : nil
+    }
+
     /// The library's filter chips (sheet 3): Об'єкти · Великі · Ділянки · Приміщення.
     var filterTitle: LocalizedStringResource {
         switch self {

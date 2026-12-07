@@ -6,7 +6,7 @@ import Testing
 /// Spike S-AI-3 «AI-обробка» for rooms on synthetic scenes: a room scanned like a phone would (wavy
 /// LiDAR walls, a person, debris, three holes, a window and a doorway), its ARKit mesh as it would be,
 /// the person's perfect masks; what went, how flat the structure got, which holes were filled.
-@Suite("Space cleanup: labels, planes, people, holes, floaters")
+@Suite("Space cleanup: labels, planes, people, holes, floaters", .tags(.heavy), .heavyRuns)
 struct SpaceCleanupTests {
     /// The person masks' grid.
     static let maskCamera = CameraIntrinsics.wideColor.scaled(toWidth: 160, height: 120)
