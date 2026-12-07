@@ -143,7 +143,7 @@ CaptureScreen().captureTheme()
 | `StorageMeter(segments:capacity:legend:)` — сирі дані заштриховані (`HatchPattern`) | 6, 16 | S05, S24 |
 | `ProgressStages(stage:progress:remaining:)` | 12 | S15 |
 | `DeviceCapabilityRow(title:systemImage:status:explanation:)` | 1 | S02, S23 |
-| `AccuracyBadge(millimeters:method:onInfo:)` | 6, 13 | S05, S16 |
+| `AccuracyBadge(millimeters:method:onInfo:)`; `method: .lidarAgreement` — «±4 мм медіана», VoiceOver «Відповідність LiDAR» | 6, 13 | S05, S16 |
 | `PillPicker(selection:options:)` — у звичайній і capture-темі | 8, 11, 13 | S09, S12, S16 |
 | `FeedbackChip(.info / .warning / .blocking, …)` + `HUDCounter(.pass / .frames / .elapsed)` | 8, 19 | S09, S12, S13 |
 | `ProgressRing(_ fraction:diameter:label:)` | 8, 9 | S09 |

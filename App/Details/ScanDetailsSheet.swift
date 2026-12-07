@@ -21,6 +21,8 @@ struct ScanDetailsSheet: View {
     @State private var deleting: LibraryScan?
     @State private var confirmsRawDeletion = false
     @State private var showsAccuracyInfo = false
+    /// Which ⓘ is open: the LiDAR match's or an accuracy estimate's.
+    @State private var accuracyInfo: AccuracyBadge.Method = .lidarAgreement
     @State private var failure: ScanEditFailure?
     @State private var showsFailure = false
 
@@ -80,7 +82,7 @@ struct ScanDetailsSheet: View {
 
             captureSection(item)
             if let entry = item.availableModel ?? item.manifest.bestModel {
-                modelSection(entry)
+                modelSection(entry, mode: item.manifest.mode)
             }
             if let failure = item.manifest.failure {
                 failureSection(failure, item: item)
@@ -100,10 +102,17 @@ struct ScanDetailsSheet: View {
         } message: {
             Text("The model stays. Reprocessing this scan won't be possible.")
         }
-        .alert(Text("How accuracy is estimated"), isPresented: $showsAccuracyInfo) {
+        .alert(
+            accuracyInfo == .lidarAgreement ? Text("How the match with LiDAR is measured") : Text("How accuracy is estimated"),
+            isPresented: $showsAccuracyInfo
+        ) {
             Button(role: .cancel) {} label: { Text("OK") }
         } message: {
-            Text(ScopedText.accuracyExplanation())
+            if accuracyInfo == .lidarAgreement {
+                Text("The median distance between the model and the LiDAR depth recorded during the scan: how closely the model follows the sensor. It isn't accuracy checked against a tape measure.")
+            } else {
+                Text(ScopedText.accuracyExplanation())
+            }
         }
     }
 
@@ -125,7 +134,7 @@ struct ScanDetailsSheet: View {
         }
     }
 
-    private func modelSection(_ entry: ModelEntry) -> some View {
+    private func modelSection(_ entry: ModelEntry, mode: CaptureMode) -> some View {
         Section {
             if let size = entry.dimensionsMillimetres {
                 row(Text("Size"), value: Text(verbatim: ScanFormat.dimensions(size, units: UnitsSetting(stored: units))))
@@ -136,13 +145,14 @@ struct ScanDetailsSheet: View {
             if let texture = entry.textureSize {
                 row(Text("Texture"), value: Text(verbatim: ScanFormat.texture(texture)))
             }
-            if let accuracy = entry.accuracyMillimetres {
+            if let accuracy = entry.accuracyMillimetres, let method = mode.accuracyMethod(of: entry.quality) {
                 LabeledContent {
-                    AccuracyBadge(millimeters: accuracy, method: entry.quality.accuracyMethod) {
+                    AccuracyBadge(millimeters: accuracy, method: method) {
+                        accuracyInfo = method
                         showsAccuracyInfo = true
                     }
                 } label: {
-                    Text("Accuracy")
+                    method == .lidarAgreement ? Text("Matches LiDAR") : Text("Accuracy")
                 }
                 .groupedListRow()
             }

@@ -1,4 +1,5 @@
 import Foundation
+import LidarkaUI
 import MeshCore
 import Observation
 import ScanCore
@@ -11,7 +12,9 @@ struct ModelFacts: Equatable, Sendable {
     /// For a point cloud instead of triangles.
     var points: Int?
     var fileBytes: Int64?
+    /// Only with `accuracyMethod`: a number nothing measured isn't shown.
     var accuracyMillimetres: Double?
+    var accuracyMethod: AccuracyBadge.Method?
 }
 
 /// The viewer's state (S16): the scan's best model shown in RealityKit, its facts, the display
@@ -111,7 +114,7 @@ final class ViewerModel {
             await scene.show(visual, shadow: !isPointCloud)
             let aspect = camera.viewSize.height > 0 ? Float(camera.viewSize.width / camera.viewSize.height) : 0.5
             camera.frame(min: visual.bounds.min, max: visual.bounds.max, aspect: aspect)
-            facts = Self.facts(entry: entry, url: url, bounds: visual.bounds, geometry: geometry)
+            facts = Self.facts(entry: entry, mode: fetched.manifest.mode, url: url, bounds: visual.bounds, geometry: geometry)
             Log.viewer.info("viewer_loaded", "", [
                 "scan": .string(id.uuidString), "ext": .string(url.pathExtension.lowercased()),
                 "point_cloud": .bool(isPointCloud), "seconds": .seconds(AppUptime.seconds(started.duration(to: .now))),
@@ -183,7 +186,7 @@ final class ViewerModel {
     }
 
     nonisolated static func facts(
-        entry: ModelEntry, url: URL, bounds: MeshCore.BoundingBox, geometry: ImportedGeometry?
+        entry: ModelEntry, mode: CaptureMode, url: URL, bounds: MeshCore.BoundingBox, geometry: ImportedGeometry?
     ) -> ModelFacts {
         var facts = ModelFacts()
         let size = bounds.size
@@ -199,7 +202,10 @@ final class ViewerModel {
         }
         let fileSize: Int? = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         facts.fileBytes = fileSize.map { Int64($0) }
-        facts.accuracyMillimetres = entry.accuracyMillimetres
+        if let method = mode.accuracyMethod(of: entry.quality), let accuracy = entry.accuracyMillimetres {
+            facts.accuracyMillimetres = accuracy
+            facts.accuracyMethod = method
+        }
         return facts
     }
 }

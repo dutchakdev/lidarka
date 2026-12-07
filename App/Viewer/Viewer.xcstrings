@@ -715,6 +715,16 @@
         }
       }
     },
+    "Matches LiDAR within %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відповідність LiDAR %@"
+          }
+        }
+      }
+    },
     "Maximum · Mac": {
       "localizations": {
         "uk": {
@@ -1045,12 +1055,12 @@
         }
       }
     },
-    "Shows the triangles, file size and accuracy": {
+    "Shows the triangles, file size and the match with LiDAR": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показує трикутники, розмір файлу й точність"
+            "value": "Показує трикутники, розмір файлу й відповідність LiDAR"
           }
         }
       }

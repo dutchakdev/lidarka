@@ -53,6 +53,8 @@ enum L10n {
     static var methodCalibration: LocalizedStringResource { string("Calibration") }
     static var methodMac: LocalizedStringResource { string("Mac") }
     static var methodLiDARAndMac: LocalizedStringResource { string("LiDAR + Mac") }
+    static var matchesLiDAR: LocalizedStringResource { string("Matches LiDAR") }
+    static var methodMedian: LocalizedStringResource { string("median") }
 
     // HUDCounter (sheets 8, 11, 19)
     static func pass(_ current: Int, of total: Int) -> LocalizedStringResource {
@@ -117,6 +119,7 @@ enum L10n {
             stageFrames, stageReconstruction, stageTextures, stageSaving, stage(2, of: 4), minutesLeft(3), underAMinute,
             available, partial, unavailable,
             accuracy, plusMinusMillimeters("2"), methodLiDAR, methodCalibration, methodMac, methodLiDARAndMac,
+            matchesLiDAR, methodMedian,
             pass(1, of: 3), frames(84, of: 200), recording,
             startCapture, stopCapture, processingShort,
             callTitle, callMessage, continueAction, warmTitle, warmMessage, gotIt, coolDownTitle, coolDownMessage,

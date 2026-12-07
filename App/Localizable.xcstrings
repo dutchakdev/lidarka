@@ -1063,6 +1063,16 @@
         }
       }
     },
+    "How the match with LiDAR is measured": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як вимірюємо відповідність LiDAR"
+          }
+        }
+      }
+    },
     "Introduction": {
       "localizations": {
         "uk": {
@@ -1199,6 +1209,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Створюю звіт…"
+          }
+        }
+      }
+    },
+    "Matches LiDAR": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відповідність LiDAR"
           }
         }
       }
@@ -2339,6 +2359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Повний список і пояснення — у Налаштуваннях."
+          }
+        }
+      }
+    },
+    "The median distance between the model and the LiDAR depth recorded during the scan: how closely the model follows the sensor. It isn't accuracy checked against a tape measure.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Медіанна відстань між моделлю й глибиною LiDAR, записаною під час зйомки: наскільки модель збігається з сенсором. Це не точність, звірена з рулеткою."
           }
         }
       }

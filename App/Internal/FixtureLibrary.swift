@@ -51,8 +51,8 @@ enum FixtureLibrary {
     private static let day: TimeInterval = 86_400
 
     /// The library of a device that scans: newest first, as the grid shows it. Only what 1.0 makes
-    /// (`ReleaseScope`): no room-mode scan (the living room is Quick LiDAR's), and an accuracy only
-    /// where the app estimates one: Quick LiDAR, not Object Capture, which has none until measured.
+    /// (`ReleaseScope`): no room-mode scan (the living room is Quick LiDAR's), and a «±N мм» only
+    /// where the app measures one: Quick LiDAR's match with its depth, shown as «Відповідність LiDAR».
     static let full: [Scan] = [
         Scan(
             id: id(2), uk: "Шаховий пішак", en: "Chess pawn", mode: .object, status: .processing,
