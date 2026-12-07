@@ -81,6 +81,12 @@ struct ModelViewerScreen: View {
                 let cleanup = openAI()
                 #if DEBUG || LIDARKA_INTERNAL
                 if let result = aiCleanup?.result { cleanup.showFinished(result) }
+                // The model turned a little and moved up above the half-height sheet, as one would
+                // drag it to see both (the screenshot mode's AI screen).
+                if let camera = model?.camera {
+                    camera.orbit(by: CGSize(width: 60, height: 20))
+                    camera.pan(by: CGSize(width: 0, height: -0.2 * camera.viewSize.height))
+                }
                 #else
                 _ = cleanup
                 #endif
