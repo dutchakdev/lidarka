@@ -29,6 +29,8 @@ enum ReconstructionUpdate: Equatable, Sendable {
     case stitchingIncomplete
     /// The session scaled the frames down to fit the device.
     case automaticDownsampling
+    /// The engine measured the model against its capture (Quick LiDAR: median |model − LiDAR|).
+    case measured(accuracyMillimetres: Double)
 }
 
 enum ReconstructionResult: Equatable, Sendable {

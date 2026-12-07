@@ -87,9 +87,11 @@ struct ProcessingTransitionsTests {
         #expect(spec.captureURL == bundle.captureURL)
         try Data(count: 64).write(to: spec.outputURL)
         let manifest = try fixture.library.completeProcessing(
-            id, modelPath: spec.outputPath, metrics: ProcessedModelMetrics(), systemMajorVersion: 27,
+            id, modelPath: spec.outputPath, metrics: ProcessedModelMetrics(accuracyMillimetres: 6.4), systemMajorVersion: 27,
             pipelineVersion: "lidar-tsdf-1", now: LibraryFixture.now)
         #expect(manifest.models.last?.pipelineVersion == "lidar-tsdf-1")
+        // Quick LiDAR measures its model against its LiDAR: the entry keeps it.
+        #expect(manifest.models.last?.accuracyMillimetres == 6.4)
     }
 
     @Test func failureKeepsRawDataAndDropsThePartialModel() throws {

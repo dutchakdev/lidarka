@@ -73,9 +73,20 @@ public enum QuickLidarPolicy {
     public static let goodCoverageWeight: Float = 12
     /// The finalize's mirror filter (`MirrorFilter`, docs/dev/quick-lidar.md «Дзеркала»).
     public static let mirrors = MirrorPolicy()
-    /// Texture keyframes the finalize scores at most (evenly spread over the capture): the plan's
-    /// cost grows with triangles × keyframes, and the 5-second budget (product plan §8) is tight.
-    public static let maxTextureKeyframes = 48
+    /// Texture keyframes the finalize uses at most, chosen from the capture's for coverage
+    /// (`TextureAtlas.choose`). The bake decodes each one, one at a time: ~14 ms on an iPhone 18 Pro
+    /// Max at 1280 px (normal), ~2.25× the pixels at 1920 px (high). 120 × 14 ms ≈ 1.7 s and
+    /// 96 × ~32 ms ≈ 3 s keep the bake within the 5-second finalize (product plan §8); the greedy
+    /// choice usually stops earlier, when another keyframe adds nothing.
+    public static func maxTextureKeyframes(_ detail: QuickLidarDetail) -> Int {
+        detail == .high ? 96 : 120
+    }
+    /// Keyframes the finalize scores at most (evenly spread when a capture has more): the plan's
+    /// cost grows with triangles × keyframes. The capture keeps `KeyframeSelector.Rules.maxKeyframes`.
+    public static let maxScoredKeyframes = 160
+    /// Depth frames the finalize compares the model with (`DepthAgreement`, the model's
+    /// `accuracyMillimetres`), evenly spread over the recording: ~20 ms each on the CPU.
+    public static let accuracyFrames = 12
 
     // MARK: Live
 

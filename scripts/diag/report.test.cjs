@@ -91,10 +91,14 @@ const journal = [
   line('2026-12-06T14:12:15.000Z', 25, 'error', 'fusion', 'ql_raw_write_failed', { error: 'NSCocoaErrorDomain 640' }),
   line('2026-12-06T14:12:16.000Z', 26, 'notice', 'quickLidar', 'ql_summary', { outcome: 'saved', seconds: 6 }),
   line('2026-12-06T14:12:20.000Z', 30, 'notice', 'quickLidar', 'ql_finalize', {
-    final_tri: 180000, total_s: 3.2, mirrors: 1, mirror_removed_tri: 41230, mirror_s: 0.21,
+    final_tri: 180000, model_tri: 180000, total_s: 3.2, mirrors: 1, mirror_removed_tri: 41230, mirror_s: 0.21,
+    keyframes: 78, capture_kf: 78, kf_dropped: 0, texture_kf: 70, kf_chosen: 70, kf_budget_hit: false,
+    textured_tri: 150000, fallback_tri: 10000, diffused_tri: 19990, neutral_tri: 10, unseen_tri: 20000, unseen_share: 0.111,
+    miss_outside_tri: 12000, miss_partial_tri: 1000, miss_oblique_tri: 9000, miss_occluded_tri: 8000, miss_budget_tri: 0,
+    accuracy_mm: 6.2, accuracy_px: 400000, accuracy_frames: 12,
   }),
   line('2026-12-06T14:13:05.000Z', 75, 'notice', 'processing', 'lidar_replay_finalize', {
-    final_tri: 150000, mirrors: 0, mirror_removed_tri: 0, mirror_s: 0.19,
+    final_tri: 150000, mirrors: 0, mirror_removed_tri: 0, mirror_s: 0.19, keyframes: 40, unseen_tri: 45000,
   }),
   'not json',
 ].join('\n') + '\n';
@@ -189,6 +193,50 @@ test('captures group the telemetry from record start to summary, and anomalies n
   assert.match(found, /tracking not normal for 1 s \(excessive_motion 1\)/);
   assert.match(found, /1 raw write failure/);
   assert.match(found, /1 unreadable line/);
+  // The capture's texture is fine (11 %); the reprocess left 30 % untextured.
+  assert.doesNotMatch(found, /capture 1: .*untextured/);
+  assert.match(found, /reprocess 1: 30\.0 % of the model untextured \(45000 triangle\(s\) no keyframe pictured\)/);
+  assert.doesNotMatch(found, /keyframe budget/);
+});
+
+test('texture lines and anomalies: the untextured share and the keyframe budgets, new fields and old journals', () => {
+  const fields = {
+    final_tri: 1000, model_tri: 1000, keyframes: 160, capture_kf: 120, kf_dropped: 37, texture_kf: 118, kf_chosen: 120, kf_budget_hit: true,
+    textured_tri: 700, fallback_tri: 50, diffused_tri: 240, neutral_tri: 10, unseen_tri: 250, unseen_share: 0.25,
+    miss_outside_tri: 150, miss_partial_tri: 20, miss_oblique_tri: 60, miss_occluded_tri: 50, miss_budget_tri: 20,
+    accuracy_mm: 4.3, accuracy_px: 350000, accuracy_frames: 12,
+  };
+  assert.deepEqual(tool.textureText(fields), [
+    'texture: 118 keyframes used · 120 chosen of 160 scored (120 in the capture, 37 replaced) · BUDGET HIT',
+    '  pictured 700 · fallback 50 · diffused 240 · neutral 10 · untextured 250 (25.0 %)',
+    '  strict pass missed: outside every frame 150 · cut by the frame 20 · too oblique 60 · occluded 50 · keyframe not chosen 20',
+    'accuracy: median |model − LiDAR| 4.3 mm over 350000 pixels of 12 depth frames',
+  ]);
+  // A build before the coverage plan: the keyframes scored and the grey triangles only.
+  const old = { keyframes: 48, unseen_tri: 82402, model_tri: 149982, final_tri: 149982 };
+  assert.deepEqual(tool.textureText(old), ['texture: 48 keyframes · untextured 82402 triangle(s) (54.9 %)']);
+  assert.equal(tool.textureText({ final_tri: 1 }), null);
+  assert.equal(tool.unseenShare({ unseen_tri: 10, final_tri: 100 }), 0.1);
+  assert.equal(tool.unseenShare({ final_tri: 100 }), null);
+
+  const tickAt = (t, keyframes) => ({ event: 'ql_tick', fields: { t, tracking: 'normal', keyframes } });
+  const session = (records) => ({ name: 's.jsonl', records, bad: 0 });
+  // New build: keyframes replaced while recording, the texture's budget hit, a quarter untextured.
+  let report = { sessions: [session([tickAt(1, 60), tickAt(2, 120), { event: 'ql_summary', fields: {} }, { event: 'ql_finalize', fields }])] };
+  let found = tool.anomalies(report, tool.captures(report.sessions)).join('\n');
+  assert.match(found, /capture 1: 25\.0 % of the model untextured \(250 triangle\(s\)/);
+  assert.match(found, /capture 1: keyframe budget reached while recording \(120 kept, 37 replaced/);
+  assert.match(found, /capture 1: texture keyframe budget reached \(120 of 160 chosen/);
+  assert.doesNotMatch(found, /this build took none after it/);
+  // Old build: the ticks stop at 120 keyframes and the finalize knows nothing of replacements.
+  report = { sessions: [session([tickAt(1, 60), tickAt(2, 119), tickAt(3, 120), tickAt(4, 120), { event: 'ql_summary', fields: {} }, { event: 'ql_finalize', fields: old }])] };
+  found = tool.anomalies(report, tool.captures(report.sessions)).join('\n');
+  assert.match(found, /capture 1: keyframe budget reached at t=3 s \(120 keyframes; this build took none after it\)/);
+  assert.match(found, /capture 1: 54\.9 % of the model untextured/);
+  // Under the threshold, a budget with room: nothing.
+  const fine = { ...fields, kf_dropped: 0, kf_budget_hit: false, unseen_share: 0.2 };
+  report = { sessions: [session([tickAt(1, 120), { event: 'ql_summary', fields: {} }, { event: 'ql_finalize', fields: fine }])] };
+  assert.deepEqual(tool.anomalies(report, tool.captures(report.sessions)), []);
 });
 
 test('MetricKit crashes name the exception, signal and the crashed thread top frames', () => {
@@ -230,6 +278,10 @@ test('the CLI unpacks into <out>/<name>/ and prints every section', () => {
   assert.match(out, /260000 +2 +240 /);
   assert.match(out, /198000\/200000 +99 +- +- +180 /);
   assert.match(out, /^mirrors: 1 found · 41230 triangle\(s\) of reflections removed · 0\.21 s$/m);
+  assert.match(out, /^texture: 70 keyframes used · 70 chosen of 78 scored \(78 in the capture, 0 replaced\)$/m);
+  assert.match(out, /^ {2}pictured 150000 · fallback 10000 · diffused 19990 · neutral 10 · untextured 20000 \(11\.1 %\)$/m);
+  assert.match(out, /^accuracy: median \|model − LiDAR\| 6\.2 mm over 400000 pixels of 12 depth frames$/m);
+  assert.match(out, /^texture: 40 keyframes · untextured 45000 triangle\(s\) \(30\.0 %\)$/m);
   assert.match(out, /== LiDAR reprocess \(1\) ==/);
   assert.match(out, /^14:13:05\.000 finalize: .*mirror_removed_tri=0/m);
   assert.match(out, /^mirrors: 0 found · 0 triangle\(s\) of reflections removed · 0\.19 s$/m);

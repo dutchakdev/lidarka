@@ -23,6 +23,11 @@ const REPO = path.resolve(__dirname, '..', '..');
 const TIMELINE_LIMIT = 200;
 const LOW_MEMORY_MB = 400;
 const PREVIEW_FULL = 0.98;
+// The capture keeps this many keyframes at most (KeyframeSelector.Rules.maxKeyframes); builds before
+// the spatial budget stopped taking keyframes there.
+const KEYFRAME_BUDGET = 120;
+// A model with more of its triangles untextured than this is an anomaly.
+const UNSEEN_SHARE = 0.2;
 const LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'fault'];
 
 // MARK: - ZIP
@@ -412,7 +417,11 @@ function anomalies(report, recordings) {
     const finalize = (capture.finalize && capture.finalize.fields) || {};
     if (finalize.extract_truncated) out.push(`${label}: final surface cut short at the memory budget (stride ${fmt(finalize.extract_stride)})`);
     else if (finalize.extract_stride > 1) out.push(`${label}: final surface at stride ${fmt(finalize.extract_stride)} for the memory budget`);
+    out.push(...textureAnomalies(label, finalize, ticks));
   });
+  report.sessions
+    .flatMap((s) => s.records.filter((r) => r.event === 'lidar_replay_finalize'))
+    .forEach((record, index) => out.push(...textureAnomalies(`reprocess ${index + 1}`, record.fields || {}, [])));
   const count = (event) => all.filter((r) => r.event === event).length;
   for (const [event, text] of [
     ['memory_warning', 'memory warning(s)'],
@@ -426,6 +435,39 @@ function anomalies(report, recordings) {
   const hotEvents = all.filter((r) => r.event === 'thermal_state' && ['serious', 'critical'].includes((r.fields || {}).thermal));
   if (hotEvents.length) out.push(`${hotEvents.length} thermal change(s) to serious/critical`);
   for (const session of report.sessions) if (session.bad) out.push(`${session.name}: ${session.bad} unreadable line(s)`);
+  return out;
+}
+
+// The model's untextured share (0…1) from a finalize's fields; null when it was not logged.
+function unseenShare(fields) {
+  if (!fields) return null;
+  if (typeof fields.unseen_share === 'number') return fields.unseen_share;
+  const triangles = fields.model_tri || fields.final_tri;
+  return typeof fields.unseen_tri === 'number' && triangles > 0 ? fields.unseen_tri / triangles : null;
+}
+
+// The texture's anomalies of one finalize: too much of the model untextured, a keyframe budget
+// reached (the capture's: keyframes replaced, or in older builds none after the 120th; the
+// texture's: the plan stopped choosing while more keyframes would have added surface).
+function textureAnomalies(label, fields, ticks) {
+  const out = [];
+  const share = unseenShare(fields);
+  if (share !== null && share > UNSEEN_SHARE) {
+    out.push(`${label}: ${(share * 100).toFixed(1)} % of the model untextured (${fmt(fields.unseen_tri)} triangle(s) no keyframe pictured)`);
+  }
+  if (fields && typeof fields.kf_dropped === 'number') {
+    if (fields.kf_dropped > 0) {
+      out.push(`${label}: keyframe budget reached while recording (${fmt(fields.capture_kf)} kept, ${fmt(fields.kf_dropped)} replaced to spread them over the scan)`);
+    }
+  } else {
+    const full = ticks.find((f) => typeof f.keyframes === 'number' && f.keyframes >= KEYFRAME_BUDGET);
+    if (full) {
+      out.push(`${label}: keyframe budget reached at t=${fmt(full.t)} s (${KEYFRAME_BUDGET} keyframes; this build took none after it)`);
+    }
+  }
+  if (fields && fields.kf_budget_hit === true) {
+    out.push(`${label}: texture keyframe budget reached (${fmt(fields.kf_chosen)} of ${fmt(fields.keyframes)} chosen; others would still add surface)`);
+  }
   return out;
 }
 
@@ -470,6 +512,30 @@ function extractionText(fields) {
 function mirrorsText(fields) {
   if (!fields || fields.mirrors === undefined) return null;
   return `mirrors: ${fmt(fields.mirrors)} found · ${fmt(fields.mirror_removed_tri || 0)} triangle(s) of reflections removed · ${fmt(fields.mirror_s)} s`;
+}
+
+// The finalize's texture and accuracy (ql_finalize, lidar_replay_finalize): keyframes, what has a
+// picture and why the rest has none; null when the texture was not logged.
+function textureText(fields) {
+  if (!fields || (fields.unseen_tri === undefined && fields.texture_kf === undefined)) return null;
+  const lines = [];
+  const share = unseenShare(fields);
+  const shareText = share === null ? '' : ` (${(share * 100).toFixed(1)} %)`;
+  if (fields.texture_kf === undefined) {
+    // Builds before the coverage plan: only the keyframes scored and the triangles left grey.
+    lines.push(`texture: ${fmt(fields.keyframes)} keyframes · untextured ${fmt(fields.unseen_tri)} triangle(s)${shareText}`);
+  } else {
+    lines.push(`texture: ${fmt(fields.texture_kf)} keyframes used · ${fmt(fields.kf_chosen)} chosen of ${fmt(fields.keyframes)} scored`
+      + ` (${fmt(fields.capture_kf)} in the capture, ${fmt(fields.kf_dropped)} replaced)${fields.kf_budget_hit ? ' · BUDGET HIT' : ''}`);
+    lines.push(`  pictured ${fmt(fields.textured_tri)} · fallback ${fmt(fields.fallback_tri)} · diffused ${fmt(fields.diffused_tri)} · neutral ${fmt(fields.neutral_tri)}`
+      + ` · untextured ${fmt(fields.unseen_tri)}${shareText}`);
+    lines.push(`  strict pass missed: outside every frame ${fmt(fields.miss_outside_tri)} · cut by the frame ${fmt(fields.miss_partial_tri)}`
+      + ` · too oblique ${fmt(fields.miss_oblique_tri)} · occluded ${fmt(fields.miss_occluded_tri)} · keyframe not chosen ${fmt(fields.miss_budget_tri)}`);
+  }
+  if (fields.accuracy_mm !== undefined) {
+    lines.push(`accuracy: median |model − LiDAR| ${fmt(fields.accuracy_mm, 1)} mm over ${fmt(fields.accuracy_px)} pixels of ${fmt(fields.accuracy_frames)} depth frames`);
+  }
+  return lines;
 }
 
 function table(rows, columns) {
@@ -570,6 +636,7 @@ function format(report, options = {}) {
     if (mirrors) say(mirrors);
     const extraction = extractionText(capture.finalize && capture.finalize.fields);
     if (extraction) say(extraction);
+    for (const text of textureText(capture.finalize && capture.finalize.fields) || []) say(text);
   });
 
   // «Обробити знову» for LiDAR: the same finalize from the raw data.
@@ -584,6 +651,7 @@ function format(report, options = {}) {
       const extraction = extractionText(record.fields);
       if (extraction) say(extraction);
       if ((record.fields || {}).held_frames > 0) say(`held after pose jumps: ${fmt(record.fields.held_frames)} recorded frame(s) left out`);
+      for (const text of textureText(record.fields) || []) say(text);
     }
   }
 
@@ -689,5 +757,6 @@ if (require.main === module) process.exitCode = main(process.argv);
 
 module.exports = {
   crc32, safeName, unpack, reportRoot, parseLines, load, captures, anomalies, metricKitSummary, topFrames,
-  exceptionName, signalName, mirrorsText, extractionText, aiLabRuns, aiLabText, spaceLabText, format, reportName, main,
+  exceptionName, signalName, mirrorsText, extractionText, textureText, unseenShare, aiLabRuns, aiLabText, spaceLabText, format,
+  reportName, main,
 };

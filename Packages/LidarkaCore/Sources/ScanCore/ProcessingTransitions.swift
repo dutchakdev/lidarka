@@ -8,11 +8,15 @@ public struct ProcessedModelMetrics: Equatable, Sendable {
     public var extentsMetres: [Double]?
     /// The largest texture side in pixels.
     public var largestTextureSide: Int?
+    /// The median |model − LiDAR| in millimetres, when the engine measured it (Quick LiDAR:
+    /// agreement with the sensor, not tape-measure accuracy; `ModelEntry.accuracyMillimetres`).
+    public var accuracyMillimetres: Double?
 
-    public init(triangles: Int? = nil, extentsMetres: [Double]? = nil, largestTextureSide: Int? = nil) {
+    public init(triangles: Int? = nil, extentsMetres: [Double]? = nil, largestTextureSide: Int? = nil, accuracyMillimetres: Double? = nil) {
         self.triangles = triangles
         self.extentsMetres = extentsMetres
         self.largestTextureSide = largestTextureSide
+        self.accuracyMillimetres = accuracyMillimetres
     }
 
     /// Millimetres to one decimal; nil unless three finite, positive extents.
@@ -99,7 +103,7 @@ extension ScanLibrary {
                 path: modelPath, quality: .onDevice,
                 pipelineVersion: pipelineVersion ?? ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion),
                 createdAt: now, triangles: metrics.triangles, dimensionsMillimetres: metrics.dimensionsMillimetres,
-                textureSize: metrics.largestTextureSide))
+                accuracyMillimetres: metrics.accuracyMillimetres, textureSize: metrics.largestTextureSide))
             manifest.status = .ready
             manifest.failure = nil
         }
