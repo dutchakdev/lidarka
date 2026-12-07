@@ -62,29 +62,9 @@ lk_check_xcode
 lk_load_ids
 [ -n "${LK_TEAM_ID:-}" ] || lk_die "LK_TEAM_ID is empty: a TestFlight build needs the signing team"
 
-if [ -z "${ASC_KEY_ID:-}" ] || [ -z "${ASC_ISSUER_ID:-}" ] || [ -z "${ASC_KEY_PATH:-}" ]; then
-  env_file="${LK_ASC_ENV_FILE:-$HOME/.appstoreconnect/lidarka.env}"
-  [ -r "$env_file" ] || lk_die "ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are unset and $env_file is not readable"
-  # shellcheck disable=SC1090
-  source "$env_file"
-fi
-for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH; do
-  [ -n "${!name:-}" ] || lk_die "$name is not set"
-done
-export -n ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH
-[ -f "$ASC_KEY_PATH" ] || lk_die "the file ASC_KEY_PATH names does not exist"
+lk_asc_env
 
 asc() { ASC_KEY_ID="$ASC_KEY_ID" ASC_ISSUER_ID="$ASC_ISSUER_ID" ASC_KEY_PATH="$ASC_KEY_PATH" node scripts/ci/asc.cjs "$@"; }
-# Replaces every value of the key in a stream with <masked> (xcodebuild echoes its command line).
-lk_mask() {
-  LK_MASK_1="$ASC_KEY_PATH" LK_MASK_2="$ASC_ISSUER_ID" LK_MASK_3="$ASC_KEY_ID" node -e '
-    const values = [process.env.LK_MASK_1, process.env.LK_MASK_2, process.env.LK_MASK_3].filter(Boolean);
-    const lines = require("node:readline").createInterface({ input: process.stdin, crlfDelay: Infinity });
-    lines.on("line", (line) => {
-      for (const value of values) line = line.split(value).join("<masked>");
-      process.stdout.write(line + "\n");
-    });'
-}
 LK_TF_SHOW='^\*\* |error:|Signing Identity|Provisioning Profile|Upload|upload|EXPORT|ARCHIVE'
 run_masked() {
   local log="$1" codes

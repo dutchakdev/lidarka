@@ -27,10 +27,10 @@ flowchart LR
 
 Ключові властивості:
 - **Mac збирає лише коміти.** Брудне дерево (зокрема невідстежувані файли) диспетчер відхиляє. Коміт доставляється `git push` у постійний клон на Mac; GitHub-доступу на Mac немає.
-- **Build-ключ обмежений.** Його рядок в `authorized_keys` має `command=` на entry і `restrict`. Entry приймає лише `probe`, `run`, `stop`, `fetch screens` і push у свій клон, решту відхиляє з кодом 2.
+- **Build-ключ обмежений.** Його рядок в `authorized_keys` має `command=` на entry і `restrict`. Entry приймає лише `probe`, `run` (задача, sha і, для `testflight`/`appstore`, номер білда, для `listing-*` — `<variant>:<screens run id>`), `stop`, `fetch screens` і push у свій клон, решту відхиляє з кодом 2.
 - **Збірка йде в консольній сесії Mac.** Runner є LaunchAgent: там розблокований login keychain (потрібен для підпису) і є window server для симулятора.
 - **Один запуск на Mac.** Це гарантує build-lock. Кожна задача працює в окремій групі процесів. Після завершення, переривання чи падіння runner прибирає за задачею.
-- **Ключ App Store Connect зберігається лише на Mac** (`~/.appstoreconnect/lidarka.env`). `testflight.sh` маскує його значення у виводі.
+- **Ключ App Store Connect зберігається лише на Mac** (`~/.appstoreconnect/lidarka.env`). `testflight.sh` і `listing.sh` маскують його значення у виводі (`lk_asc_env`, `lk_mask` у `scripts/ci/common.sh`).
 
 ## Команди
 
@@ -45,6 +45,8 @@ bash scripts/remote-xcode/remote-xcode.sh run screens                # скрі�
 bash scripts/remote-xcode/remote-xcode.sh run testflight             # архів → upload → VALID
 bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore  # кандидат для App Store: без внутрішніх інструментів
 bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check  # той самий шлях до upload, нічого не завантажує
+bash scripts/remote-xcode/remote-xcode.sh run listing plan           # лістинг App Store: що відрізняється в ASC (лише читає)
+bash scripts/remote-xcode/remote-xcode.sh run listing apply --variant noai --screens 20261207T203528Z-10379363  # залити; без submit
 bash scripts/remote-xcode/remote-xcode.sh stop build-mac 20261205T120651Z-18496348   # зупинити осиротілий запуск
 bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496348  # забрати PNG запуску screens вручну
 ```
@@ -59,7 +61,9 @@ bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496
 | `appstore` | `bash scripts/ci/testflight.sh --build-number <N> --appstore` (або `run testflight --appstore`): кандидат для App Store, без внутрішніх інструментів. Падає й нічого не завантажує, якщо прапорець `LIDARKA_INTERNAL` лишився в згенерованому проєкті або інструменти знайшлись у бінарнику. Ще до Mac диспетчер відмовляє, якщо `project.yml` коміту називає прапорець сам ([релізи й версії](releasing.md#збірка-для-app-store)). Далі все як у `testflight`: lock, номер, тег |
 | `appstore-check` | `bash scripts/ci/testflight.sh --appstore --check` (або `run testflight --appstore --check`): шлях `appstore` до upload і не далі. Архів, ті самі перевірки, потім `.ipa`, підписаний для App Store (`destination` = `export`, не `upload`), записується на Mac і перевіряється ще раз: внутрішні інструменти, підпис Apple Distribution, `get-task-allow` = false. **Нічого не завантажується**; ASC лише читається (чи є запис застосунку). Без TestFlight-lock, без номера білда, без тегу; `.ipa` видаляється одразу. Останній рядок: `appstore-check: OK: … nothing uploaded` ([релізи й версії](releasing.md#перевірка-без-завантаження)) |
 
-`test-full`, `appstore` і `appstore-check` з'явились пізніше за решту. Mac знає їх лише після повторного встановлення Mac-частини ([нижче](#перше-встановлення-на-mac)); стара копія відмовляє з кодом 2 і нічого не запускає.
+| `listing-plan`, `listing-apply` | `bash scripts/ci/listing.sh plan\|apply [--variant ai\|noai] --screens ~/lk-build/screens/<run-id>` (або `run listing [plan \| apply]`, за замовчуванням `plan`): лістинг з `config/app-store/` в App Store Connect ([app-store](../release/app-store.md#синхронізація-з-asc-задача-listing)). `plan` лише читає, `apply` змінює й **нічого не подає на рев'ю**. `--variant` — як у коді (`ReleaseScope`), якщо не задано. `--screens` — запуск `screens`, що ще лежить на тому Mac (там три останні), за замовчуванням найновіший у `build/screens/` цього checkout-а; Mac відмовляє (exit 1), якщо такої теки немає. Ключ ASC — як у `testflight`, замаскований. Без TestFlight-lock, номера й тегу. Останній рядок: `asc-listing: OK: plan … N change(s) to make` / `OK: apply … nothing submitted` |
+
+`test-full`, `appstore`, `appstore-check` і `listing-*` з'явились пізніше за решту. Mac знає їх лише після повторного встановлення Mac-частини ([нижче](#перше-встановлення-на-mac)); стара копія відмовляє з кодом 2 і нічого не запускає.
 
 У прикладах `build-mac` — SSH-аліас вашого Mac з `~/.ssh/config`.
 

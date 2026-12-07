@@ -5,6 +5,7 @@
 #   bash scripts/remote-xcode/remote-xcode.sh probe
 #   bash scripts/remote-xcode/remote-xcode.sh choose <job> [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh run <job> [--full | --appstore [--check]] [--sha <sha>] [--host <host>]
+#   bash scripts/remote-xcode/remote-xcode.sh run listing [plan | apply] [--variant ai|noai] [--screens <run-id>] [--sha <sha>] [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh stop <host> <run-id>
 #   bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>
 # Jobs (run on the Mac in the build clone's root, see remote-xcode-runner.sh):
@@ -21,7 +22,14 @@
 #               --check`): the App Store path up to the upload and no further: archive, its checks,
 #               an .ipa exported on the Mac and checked, NOTHING uploaded. Refused here as appstore is;
 #               no TestFlight lock, no build number reserved, no tag.
-# test-full, appstore and appstore-check need a Mac whose entry and runner know them
+#   listing-plan, listing-apply  bash scripts/ci/listing.sh plan|apply [--variant …] --screens
+#               ~/lk-build/screens/<run-id> (also `run listing [plan | apply]`, plan by default): the
+#               App Store listing (config/app-store/) into App Store Connect; plan only reads, apply
+#               never submits (docs/release/app-store.md). --variant: ai or noai, default the code's
+#               (ReleaseScope). --screens: the screens run whose pictures go to App Store Connect,
+#               still on that Mac (the newest three are kept); default the newest run in
+#               build/screens/ here. No TestFlight lock, no build number, no tag.
+# test-full, appstore, appstore-check and listing-* need a Mac whose entry and runner know them
 # (remote-xcode-install.sh from this checkout); an older one refuses them (exit 2) and runs nothing.
 # Hosts, per clone (git config is shared by every worktree of the clone and never committed):
 #   git config lidarka.remote.hosts   "<ssh alias> …"   the build Macs, space-separated, in tie order
@@ -133,7 +141,7 @@ lk_hosts_ok() {
 lk_usage() {
   local hosts
   hosts="$(IFS='|'; echo "${LK_HOSTS[*]}")"
-  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--full | --appstore [--check]] [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
+  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--full | --appstore [--check]] [--sha <sha>] [--host $hosts] | run listing [plan | apply] [--variant ai|noai] [--screens <run-id>] [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
 }
 
 # The dispatcher's ssh options, before the host: `ssh "${LK_SSH_OPTS[@]}" <host> <command…>`.
@@ -158,6 +166,8 @@ LK_DEFERRED=""
 # A testflight run's reserved build number.
 LK_TF_BUILD=""
 LK_BUILD_RE='^[0-9]{12}$'
+# A listing run's one argument for the Mac: <variant>:<screens run id> (variant ai, noai or auto).
+LK_RUN_ARG=""
 LK_XCODE_RE='^[0-9]+(\.[0-9]+){0,2}$'
 
 # lk_remote_cleanup: the EXIT trap. A run's processes still there are killed first; the temp dir goes.
@@ -511,14 +521,45 @@ lk_check_summary() {
 # lk_remote_run <job> [--full | --appstore [--check]] [--sha <sha>] [--host <host>]: see the header.
 lk_remote_run() {
   local job="" sha="" host="" with_host="" repo resolved dirty pin rc=0 started seconds re_hex='^[0-9a-fA-F]{4,40}$'
+  local variant="" screens="" newest
   if [ $# -lt 1 ]; then
     lk_usage
     return 2
   fi
   job="$1"
   shift
+  # `listing [plan | apply]`: the job is listing-plan (the default) or listing-apply.
+  if [ "$job" = listing ]; then
+    job=listing-plan
+    case "${1:-}" in
+      plan | apply)
+        job="listing-$1"
+        shift
+        ;;
+    esac
+  fi
   while [ $# -gt 0 ]; do
     case "$1" in
+      --variant | --screens)
+        if [ $# -lt 2 ] || [ "${job%-*}" != listing ]; then
+          echo "remote-xcode: --variant and --screens go with listing only" >&2
+          return 2
+        fi
+        if [ "$1" = --variant ]; then
+          if [ "$2" != ai ] && [ "$2" != noai ]; then
+            echo "remote-xcode: --variant: ai or noai" >&2
+            return 2
+          fi
+          variant="$2"
+        else
+          if ! [[ $2 =~ $LK_RUN_ID_RE ]]; then
+            echo "remote-xcode: --screens: not a screens run id (<UTC yyyymmddThhmmssZ>-<number>, as build/screens/ names it)" >&2
+            return 2
+          fi
+          screens="$2"
+        fi
+        shift 2
+        ;;
       --full | --appstore | --check)
         # A job's variant: test --full is test-full, testflight --appstore is appstore, and
         # testflight --appstore --check is appstore-check.
@@ -561,6 +602,19 @@ lk_remote_run() {
     node "$LK_REMOTE_CHOOSE" check "$job" --host "$host" || return $?
   else
     node "$LK_REMOTE_CHOOSE" check "$job" || return $?
+  fi
+  # A listing's screenshots: the run named, else the newest one fetched here (header).
+  if [ "${job%-*}" = listing ]; then
+    if [ -z "$screens" ]; then
+      newest="$(find "$LK_REMOTE_ROOT/build/screens" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | grep -E "$LK_RUN_ID_RE" | sort | tail -n 1)" || newest=""
+      if [ -z "$newest" ]; then
+        echo "remote-xcode: listing: no screens run in build/screens/ here: pass --screens <run-id>" >&2
+        return 2
+      fi
+      screens="$newest"
+      echo "remote-xcode: listing: screenshots of screens run $screens (the newest in build/screens/)" >&2
+    fi
+    LK_RUN_ARG="${variant:-auto}:$screens"
   fi
   if ! repo="$(git -C "$LK_REMOTE_SCRIPTS" rev-parse --show-toplevel 2>/dev/null)"; then
     echo "remote-xcode: run: this script is not in a git checkout" >&2
@@ -658,7 +712,7 @@ lk_remote_run() {
   tee -a "$LK_RUN_LOG" "$LK_RUN_STREAM" <"$LK_REMOTE_TMP/out" 8>&- &
   LK_RUN_READER=$!
   # shellcheck disable=SC2029 # the job and the sha are checked: they expand here, on purpose
-  ssh "${LK_SSH_OPTS[@]}" "${LK_SSH_LIVE[@]}" "$LK_RUN_HOST" "run $job $sha${LK_TF_BUILD:+ $LK_TF_BUILD}" <"$LK_REMOTE_TMP/in" >"$LK_REMOTE_TMP/out" 2>&1 8>&- &
+  ssh "${LK_SSH_OPTS[@]}" "${LK_SSH_LIVE[@]}" "$LK_RUN_HOST" "run $job $sha${LK_TF_BUILD:+ $LK_TF_BUILD}${LK_RUN_ARG:+ $LK_RUN_ARG}" <"$LK_REMOTE_TMP/in" >"$LK_REMOTE_TMP/out" 2>&1 8>&- &
   LK_RUN_SSH=$!
   set +m
   exec 7>"$LK_REMOTE_TMP/in"

@@ -10,6 +10,8 @@
 #   probe                       one JSON line: the probe remote-xcode-choose.cjs reads
 #   run build|test|test-full|screens|appstore-check <sha>  <sha> 40 lowercase hex digits, already pushed
 #   run testflight|appstore <sha> <n>  with the build number the dispatcher reserved (12 digits)
+#   run listing-plan|listing-apply <sha> <variant>:<run-id>  the App Store listing: <variant> ai, noai
+#                               or auto (the code's), <run-id> the screens run whose PNGs it uses
 #   stop <run-id>               <run-id> as `run` printed it: <UTC yyyymmddThhmmssZ>-<number>
 #   fetch screens <run-id>      the PNGs of an ended `screens` run, as a tar on stdout (below)
 #   git-receive-pack '~/lk-build/lidarka'  (or 'lk-build/lidarka', as `git push <mac>:lk-build/lidarka`
@@ -408,9 +410,10 @@ lk_entry_fetch() {
 }
 
 lk_entry_main() {
-  local command="${SSH_ORIGINAL_COMMAND:-}" re_run re_tf re_stop re_fetch
+  local command="${SSH_ORIGINAL_COMMAND:-}" re_run re_tf re_listing re_stop re_fetch
   re_run='^run (build|test|test-full|screens|appstore-check) ([0-9a-f]{40})$'
   re_tf='^run (testflight|appstore) ([0-9a-f]{40}) ([0-9]{12})$'
+  re_listing='^run (listing-plan|listing-apply) ([0-9a-f]{40}) ((ai|noai|auto):[0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   re_stop='^stop ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   re_fetch='^fetch screens ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   case "$command" in
@@ -430,7 +433,7 @@ lk_entry_main() {
     lk_entry_run "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" ""
     return $?
   fi
-  if [[ $command =~ $re_tf ]]; then
+  if [[ $command =~ $re_tf ]] || [[ $command =~ $re_listing ]]; then
     lk_entry_run "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
     return $?
   fi
@@ -442,7 +445,7 @@ lk_entry_main() {
     lk_entry_fetch "${BASH_REMATCH[1]}"
     return $?
   fi
-  echo "remote-xcode-entry: refused: this key runs only probe, run <job> <sha> [<build number>], stop <run-id>, fetch screens <run-id> and the build push" >&2
+  echo "remote-xcode-entry: refused: this key runs only probe, run <job> <sha> [<build number> | <variant>:<run-id>], stop <run-id>, fetch screens <run-id> and the build push" >&2
   return 2
 }
 

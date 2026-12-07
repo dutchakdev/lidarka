@@ -134,6 +134,10 @@ flowchart LR
   B -->|ні| U["upload → VALID → тег build/N"]
 ```
 
+### Лістинг App Store
+
+Тексти, анкети, ціни, покупку й скріншоти для App Store Connect бере з `config/app-store/` задача `listing`: `bash scripts/remote-xcode/remote-xcode.sh run listing plan`, потім `run listing apply` ([app-store](../release/app-store.md#синхронізація-з-asc-задача-listing)). Номер версії в ASC — `version` з `listing.json` (`1.0.0`): він має дорівнювати `VERSION` білда, який `release.sh major --appstore` подасть на рев'ю. Задача білд не прикріплює й нічого не подає; тести — `node --test scripts/ci/*.test.cjs`.
+
 ## Як читати `CHANGELOG.md`
 
 - **Секція на версію**, новіші зверху: `## [X.Y.Z] - YYYY-MM-DD` (дата релізу, UTC). Формат — [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).

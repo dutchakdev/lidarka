@@ -1,0 +1,27 @@
+Lidarka turns your iPhone or iPad into a 3D scanner. Walk around an object, and the app guides every pass, then builds a textured 3D model right on your device.
+
+FREE, FOR REAL
+Every core feature is free for everyone: every scan mode, every export format, unlimited models. No subscription, no ads, no account. If Lidarka helps you, you can support the project with an optional one-time purchase. As a thank-you, supporters get early access to experimental features, starting with on-device AI: it runs on your iPhone's or iPad's Neural Engine, works offline and uploads nothing. We don't sell features; we thank supporters with them. The source code is on GitHub.
+
+PRIVATE BY DESIGN
+Scans never leave your device unless you export or share them. No cloud, no analytics, no tracking.
+
+SCAN
+• Object: a guided capture with passes, flipping and live coverage, made for small and medium things
+• Quick LiDAR: a live mesh that grows as you walk, for furniture, people, cars and rooms; the model is ready seconds after you stop, and its details show how closely it matches the LiDAR depth ("Matches LiDAR within ±4 mm")
+• Area: sculptures, corners of a room, anything you can't put on a table
+• Models come out at their real-world size
+
+PROCESS ON YOUR DEVICE
+• Reconstruction runs on the iPhone or iPad itself
+• It can continue in the background, and after an interruption it picks up where it stopped
+
+VIEW, EDIT, EXPORT
+• Orbit the model, see its real size, place it in your room with AR
+• Crop, remove the floor, set the scale; the original always stays
+• AI processing (early access for supporters, experimental): one action cleans a scan you made. For an object it keeps the object and removes the table, the room and hands; for a room it removes people and small holes. The result is a new version; the original stays
+• Export USDZ, OBJ, STL, GLB, PLY and 3MF, with presets for 3D printing, AR and web, games and raw data (Quick LiDAR raw data opens in COLMAP and Nerfstudio)
+• Import models from Files and AirDrop
+
+WHICH DEVICES
+Scanning needs LiDAR: iPhone 12 Pro and later Pro models, iPad Pro 2020 and later (Object and Area need iPad Pro 2021 or later; the 2020 models scan with Quick LiDAR). On other iPhones and iPads, Lidarka imports, views, edits and exports models and shows them in AR, and a sample model is built in.
