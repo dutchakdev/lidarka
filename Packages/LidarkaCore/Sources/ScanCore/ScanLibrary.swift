@@ -59,18 +59,16 @@ public struct ScanLibrary: Sendable {
 
     static func item(of bundle: ScanBundle, fileManager: FileManager) throws -> LibraryScan {
         let manifest = try bundle.readManifest()
-        let available = manifest.models
-            .enumerated()
-            .filter { fileManager.fileExists(atPath: bundle.url(of: $0.element).path) }
-            .max { ($0.element.quality.rank, $0.offset) < ($1.element.quality.rank, $1.offset) }?
-            .element
+        let onDisk = Set(manifest.models.map(\.path).filter { fileManager.fileExists(atPath: bundle.root.appendingPathComponent($0).path) })
+        let exists = { (entry: ModelEntry) in onDisk.contains(entry.path) }
         return LibraryScan(
             bundle: bundle,
             manifest: manifest,
             usage: bundle.usage(fileManager: fileManager),
             frameCount: frameCount(in: bundle, fileManager: fileManager),
-            availableModel: available,
-            hasThumbnail: fileManager.fileExists(atPath: bundle.thumbnailURL.path)
+            availableModel: manifest.currentModel(exists: exists),
+            hasThumbnail: fileManager.fileExists(atPath: bundle.thumbnailURL.path),
+            versions: manifest.versions(exists: exists)
         )
     }
 
@@ -185,13 +183,16 @@ public struct LibraryScan: Identifiable, Equatable, Sendable {
     public var usage: ScanUsage
     /// Frames in `capture/images`: reprocessing needs them.
     public var frameCount: Int
-    /// The best model whose file is on disk (`max` over `on-device` over `preview`, newest wins).
+    /// The current model whose file is on disk: the one the person chose, else the best (`max` over
+    /// `on-device` over `preview`, newest wins). `ScanManifest.currentModel(exists:)`.
     public var availableModel: ModelEntry?
     public var hasThumbnail: Bool
+    /// Every model version on disk, oldest first, the current one marked (`ModelVersions`).
+    public var versions: [ModelVersion]
 
     public init(
         bundle: ScanBundle, manifest: ScanManifest, usage: ScanUsage, frameCount: Int,
-        availableModel: ModelEntry?, hasThumbnail: Bool
+        availableModel: ModelEntry?, hasThumbnail: Bool, versions: [ModelVersion] = []
     ) {
         self.bundle = bundle
         self.manifest = manifest
@@ -199,6 +200,7 @@ public struct LibraryScan: Identifiable, Equatable, Sendable {
         self.frameCount = frameCount
         self.availableModel = availableModel
         self.hasThumbnail = hasThumbnail
+        self.versions = versions
     }
 
     public var id: UUID { manifest.id }

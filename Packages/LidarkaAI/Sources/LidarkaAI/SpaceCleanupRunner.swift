@@ -6,9 +6,14 @@ import MeshCore
 /// «AI-обробка» of a room (spike S-AI-3) on a Quick LiDAR scan: the capture's keyframes through
 /// Vision's person segmentation (`PersonSegmenter`), ARKit's classified mesh when the capture
 /// recorded one, then `SpaceCleanup` on the model. Synchronous and slow (Vision on every keyframe):
-/// call it off the main actor. The model must be in the capture's world axes (the scan's own model):
+/// call it off the main actor. Cancellable: inside a task, a cancel stops it at the next keyframe
+/// with `CancellationError`. The model must be in the capture's world axes (the scan's own model):
 /// `depthAgreement` checks it first. Vision failing (the Simulator) is not fatal: the cleanup runs
 /// without people, and `visionError` says why.
+///
+/// «AI-обробка» runs `ObjectCleanupRunner` first; when its route is a space, the masks it made carry
+/// Vision's person channel already (`ObjectSegmenter.Options.people`), so they come in as `.given`
+/// and Vision does not run twice.
 public enum SpaceCleanupRunner {
     public struct Options: Sendable {
         public var segmenter: PersonSegmenter.Options
@@ -82,8 +87,23 @@ public enum SpaceCleanupRunner {
         case misaligned(Float)
     }
 
+    /// Where the people come from.
+    public enum People: Sendable {
+        /// Vision's person segmentation on every keyframe (when `Options.people`).
+        case segment
+        /// Masks made already (`ObjectCleanupRunner.Outcome.segmented`), by keyframe image path
+        /// (`images/kf-000001.jpg`): their person channel is used, their instances are not. A keyframe
+        /// without one has no people.
+        case given([String: ObjectMask])
+    }
+
+    /// - Parameters:
+    ///   - people: segment the keyframes here, or use masks made already.
+    ///   - checksAgreement: whether the model is checked against the capture first (the caller that
+    ///     ran `ObjectCleanupRunner` on the same model has done it).
     public static func run(
-        captureDirectory: URL, mesh: TriangleMesh, options: Options = Options(), progress: (@Sendable (Int, Int) -> Void)? = nil
+        captureDirectory: URL, mesh: TriangleMesh, options: Options = Options(), people: People = .segment,
+        checksAgreement: Bool = true, progress: (@Sendable (Int, Int) -> Void)? = nil
     ) throws -> Outcome {
         let clock = ContinuousClock()
         var start = clock.now
@@ -98,7 +118,7 @@ public enum SpaceCleanupRunner {
         let cameras = keyframes.map {
             ObjectCleanupView(cameraToWorld: $0.keyframe.cameraToWorld, intrinsics: $0.keyframe.intrinsics, mask: empty, depth: $0.keyframe.depth)
         }
-        let agreement = ObjectCleanup.depthAgreement(mesh, views: cameras)
+        let agreement = checksAgreement ? ObjectCleanup.depthAgreement(mesh, views: cameras) : nil
         if let agreement, agreement > options.maxDisagreement { throw Failure.misaligned(agreement) }
 
         start = clock.now
@@ -115,11 +135,19 @@ public enum SpaceCleanupRunner {
         var withPeople = 0, failed = 0
         var visionError: String?
         for (index, entry) in keyframes.enumerated() {
+            try Task.checkCancellation()
             progress?(index, keyframes.count)
             let orientation = KeyframeOrientation.thumbnail(poses: poses, index: index)
             var mask: ObjectMask?
             var pixels = 0
-            if options.people, visionError == nil {
+            if case .given(let masks) = people {
+                let path = entry.image.pathComponents.suffix(2).joined(separator: "/")
+                if options.people, let given = masks[path], given.people != nil {
+                    mask = given
+                    pixels = given.people?.filter { $0 >= 128 }.count ?? 0
+                    if pixels > 0 { withPeople += 1 }
+                }
+            } else if options.people, visionError == nil {
                 start = clock.now
                 if let image = KeyframePictures.decode(entry.image, maxSide: options.segmenter.maxSide) {
                     decodeSeconds += ObjectSegmenter.seconds(start.duration(to: clock.now))
@@ -147,6 +175,7 @@ public enum SpaceCleanupRunner {
                 personPixels: pixels))
         }
         progress?(keyframes.count, keyframes.count)
+        try Task.checkCancellation()
 
         start = clock.now
         var cleanup = options.cleanup

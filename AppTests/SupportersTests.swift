@@ -17,16 +17,23 @@ struct SupportersTests {
         #expect(!store.entry.showsSupportersSection)
     }
 
-    /// No experimental feature is in this build: the section says they will appear there, and a
-    /// switch left on (a test build) turns nothing on.
-    @Test func noExperimentalFeatureShipsYet() {
-        #expect(ExperimentalFeature.inThisBuild.isEmpty)
+    /// AI cleanup is the experimental feature while its `ReleaseScope` switch is on: a supporter has
+    /// it at once (the switch is on until they turn it off), nobody else does.
+    @Test func aiCleanupIsTheExperimentalFeature() {
+        #expect(ExperimentalFeature.inThisBuild.map(\.feature) == [.aiRefinement])
+        let off = ReleaseScope(roomMode: false, macApp: false, aiProcessing: false)
+        #expect(ExperimentalFeature.shipping(in: off).isEmpty)
+
         let defaults = SupportStoreTests.isolatedDefaults()
-        defaults.set(true, forKey: PremiumFeature.aiRefinement.settingKey)
         let store = SupportStore(defaults: defaults)
+        #expect(!store.isActive(.aiRefinement, defaults: defaults))
         store.showScreenshotSupporter(price: "$4.99")
         #expect(store.unlocks(.aiRefinement))
+        #expect(store.isActive(.aiRefinement, defaults: defaults))
+        defaults.set(false, forKey: PremiumFeature.aiRefinement.settingKey)
         #expect(!store.isActive(.aiRefinement, defaults: defaults))
+        defaults.set(true, forKey: PremiumFeature.aiRefinement.settingKey)
+        #expect(store.isActive(.aiRefinement, defaults: defaults))
     }
 
     /// The prompt in the app's language, then the version and build, the commit and the device
@@ -54,11 +61,19 @@ struct SupportersTests {
             #expect(!en.items(stage).isEmpty, "\(stage)")
             #expect(en.items(stage).map(\.id) == uk.items(stage).map(\.id), "\(stage)")
         }
-        // The content of docs/02-product-plan.md (2026-12-06).
-        #expect(en.items(.now).map(\.title) == ["Lidarka 1.0", "On-device AI, experimental"])
+        // The content of docs/02-product-plan.md (2026-12-06), with AI cleanup in this release.
+        #expect(en.items(.now).map(\.title) == ["Lidarka 1.0", "AI cleanup, early access"])
         #expect(en.items(.next).map(\.title) == ["Rooms", "Measure", "Mac companion"])
         #expect(en.items(.later).map(\.title) == ["AI tools for models"])
-        #expect(uk.items(.now).map(\.title) == ["Lidarka 1.0", "AI на пристрої, експериментально"])
+        #expect(uk.items(.now).map(\.title) == ["Lidarka 1.0", "AI-обробка, ранній доступ"])
+
+        // A release without it: the plan says it is being tested.
+        let off = ReleaseScope(roomMode: false, macApp: false, aiProcessing: false)
+        let enOff = try #require(RoadmapScreen.bundled(language: "en", scope: off))
+        let ukOff = try #require(RoadmapScreen.bundled(language: "uk", scope: off))
+        #expect(enOff.items(.now).map(\.title) == ["Lidarka 1.0", "On-device AI, experimental"])
+        #expect(ukOff.items(.now).map(\.title) == ["Lidarka 1.0", "AI на пристрої, експериментально"])
+        #expect(enOff.items(.now).map(\.id) == ukOff.items(.now).map(\.id))
     }
 
     /// The app ships the repository's source as it is.

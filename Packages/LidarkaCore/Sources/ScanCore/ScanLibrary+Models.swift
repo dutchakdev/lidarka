@@ -65,10 +65,10 @@ extension ScanLibrary {
         return destination
     }
 
-    /// Adds a model to an existing scan (S17 «Зберегти як нову версію»): `file` is moved into
-    /// `models/` under a free name (`models/<quality>-2.<ext>`…), the entry is appended with that
-    /// path (the entry's own `path` is ignored) and the scan becomes `ready`. Older models stay.
-    /// Refused while the scan is being captured or processed.
+    /// Adds a model to an existing scan (S17 «Зберегти як нову версію», AI cleanup): `file` is moved
+    /// into `models/` under a free name (`models/<quality>-2.<ext>`…), the entry is appended with that
+    /// path (the entry's own `path` is ignored), it becomes the current model and the scan becomes
+    /// `ready`. Older models stay. Refused while the scan is being captured or processed.
     @discardableResult
     public func addModel(
         to id: UUID, moving file: URL, entry: ModelEntry, fileManager: FileManager = .default
@@ -92,6 +92,7 @@ extension ScanLibrary {
         try fileManager.createDirectory(at: bundle.modelsURL, withIntermediateDirectories: true)
         try fileManager.moveItem(at: file, to: target)
         manifest.models.append(added)
+        manifest.currentModelPath = path
         manifest.status = .ready
         manifest.failure = nil
         do {

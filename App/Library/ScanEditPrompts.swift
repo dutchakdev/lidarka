@@ -104,6 +104,13 @@ struct ScanEditFailure: Identifiable {
     let message: Text
 
     init(_ error: any Error) {
+        if let version = error as? ModelVersionError {
+            switch version {
+            case .notFound: message = Text(VersionsL10n.notFound)
+            case .original: message = Text(VersionsL10n.originalStays)
+            }
+            return
+        }
         switch error as? ScanLibraryError {
         case .emptyName: message = Text("The name can't be empty.")
         case .notFound: message = Text("This scan is no longer in the library.")

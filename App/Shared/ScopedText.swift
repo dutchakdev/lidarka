@@ -7,6 +7,10 @@ import ScanCore
 /// P7; App Review 2.3.1). `ReleaseScopeTextTests` scans the string catalogs and the code for lines
 /// that mention the Mac app, a floor plan or «in development» anywhere else.
 ///
+/// AI cleanup (`ReleaseScope.aiProcessing`) has a feature of its own, so its lines live with it, in
+/// `AIText` (App/AI), which exists only with the switch on; the lines here that read differently
+/// with it take theirs from there.
+///
 /// The switched-off lines are kept word for word (and translated), so flipping a switch brings them
 /// back. They were written before the part existed: when one ships, revise its copy in the same
 /// commit (a Mac row that still says «in development» would be wrong then).
@@ -45,5 +49,13 @@ enum ScopedText {
         scope.macApp
             ? "The expected error of the model's size, from the LiDAR depth and the reconstruction. A Mac run in full detail narrows it."
             : "The expected error of the model's size, from the LiDAR depth and the reconstruction."
+    }
+
+    // MARK: AI cleanup (`ReleaseScope.aiProcessing`)
+
+    /// The Support screen's line under the pitch (and the roadmap's, for someone not supporting):
+    /// with AI cleanup, supporters get early access to it.
+    static func supportersSee(in scope: ReleaseScope = .current) -> LocalizedStringResource {
+        AIText(scope: scope)?.supportersSee ?? SupportL10n.supportersSee
     }
 }

@@ -5,8 +5,10 @@ import SwiftUI
 
 /// S16 · the model viewer (sheet 13): the model full screen on the dark stage, orbit / pinch / pan,
 /// «Текстура · Глина · Сітка», the info chip, «скинути вид» and the bar «Редагувати · AR · Експорт».
-/// «Виміряти», «Друк» and «Точність» come in v1.0. Pushed on the library's stack, so the system
-/// back button and the swipe back work; the «…» menu renames, shows the details or deletes.
+/// With AI cleanup in the release, «AI-обробка» joins the bar (`AICleanupAvailability`): early access
+/// for someone who hasn't supported, the run for a supporter (`AICleanupSheet`). «Виміряти», «Друк»
+/// and «Точність» come later. Pushed on the library's stack, so the system back button and the swipe
+/// back work; the «…» menu renames, shows the details or deletes.
 struct ModelViewerScreen: View {
     let id: UUID
     /// Opens the export sheet as soon as the model shows (the screenshot mode's export screen).
@@ -19,6 +21,9 @@ struct ModelViewerScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AppSettings.Key.units) private var unitsSetting = AppSettings.Default.units
     @AppStorage(ARQuickLookPresenter.hintShownKey) private var arHintShown = false
+    @Environment(SupportStore.self) private var support: SupportStore?
+    /// The supporter's switch in «Для підтримувачів».
+    @AppStorage(PremiumFeature.aiRefinement.settingKey) private var aiSwitch = PremiumFeature.aiRefinement.isOnByDefault
 
     @State private var model: ViewerModel?
     @State private var renaming: LibraryScan?
@@ -28,6 +33,12 @@ struct ModelViewerScreen: View {
     @State private var isExporting = false
     @State private var showsARHint = false
     @State private var didTurntable = false
+    @State private var ai: AICleanupModel?
+    @State private var showsAI = false
+    /// «Про підтримку» in the AI sheet: the Support screen opens once the sheet is gone.
+    @State private var supportAfterAI = false
+    @State private var showsSupport = false
+    private let aiText = AIText()
 
     var body: some View {
         ZStack {
@@ -64,7 +75,11 @@ struct ModelViewerScreen: View {
             if let model { Announcer.post(String(localized: summary(model))) }
             if opensExport, model?.item != nil { isExporting = true }
         }
-        .sheet(isPresented: $showsDetails) {
+        .sheet(isPresented: $showsDetails, onDismiss: {
+            // «Версії моделі» may have made another version current.
+            guard let model, library.item(id)?.availableModel?.path != model.item?.availableModel?.path else { return }
+            Task { await model.load() }
+        }) {
             ScanDetailsSheet(id: id, openModel: {})
         }
         .sheet(isPresented: $isExporting) {
@@ -84,6 +99,27 @@ struct ModelViewerScreen: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showsAI, onDismiss: {
+            guard supportAfterAI else { return }
+            supportAfterAI = false
+            showsSupport = true
+        }) {
+            if let aiText, let ai, let item = currentItem {
+                AICleanupSheet(
+                    text: aiText, item: item, availability: aiAvailability, model: ai,
+                    onSaved: {
+                        await model?.load()
+                        await library.refresh()
+                    },
+                    onSupport: {
+                        supportAfterAI = true
+                        showsAI = false
+                    })
+            }
+        }
+        .navigationDestination(isPresented: $showsSupport) {
+            SupportScreen()
         }
         .alert(Text(ViewerL10n.arHintTitle), isPresented: $showsARHint) {
             Button {
@@ -209,7 +245,7 @@ struct ModelViewerScreen: View {
     }
 
     private func actionBar(_ model: ViewerModel) -> some View {
-        ActionBar([
+        var items = [
             ActionBarItem(
                 id: "edit", title: Text(ViewerL10n.edit), systemImage: "crop", isEnabled: model.canEdit
             ) {
@@ -218,13 +254,33 @@ struct ModelViewerScreen: View {
             ActionBarItem(id: "ar", title: Text(verbatim: "AR"), systemImage: "arkit", isEnabled: model.canShowAR) {
                 if arHintShown { openAR() } else { showsARHint = true }
             },
-            ActionBarItem(
-                id: "export", title: Text(ViewerL10n.export), systemImage: "square.and.arrow.up", isProminent: true,
-                isEnabled: model.item != nil
+        ]
+        if let aiText, aiAvailability.showsAction {
+            items.append(ActionBarItem(
+                id: "ai", title: Text(aiText.title), systemImage: "wand.and.stars", isEnabled: model.item != nil
             ) {
-                isExporting = true
-            },
-        ])
+                openAI()
+            })
+        }
+        items.append(ActionBarItem(
+            id: "export", title: Text(ViewerL10n.export), systemImage: "square.and.arrow.up", isProminent: true,
+            isEnabled: model.item != nil
+        ) {
+            isExporting = true
+        })
+        return ActionBar(items)
+    }
+
+    /// «AI-обробка» for this scan and this person (hidden without it in the release or with the
+    /// supporter's switch off).
+    private var aiAvailability: AICleanupAvailability {
+        guard let item = currentItem else { return .hidden }
+        return AICleanupAvailability(item, isSupporter: support?.isSupporter ?? false, isOn: aiSwitch)
+    }
+
+    private func openAI() {
+        if ai == nil { ai = AICleanupModel(engine: DeviceAICleanupEngine(library: library.library)) }
+        showsAI = true
     }
 
     // MARK: Top bar

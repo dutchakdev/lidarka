@@ -41,7 +41,7 @@ struct RoadmapScreen: View {
             } else if !store.entry.showsSupportersSection {
                 // A refund while the screen is open: back to what everyone else sees.
                 Section {
-                    Text(SupportL10n.supportersSee)
+                    Text(ScopedText.supportersSee())
                         .font(Typography.body)
                         .groupedListRow()
                 }
@@ -62,10 +62,13 @@ struct RoadmapScreen: View {
 
     /// The bundled roadmap in the app's language (English for any other); nil if the source is
     /// missing or broken, which the tests rule out.
-    static func bundled(language: String = Bundle.main.preferredLocalizations.first ?? "en") -> Roadmap? {
+    /// Items tied to a `ReleaseScope` switch (`with` / `without`) follow this release's.
+    static func bundled(
+        language: String = Bundle.main.preferredLocalizations.first ?? "en", scope: ReleaseScope = .current
+    ) -> Roadmap? {
         guard let url = Bundle.main.url(forResource: "Roadmap", withExtension: "json"),
               let data = try? Data(contentsOf: url)
         else { return nil }
-        return try? Roadmap(json: data, language: language)
+        return try? Roadmap(json: data, language: language, scope: scope)
     }
 }

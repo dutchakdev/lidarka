@@ -5,22 +5,29 @@ import SwiftUI
 import UIKit
 
 /// An experimental feature in this build, with its name: the supporters' section shows a switch for
-/// each (`PremiumFeature.settingKey`). Empty until the first one ships; add it here with its string
-/// in the same release (docs/dev/support-purchase.md, «Коли з'явиться AI-обробка»).
+/// each (`PremiumFeature.settingKey`, on by default: `PremiumFeature.isOnByDefault`). AI cleanup
+/// is the one, while its `ReleaseScope` switch is on; a release without it lists none
+/// (docs/dev/support-purchase.md).
 struct ExperimentalFeature: Identifiable, Sendable {
     let feature: PremiumFeature
     let title: LocalizedStringResource
+    let detail: LocalizedStringResource
 
     var id: String { feature.rawValue }
 
-    static var inThisBuild: [ExperimentalFeature] { [] }
+    static func shipping(in scope: ReleaseScope = .current) -> [ExperimentalFeature] {
+        guard let ai = AIText(scope: scope) else { return [] }
+        return [ExperimentalFeature(feature: .aiRefinement, title: ai.title, detail: ai.toggleDetail)]
+    }
+
+    static var inThisBuild: [ExperimentalFeature] { shipping() }
     static var shipped: [PremiumFeature] { inThisBuild.map(\.feature) }
 }
 
 /// «Для підтримувачів»: what a supporter sees in place of the offer (the owner's decisions of
 /// 2026-12-06), reached from the library's badge, its «…» menu and Settings' first section. The
-/// thanks with the badge; the experimental features in this build, each with its own switch (none
-/// yet, so one calm line); «Запропонувати функцію», an email from the person's own mail app; the
+/// thanks with the badge; the experimental features in this build, each with its own switch (with
+/// none, one calm line); «Запропонувати функцію», an email from the person's own mail app; the
 /// roadmap. docs/dev/support-purchase.md.
 struct SupportersSection: View {
     /// No mail account and no mail app: the address shows, with a copy button.
@@ -147,19 +154,27 @@ struct SupportersSection: View {
     }
 }
 
-/// One experimental feature's switch, stored under `PremiumFeature.settingKey` (off by default).
+/// One experimental feature's switch, stored under `PremiumFeature.settingKey`; until the supporter
+/// touches it, `PremiumFeature.isOnByDefault` (AI cleanup: on, so the thank-you is there at once).
 struct ExperimentalFeatureToggle: View {
     let item: ExperimentalFeature
     @AppStorage private var isOn: Bool
 
     init(item: ExperimentalFeature) {
         self.item = item
-        _isOn = AppStorage(wrappedValue: false, item.feature.settingKey)
+        _isOn = AppStorage(wrappedValue: item.feature.isOnByDefault, item.feature.settingKey)
     }
 
     var body: some View {
-        Toggle(isOn: $isOn) { Text(item.title) }
-            .groupedListRow()
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
+                Text(item.title)
+                Text(item.detail)
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
+            }
+        }
+        .groupedListRow()
     }
 }
 
