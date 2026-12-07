@@ -171,12 +171,12 @@ final class EditModel {
     }
 
     /// Appended once to the pipeline version of an edited model (`on-device-1+edit`).
-    nonisolated static let pipelineSuffix = "+edit"
+    nonisolated static let pipelineSuffix = ModelStep.edit.rawValue
 
     /// The manifest entry of an edited version: same quality, `<pipeline>+edit`, measured again.
     nonisolated static func entry(for mesh: TriangleMesh, editing source: ModelEntry, scale: Float, now: Date) -> ModelEntry {
         let size = mesh.bounds?.size ?? .zero
-        let pipeline = source.pipelineVersion.hasSuffix(pipelineSuffix) ? source.pipelineVersion : source.pipelineVersion + pipelineSuffix
+        let pipeline = source.pipelineVersion(after: .edit)
         return ModelEntry(
             path: "", quality: source.quality, pipelineVersion: pipeline, createdAt: now,
             triangles: mesh.triangleCount,

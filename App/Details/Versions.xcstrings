@@ -1,0 +1,166 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@, edited": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, змінена"
+          }
+        }
+      }
+    },
+    "Current": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поточна"
+          }
+        }
+      }
+    },
+    "Delete this version?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити цю версію?"
+          }
+        }
+      }
+    },
+    "Delete version": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити версію"
+          }
+        }
+      }
+    },
+    "Edited": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінена"
+          }
+        }
+      }
+    },
+    "Its file (%@) will be deleted. The other versions stay. This can't be undone.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Її файл (%@) буде видалено. Інші версії лишаються. Це не можна скасувати."
+          }
+        }
+      }
+    },
+    "Make current": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зробити поточною"
+          }
+        }
+      }
+    },
+    "Model versions": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версії моделі"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригінал"
+          }
+        }
+      }
+    },
+    "Original restored": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригінал повернуто"
+          }
+        }
+      }
+    },
+    "Restore original": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернути оригінал"
+          }
+        }
+      }
+    },
+    "The original stays. To remove it, delete the scan.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригінал лишається. Щоб прибрати його, видали скан."
+          }
+        }
+      }
+    },
+    "The viewer shows the current version, the editor changes it and export writes it. The original always stays.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переглядач показує поточну версію, редактор змінює саме її, а експорт записує її. Оригінал лишається завжди."
+          }
+        }
+      }
+    },
+    "This version is no longer in the scan.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цієї версії вже немає в скані."
+          }
+        }
+      }
+    },
+    "Version deleted": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версію видалено"
+          }
+        }
+      }
+    },
+    "Version made current": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версію зроблено поточною"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

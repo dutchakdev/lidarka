@@ -7,6 +7,9 @@ import Testing
 /// `ReleaseScope` switch off, no line a person can read names room capture's floor plan, the Mac app
 /// or anything «in development». Such lines live only in `App/Shared/ScopedText.swift`, behind their
 /// switch; this suite scans every String Catalog and the code that ships for them anywhere else.
+///
+/// AI cleanup (`ReleaseScope.aiProcessing`) is the same rule for a part that ships: its lines live in
+/// `App/AI` (`AIText`, which exists only with the switch on) and its catalog, and nowhere else.
 @Suite("Release scope: no promises of what this release doesn't have")
 struct ReleaseScopeTextTests {
     typealias Catalog = CaptureStringsTests.Catalog
@@ -26,12 +29,80 @@ struct ReleaseScopeTextTests {
         return text.contains(promise)
     }
 
+    /// English and Ukrainian names of AI cleanup and of what it gives supporters.
+    static let aiPatterns = [
+        #"\bAI cleanup\b"#, #"\bearly access\b"#, #"\bcut(?:s|ting)? (?:the )?object out\b"#, #"\bcut out (?:the )?object\b"#,
+        #"\bclean(?:s|ing)? up (?:the |a )?(?:space|room)\b"#, #"AI-обробк"#, #"\bранн\w* доступ"#, #"вирізати предмет"#,
+        #"очистити простір"#, #"\bNeural Engine\b"#,
+    ]
+    static let aiFolder = "App/AI/"
+    static let aiCatalog = "App/AI/AI.xcstrings"
+
+    static func namesAICleanup(_ text: String) -> Bool {
+        let name = try! Regex(aiPatterns.joined(separator: "|")).ignoresCase()
+        return text.contains(name)
+    }
+
     // MARK: The switches
 
     @Test func thisReleaseShipsNeitherRoomsNorTheMacApp() {
         #expect(!ReleaseScope.current.roomMode)
         #expect(!ReleaseScope.current.macApp)
         #expect(!ReleaseScope.current.listedModes.contains(.room))
+    }
+
+    /// 1.0 ships AI cleanup as early access for supporters (go/no-go gate G2, docs/release/1.0-plan.md).
+    @Test func thisReleaseShipsAICleanup() {
+        #expect(ReleaseScope.current.aiProcessing)
+        #expect(AIText() != nil)
+    }
+
+    static let withoutAI = ReleaseScope(roomMode: false, macApp: false, aiProcessing: false)
+
+    /// AI cleanup switched off: no line of it can reach a screen, and the lines that read differently
+    /// with it read as before.
+    @MainActor @Test func switchedOffAICleanupIsNowhere() throws {
+        #expect(AIText(scope: Self.withoutAI) == nil)
+        #expect(ExperimentalFeature.shipping(in: Self.withoutAI).isEmpty)
+        #expect(ScopedText.supportersSee(in: Self.withoutAI).key == SupportL10n.supportersSee.key)
+        #expect(ScopedText.onboardingFree(in: Self.withoutAI).key == "Everything works without paying, and Lidarka collects nothing.")
+        // The action: hidden for anyone, on any scan.
+        for supporter in [false, true] {
+            for isOn in [false, true] {
+                for mode in CaptureMode.allCases {
+                    let scan = AICleanupAvailability.Scan(mode: mode, isImported: false, hasLidarCapture: true, isBusy: false, hasOriginal: true)
+                    #expect(AICleanupAvailability(scope: Self.withoutAI, isSupporter: supporter, isOn: isOn, scan: scan) == .hidden)
+                }
+            }
+        }
+        // An AI version made with it on reads as edited.
+        let version = ModelVersion(
+            entry: ModelEntry(path: "m.usdz", quality: .onDevice, pipelineVersion: "1+ai-object", createdAt: Date()), isCurrent: true)
+        #expect(!Self.namesAICleanup(VersionsL10n.name(of: version, ai: AIText(scope: Self.withoutAI))))
+        // The roadmap says it is being tested, and claims no early access.
+        let claim = try Regex("early access|ранн\\w* доступ|in this version|у цій версії").ignoresCase()
+        for language in ["en", "uk"] {
+            let roadmap = try #require(RoadmapScreen.bundled(language: language, scope: Self.withoutAI))
+            for stage in Roadmap.Stage.allCases {
+                for item in roadmap.items(stage) {
+                    #expect(!item.title.contains(claim), "\(item.title)")
+                    #expect(!item.detail.contains(claim), "\(item.detail)")
+                }
+            }
+        }
+    }
+
+    /// Switched on, its lines are there and translated, and the roadmap says it is in this version.
+    @MainActor @Test func switchedOnAICleanupIsThere() throws {
+        let ai = try #require(AIText(scope: .everything))
+        let catalog = try Self.catalog(Self.aiCatalog)
+        for resource in ai.all {
+            #expect(catalog.localization(resource.key, "uk")?.stringUnit?.state == "translated", "\(resource.key)")
+        }
+        #expect(ScopedText.supportersSee(in: .everything).key == ai.supportersSee.key)
+        #expect(ExperimentalFeature.shipping(in: .everything).map(\.feature) == [.aiRefinement])
+        let roadmap = try #require(RoadmapScreen.bundled(language: "en", scope: .everything))
+        #expect(roadmap.items(.now).contains { $0.title == "AI cleanup, early access" })
     }
 
     /// Switched off, the scoped lines are absent and their stand-ins promise nothing.
@@ -70,11 +141,37 @@ struct ReleaseScopeTextTests {
 
     /// A catalog line that names a switched-off part must be one of `ScopedText`'s, and one it
     /// returns only with that part's switch on.
-    @Test(arguments: [
+    static let catalogs = [
         "App/Localizable.xcstrings", "App/Capture/Capture.xcstrings", "App/Viewer/Viewer.xcstrings",
-        "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings",
+        "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings", "App/AI/AI.xcstrings", "App/Details/Versions.xcstrings",
         "Packages/LidarkaUI/Sources/LidarkaUI/Resources/Localizable.xcstrings",
-    ])
+    ]
+
+    /// The texts of a catalog line: its key, its translations and their plural forms.
+    static func texts(_ key: String, _ entry: Catalog.Entry) -> [String] {
+        var texts = [key]
+        for localization in (entry.localizations ?? [:]).values {
+            if let unit = localization.stringUnit { texts.append(unit.value) }
+            for variant in (localization.variations?.plural ?? [:]).values { texts.append(variant.stringUnit.value) }
+        }
+        return texts
+    }
+
+    /// A catalog line that names AI cleanup is one of `AIText`'s, in its own catalog, which only a
+    /// release with it can reach.
+    @Test(arguments: catalogs)
+    func catalogLinesThatNameAICleanupAreItsOwn(_ path: String) throws {
+        let catalog = try Self.catalog(path)
+        let own = Set((AIText(scope: .everything)?.all ?? []).map(\.key))
+        for (key, entry) in catalog.strings where Self.texts(key, entry).contains(where: Self.namesAICleanup) {
+            #expect(path == Self.aiCatalog && own.contains(key), "\(path): «\(key)» names AI cleanup; move it into App/AI/AIText.swift and its catalog")
+        }
+        if path == Self.aiCatalog {
+            #expect(Set(catalog.strings.keys) == own, "every line of AI.xcstrings is AIText's")
+        }
+    }
+
+    @Test(arguments: catalogs)
     func catalogLinesThatPromiseAreScoped(_ path: String) throws {
         let catalog = try Self.catalog(path)
         let scoped = try Self.scopedLiterals()
@@ -94,11 +191,7 @@ struct ReleaseScopeTextTests {
     /// The catalogs this suite reads are all the app has.
     @Test func everyCatalogIsScanned() throws {
         let found = Self.files(under: ["App", "Packages/LidarkaUI/Sources"], extension: "xcstrings").map(\.path).sorted()
-        #expect(found == [
-            "App/Capture/Capture.xcstrings", "App/InfoPlist.xcstrings", "App/Localizable.xcstrings",
-            "App/Support/Support.xcstrings", "App/Viewer/Viewer.xcstrings",
-            "Packages/LidarkaUI/Sources/LidarkaUI/Resources/Localizable.xcstrings",
-        ])
+        #expect(found == Self.catalogs.sorted())
     }
 
     // MARK: The code
@@ -125,6 +218,27 @@ struct ReleaseScopeTextTests {
         }
         // The scanner sees ScopedText's own lines: it would see them anywhere else too.
         #expect(scopedHits >= 7)
+    }
+
+    /// No string literal in the code that ships names AI cleanup outside `App/AI`.
+    @Test func codeLinesThatNameAICleanupAreInItsFolder() throws {
+        let skipped = ["App/Internal/", "App/Lab/", "App/Preview/", "Packages/LidarkaUI/Sources/LidarkaUI/Gallery/"]
+        let sources = Self.files(under: ["App", "Packages/LidarkaUI/Sources"], extension: "swift")
+            .filter { file in !skipped.contains { file.path.hasPrefix($0) } }
+        var own = 0
+        for file in sources {
+            for (line, literal) in try Self.literals(in: file.url) where Self.namesAICleanup(literal) {
+                if file.path.hasPrefix(Self.aiFolder) {
+                    own += 1
+                } else {
+                    Issue.record("\(file.path):\(line): «\(literal)» names AI cleanup; move it into App/AI/AIText.swift")
+                }
+            }
+        }
+        // The scanner sees AIText's own lines: it would see them anywhere else too.
+        #expect(own >= 10)
+        #expect(Self.namesAICleanup("Clean up the space…") && Self.namesAICleanup("Ранній доступ для підтримувачів"))
+        #expect(!Self.namesAICleanup("AI tools to clean up and complete models"))
     }
 
     /// The scanner reads literals, skips comments and previews.

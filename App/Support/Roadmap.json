@@ -12,13 +12,25 @@
     },
     {
       "title": {
+        "en": "AI cleanup, early access",
+        "uk": "AI-обробка, ранній доступ"
+      },
+      "detail": {
+        "en": "In this version, for supporters: AI cleanup in the viewer recognises the scan. For an object it cuts the object out, without the table, the room or hands; for a room it removes people and what moved, straightens the walls and fills small holes. It runs on the Neural Engine, offline; nothing is uploaded. The result is a new model version; the original stays.",
+        "uk": "У цій версії, для підтримувачів: «AI-обробка» в переглядачі сама розпізнає скан. У предмета вирізає сам предмет, без столу, кімнати й рук; у кімнати прибирає людей і те, що рухалось, вирівнює стіни й закриває дрібні дірки. Працює на Neural Engine, без інтернету; нічого не завантажується. Результат — нова версія моделі, оригінал лишається."
+      },
+      "with": "aiProcessing"
+    },
+    {
+      "title": {
         "en": "On-device AI, experimental",
         "uk": "AI на пристрої, експериментально"
       },
       "detail": {
         "en": "One AI processing action recognises the scan: for an object it removes the table, the room and hands; for a room, people, wavy walls and small holes. It runs on the Neural Engine, offline; nothing is uploaded. We're testing it now and ship it only if it really works well.",
         "uk": "Одна дія «AI-обробка» сама розпізнає скан: у предмета прибирає стіл, кімнату й руки, у кімнати — людей, хвилі на стінах і дрібні дірки. Працює на Neural Engine, без інтернету; нічого не завантажується. Зараз ми це перевіряємо й випустимо, лише якщо справді працює добре."
-      }
+      },
+      "without": "aiProcessing"
     }
   ],
   "next": [

@@ -265,26 +265,13 @@ struct ObjectCleanupLabScreen: View {
         Log.ai.info("ai_lab_run", "", fields)
     }
 
-    /// Appended to the source model's pipeline version.
-    nonisolated static let pipelineSuffix = "+ai-object"
-
+    /// A new model version (`<pipeline>+ai-object`), as AI cleanup saves it: its texture keeps only what
+    /// the kept triangles show (`AICleanupRunner.keepingOnlyItsOwnTexture`).
     nonisolated static func save(_ mesh: TriangleMesh, of item: LibraryScan, source: ModelEntry, library: ScanLibrary) throws -> ModelEntry {
-        let title = item.manifest.name
-        let data = try USDZWriter.archive(mesh, name: title, baseName: ExportFileName.make(from: title))
-        let file = FileManager.default.temporaryDirectory.appending(path: "ai-object-\(UUID().uuidString).usdz")
-        try data.write(to: file, options: .atomic)
-        let size = mesh.bounds?.size ?? .zero
-        let entry = ModelEntry(
-            path: "", quality: source.quality, pipelineVersion: source.pipelineVersion + pipelineSuffix, createdAt: Date(),
-            triangles: mesh.triangleCount,
-            dimensionsMillimetres: Dimensions(x: Double(size.x) * 1_000, y: Double(size.y) * 1_000, z: Double(size.z) * 1_000),
-            accuracyMillimetres: source.accuracyMillimetres, textureSize: source.textureSize)
-        do {
-            return try library.addModel(to: item.id, moving: file, entry: entry)
-        } catch {
-            try? FileManager.default.removeItem(at: file)
-            throw error
-        }
+        let (kept, texture) = AICleanupRunner.keepingOnlyItsOwnTexture(mesh)
+        return try DeviceAICleanupEngine.save(
+            kept, of: item, source: source, step: .aiObject,
+            textureSize: DeviceAICleanupEngine.textureSide(texture, source: source), library: library)
     }
 
     nonisolated static func seconds(_ duration: Duration) -> Double {
