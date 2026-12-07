@@ -104,6 +104,23 @@ TestFlight-білд між релізами (`remote-xcode.sh run testflight` н
 
 У лозі кожного TestFlight-білда є рядок `internal tools in Lidarka: …`, і `test` друкує такий самий для Debug-збірки симулятора. Там маркери мають знаходитись: так видно, що перевірка бачить інструменти, коли вони є.
 
+### Перевірка без завантаження
+
+`bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` (задача `appstore-check`) проходить шлях App Store до upload і зупиняється. Нічого не потрапляє в App Store Connect, номер білда не резервується, тег не ставиться. Запускайте перед релізом і після змін у `project.yml`, `App/Internal` чи підписі.
+
+1. Ті самі запобіжники 1–3, що вище.
+2. Експорт архіву, підписаний для App Store (`ExportOptions.plist`: `method` = `app-store-connect`, `destination` = `export`). `.ipa` лишається на Mac.
+3. Перевірка `.ipa`: bundle id, версія, номер, `ITSAppUsesNonExemptEncryption=false`, privacy manifest, жодного маркера внутрішніх інструментів, підпис **Apple Distribution**, `get-task-allow` = false. Потім `.ipa` видаляється.
+
+У лозі (диспетчер повторює їх у підсумку `remote-xcode: App Store check: …`):
+
+```
+appstore-check: internal tools in Lidarka: none (0 of 8 markers)
+appstore-check: internal tools: excluded (App Store candidate: the project without LIDARKA_INTERNAL, none in the binary)
+appstore-check: the .ipa is signed by Apple Distribution: …
+appstore-check: OK: version X.Y.Z, build N checked through the export; nothing uploaded (a check)
+```
+
 ```mermaid
 flowchart LR
   A["run testflight --appstore"] --> S{"project.yml коміту<br/>називає LIDARKA_INTERNAL?"}

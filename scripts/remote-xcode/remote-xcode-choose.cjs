@@ -66,7 +66,7 @@ const { closeSync, constants, fstatSync, openSync, readFileSync } = require("nod
 const { join } = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const JOBS = Object.freeze(["build", "test", "test-full", "screens", "testflight", "appstore"]);
+const JOBS = Object.freeze(["build", "test", "test-full", "screens", "testflight", "appstore", "appstore-check"]);
 /** The disk gate with its margin. */
 const DISK = Object.freeze({ gateGiB: 20, marginGiB: 3 });
 const TOOLS = Object.freeze(["xcodegen", "node", "bun"]);
@@ -247,7 +247,7 @@ function settings(env) {
 /** The usage, with this configuration's hosts. */
 const usageLine = (hosts) => {
   const h = hosts.join("|");
-  return `usage: remote-xcode.sh probe | choose <job> [--host ${h}] | run <job> [--full | --appstore] [--sha <sha>] [--host ${h}] | stop <host> <run-id> | fetch <host> <run-id>`;
+  return `usage: remote-xcode.sh probe | choose <job> [--host ${h}] | run <job> [--full | --appstore [--check]] [--sha <sha>] [--host ${h}] | stop <host> <run-id> | fetch <host> <run-id>`;
 };
 
 /** `<job> [--host <host>]`: { job, override? }, or a usage error (exit 2). */
