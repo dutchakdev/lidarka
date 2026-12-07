@@ -63,10 +63,10 @@ enum QuickLidarModelWriter {
 
         var mesh = geometry
         var report = Report(metrics: ProcessedModelMetrics(), geometry: geometryReport)
-        let keyframes = Self.keyframes(from: reader)
+        let keyframes = QuickLidarTexturing.keyframes(from: reader)
         report.keyframes = keyframes.count
         if !keyframes.isEmpty {
-            let options = TextureAtlas.Options(atlasSize: QuickLidarPolicy.atlasSize(detail))
+            let options = QuickLidarTexturing.options(detail)
             let plan = TextureAtlas.plan(geometry, keyframes: keyframes.map(\.keyframe), options: options)
             report.unseenTriangles = plan.unseenTriangles
             endStage("plan")
@@ -111,15 +111,6 @@ enum QuickLidarModelWriter {
         report.seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
         progress(1)
         return report
-    }
-
-    /// The capture's texture keyframes, at most `QuickLidarPolicy.maxTextureKeyframes`, evenly spread.
-    static func keyframes(from reader: LidarCaptureReader?) -> [(keyframe: TextureKeyframe, image: URL)] {
-        guard let all = try? reader?.textureKeyframes(), !all.isEmpty
-        else { return [] }
-        let limit = QuickLidarPolicy.maxTextureKeyframes
-        guard all.count > limit else { return all }
-        return (0..<limit).map { all[$0 * all.count / limit] }
     }
 
     /// A keyframe as the camera took it (sensor orientation, no EXIF rotation), at most `maxPixelSide`.

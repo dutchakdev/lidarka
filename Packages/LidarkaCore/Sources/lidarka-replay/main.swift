@@ -110,6 +110,13 @@ func describeMirrors(_ report: QuickLidarReconstruction.GeometryReport, kept: Bo
     return line
 }
 
+func describeTexture(_ texture: QuickLidarReplayReport.Texture) -> String {
+    var line = "texture: \(texture.usedKeyframes) keyframes used of \(texture.scoredKeyframes) scored (\(texture.captureKeyframes) in the capture)"
+    line += " · \(texture.charts) charts · atlas \(texture.atlasSize) at \(text(Double(texture.scale), 3)) texel/px · plan \(text(texture.seconds, 2)) s"
+    line += "\n  untextured \(texture.unseenTriangles) of \(texture.triangles) triangles (\(text(texture.unseenShare * 100, 1)) %)"
+    return line
+}
+
 func write(_ mesh: TriangleMesh?, to path: String?, label: String) {
     guard let path, let mesh else { return }
     let data = PLYWriter.binary(mesh, comments: ["lidarka-replay \(label)", "units metres, ARKit world axes (Y up)"])
@@ -149,6 +156,11 @@ let longEdge = result.parameters.voxelSize * 4
 print(describe("raw mesh (marching cubes, as the live mesh)", result.raw, longEdge: longEdge) + " · \(text(result.seconds.extract, 2)) s")
 print(describeMirrors(result.geometry, kept: keepMirrors))
 print(describe("final mesh (cleaned, simplified)", result.final, longEdge: longEdge) + " · \(text(result.seconds.geometry, 2)) s")
+if let texture = result.texture {
+    print(describeTexture(texture))
+} else {
+    print("texture: no keyframes")
+}
 write(result.finalMesh, to: finalPLY, label: "final")
 write(result.rawMesh, to: rawPLY, label: "raw")
 if mirrorsPLY != nil, !keepMirrors, let raw = result.rawMesh {

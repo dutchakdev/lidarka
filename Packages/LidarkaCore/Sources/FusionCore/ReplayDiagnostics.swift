@@ -66,6 +66,27 @@ public enum QuickLidarReplayReport {
         public var rawMesh: TriangleMesh?
         public var finalMesh: TriangleMesh?
         public var seconds: (fuse: Double, extract: Double, geometry: Double) = (0, 0, 0)
+        /// The finalize's texture plan on the final mesh (nil without keyframes or when not asked for).
+        public var texture: Texture?
+    }
+
+    /// What the finalize's texture plan does with this capture: which keyframes, how much of the
+    /// model gets no picture. The bake itself needs the JPEGs decoded (ImageIO, the app's job).
+    public struct Texture: Sendable {
+        /// Keyframes the capture has, and the ones the plan scored.
+        public var captureKeyframes = 0
+        public var scoredKeyframes = 0
+        /// Keyframes some chart uses (the ones the bake decodes).
+        public var usedKeyframes = 0
+        public var charts = 0
+        public var triangles = 0
+        public var unseenTriangles = 0
+        /// Atlas texels per keyframe pixel.
+        public var scale: Float = 0
+        public var atlasSize = 0
+        public var seconds: Double = 0
+
+        public var unseenShare: Double { triangles > 0 ? Double(unseenTriangles) / Double(triangles) : 0 }
     }
 
     /// Fuses every frame of `capture` (a `capture/` folder) with the live session's voxel size, or
@@ -73,7 +94,8 @@ public enum QuickLidarReplayReport {
     /// found here are between recorded frames.
     public static func run(
         capture: URL, voxelSize: Float? = nil, availableMemory: UInt64? = 4_000_000_000,
-        thresholds: PoseJumpDetector.Thresholds = .init(), mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors
+        thresholds: PoseJumpDetector.Thresholds = .init(), mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors,
+        texture: Bool = true
     ) throws -> Result {
         let reader = try LidarCaptureReader(captureDirectory: capture)
         var info = reader.info
@@ -118,7 +140,32 @@ public enum QuickLidarReplayReport {
         result.finalMesh = geometry.mesh
         result.final = MeshStats(geometry.mesh, longEdge: longEdge)
         result.seconds.geometry = seconds(clock.now - start)
+
+        if texture, geometry.mesh.triangleCount > 0 {
+            result.texture = plan(geometry.mesh, reader: reader, detail: info.detail)
+        }
         return result
+    }
+
+    /// The finalize's texture plan for `mesh`, as `QuickLidarModelWriter` makes it; nil without keyframes.
+    public static func plan(_ mesh: TriangleMesh, reader: LidarCaptureReader, detail: QuickLidarDetail) -> Texture? {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let keyframes = QuickLidarTexturing.keyframes(from: reader)
+        guard !keyframes.isEmpty else { return nil }
+        let options = QuickLidarTexturing.options(detail)
+        let plan = TextureAtlas.plan(mesh, keyframes: keyframes.map(\.keyframe), options: options)
+        var texture = Texture()
+        texture.seconds = seconds(clock.now - start)
+        texture.captureKeyframes = reader.keyframeRecords.count
+        texture.scoredKeyframes = keyframes.count
+        texture.usedKeyframes = plan.usedKeyframes.count
+        texture.charts = plan.charts.count
+        texture.triangles = mesh.triangleCount
+        texture.unseenTriangles = plan.unseenTriangles
+        texture.scale = plan.scale
+        texture.atlasSize = plan.atlasSize
+        return texture
     }
 
     static func seconds(_ duration: Duration) -> Double {
