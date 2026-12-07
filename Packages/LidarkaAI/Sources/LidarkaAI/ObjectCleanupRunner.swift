@@ -5,7 +5,8 @@ import MeshCore
 
 /// «Вирізати предмет» on a Quick LiDAR scan: the capture's keyframes through Vision (`ObjectSegmenter`),
 /// then `ObjectCleanup` on the model. Synchronous and slow (Vision on every keyframe): call it off
-/// the main actor. The model must be in the capture's world axes (the scan's own model, not a
+/// the main actor. Cancellable: inside a task, a cancel stops it at the next keyframe with
+/// `CancellationError`. The model must be in the capture's world axes (the scan's own model, not a
 /// scaled edit): `depthAgreement` checks it first. The outcome carries the «AI-обробка» route
 /// (`AIProcessingKind`): whether the scan is of an object at all.
 public enum ObjectCleanupRunner {
@@ -105,6 +106,7 @@ public enum ObjectCleanupRunner {
         var decodeSeconds = 0.0, vision = ObjectSegmenter.Timing(), empty = 0
         var visionSize = (width: 0, height: 0)
         for (index, entry) in keyframes.enumerated() {
+            try Task.checkCancellation()
             progress?(index, keyframes.count)
             start = clock.now
             guard let image = KeyframePictures.decode(entry.image, maxSide: options.segmenter.maxSide) else { continue }
@@ -129,12 +131,14 @@ public enum ObjectCleanupRunner {
                 instances: segmentation.instances, mask: segmentation.mask))
         }
         progress?(keyframes.count, keyframes.count)
+        try Task.checkCancellation()
 
         start = clock.now
         let box = reader.info.bounds.map { ObjectCleanup.Target.limitBox(center: ($0.min + $0.max) / 2) }
         let chosen: ObjectCleanup.Target = target ?? box ?? .automatic(focus: nil)
         let result = ObjectCleanup.clean(mesh, views: views, target: chosen, options: options.cleanup)
         let cleanupSeconds = ObjectSegmenter.seconds(start.duration(to: clock.now))
+        try Task.checkCancellation()
         start = clock.now
         let route = AIProcessingKind.decide(mesh: mesh, views: views, result: result, options: options.cleanup, override: options.route)
         return Outcome(

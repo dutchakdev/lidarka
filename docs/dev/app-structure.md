@@ -24,6 +24,7 @@ flowchart LR
     C["Capture/ · Capture/QuickLidar/"]
     P["Processing/ (черга, S15)"]
     V["Viewer/ · Edit/ · Export/ · Import/ · Model/"]
+    AIA["AI/ (AI-обробка)"]
     I["Internal/ · Lab/ (лише internal-збірки)"]
     DG["Diagnostics/ (журнал, звіт)"]
   end
@@ -42,9 +43,10 @@ flowchart LR
 | `Packages/LidarkaCore/Sources/ScanCore/Processing*.swift`, `USDZArchive.swift` | логіка черги обробки: журнал FIFO, паузи, коди помилок, ETA, переходи маніфесту, вміст USDZ ([processing](processing.md)) |
 | `App/RootView.swift`, `App/LidarkaApp.swift` | корінь: онбординг або бібліотека, тема, `LibraryModel`, `ProcessingRunner`, `SupportStore` і `DeviceProbe` в environment; черга стежить за бібліотекою й за переднім планом |
 | `App/Library/` | S04/S27: `LibraryScreen`, `LibraryModel`, мініатюри, промпти перейменування й видалення |
-| `App/Details/` | S05: `ScanDetailsSheet` («Відкрити модель» веде в переглядач) |
+| `App/Details/` | S05: `ScanDetailsSheet` («Відкрити модель» веде в переглядач), «Версії моделі» (рядки `VersionsL10n` / `Versions.xcstrings`) |
 | `App/Viewer/` | S16 `ModelViewerScreen` + `ViewerModel`, `ModelViewport` (RealityView, orbit-камера, жести), `SceneFactory` (entity, матеріали, світло), S21 `ARQuickLook`, рядки `ViewerL10n` / `Viewer.xcstrings`. Деталі — [viewer-export.md](viewer-export.md) |
 | `App/Edit/` | S17: `EditScreen`, `EditModel` (правки й нова версія моделі), `EditOverlay` (ручки X/Y/Z) |
+| `App/AI/` | «AI-обробка» в переглядачі: `AICleanupModel` (етапи, скасування, екран не гасне), `DeviceAICleanupEngine` (Vision → предмет або простір → нова версія, журнал), `AICleanupSheet`, тексти `AIText` / `AI.xcstrings` лише з `ReleaseScope.aiProcessing` ([ai-cleanup](ai-cleanup.md)) |
 | `App/Export/` | S20: `ExportSheet`, `ExportModel`, `ExportPipeline` (файли, ZIP, сирі дані, замкнена копія для «3D-друк»), `FileHandoff` (share sheet, «Файли»), рядки `ExportL10n` / `Export.xcstrings`. Друк — [export-formats.md § Друк](export-formats.md#друк-замкнена-модель-printrepair) |
 | `App/Import/` | S28: `ImportModel`, `ModelImporter` (файл → бандл), картки прогресу й помилки |
 | `App/Model/` | файл моделі → `TriangleMesh`: `ModelFileLoader` (усі формати, ZIP), `ModelIOLoader` (USDZ / OBJ), `ImageCoding` (текстури, мініатюри) |
@@ -55,7 +57,7 @@ flowchart LR
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
 | `App/Capture/` | флоу зйомки: Object Capture ([capture](capture.md)) і `QuickLidar/` — ARKit + Metal TSDF ([quick-lidar](quick-lidar.md)); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
 | `Packages/LidarkaCore/Sources/FusionCore` | злиття глибини без Apple-фреймворків: TSDF-еталон, marching cubes, очищення, текстурний атлас, формат сирих даних LiDAR, експорт камер. Тести на Linux |
-| `Packages/LidarkaAI` | AI на пристрої поверх вбудованих моделей Apple (Vision), лише Apple-платформи: `ObjectSegmenter`, `ObjectCleanupRunner` для «Вирізати предмет» ([S-AI-2](../spikes/s-ai-2-object-cleanup.md)); сам алгоритм — `ObjectCleanup` у `FusionCore` |
+| `Packages/LidarkaAI` | AI на пристрої поверх вбудованих моделей Apple (Vision), лише Apple-платформи: `ObjectSegmenter`, `PersonSegmenter`, `ObjectCleanupRunner` і `SpaceCleanupRunner` (обидва скасовуються), `AICleanupRunner` — один прохід Vision, маршрут, предмет або простір і текстура без зайвого ([ai-cleanup](ai-cleanup.md)); самі алгоритми — `ObjectCleanup`, `SpaceCleanup`, `CutOutTexture` у `FusionCore` |
 | `App/Diagnostics/` | журнал на пристрої (`Log`, `DiagnosticsSink`), MetricKit, бортовий самописець Швидкого LiDAR, «Звіт для розробника» ([diagnostics](diagnostics.md)) |
 | `Packages/LidarkaCore/Sources/ScanCore/Diagnostics*.swift`, `Sources/lidarka-replay` | формат журналу, ротація, план ZIP і короткий звіт; replay запису LiDAR на Linux |
 | `App/Processing/` | черга обробки на пристрої (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, сповіщення, S15 і кільце в тулбарі ([processing](processing.md)) |
@@ -103,14 +105,15 @@ flowchart TD
 
 ## Обсяг релізу: `ReleaseScope`
 
-Застосунок не обіцяє того, чого в релізі немає. `ScanCore.ReleaseScope.current` має два перемикачі, обидва вимкнені в 1.0:
+Застосунок не обіцяє того, чого в релізі немає. `ScanCore.ReleaseScope.current` має три перемикачі: два вимкнені в 1.0, `aiProcessing` увімкнено (гейт G2, [план 1.0](../release/1.0-plan.md)):
 
 | Перемикач | Вимкнено (1.0) | Увімкнено |
 |---|---|---|
 | `roomMode` | режиму «Приміщення» немає: `availability(.room)` — `.unavailable(.notInRelease)`, рядка в «Можливостях пристрою» й онбордингу немає, онбординг не обіцяє «план поверху» | RoomPlan вирішує, як раніше |
 | `macApp` | без Object Capture «Об'єкт» і «Ділянка» — `.unavailable(.noObjectCapture)` («Object Capture не підтримується»), рядка «Максимум на Mac» немає, підказка точності не згадує Mac | `.captureOnly`: «знімати тут, обробляти на Mac» |
+| `aiProcessing` (у 1.0 увімкнено) | «AI-обробки» немає: ні кнопки, ні перемикача в «Для підтримувачів», ні рядка про ранній доступ; AI-версії звуться «Змінена»; родмап каже «AI на пристрої, експериментально» | кнопка в переглядачі, перемикач, «Підтримувачі отримують ранній доступ до AI-обробки…» ([ai-cleanup](ai-cleanup.md)) |
 
-Тексти, що залежать від перемикачів, живуть лише в `App/Shared/ScopedText.swift`: повертають `nil` або чесну версію, коли перемикач вимкнено. Тест `AppTests/ReleaseScopeTextTests` проходить усі String Catalogs і код застосунку та `LidarkaUI` (без `App/Internal`, `App/Lab`, прев'ю й галереї). Рядок, що згадує застосунок для Mac, план поверху чи «в розробці», має бути в `ScopedText` і не з'являтись із `.current`; інакше тест падає. Фільтр «Кімнати» в бібліотеці й так з'являється лише тоді, коли є скани кімнат. Число «±N мм» у деталях і переглядачі показується лише тоді, коли його щось виміряло (нижче).
+Тексти, що залежать від перемикачів, живуть лише в `App/Shared/ScopedText.swift`: повертають `nil` або чесну версію, коли перемикач вимкнено. Тест `AppTests/ReleaseScopeTextTests` проходить усі String Catalogs і код застосунку та `LidarkaUI` (без `App/Internal`, `App/Lab`, прев'ю й галереї). Рядок, що згадує застосунок для Mac, план поверху чи «в розробці», має бути в `ScopedText` і не з'являтись із `.current`; інакше тест падає. Рядки AI-обробки живуть у `App/AI/AIText.swift` (значення `AIText` існує лише з `aiProcessing`) і `App/AI/AI.xcstrings`; той самий тест не пускає їх деінде. Фільтр «Кімнати» в бібліотеці й так з'являється лише тоді, коли є скани кімнат. Число «±N мм» у деталях і переглядачі показується лише тоді, коли його щось виміряло (нижче).
 
 ### Відповідність LiDAR
 
@@ -164,7 +167,8 @@ sequenceDiagram
   Note over App,M: onClose зйомки · повернення на передній план · повернення з Налаштувань → refresh()
 ```
 
-- **Зміни** (перейменування, видалення, переобробка, видалення сирих даних, «OK» на банері відновлення) йдуть у `ScanLibrary`, після чого модель перечитує бібліотеку.
+- **Зміни** (перейменування, видалення, переобробка, видалення сирих даних, «OK» на банері відновлення, «Зробити поточною», «Повернути оригінал», «Видалити версію») йдуть у `ScanLibrary`, після чого модель перечитує бібліотеку.
+- **Версії моделі:** правка в редакторі й AI-обробка додають у `ScanManifest.models` нову версію (`<конвеєр>+edit` · `+ai-object` · `+ai-space`) і роблять її поточною (`currentModel` у `scan.json`). Переглядач, редактор і експорт беруть поточну (`LibraryScan.availableModel`); без вибору — найновішу найкращої якості. Оригінал не видаляється окремо ([ai-cleanup](ai-cleanup.md#версії-моделі)).
 - **Статус → бейдж:** `capturing` / `captured` → «Тільки сирі дані», `processing` → «У черзі», `failed` → «Помилка». Для `ready` бейдж залежить від походження: `origin` = demo → «Демо», imported → «Імпортовано», модель `max` → «Максимум · Mac», інакше бейджа немає.
 - **Переобробити** ставить `status = .processing` і знімає `failure`. Обробку підхоплює черга ([processing](processing.md)). Без кадрів дія недоступна.
 - **Черга обробки** (`ProcessingRunner`) отримує список сканів після кожного перечитування бібліотеки, а після кожної своєї зміни маніфестів перечитує бібліотеку. Картка скану в обробці показує живий %, тулбар — кільце з кількістю сканів у черзі.
@@ -207,6 +211,7 @@ sequenceDiagram
 | Журнал, звіт для розробника, replay (Linux) і ZIP, черга запису, самописець (Simulator) | `ScanCoreTests/Diagnostics*Tests.swift`, `FusionCoreTests/PoseJumpTests.swift`, `AppTests/DiagnosticsTests.swift` | обидві команди вище; читач — `node --test scripts/diag/report.test.cjs` |
 | Обсяг релізу: режими, рядки каталогів і коду | `ScanCoreTests/DeviceCapabilitiesTests.swift`, `AppTests/ReleaseScopeTextTests.swift` | обидві команди вище |
 | Екран не гасне: причини, черга, пауза, фон | `AppTests/IdleTimerGuardTests.swift`, `AppTests/ProcessingRunnerTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| AI-обробка й версії: доступ, версії (Linux), текстура без кімнати (Linux і Mac), модель обробки зі скриптовим рушієм, рядки `AI` / `Versions` (Simulator) | `ScanCoreTests/ModelVersionsTests.swift`, `FusionCoreTests/CutOutTextureTests.swift`, `LidarkaAITests/AICleanupTextureTests.swift`, `AppTests/AICleanupTests.swift` | обидві команди вище |
 
 Важкі синтетичні тести FusionCore (`.tags(.heavy)`) Linux проганяє завжди, а Mac — лише з `run test --full` ([тести на Mac](remote-builds.md#тести-на-mac)).
 
@@ -214,5 +219,4 @@ sequenceDiagram
 
 - **Обробка:** дозйомка в той самий скан (зараз «Доснімати» відкриває нову зйомку), власна Live Activity, deep link зі сповіщення. Див. [processing](processing.md).
 - **Mac-компаньйон** і **режим «Приміщення»** — за `ReleaseScope` ([вище](#обсяг-релізу-releasescope)): дії «Обробити на Mac» сховані, рядків про Mac і план поверху в інтерфейсі немає. Коли щось із цього з'явиться: увімкнути перемикач, переглянути тексти в `ScopedText` і прогнати `ReleaseScopeTextTests`.
-- **Посилання в «Про застосунок»** («Код на GitHub», контриб'ютори, повідомити про проблему) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`. «Підтримати проєкт» уже є: це добровільна покупка ([support-purchase](support-purchase.md)).
 - **Сортування й multi-select** бібліотеки, iPad sidebar / inspector. Обмеження переглядача, експорту й імпорту описані в [viewer-export.md](viewer-export.md#обмеження).

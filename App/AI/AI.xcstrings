@@ -1,0 +1,416 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "AI cleanup": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-обробка"
+          }
+        }
+      }
+    },
+    "AI cleanup cancelled. The model is untouched.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-обробку скасовано. Модель не змінено."
+          }
+        }
+      }
+    },
+    "AI cleanup didn't finish": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-обробку не завершено"
+          }
+        }
+      }
+    },
+    "AI cleanup recognises the scan and does what fits. An object: it cuts the object out, without the table, the room around it or hands. A room: it removes people and what moved, straightens the walls and floor and fills small holes. The result is a new model version; the original stays.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-обробка сама розпізнає скан і робить те, що йому пасує. Предмет — вирізає сам предмет, без столу, кімнати навколо й рук. Кімната — прибирає людей і те, що рухалось, вирівнює стіни й підлогу та закриває дрібні дірки. Результат — нова версія моделі, оригінал лишається."
+          }
+        }
+      }
+    },
+    "AI cleanup works on Quick LiDAR scans made in Lidarka: it needs their LiDAR depth and keyframes.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-обробка працює зі сканами «Швидкий LiDAR», зробленими в Lidarka: їй потрібні їхні кадри й глибина LiDAR."
+          }
+        }
+      }
+    },
+    "AI: object": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI: предмет"
+          }
+        }
+      }
+    },
+    "AI: object cut out": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI: вирізаний предмет"
+          }
+        }
+      }
+    },
+    "AI: space": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI: простір"
+          }
+        }
+      }
+    },
+    "AI: space cleaned up": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI: очищений простір"
+          }
+        }
+      }
+    },
+    "About support": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Про підтримку"
+          }
+        }
+      }
+    },
+    "An experimental feature: supporters try it first, as a thank-you. Every core feature stays free.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експериментальна функція: підтримувачі пробують її першими, як подяку. Усі основні функції лишаються безкоштовними."
+          }
+        }
+      }
+    },
+    "Cancelling…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасовуємо…"
+          }
+        }
+      }
+    },
+    "Cleaning up the space…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очищаємо простір…"
+          }
+        }
+      }
+    },
+    "Couldn't save the new version. The model is untouched. Check free space and try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося зберегти нову версію. Модель не змінено. Перевір вільне місце й спробуй знову."
+          }
+        }
+      }
+    },
+    "Cuts the object out of a scan or cleans up a room. In the viewer, on Quick LiDAR scans.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вирізає предмет зі скану або очищає кімнату. У переглядачі, для сканів «Швидкий LiDAR»."
+          }
+        }
+      }
+    },
+    "Cutting out the object…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вирізаємо предмет…"
+          }
+        }
+      }
+    },
+    "Early access for supporters": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ранній доступ для підтримувачів"
+          }
+        }
+      }
+    },
+    "It runs on this device, offline. Nothing is uploaded.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Працює на цьому пристрої, без інтернету. Нічого не завантажується."
+          }
+        }
+      }
+    },
+    "Lidarka found neither one object to cut out nor a room's walls and floor. The model stays as it was.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidarka не знайшла ні одного предмета, щоб вирізати, ні стін і підлоги кімнати. Модель лишається як була."
+          }
+        }
+      }
+    },
+    "Loose bits removed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрано зайві шматки"
+          }
+        }
+      }
+    },
+    "Nothing recognised": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не розпізнано"
+          }
+        }
+      }
+    },
+    "Nothing to clean up": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нема чого очищати"
+          }
+        }
+      }
+    },
+    "Object cut out": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет вирізано"
+          }
+        }
+      }
+    },
+    "People removed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрано людей"
+          }
+        }
+      }
+    },
+    "Reading the scan…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читаємо скан…"
+          }
+        }
+      }
+    },
+    "Recognising the scan: frame %lld of %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розпізнаємо скан: кадр %lld з %lld"
+          }
+        }
+      }
+    },
+    "Removed what was around the object: %@ of the model.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрано все навколо предмета: %@ моделі."
+          }
+        }
+      }
+    },
+    "Saved as a new model version. The original stays: Details › Model versions.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збережено як нову версію моделі. Оригінал лишається: «Деталі» › «Версії моделі»."
+          }
+        }
+      }
+    },
+    "Saving the new version…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберігаємо нову версію…"
+          }
+        }
+      }
+    },
+    "Small holes filled: %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрито дрібних дірок: %lld"
+          }
+        }
+      }
+    },
+    "Space cleaned up": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Простір очищено"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почати"
+          }
+        }
+      }
+    },
+    "Supporters get early access to AI cleanup, see the roadmap and can suggest a feature.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримувачі отримують ранній доступ до AI-обробки, бачать родмап і можуть запропонувати функцію."
+          }
+        }
+      }
+    },
+    "The model is untouched. Try again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель не змінено. Спробуй ще раз."
+          }
+        }
+      }
+    },
+    "The scan is being processed. Try again when it's done.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан ще обробляється. Спробуй, коли закінчиться."
+          }
+        }
+      }
+    },
+    "The scan's own model is gone, and AI cleanup starts from it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Власної моделі скану вже немає, а AI-обробка починає саме з неї."
+          }
+        }
+      }
+    },
+    "This can take a few minutes; keep Lidarka open. You can cancel at any time.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це може тривати кілька хвилин; не закривай Lidarka. Скасувати можна будь-коли."
+          }
+        }
+      }
+    },
+    "This room scan has no people, moving things or bumps to remove. The model stays as it was.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цьому скані кімнати немає людей, рухомого чи нерівностей, які варто прибрати. Модель лишається як була."
+          }
+        }
+      }
+    },
+    "This scan's raw data is deleted, and AI cleanup needs it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сирі дані цього скану видалено, а AI-обробці вони потрібні."
+          }
+        }
+      }
+    },
+    "Walls and floor straightened": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вирівняно стіни й підлогу"
+          }
+        }
+      }
+    },
+    "What moved during the scan removed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрано те, що рухалось під час сканування"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -91,7 +91,8 @@ extension ScanLibrary {
             captureURL: bundle.captureURL)
     }
 
-    /// Success: the model joins the manifest (newest last), `status = .ready`, the failure goes.
+    /// Success: the model joins the manifest (newest last), `status = .ready`, the failure goes. A
+    /// version chosen in the details stops being current: the new reconstruction is shown.
     /// `pipelineVersion` names the engine that made it; nil means Object Capture on this system.
     @discardableResult
     public func completeProcessing(
@@ -104,6 +105,7 @@ extension ScanLibrary {
                 pipelineVersion: pipelineVersion ?? ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion),
                 createdAt: now, triangles: metrics.triangles, dimensionsMillimetres: metrics.dimensionsMillimetres,
                 accuracyMillimetres: metrics.accuracyMillimetres, textureSize: metrics.largestTextureSide))
+            manifest.currentModelPath = nil
             manifest.status = .ready
             manifest.failure = nil
         }

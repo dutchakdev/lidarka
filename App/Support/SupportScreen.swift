@@ -60,7 +60,8 @@ struct SupportScreen: View {
         .background(.token(.bgPrimary))
     }
 
-    /// The promise, then the one honest line on what supporters see; no future feature is named.
+    /// The promise, then the one honest line on what supporters see (with AI cleanup in the release,
+    /// its early access: `ScopedText.supportersSee`); no future feature is named.
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
             Image(systemName: "heart")
@@ -70,7 +71,7 @@ struct SupportScreen: View {
             Text(SupportL10n.pitch)
                 .font(Typography.body)
                 .foregroundStyle(.token(.fgPrimary))
-            Text(SupportL10n.supportersSee)
+            Text(ScopedText.supportersSee())
                 .font(Typography.footnote)
                 .foregroundStyle(.token(.fgSecondary))
         }

@@ -367,8 +367,9 @@ extension ViewerL10n {
     }
 
     /// The viewer's subtitle: the model's quality («Максимум · Mac», «На пристрої»), «Імпортовано ·
-    /// OBJ» or «Демо», with «змінено» after an edit.
-    static func subtitle(for item: LibraryScan) -> String? {
+    /// OBJ» or «Демо», with «змінено» after an edit and «AI: предмет» / «AI: простір» for an AI
+    /// cleanup's version (`AIText`, only in a release with it; without, it reads as changed).
+    static func subtitle(for item: LibraryScan, ai: AIText? = AIText()) -> String? {
         var parts: [String] = []
         let kind = item.manifest.origin?.kind
         if kind == .demo {
@@ -379,8 +380,14 @@ extension ViewerL10n {
         } else if let model = item.availableModel {
             parts.append(model.quality == .max ? String(localized: maximumOnMac) : String(localized: model.quality.title))
         }
-        if item.availableModel?.pipelineVersion.hasSuffix(EditModel.pipelineSuffix) == true {
-            parts.append(String(localized: edited))
+        if let model = item.availableModel {
+            let version = ModelVersion(entry: model, isCurrent: true)
+            if let label = ai?.subtitle(version.kind) {
+                parts.append(String(localized: label))
+                if version.isEdited { parts.append(String(localized: edited)) }
+            } else if version.kind != .original {
+                parts.append(String(localized: edited))
+            }
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

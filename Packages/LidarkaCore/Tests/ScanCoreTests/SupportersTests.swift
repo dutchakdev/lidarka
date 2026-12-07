@@ -91,6 +91,33 @@ struct RoadmapTests {
         }
     }
 
+    /// One plan item, worded for a build with the part and for one without (`ReleaseScope`).
+    @Test func anItemCanDependOnAReleaseSwitch() throws {
+        let now = #"[{"title": {"en": "One", "uk": "Один"}, "detail": {"en": "D", "uk": "Д"}}, "#
+            + #"{"title": {"en": "AI is here", "uk": "AI є"}, "detail": {"en": "D", "uk": "Д"}, "with": "aiProcessing"}, "#
+            + #"{"title": {"en": "AI is coming", "uk": "AI буде"}, "detail": {"en": "D", "uk": "Д"}, "without": "aiProcessing"}]"#
+        let on = try Roadmap(json: Self.source(now: now), language: "en", scope: .everything)
+        #expect(on.items(.now).map(\.title) == ["One", "AI is here"])
+        #expect(on.items(.now).map(\.id) == ["now-0", "now-1"])
+        let off = try Roadmap(
+            json: Self.source(now: now), language: "uk", scope: ReleaseScope(roomMode: false, macApp: false, aiProcessing: false))
+        #expect(off.items(.now).map(\.title) == ["Один", "AI буде"])
+        // The id follows the source's order, whatever is left out.
+        #expect(off.items(.now).map(\.id) == ["now-0", "now-2"])
+    }
+
+    @Test func aSwitchThatIsNoneIsAnError() {
+        let now = #"[{"title": {"en": "T", "uk": "Т"}, "detail": {"en": "D", "uk": "Д"}, "with": "teleport"}]"#
+        #expect(throws: Roadmap.ReadError.unknownSwitch(stage: .now, item: 0, name: "teleport")) {
+            try Roadmap(json: Self.source(now: now), language: "en")
+        }
+        // A stage left with nothing in this build is as broken as an empty one.
+        let only = #"[{"title": {"en": "T", "uk": "Т"}, "detail": {"en": "D", "uk": "Д"}, "without": "aiProcessing"}]"#
+        #expect(throws: Roadmap.ReadError.emptyStage(.now)) {
+            try Roadmap(json: Self.source(now: only), language: "en", scope: .everything)
+        }
+    }
+
     @Test func versionsAreNotDates() {
         #expect(!Roadmap.hasAYear("Lidarka 1.0, then 1.x"))
         #expect(!Roadmap.hasAYear("≤ 10 s, 500 MB, 3MF"))

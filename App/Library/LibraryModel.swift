@@ -145,6 +145,24 @@ final class LibraryModel {
         try await perform { try $0.deleteRawData(of: id) }
     }
 
+    // MARK: Model versions («Деталі» › «Версії моделі»)
+
+    /// «Зробити поточною».
+    func setCurrentModel(of id: UUID, path: String) async throws {
+        _ = try await perform { try $0.setCurrentModel(id, path: path) }
+    }
+
+    /// «Повернути оригінал».
+    func restoreOriginal(of id: UUID) async throws {
+        _ = try await perform { try $0.restoreOriginal(id) }
+    }
+
+    /// «Видалити версію»: not the original. Returns the bytes freed.
+    @discardableResult
+    func deleteModel(of id: UUID, path: String) async throws -> Int64 {
+        try await perform { try $0.deleteModel(id, path: path) }
+    }
+
     /// The «Відновили» banner's OK.
     func acknowledgeRecovery() async {
         let ids = recovered.map(\.id)

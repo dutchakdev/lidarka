@@ -4,8 +4,9 @@ import ScanCore
 import SwiftUI
 
 /// S05 · everything about a scan and what can be done with it (sheet 6): the capture, the model,
-/// the storage, then the actions. Reads the live item from the library, so a rename shows at once;
-/// closes itself when the scan is gone. «Обробити на Mac» stays hidden until the Mac companion exists.
+/// its versions (when it has more than one: edits and AI cleanup each save one), the storage, then
+/// the actions. Reads the live item from the library, so a rename shows at once; closes itself when
+/// the scan is gone. «Обробити на Mac» stays hidden until the Mac companion exists.
 struct ScanDetailsSheet: View {
     let id: UUID
     /// «Відкрити модель» opens the viewer (S16) through this, after the sheet closes; without it,
@@ -25,6 +26,11 @@ struct ScanDetailsSheet: View {
     @State private var accuracyInfo: AccuracyBadge.Method = .lidarAgreement
     @State private var failure: ScanEditFailure?
     @State private var showsFailure = false
+    /// «Версії моделі»: the version whose actions are open, and the one about to be deleted.
+    @State private var versionActions: ModelVersion?
+    @State private var showsVersionActions = false
+    @State private var deletingVersion: ModelVersion?
+    @State private var showsVersionDeletion = false
 
     var body: some View {
         NavigationStack {
@@ -84,6 +90,9 @@ struct ScanDetailsSheet: View {
             if let entry = item.availableModel ?? item.manifest.bestModel {
                 modelSection(entry, mode: item.manifest.mode)
             }
+            if item.versions.count > 1 {
+                versionsSection(item)
+            }
             if let failure = item.manifest.failure {
                 failureSection(failure, item: item)
             }
@@ -101,6 +110,38 @@ struct ScanDetailsSheet: View {
             }
         } message: {
             Text("The model stays. Reprocessing this scan won't be possible.")
+        }
+        .confirmationDialog(
+            Text(verbatim: versionActions.map { VersionsL10n.name(of: $0) } ?? ""), isPresented: $showsVersionActions,
+            titleVisibility: .visible, presenting: versionActions
+        ) { version in
+            if !version.isCurrent {
+                Button {
+                    makeCurrent(version, of: item)
+                } label: {
+                    Text(VersionsL10n.makeCurrent)
+                }
+            }
+            if version.canDelete {
+                Button(role: .destructive) {
+                    deletingVersion = version
+                    showsVersionDeletion = true
+                } label: {
+                    Text(VersionsL10n.deleteVersion)
+                }
+            }
+        }
+        .confirmationDialog(
+            Text(VersionsL10n.deleteTitle), isPresented: $showsVersionDeletion, titleVisibility: .visible,
+            presenting: deletingVersion
+        ) { version in
+            Button(role: .destructive) {
+                deleteVersion(version, of: item)
+            } label: {
+                Text(VersionsL10n.deleteVersion)
+            }
+        } message: { version in
+            Text(VersionsL10n.deleteMessage(ScanFormat.bytes(Self.fileSize(of: version.entry, in: item))))
         }
         .alert(
             accuracyInfo == .lidarAgreement ? Text("How the match with LiDAR is measured") : Text("How accuracy is estimated"),
@@ -163,6 +204,65 @@ struct ScanDetailsSheet: View {
         } header: {
             ListSectionHeader(Text("Model"))
         }
+    }
+
+    /// «Версії моделі»: oldest first, the current one marked; a tap offers «Зробити поточною» and
+    /// «Видалити версію» (never the original's file), and «Повернути оригінал» when another is current.
+    private func versionsSection(_ item: LibraryScan) -> some View {
+        let current = item.versions.first(where: \.isCurrent)
+        return Section {
+            ForEach(item.versions) { version in
+                if (!version.isCurrent || version.canDelete) && !item.isBusy {
+                    Button {
+                        versionActions = version
+                        showsVersionActions = true
+                    } label: {
+                        versionRow(version)
+                    }
+                    .groupedListRow()
+                } else {
+                    versionRow(version)
+                        .groupedListRow()
+                }
+            }
+            if let current, current.kind != .original, item.versions.contains(where: { $0.kind == .original }) {
+                actionRow(Text(VersionsL10n.restoreOriginal), systemImage: "arrow.uturn.backward") { restoreOriginal(of: item) }
+                    .disabled(item.isBusy)
+            }
+        } header: {
+            ListSectionHeader(Text(VersionsL10n.section))
+        } footer: {
+            Text(VersionsL10n.footer)
+                .font(Typography.footnote)
+                .foregroundStyle(.token(.fgSecondary))
+        }
+    }
+
+    private func versionRow(_ version: ModelVersion) -> some View {
+        let entry = version.entry
+        var detail = [ScanFormat.longDate(entry.createdAt)]
+        if let triangles = entry.triangles { detail.append("\(ScanFormat.count(triangles)) ▲") }
+        return HStack(alignment: .firstTextBaseline, spacing: Spacing.x3) {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
+                Text(verbatim: VersionsL10n.name(of: version))
+                    .font(Typography.body)
+                    .foregroundStyle(.token(.fgPrimary))
+                Text(verbatim: detail.joined(separator: " · "))
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
+                    .monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            if version.isCurrent {
+                Label { Text(VersionsL10n.current) } icon: { Image(systemName: "checkmark") }
+                    .font(Typography.footnoteEmphasized)
+                    .foregroundStyle(.token(.fgPrimary))
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(version.isCurrent ? .isSelected : [])
     }
 
     private func failureSection(_ failure: ScanFailure, item: LibraryScan) -> some View {
@@ -283,6 +383,44 @@ struct ScanDetailsSheet: View {
                 show(error)
             }
         }
+    }
+
+    private func makeCurrent(_ version: ModelVersion, of item: LibraryScan) {
+        Task {
+            do {
+                try await model.setCurrentModel(of: item.id, path: version.entry.path)
+                Announcer.post(String(localized: VersionsL10n.madeCurrent))
+            } catch {
+                show(error)
+            }
+        }
+    }
+
+    private func restoreOriginal(of item: LibraryScan) {
+        Task {
+            do {
+                try await model.restoreOriginal(of: item.id)
+                Announcer.post(String(localized: VersionsL10n.restored))
+            } catch {
+                show(error)
+            }
+        }
+    }
+
+    private func deleteVersion(_ version: ModelVersion, of item: LibraryScan) {
+        Task {
+            do {
+                try await model.deleteModel(of: item.id, path: version.entry.path)
+                Announcer.post(String(localized: VersionsL10n.deleted))
+            } catch {
+                show(error)
+            }
+        }
+    }
+
+    static func fileSize(of entry: ModelEntry, in item: LibraryScan) -> Int64 {
+        // A resource value, not `attributesOfItem`: that also reads timestamps (required-reason API).
+        Int64((try? item.bundle.url(of: entry).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
 
     private func show(_ error: any Error) {

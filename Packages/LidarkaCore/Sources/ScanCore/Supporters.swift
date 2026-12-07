@@ -11,11 +11,16 @@ extension SupportEntry {
 }
 
 extension PremiumFeature {
-    /// The UserDefaults key of the supporter's own switch for an experimental feature: off until they
-    /// turn it on in the supporters' section.
+    /// The UserDefaults key of the supporter's own switch for an experimental feature in the
+    /// supporters' section; unset reads as `isOnByDefault`.
     public var settingKey: String { "experimental.\(rawValue)" }
 
-    /// An experimental feature runs only for a supporter who switched it on, and only once it is in
+    /// The supporter's switch: what they set, else `isOnByDefault`.
+    public func isOn(stored: Bool?) -> Bool {
+        stored ?? isOnByDefault
+    }
+
+    /// An experimental feature runs only for a supporter whose switch is on, and only once it is in
     /// the build (`shipped`).
     public func isActive(isSupporter: Bool, isOn: Bool, shipped: [PremiumFeature]) -> Bool {
         isUnlocked(isSupporter: isSupporter) && isOn && shipped.contains(self)
@@ -83,6 +88,10 @@ public struct FeatureRequestMail: Equatable, Sendable {
 /// Reading checks the whole source, not only the language asked for: every stage has items, every
 /// item has a title and a detail in each of `languages`, and no text carries a year. The content
 /// follows docs/02-product-plan.md; the screen says it is a plan, not a promise.
+///
+/// An item may depend on a `ReleaseScope` switch: `"with": "aiProcessing"` shows it only in a build
+/// with that part, `"without": "aiProcessing"` only in one without (the same plan item, worded for
+/// what this build has). Switches: `roomMode`, `macApp`, `aiProcessing`.
 public struct Roadmap: Equatable, Sendable {
     public enum Stage: String, CaseIterable, Sendable, Identifiable {
         case now, next, later
@@ -101,6 +110,8 @@ public struct Roadmap: Equatable, Sendable {
         case emptyStage(Stage)
         case missingText(stage: Stage, item: Int, field: String, language: String)
         case hasADate(stage: Stage, item: Int, language: String)
+        /// `with` or `without` names no `ReleaseScope` switch.
+        case unknownSwitch(stage: Stage, item: Int, name: String)
     }
 
     /// The languages every item must have; the first is the fallback.
@@ -111,8 +122,9 @@ public struct Roadmap: Equatable, Sendable {
 
     public func items(_ stage: Stage) -> [Item] { stages[stage] ?? [] }
 
-    /// The roadmap in `language` (`en` for any other language), after checking the whole source.
-    public init(json: Data, language: String) throws(ReadError) {
+    /// The roadmap in `language` (`en` for any other language) for the build's `scope`, after
+    /// checking the whole source.
+    public init(json: Data, language: String, scope: ReleaseScope = .current) throws(ReadError) {
         let source: Source
         do {
             source = try JSONDecoder().decode(Source.self, from: json)
@@ -125,6 +137,9 @@ public struct Roadmap: Equatable, Sendable {
             let entries = source.entries(stage)
             guard !entries.isEmpty else { throw .emptyStage(stage) }
             for (index, entry) in entries.enumerated() {
+                for name in [entry.with, entry.without].compactMap({ $0 }) where Self.switchIsOn(name, in: scope) == nil {
+                    throw .unknownSwitch(stage: stage, item: index, name: name)
+                }
                 for code in Self.languages {
                     for (field, texts) in [("title", entry.title), ("detail", entry.detail)] {
                         let text = texts[code]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -135,12 +150,27 @@ public struct Roadmap: Equatable, Sendable {
                     }
                 }
             }
-            stages[stage] = entries.enumerated().map { index, entry in
+            let shown = entries.enumerated().filter { _, entry in
+                entry.with.map { Self.switchIsOn($0, in: scope) == true } ?? true
+                    && entry.without.map { Self.switchIsOn($0, in: scope) == false } ?? true
+            }
+            guard !shown.isEmpty else { throw .emptyStage(stage) }
+            stages[stage] = shown.map { index, entry in
                 Item(id: "\(stage.rawValue)-\(index)", title: entry.title[chosen] ?? "", detail: entry.detail[chosen] ?? "")
             }
         }
         self.language = chosen
         self.stages = stages
+    }
+
+    /// A `ReleaseScope` switch by its name; nil for a name that is none.
+    static func switchIsOn(_ name: String, in scope: ReleaseScope) -> Bool? {
+        switch name {
+        case "roomMode": scope.roomMode
+        case "macApp": scope.macApp
+        case "aiProcessing": scope.aiProcessing
+        default: nil
+        }
     }
 
     /// A four-digit number from 1900 to 2099: the roadmap promises no dates.
@@ -154,6 +184,9 @@ public struct Roadmap: Equatable, Sendable {
         struct Entry: Decodable {
             let title: [String: String]
             let detail: [String: String]
+            /// Shown only with this `ReleaseScope` switch on, or only with it off.
+            let with: String?
+            let without: String?
         }
 
         let now: [Entry]

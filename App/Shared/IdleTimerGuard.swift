@@ -19,6 +19,8 @@ final class IdleTimerGuard {
         /// The Object Capture lab (internal): its capture screen and its reconstructions.
         case labCapture
         case labReconstruction
+        /// AI cleanup runs (`AICleanupModel`): Vision on every keyframe takes minutes.
+        case aiCleanup
     }
 
     /// The app's: it drives `UIApplication.shared`.

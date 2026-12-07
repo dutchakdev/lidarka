@@ -126,7 +126,7 @@ private struct WelcomeCard: View {
 }
 
 /// Card 2 «Твоє — назавжди». Every promise is true with the voluntary supporter purchase too: every
-/// feature stays free. The last row was «Відкритий код · Apache-2.0»; the code is source-available
+/// core feature stays free (supporters' early access, such as AI cleanup, isn't one). The last row was «Відкритий код · Apache-2.0»; the code is source-available
 /// (PolyForm Perimeter), so it says «Код на GitHub» with no licence note.
 private struct PromiseCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize

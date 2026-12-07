@@ -100,17 +100,19 @@ final class SupportStore {
     /// the supporter's SUPPORTER ♥ badge and thanks.
     var entry: SupportEntry { SupportEntry(isSupporter: isSupporter) }
 
-    /// Lidarka Premium's gate: a `PremiumFeature` works for supporters only. No feature reads it
-    /// yet (docs/dev/support-purchase.md, «Коли з'явиться AI-обробка»).
+    /// Lidarka Premium's gate: a `PremiumFeature` works for supporters only (AI cleanup:
+    /// `AICleanupAvailability`; docs/dev/support-purchase.md).
     func unlocks(_ feature: PremiumFeature) -> Bool {
         feature.isUnlocked(isSupporter: isSupporter)
     }
 
-    /// An experimental feature runs: the supporter switched it on in the supporters' section, and it
-    /// is in this build (`ExperimentalFeature.inThisBuild`).
+    /// An experimental feature runs: the supporter's switch in the supporters' section is on (it is
+    /// until they turn it off, `PremiumFeature.isOnByDefault`), and it is in this build
+    /// (`ExperimentalFeature.inThisBuild`).
     func isActive(_ feature: PremiumFeature, defaults: UserDefaults = .standard) -> Bool {
         feature.isActive(
-            isSupporter: isSupporter, isOn: defaults.bool(forKey: feature.settingKey), shipped: ExperimentalFeature.shipped)
+            isSupporter: isSupporter, isOn: feature.isOn(stored: defaults.object(forKey: feature.settingKey) as? Bool),
+            shipped: ExperimentalFeature.shipped)
     }
 
     // MARK: Launch
