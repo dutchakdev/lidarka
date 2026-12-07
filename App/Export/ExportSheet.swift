@@ -190,8 +190,33 @@ struct ExportSheet: View {
         if model.preset == .rawData, !model.isCustomFormat {
             note(model.rawDataHasCameraPoses ? ViewerL10n.rawDataPosesNote : ViewerL10n.rawDataNote)
         }
+        if let check = model.printCheck {
+            printLine(check)
+        }
         if let outcome = model.outcome, outcome != .cancelled {
             Banner(.success, title: Text(outcome == .saved ? ViewerL10n.savedToFiles : ViewerL10n.shared))
+        }
+    }
+
+    /// «3D-друк»: one line on the closed copy the print formats get (docs/dev/export-formats.md «Друк»).
+    @ViewBuilder
+    private func printLine(_ check: ExportModel.PrintCheck) -> some View {
+        switch check {
+        case .checking:
+            Label {
+                Text(ExportL10n.checking)
+            } icon: {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            .font(Typography.footnote)
+            .foregroundStyle(.token(.fgSecondary))
+        case .ready(let closed):
+            Banner(.success, title: Text(closed > 0 ? ExportL10n.holesClosed(closed) : ExportL10n.closedAlready))
+        case .holes(let count, let atBottom):
+            Banner(.warning, title: Text(ExportL10n.holesLeft(count)), message: Text(atBottom ? ExportL10n.bottomHint : ExportL10n.holesHint))
+        case .tangled:
+            Banner(.warning, title: Text(ExportL10n.tangled), message: Text(ExportL10n.tangledHint))
         }
     }
 

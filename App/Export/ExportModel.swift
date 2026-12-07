@@ -4,9 +4,33 @@ import Observation
 import ScanCore
 
 /// The export sheet's state (S20): the preset, «Розширено» (format, detail, texture, units, up
-/// axis, centring, file name), live size estimates, and the export itself.
+/// axis, centring, file name), live size estimates, the print check, and the export itself.
 @MainActor @Observable
 final class ExportModel {
+    /// «3D-друк»: what the closed copy of the model is like (docs/dev/export-formats.md «Друк»).
+    enum PrintCheck: Equatable {
+        /// `PrintRepair` is still working on the copy.
+        case checking
+        /// Closed, one way round, outwards: ready for a slicer. `closed` openings were closed on the
+        /// copy (0: the model was closed already).
+        case ready(closed: Int)
+        /// `count` holes stay open; `atBottom`: one of them is at the bottom (a floor cut closes it).
+        case holes(Int, atBottom: Bool)
+        /// No holes, but edges join three or more triangles (or faces disagree): a slicer may balk.
+        case tangled
+
+        init(_ result: PrintRepair.Result) {
+            let report = result.report
+            if report.boundaryEdges > 0 || !result.remainingHoles.isEmpty {
+                self = .holes(max(1, result.remainingHoles.count), atBottom: result.remainingHoles.contains(where: \.atBottom))
+            } else if !report.isPrintable {
+                self = .tangled
+            } else {
+                self = .ready(closed: result.closedLoops)
+            }
+        }
+    }
+
     enum Phase: Equatable {
         case loading
         case ready
@@ -38,7 +62,13 @@ final class ExportModel {
     var showsAdvanced = false
     /// The last outcome, for the confirmation line («Збережено у Файли»).
     var outcome: FileHandoff.Outcome?
+    /// The closed copy at full detail (`PrintRepair.close`), made in the background once «3D-друк»
+    /// is chosen; nil until then.
+    private(set) var printClosed: PrintRepair.Result?
+    /// The copy last written to STL / 3MF and the detail it was written at.
+    private var printWritten: (targetTriangles: Int?, result: PrintRepair.Result)?
 
+    @ObservationIgnored private var closing: Task<PrintRepair.Result, Never>?
     @ObservationIgnored private let folder: URL
 
     init(item: LibraryScan, preset stored: String?) {
@@ -75,6 +105,7 @@ final class ExportModel {
                 select(isPointCloud ? .pointCloud : .arWeb)
             }
             phase = .ready
+            checkPrintability()
         } catch {
             // The raw frames can still go out.
             if hasRawData {
@@ -114,6 +145,7 @@ final class ExportModel {
         let detailBefore = options.targetTriangleCount
         options = preset.defaultOptions
         options.targetTriangleCount = detailBefore
+        checkPrintability()
     }
 
     /// A format chip in «Розширено»: that format alone.
@@ -122,6 +154,7 @@ final class ExportModel {
         if preset == .rawData { preset = isPointCloud ? .pointCloud : .arWeb }
         formats = [format]
         isCustomFormat = true
+        checkPrintability()
     }
 
     /// The single chip shown as selected (the first of the preset's formats).
@@ -206,6 +239,46 @@ final class ExportModel {
         }
     }
 
+    // MARK: Printing
+
+    /// STL and 3MF go out closed: «3D-друк» on a mesh, with a print format selected.
+    var closesForPrinting: Bool {
+        preset.closesMeshForPrinting && geometry != nil && !exportsPointCloud && formats.contains(where: \.isForPrinting)
+    }
+
+    /// The sheet's print line: the copy last written when the slider is where it was, else the copy
+    /// at full detail (the slider's simplification is closed again on export).
+    var printCheck: PrintCheck? {
+        guard closesForPrinting else { return nil }
+        if let printWritten, printWritten.targetTriangles == targetTriangles { return PrintCheck(printWritten.result) }
+        return printClosed.map { PrintCheck($0) } ?? .checking
+    }
+
+    /// Closes the copy in the background once «3D-друк» needs it; the sheet stays usable meanwhile.
+    func checkPrintability() {
+        guard closesForPrinting, closing == nil, case .mesh(let mesh) = geometry else { return }
+        let started = ContinuousClock.now
+        let task = Task.detached(priority: .userInitiated) { PrintRepair.close(mesh) }
+        closing = task
+        let scan = item.id
+        Task {
+            let result = await task.value
+            printClosed = result
+            Self.log(result, scan: scan, seconds: AppUptime.seconds(started.duration(to: .now)))
+        }
+    }
+
+    private static func log(_ result: PrintRepair.Result, scan: UUID, seconds: Double) {
+        let report = result.report
+        Log.export.info("print_check", "", [
+            "scan": .string(scan.uuidString), "triangles": .int(report.triangleCount),
+            "capped": .int(result.cappedLoops), "filled": .int(result.filledHoles),
+            "removed": .int(result.removedTriangles), "flipped": .int(result.flippedTriangles),
+            "holes_left": .int(result.remainingHoles.count), "non_manifold": .int(report.nonManifoldEdges),
+            "printable": .bool(report.isPrintable), "seconds": .seconds(seconds),
+        ])
+    }
+
     // MARK: Export
 
     private func reportProgress(_ fraction: Double) {
@@ -234,10 +307,23 @@ final class ExportModel {
         guard let geometry else { throw ModelLoadError.empty }
         let request = ExportRequest(
             formats: formats, options: effectiveOptions, title: item.manifest.name, fileBaseName: fileName,
-            asPointCloud: exportsPointCloud && !isPointCloud)
+            asPointCloud: exportsPointCloud && !isPointCloud, closesForPrinting: closesForPrinting)
+        // «3D-друк»: the copy closed in the background, at the slider's detail; the line follows it.
+        var printable: PrintRepair.Result?
+        if request.closesForPrinting, case .mesh(let mesh) = geometry {
+            checkPrintability()
+            let closed = await closing?.value
+            let target = request.options.targetTriangleCount
+            let result = await Task.detached(priority: .userInitiated) {
+                ExportPipeline.printable(mesh, closed: closed, targetTriangles: target)
+            }.value
+            printWritten = (target, result)
+            printable = result
+        }
         let zip = destination == .share
+        let printModel = printable
         return try await Task.detached(priority: .userInitiated) {
-            try ExportPipeline.export(geometry, request: request, to: run, zipMultiFile: zip)
+            try ExportPipeline.export(geometry, request: request, to: run, zipMultiFile: zip, printModel: printModel)
         }.value
     }
 }

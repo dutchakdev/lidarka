@@ -1,0 +1,170 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld holes closed — the model is ready to print.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld hole closed — the model is ready to print."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld holes closed — the model is ready to print."
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Закрито %lld отвір — модель готова до друку."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Закрито %lld отвори — модель готова до друку."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Закрито %lld отворів — модель готова до друку."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Закрито %lld отвору — модель готова до друку."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld holes left — the slicer may not print it": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld hole left — the slicer may not print it"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld holes left — the slicer may not print it"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld отвір лишився — слайсер може не надрукувати"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld отвори лишилися — слайсер може не надрукувати"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld отворів лишилося — слайсер може не надрукувати"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld отвору лишилося — слайсер може не надрукувати"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Checking the model for printing…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевіряю модель для друку…"
+          }
+        }
+      }
+    },
+    "Repair the model in your slicer before printing.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виправ модель у слайсері перед друком."
+          }
+        }
+      }
+    },
+    "Rescan those spots or repair the model in your slicer.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доскануй ці місця або виправ модель у слайсері."
+          }
+        }
+      }
+    },
+    "Some edges join three or more triangles — the slicer may not print it": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деякі ребра сходяться у трьох і більше трикутниках — слайсер може не надрукувати"
+          }
+        }
+      }
+    },
+    "The bottom is open: cut it flat in Edit → Floor, and the export closes the cut.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Низ відкритий: зріж його рівно в «Редагувати» → «Підлога», і експорт закриє зріз."
+          }
+        }
+      }
+    },
+    "The model is closed and ready to print.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель замкнена й готова до друку."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

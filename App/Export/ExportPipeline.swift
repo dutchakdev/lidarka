@@ -13,6 +13,9 @@ struct ExportRequest: Equatable, Sendable {
     var fileBaseName: String
     /// Export the mesh's vertices as a point cloud (preset «Хмара точок» on a mesh).
     var asPointCloud = false
+    /// Close the model before writing its print formats (STL, 3MF): preset «3D-друк»
+    /// (`PrintRepair`, docs/dev/export-formats.md «Друк»). The saved model never changes.
+    var closesForPrinting = false
 }
 
 enum ExportPipelineError: Error, Equatable {
@@ -21,14 +24,18 @@ enum ExportPipelineError: Error, Equatable {
 }
 
 /// The Apple layer around `MeshExporter`: texture resizing (S20 «Текстура»), point clouds sampled
-/// from a mesh, writing the files into a folder, zipping a multi-file OBJ for sharing, and the raw
-/// frames as a ZIP streamed from disk. Synchronous and slow: call off the main actor.
+/// from a mesh, the closed copy for «3D-друк», writing the files into a folder, zipping a multi-file
+/// OBJ for sharing, and the raw frames as a ZIP streamed from disk. Synchronous and slow: call off
+/// the main actor.
 enum ExportPipeline {
     /// Writes every requested format into `folder` and returns the files to hand over, in format
     /// order. `zipMultiFile` packs OBJ + MTL + texture into one `<name>-obj.zip` (sharing wants
-    /// one item per format; Files takes the separate files).
+    /// one item per format; Files takes the separate files). With `request.closesForPrinting`, STL
+    /// and 3MF get `printModel` (the closed copy at the request's detail, `printable(_:closed:…)`),
+    /// made here when the caller has none.
     static func export(
-        _ geometry: ImportedGeometry, request: ExportRequest, to folder: URL, zipMultiFile: Bool
+        _ geometry: ImportedGeometry, request: ExportRequest, to folder: URL, zipMultiFile: Bool,
+        printModel: PrintRepair.Result? = nil
     ) throws -> [URL] {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = ExportFileName.make(from: request.fileBaseName)
@@ -58,15 +65,30 @@ enum ExportPipeline {
                     urls += try write(files, format: format, base: base, to: folder, zip: zipMultiFile)
                 }
             } else {
+                var closedCopy = printModel
                 for format in request.formats {
-                    let mesh = format.carriesTexture ? textured : original
+                    var mesh = format.carriesTexture ? textured : original
+                    var options = request.options
+                    if request.closesForPrinting, format.isForPrinting {
+                        let closed = closedCopy ?? Self.printable(original, targetTriangles: options.targetTriangleCount)
+                        closedCopy = closed
+                        // Already at the slider's detail: simplifying it again could open it.
+                        mesh = closed.mesh
+                        options.targetTriangleCount = nil
+                    }
                     let files = try MeshExporter.export(
-                        mesh, format: format, options: request.options, title: request.title, fileBaseName: base)
+                        mesh, format: format, options: options, title: request.title, fileBaseName: base)
                     urls += try write(files, format: format, base: base, to: folder, zip: zipMultiFile)
                 }
             }
         }
         return urls
+    }
+
+    /// The model the print formats write: `closed` (`PrintRepair.close` of the saved model, made
+    /// here when nil) at the detail slider's `targetTriangles`, closed again after simplifying.
+    static func printable(_ mesh: TriangleMesh, closed: PrintRepair.Result? = nil, targetTriangles: Int?) -> PrintRepair.Result {
+        PrintRepair.prepared(closed ?? PrintRepair.close(mesh), targetTriangles: targetTriangles)
     }
 
     /// «Сирі дані»: the capture's frames as `<name>-frames.zip` (stored, streamed from the files,
