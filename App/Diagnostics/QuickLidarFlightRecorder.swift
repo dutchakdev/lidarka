@@ -289,12 +289,12 @@ final class QuickLidarFlightRecorder {
             "total_s": .seconds(totalSeconds), "writer_s": .seconds(report.seconds),
             "extracted_tri": .int(report.geometry.extractedTriangles), "removed_components": .int(report.geometry.removedComponents),
             "final_tri": .int(report.geometry.finalTriangles), "simplify_error": .double(Double(report.geometry.simplificationError)),
-            "model_tri": .int(report.metrics.triangles ?? 0), "keyframes": .int(report.keyframes),
-            "unseen_tri": .int(report.unseenTriangles), "atlas": .int(report.metrics.largestTextureSide ?? 0),
+            "model_tri": .int(report.metrics.triangles ?? 0), "atlas": .int(report.metrics.largestTextureSide ?? 0),
         ]
         if let scan { fields["scan"] = .string(scan.uuidString) }
         for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
         fields.merge(report.mirrorFields) { current, _ in current }
+        fields.merge(report.textureFields) { current, _ in current }
         log.notice(QuickLidarDiagnosticsEvent.finalize, "", fields)
         finish(outcome: "saved")
     }

@@ -497,7 +497,7 @@ final class QuickLidarModel {
                 path: modelPath, quality: .onDevice, pipelineVersion: QuickLidarPolicy.pipelineVersion,
                 createdAt: now(), triangles: report.metrics.triangles,
                 dimensionsMillimetres: report.metrics.dimensionsMillimetres,
-                textureSize: report.metrics.largestTextureSide)
+                accuracyMillimetres: report.metrics.accuracyMillimetres, textureSize: report.metrics.largestTextureSide)
             let captureStats = CaptureStats(frames: stats.keyframes, passes: 1, durationSeconds: recordedSeconds)
             do {
                 var final = manifest

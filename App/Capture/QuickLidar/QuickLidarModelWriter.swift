@@ -20,11 +20,51 @@ enum QuickLidarModelWriter {
     struct Report: Sendable {
         var metrics: ProcessedModelMetrics
         var geometry: QuickLidarReconstruction.GeometryReport
+        /// Keyframes the texture plan scored (`QuickLidarTexturing.keyframes`), the capture's, and the
+        /// ones its keyframe budget replaced while recording.
         var keyframes = 0
-        var unseenTriangles = 0
+        var captureKeyframes = 0
+        var droppedKeyframes = 0
+        /// The texture plan's numbers; nil without keyframes.
+        var texture: TextureStats?
+        /// The model against its recording's LiDAR (`DepthAgreement`); nil without common pixels.
+        var accuracy: DepthAgreement.Measurement?
         var seconds: Double = 0
-        /// Seconds per step: `geometry`, `plan`, `bake`, `encode`, `write` (the flight recorder's `ql_finalize`).
+        /// Seconds per step: `geometry`, `accuracy`, `plan`, `bake`, `fill`, `encode`, `write` (the
+        /// flight recorder's `ql_finalize`).
         var stageSeconds: [String: Double] = [:]
+
+        /// Triangles without a picture of their own (diffused or neutral).
+        var unseenTriangles: Int { texture?.unseenTriangles ?? 0 }
+
+        /// The texture's and the accuracy's fields of `ql_finalize` and `lidar_replay_finalize`
+        /// (docs/dev/diagnostics.md): keyframes scored, chosen, used and whether a budget stopped
+        /// them; triangles pictured, by the fallback, diffused, neutral; why the strict pass missed;
+        /// the median |model − LiDAR|.
+        var textureFields: Log.Fields {
+            var fields: Log.Fields = [
+                "keyframes": .int(keyframes), "capture_kf": .int(captureKeyframes), "kf_dropped": .int(droppedKeyframes),
+                "unseen_tri": .int(unseenTriangles),
+            ]
+            if let texture {
+                fields.merge([
+                    "texture_kf": .int(texture.usedKeyframes), "kf_chosen": .int(texture.chosenKeyframes),
+                    "kf_budget_hit": .bool(texture.keyframeBudgetHit),
+                    "textured_tri": .int(texture.texturedTriangles), "fallback_tri": .int(texture.fallbackTriangles),
+                    "diffused_tri": .int(texture.diffusedTriangles), "neutral_tri": .int(texture.neutralTriangles),
+                    "unseen_share": .double((texture.unseenShare * 1000).rounded() / 1000),
+                    "miss_outside_tri": .int(texture.missOutside), "miss_partial_tri": .int(texture.missPartial),
+                    "miss_oblique_tri": .int(texture.missOblique), "miss_occluded_tri": .int(texture.missOccluded),
+                    "miss_budget_tri": .int(texture.missBudget),
+                ]) { current, _ in current }
+            }
+            if let accuracy {
+                fields["accuracy_mm"] = .double((Double(accuracy.median) * 10_000).rounded() / 10)
+                fields["accuracy_px"] = .int(accuracy.pixels)
+                fields["accuracy_frames"] = .int(accuracy.frames)
+            }
+            return fields
+        }
 
         /// The mirror filter's fields of `ql_finalize` and `lidar_replay_finalize`: mirrors found,
         /// their reflections' triangles removed (before simplification), its seconds (in `geometry_s`).
@@ -63,12 +103,21 @@ enum QuickLidarModelWriter {
 
         var mesh = geometry
         var report = Report(metrics: ProcessedModelMetrics(), geometry: geometryReport)
+        // How far the model strays from the depth it was made of: the scan's «точність».
+        if let reader {
+            report.accuracy = DepthAgreement.measure(geometry, frames: DepthAgreement.frames(from: reader, count: QuickLidarPolicy.accuracyFrames))
+            report.metrics.accuracyMillimetres = report.accuracy.map { (Double($0.median) * 10_000).rounded() / 10 }
+            report.captureKeyframes = reader.keyframeRecords.count
+            report.droppedKeyframes = reader.droppedKeyframes
+        }
+        endStage("accuracy")
+        if isCancelled() { throw CancellationError() }
         let keyframes = QuickLidarTexturing.keyframes(from: reader)
         report.keyframes = keyframes.count
         if !keyframes.isEmpty {
             let options = QuickLidarTexturing.options(detail)
-            let plan = TextureAtlas.plan(geometry, keyframes: keyframes.map(\.keyframe), options: options)
-            report.unseenTriangles = plan.unseenTriangles
+            var plan = TextureAtlas.plan(geometry, keyframes: keyframes.map(\.keyframe), options: options)
+            report.texture = plan.stats
             endStage("plan")
             if isCancelled() { throw CancellationError() }
             progress(0.6)
@@ -82,8 +131,11 @@ enum QuickLidarModelWriter {
                 }
                 progress(0.6 + 0.25 * Double(step + 1) / Double(max(used.count, 1)))
             }
-            mesh = plan.mesh
             endStage("bake")
+            // What no keyframe saw takes its neighbours' colours.
+            TextureAtlas.fill(&plan, atlas: &atlas)
+            mesh = plan.mesh
+            endStage("fill")
             if let image = ImageCoding.cgImage(atlas), let data = ImageCoding.encode(image, as: .jpeg, quality: 0.85),
                let texture = try? MeshTexture(data: data, format: .jpeg, pixelWidth: atlas.width, pixelHeight: atlas.height) {
                 mesh.material = MeshMaterial(name: "scan", baseColorTexture: texture)

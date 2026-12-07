@@ -41,11 +41,13 @@ struct LidarReplayEngine: ReconstructionEngine {
                     "frames": .int(reader.records.count), "blocks": .int(volume.blocks.count),
                     "voxel_mm": .double(Double(parameters.voxelSize) * 1000),
                     "extracted_tri": .int(report.geometry.extractedTriangles), "final_tri": .int(report.geometry.finalTriangles),
-                    "keyframes": .int(report.keyframes), "writer_s": .seconds(report.seconds),
+                    "writer_s": .seconds(report.seconds),
                 ]
                 for (stage, seconds) in report.stageSeconds { fields["\(stage)_s"] = .seconds(seconds) }
                 fields.merge(report.mirrorFields) { current, _ in current }
+                fields.merge(report.textureFields) { current, _ in current }
                 Log.processing.notice("lidar_replay_finalize", "", fields)
+                if let accuracy = report.metrics.accuracyMillimetres { await events(.measured(accuracyMillimetres: accuracy)) }
                 await fraction.flush()
                 return .completed
             } catch is CancellationError {

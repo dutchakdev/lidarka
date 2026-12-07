@@ -56,6 +56,12 @@ struct LidarReplayEngineTests {
         #expect(bytes > 10_000)
         #expect(updates.withLock { $0.contains(.inputComplete) })
         #expect(updates.withLock { $0.contains(.progress(1)) })
+        // The model's «точність» against its own LiDAR goes to the runner for the model entry.
+        let accuracy = updates.withLock { $0.compactMap { update -> Double? in
+            if case .measured(let millimetres) = update { return millimetres }
+            return nil
+        } }
+        #expect(accuracy.count == 1 && accuracy[0] > 0 && accuracy[0] < 10, "\(accuracy)")
         // The texture is in the package at the normal detail's atlas size…
         let metrics = await USDZModelInspector().inspect(request.output)
         #expect(metrics.largestTextureSide == QuickLidarPolicy.atlasSize(.normal))
@@ -95,6 +101,19 @@ struct LidarReplayEngineTests {
         #expect(report.mirrorFields["mirrors"] == .int(0))
         #expect(report.mirrorFields["mirror_removed_tri"] == .int(0))
         #expect(report.mirrorFields["mirror_s"] != nil)
+        // The texture's and the accuracy's fields of the finalize's log line.
+        let texture = try #require(report.texture)
+        #expect(report.textureFields["keyframes"] == .int(4))
+        #expect(report.textureFields["capture_kf"] == .int(4))
+        #expect(report.textureFields["kf_dropped"] == .int(0))
+        #expect(report.textureFields["texture_kf"] == .int(texture.usedKeyframes))
+        #expect(report.textureFields["kf_budget_hit"] == .bool(false))
+        #expect(report.textureFields["unseen_tri"] == .int(texture.unseenTriangles))
+        #expect(texture.texturedTriangles + texture.fallbackTriangles + texture.unseenTriangles == texture.triangles)
+        let millimetres = try #require(report.metrics.accuracyMillimetres)
+        #expect(millimetres > 0 && millimetres < 10)
+        #expect(report.textureFields["accuracy_mm"] == .double(millimetres))
+        #expect(report.stageSeconds["accuracy"] != nil && report.stageSeconds["fill"] != nil)
     }
 
     @Test func noCaptureFolderIsRefused() async {

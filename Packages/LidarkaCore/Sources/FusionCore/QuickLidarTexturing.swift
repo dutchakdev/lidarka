@@ -5,17 +5,15 @@ import MeshCore
 /// options. The app's finalize (`QuickLidarModelWriter`) and `lidarka-replay` both plan through
 /// here, so a replay on Linux shows the texture the phone made.
 public enum QuickLidarTexturing {
-    /// The capture's texture keyframes, at most `QuickLidarPolicy.maxTextureKeyframes`, evenly spread.
+    /// The capture's keyframes the plan scores: all of them, or `QuickLidarPolicy.maxScoredKeyframes`
+    /// evenly spread when there are more. The plan itself chooses which to use
+    /// (`QuickLidarPolicy.maxTextureKeyframes`, for coverage).
     public static func keyframes(from reader: LidarCaptureReader?) -> [(keyframe: TextureKeyframe, image: URL)] {
-        guard let all = try? reader?.textureKeyframes(), !all.isEmpty
-        else { return [] }
-        let limit = QuickLidarPolicy.maxTextureKeyframes
-        guard all.count > limit else { return all }
-        return (0..<limit).map { all[$0 * all.count / limit] }
+        (try? reader?.textureKeyframes(limit: QuickLidarPolicy.maxScoredKeyframes)) ?? []
     }
 
     /// The atlas options for a scan's detail.
     public static func options(_ detail: QuickLidarDetail) -> TextureAtlas.Options {
-        TextureAtlas.Options(atlasSize: QuickLidarPolicy.atlasSize(detail))
+        TextureAtlas.Options(atlasSize: QuickLidarPolicy.atlasSize(detail), maxKeyframes: QuickLidarPolicy.maxTextureKeyframes(detail))
     }
 }

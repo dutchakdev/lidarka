@@ -200,6 +200,31 @@ struct LidarCaptureFormatTests {
         #expect(throws: CancellationError.self) {
             try QuickLidarReplay.fuse(reader, parameters: parameters, isCancelled: { true })
         }
+
+        // The model's «точність»: the median |model − LiDAR| over frames spread over the recording.
+        let frames = DepthAgreement.frames(from: reader, count: 12)
+        #expect(frames.count == 12)
+        #expect(frames.first?.timestamp == reader.records.first?.time && frames.last?.timestamp == reader.records.last?.time)
+        #expect(DepthAgreement.frames(from: reader, count: 1000).count == reader.records.count)
+        let own = try #require(DepthAgreement.measure(mesh, frames: frames))
+        #expect(own.median < 0.003, "\(own.median)")
+        #expect(own.frames == 12 && own.pixels > 10_000)
+        // Grown by 5 % (1 cm on this sphere): the frames see it.
+        let grown = try #require(DepthAgreement.measure(mesh.scaled(by: 1.05, about: centre), frames: frames))
+        #expect(grown.median > 0.006, "\(grown.median)")
+        #expect(DepthAgreement.measure(mesh, frames: []) == nil)
+    }
+
+    @Test func theMedianIsSelectedWithoutSorting() {
+        var random = SplitMix64(seed: 3)
+        for count in [1, 2, 3, 10, 101, 1000] {
+            let values = (0..<count).map { _ in Float(random.next() % 50) / 7 }
+            let sorted = values.sorted()
+            for k in Set([0, count / 2, count - 1]) {
+                var copy = values
+                #expect(DepthAgreement.select(&copy, k) == sorted[k])
+            }
+        }
     }
 
     @Test func aBrokenVoxelSizeFallsBackToTheDetail() {

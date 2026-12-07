@@ -58,6 +58,7 @@ struct TextureAtlasTests {
         #expect(plan.scale > 0 && plan.scale <= 1)
         let rects = plan.charts.map { (x: $0.destination.x, y: $0.destination.y, w: $0.destination.width, h: $0.destination.height) }
             + [(x: plan.fallback.x, y: plan.fallback.y, w: plan.fallback.width, h: plan.fallback.height)]
+            + (plan.palette.map { [(x: $0.x, y: $0.y, w: $0.width, h: $0.height)] } ?? [])
         for (i, a) in rects.enumerated() {
             #expect(a.x >= 0 && a.y >= 0 && a.x + a.w <= 1024 && a.y + a.h <= 1024)
             for b in rects[(i + 1)...] { #expect(!Self.overlaps(a, b)) }
@@ -98,13 +99,19 @@ struct TextureAtlasTests {
         #expect(Float(matching) / Float(max(checked, 1)) > 0.9, "\(matching) of \(checked)")
     }
 
-    @Test func surfacesNoCameraSawGetTheNeutralColour() throws {
-        // Depth from all around, colour only from the front half (+z): the back face has no keyframe.
-        let (mesh, keyframes, images) = Self.scan(heights: [0.25, 0.6]) { index in
+    /// Depth from all around, colour only from the front half (+z): the back face has no keyframe.
+    static func frontOnlyScan() -> (mesh: TriangleMesh, keyframes: [TextureKeyframe], images: [RGBAImage]) {
+        Self.scan(heights: [0.25, 0.6]) { index in
             let angle = (index < 6 ? 0 : 0.5) + 2 * Float.pi * Float(index % 6) / 6
             return sinf(angle) > 0.5
         }
-        let plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024))
+    }
+
+    @Test func withoutDiffusionSurfacesNoCameraSawGetTheNeutralColour() throws {
+        let (mesh, keyframes, images) = Self.frontOnlyScan()
+        let plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024, diffuses: false))
+        #expect(plan.palette == nil)
+        #expect(plan.stats.diffusedTriangles == 0 && plan.stats.neutralTriangles == plan.unseenTriangles)
         #expect(plan.unseenTriangles > 0)
         var atlas = TextureAtlas.emptyAtlas(for: plan)
         for k in plan.usedKeyframes {
@@ -142,5 +149,152 @@ struct TextureAtlasTests {
         #expect(image.sample(x: -3, y: 9) == SIMD3(0, 0, 0))
         #expect(image.sample(x: 7, y: 0) == SIMD3(200, 100, 50))
         #expect(image.isOpaque)
+    }
+
+    // MARK: Choice, fallback, diffusion
+
+    @Test func theBudgetGoesToTheKeyframesThatCoverTheMost() {
+        let (mesh, all, _) = Self.scan()
+        // Eight copies of the first view, then all twelve: picked evenly in time, four keyframes
+        // would be three views, one of them twice.
+        let bunched = Array(repeating: all[0], count: 8) + all
+        let evenly = (0..<4).map { bunched[$0 * bunched.count / 4] }
+        let even = TextureAtlas.plan(mesh, keyframes: evenly, options: .init(atlasSize: 1024))
+        let covered = TextureAtlas.plan(mesh, keyframes: bunched, options: .init(atlasSize: 1024, maxKeyframes: 4))
+        #expect(covered.stats.scoredKeyframes == 20)
+        #expect(covered.stats.chosenKeyframes == 4)
+        #expect(covered.unseenTriangles < even.unseenTriangles, "\(covered.unseenTriangles) vs \(even.unseenTriangles)")
+        #expect(covered.stats.texturedTriangles > even.stats.texturedTriangles)
+        // Without a budget, the copies add nothing: at most the twelve views.
+        let free = TextureAtlas.plan(mesh, keyframes: bunched, options: .init(atlasSize: 1024))
+        #expect(free.stats.chosenKeyframes <= 12)
+        #expect(!free.stats.keyframeBudgetHit)
+        #expect(free.stats.missBudget == 0)
+        #expect(free.unseenTriangles <= covered.unseenTriangles)
+        // One keyframe: the others would still add surface, and what only they saw well counts as the budget's.
+        let one = TextureAtlas.plan(mesh, keyframes: bunched, options: .init(atlasSize: 1024, maxKeyframes: 1))
+        #expect(one.stats.keyframeBudgetHit)
+        #expect(one.stats.missBudget > 0)
+    }
+
+    @Test func theNumbersAddUp() {
+        let (mesh, keyframes, _) = Self.frontOnlyScan()
+        let stats = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024)).stats
+        #expect(stats.triangles == mesh.triangleCount)
+        #expect(stats.texturedTriangles + stats.fallbackTriangles + stats.diffusedTriangles + stats.neutralTriangles == stats.triangles)
+        let missed = stats.missOutside + stats.missPartial + stats.missOblique + stats.missOccluded + stats.missBudget
+        #expect(missed == stats.fallbackTriangles + stats.unseenTriangles)
+        // The back face: no keyframe in front of it.
+        #expect(stats.missOutside > 0)
+        #expect(stats.unseenArea > 0 && stats.unseenArea < stats.area)
+        #expect(abs(stats.unseenShare - Double(stats.unseenTriangles) / Double(stats.triangles)) < 1e-12)
+    }
+
+    @Test func theFallbackTexturesAGrazingWall() throws {
+        // A floor 2 × 1 m in cells of 10 cm, the camera 20 cm above its near edge looking along it:
+        // most of it is seen at under 15° (cosine ≤ 0.25).
+        var positions: [SIMD3<Float>] = [], indices: [UInt32] = []
+        for j in 0...10 {
+            for i in 0...20 { positions.append(SIMD3(Float(i) * 0.1, Float(j) * 0.1 - 0.5, 0)) }
+        }
+        for j in 0..<10 {
+            for i in 0..<20 {
+                let a = UInt32(j * 21 + i), b = a + 1, c = a + 21, d = c + 1
+                indices += [a, b, d, a, d, c]
+            }
+        }
+        let floor = try TriangleMesh(positions: positions, indices: indices)
+        let keyframe = TextureKeyframe(intrinsics: Self.color, cameraToWorld: .lookAt(eye: SIMD3(-0.3, 0, 0.2), target: SIMD3(2, 0, 0), up: SIMD3(0, 0, 1)))
+        let strict = TextureAtlas.plan(floor, keyframes: [keyframe], options: .init(atlasSize: 1024, fallbackViewCosine: 0.25))
+        let plan = TextureAtlas.plan(floor, keyframes: [keyframe], options: .init(atlasSize: 1024))
+        // Both passes see the same misses; only the fallback textures the oblique ones.
+        #expect(plan.stats.missOblique == strict.stats.missOblique && plan.stats.missOblique > 100)
+        #expect(plan.stats.fallbackTriangles > strict.stats.fallbackTriangles + 100)
+        #expect(plan.stats.texturedTriangles == strict.stats.texturedTriangles)
+        #expect(plan.unseenTriangles < strict.unseenTriangles)
+        for uv in try #require(plan.mesh.uvs) {
+            #expect(uv.x >= 0 && uv.x <= 1 && uv.y >= 0 && uv.y <= 1)
+        }
+    }
+
+    @Test func aTriangleCutByThePictureIsClampedToIt() throws {
+        // One triangle 1 m in front of the camera, two corners outside the picture (by less than half of it).
+        let triangle = try TriangleMesh(
+            positions: [SIMD3(-0.8, -0.5, -1), SIMD3(0.8, -0.5, -1), SIMD3(0, 0.5, -1)], indices: [0, 1, 2])
+        let keyframe = TextureKeyframe(intrinsics: Self.color, cameraToWorld: .identity)
+        let plan = TextureAtlas.plan(triangle, keyframes: [keyframe], options: .init(atlasSize: 512))
+        #expect(plan.stats.missPartial == 1)
+        #expect(plan.stats.fallbackTriangles == 1)
+        let chart = try #require(plan.charts.first)
+        // The crop stays inside the picture; the UVs inside the chart.
+        #expect(chart.source.x >= -2 && chart.source.y >= -2)
+        #expect(chart.source.x + chart.source.width <= Float(Self.color.width) + 2)
+        #expect(chart.source.y + chart.source.height <= Float(Self.color.height) + 2)
+        for uv in try #require(plan.mesh.uvs) {
+            let x = uv.x * 512, y = (1 - uv.y) * 512
+            #expect(x >= Float(chart.destination.x) && x <= Float(chart.destination.x + chart.destination.width))
+            #expect(y >= Float(chart.destination.y) && y <= Float(chart.destination.y + chart.destination.height))
+        }
+        // Its centre in the picture but its corners metres outside it: no fallback.
+        let huge = try TriangleMesh(positions: [SIMD3(-3, -1, -1), SIMD3(3, -1, -1), SIMD3(0, 2, -1)], indices: [0, 1, 2])
+        let none = TextureAtlas.plan(huge, keyframes: [keyframe], options: .init(atlasSize: 512))
+        #expect(none.stats.missPartial == 1 && none.stats.fallbackTriangles == 0 && none.stats.neutralTriangles == 1)
+    }
+
+    @Test func diffusionColoursWhatNoCameraSawFromItsNeighbours() throws {
+        let (mesh, keyframes, images) = Self.frontOnlyScan()
+        var plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024))
+        let palette = try #require(plan.palette)
+        #expect(plan.unseenTriangles > 0)
+        // The box is one closed surface: every unseen triangle is reached.
+        #expect(plan.stats.diffusedTriangles == plan.unseenTriangles)
+        #expect(plan.stats.neutralTriangles == 0)
+        var atlas = TextureAtlas.emptyAtlas(for: plan)
+        for k in plan.usedKeyframes {
+            TextureAtlas.bake(plan, keyframe: k, image: images[k], fullWidth: Self.color.width, into: &atlas)
+        }
+        let before = plan.mesh
+        let beforeUVs = try #require(before.uvs)
+        // The colours diffusion starts from: the textured triangles' (at their centres, as `fill` reads them).
+        var low = SIMD3<Float>(repeating: 255), high = SIMD3<Float>(repeating: 0)
+        for t in 0..<before.triangleCount where plan.chartOf[t] >= 0 {
+            let uv = (0..<3).map { beforeUVs[Int(before.indices[t * 3 + $0])] }.reduce(.zero, +) / 3
+            let source = atlas.sample(x: uv.x * 1024 - 0.5, y: (1 - uv.y) * 1024 - 0.5)
+            low = pointwiseMin(low, source)
+            high = pointwiseMax(high, source)
+        }
+        TextureAtlas.fill(&plan, atlas: &atlas)
+        #expect(plan.isFilled)
+        let after = plan.mesh
+        let uvs = try #require(after.uvs)
+        #expect(after.triangleCount == mesh.triangleCount)
+        let neutral = TextureAtlas.Options().fallbackColor
+        var back = 0
+        for t in 0..<after.triangleCount {
+            let corners = (0..<3).map { uvs[Int(after.indices[t * 3 + $0])] }
+            let (a, b, c) = after.triangle(t)
+            guard faceNormal(a, b, c).z < -0.9 else {
+                // Textured triangles keep their UVs.
+                if plan.chartOf[t] >= 0 {
+                    #expect(corners == (0..<3).map { beforeUVs[Int(before.indices[t * 3 + $0])] })
+                }
+                continue
+            }
+            back += 1
+            // A flat colour from the palette, a blend of the textured colours, not the neutral grey.
+            #expect(corners[0] == corners[1] && corners[1] == corners[2])
+            let x = corners[0].x * 1024, y = (1 - corners[0].y) * 1024
+            #expect(x > Float(palette.x) && x < Float(palette.x + palette.width))
+            #expect(y > Float(palette.y) && y < Float(palette.y + palette.height))
+            let colour = atlas.color(atUV: corners[0])
+            #expect(colour != neutral)
+            let value = SIMD3<Float>(Float(colour.x), Float(colour.y), Float(colour.z))
+            #expect(all(value .>= low - 1) && all(value .<= high + 1), "\(value) outside \(low)…\(high)")
+        }
+        #expect(back > 20)
+        // Twice does nothing.
+        let once = plan.mesh
+        TextureAtlas.fill(&plan, atlas: &atlas)
+        #expect(plan.mesh == once)
     }
 }
