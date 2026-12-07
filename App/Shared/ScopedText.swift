@@ -58,10 +58,4 @@ enum ScopedText {
     static func supportersSee(in scope: ReleaseScope = .current) -> LocalizedStringResource {
         AIText(scope: scope)?.supportersSee ?? SupportL10n.supportersSee
     }
-
-    /// Onboarding card 2's line: with AI cleanup as early access, «every core feature» is free, not
-    /// «everything».
-    static func onboardingFree(in scope: ReleaseScope = .current) -> LocalizedStringResource {
-        AIText(scope: scope)?.onboardingFree ?? "Everything works without paying, and Lidarka collects nothing."
-    }
 }

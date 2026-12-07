@@ -361,12 +361,12 @@
         }
       }
     },
-    "The App Store didn't answer. Everything in Lidarka works without it.": {
+    "The App Store didn't answer. Every core feature works without it.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "App Store не відповів. Усе в Lidarka працює й без цього."
+            "value": "App Store не відповів. Усі основні функції працюють і без нього."
           }
         }
       }

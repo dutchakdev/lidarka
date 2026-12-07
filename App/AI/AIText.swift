@@ -7,8 +7,8 @@ import ScanCore
 ///
 /// The lines are reachable only through a value of this type, and there is one only while
 /// `ReleaseScope.aiProcessing` is on: a release without AI cleanup can't show a word of it (product
-/// plan P7, App Review 2.3.1; `ReleaseScopeTextTests`). The lines that read differently with AI on
-/// (what supporters get, the onboarding's «everything is free») are here too; `ScopedText` picks them.
+/// plan P7, App Review 2.3.1; `ReleaseScopeTextTests`). The line that reads differently with AI on
+/// (what supporters get) is here too; `ScopedText` picks it.
 ///
 /// Add a string here, to `all` and to the catalog: AIStringsTests fail otherwise.
 struct AIText: Sendable {
@@ -121,15 +121,11 @@ struct AIText: Sendable {
     var subtitleObject: LocalizedStringResource { LocalizedStringResource("AI: object", table: "AI") }
     var subtitleSpace: LocalizedStringResource { LocalizedStringResource("AI: space", table: "AI") }
 
-    // The lines that read differently with AI cleanup in the release (`ScopedText`)
+    // The line that reads differently with AI cleanup in the release (`ScopedText`)
     /// The Support screen's line under the pitch, for someone who hasn't supported yet.
     var supportersSee: LocalizedStringResource {
         LocalizedStringResource(
             "Supporters get early access to AI cleanup, see the roadmap and can suggest a feature.", table: "AI")
-    }
-    /// Onboarding card 2: AI cleanup is early access, so not everything is free; every core feature is.
-    var onboardingFree: LocalizedStringResource {
-        LocalizedStringResource("Every core feature works without paying, and Lidarka collects nothing.", table: "AI")
     }
 
     /// Every resource above, functions with sample arguments: the tests walk this list.
@@ -141,7 +137,6 @@ struct AIText: Sendable {
             movingThingsRemoved, surfacesStraightened, holesFilled(3), looseBitsRemoved, savedAsNewVersion,
             nothingToCleanTitle, nothingToCleanMessage, nothingFoundTitle, nothingFoundMessage, failedTitle, failedMessage,
             saveFailedMessage, cancelled, versionObject, versionSpace, subtitleObject, subtitleSpace, supportersSee,
-            onboardingFree,
         ]
     }
 }

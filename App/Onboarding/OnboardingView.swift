@@ -126,7 +126,7 @@ private struct WelcomeCard: View {
 }
 
 /// Card 2 «Твоє — назавжди». Every promise is true with the voluntary supporter purchase too: every
-/// core feature stays free (AI cleanup, early access for supporters, is not one: `ScopedText.onboardingFree`). The last row was «Відкритий код · Apache-2.0»; the code is source-available
+/// core feature stays free (supporters' early access, such as AI cleanup, isn't one). The last row was «Відкритий код · Apache-2.0»; the code is source-available
 /// (PolyForm Perimeter), so it says «Код на GitHub» with no licence note.
 private struct PromiseCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -138,7 +138,7 @@ private struct PromiseCard: View {
                     .font(Typography.title2)
                     .foregroundStyle(.token(.fgPrimary))
                     .accessibilityAddTraits(.isHeader)
-                Text(ScopedText.onboardingFree())
+                Text("Every core feature works without paying, and Lidarka collects nothing.")
                     .font(Typography.subheadline)
                     .foregroundStyle(.token(.fgSecondary))
             }

@@ -15,7 +15,7 @@ Lidarka безкоштовна для всіх без обмежень: усі �
 | Перша секція Налаштувань | `App/Settings/SettingsScreen.swift` (`SupportRow(…, showsBadge: true)`) |
 | Екран «Підтримати проєкт», рядок у Налаштуваннях і «Про застосунок» | `App/Support/SupportScreen.swift` |
 | Розділ «Для підтримувачів» (`SupportersSection`), перемикачі експериментальних функцій (`ExperimentalFeature.shipping(in:)` / `inThisBuild`), лист «Запропонувати функцію» (`FeatureRequestMailer`) | `App/Support/SupportersSection.swift` |
-| AI-обробка: хто бачить дію (`AICleanupAvailability`), екран, тексти (`AIText`, лише з `ReleaseScope.aiProcessing`); рядки, що з AI звучать інакше (`ScopedText.supportersSee`, `onboardingFree`) | `Packages/LidarkaCore/Sources/ScanCore/AICleanup.swift`, `App/AI/`, `App/Shared/ScopedText.swift` ([ai-cleanup](ai-cleanup.md)) |
+| AI-обробка: хто бачить дію (`AICleanupAvailability`), екран, тексти (`AIText`, лише з `ReleaseScope.aiProcessing`); рядок, що з AI звучить інакше (`ScopedText.supportersSee`) | `Packages/LidarkaCore/Sources/ScanCore/AICleanup.swift`, `App/AI/`, `App/Shared/ScopedText.swift` ([ai-cleanup](ai-cleanup.md)) |
 | Екран «Родмап» і його джерело | `App/Support/RoadmapScreen.swift`, `App/Support/Roadmap.json` |
 | Лист (`FeatureRequestMail`), читання родмапу (`Roadmap`), видимість розділу (`SupportEntry.showsSupportersSection`), чиста логіка | `Packages/LidarkaCore/Sources/ScanCore/Supporters.swift` |
 | Банер-підказка в бібліотеці, лічильник запусків (`AppSession`) | `App/Support/SupportPromptBanner.swift` |
@@ -167,10 +167,10 @@ AI-обробка в збірці 1.0 є (`ReleaseScope.aiProcessing`, гейт 
 4. **Тексти в тому самому релізі, en і uk** (готові тексти нижче):
    - ✅ екран «Підтримати проєкт»: `supportersSee` з AI-обробкою — «Підтримувачі отримують ранній доступ до AI-обробки, бачать родмап і можуть запропонувати функцію.» (`AIText`, `ScopedText.supportersSee`). `pitch`, `smallPrint` і `aboutDetail` лишено як є: вони правдиві з AI-обробкою й без неї (тексти для 1.0 нижче — варіант на розсуд власника);
    - ✅ родмап: «AI-обробка, ранній доступ» з `"with": "aiProcessing"`, старий пункт «AI на пристрої, експериментально» з `"without"`;
-   - ✅ онбординг, остання картка: з AI-обробкою — «Усі основні функції працюють без оплати, і Lidarka нічого не збирає.» (`ScopedText.onboardingFree`), без неї — як було;
+   - ✅ онбординг, друга картка: «Усі основні функції працюють без оплати, і Lidarka нічого не збирає.» (`App/Onboarding/OnboardingView.swift`, `App/Localizable.xcstrings`) — чесна й з AI-обробкою, й без неї: AI для підтримувачів не основна функція. Так само «App Store не відповів. Усі основні функції працюють і без нього.» (`SupportL10n.unavailableMessage`);
    - ✅ README, рядок про підтримку; ✅ P1 у [плані продукту](../02-product-plan.md) і цей документ;
    - ☐ сайт en і uk: головна (рядок про підтримку), FAQ підтримки; перевірка HTML ([website](website.md));
-   - ☐ App Store ([app-store.md](../release/app-store.md)): опис, Display Name і Description покупки, Review notes покупки й загальні нотатки для App Review, за потреби новий review screenshot;
+   - ☐ App Store ([app-store.md](../release/app-store.md)): тексти з AI і без є; вибрати варіант за G2, дописати `<…>` у нотатках для App Review (дія — «AI cleanup» у нижній панелі переглядача), за потреби новий review screenshot;
    - ☐ `App/Lidarka.storekit`: Description покупки — той самий, що в App Store Connect (`Tip + early access to on-device AI`).
 5. ✅ **Приватність не змінюється**: AI-обробка — Vision на пристрої, без ваг і мережі. Загалом, якщо обробка лишається на пристрої, дані не покидають iPhone, «Data Not Collected» і privacy manifest ті самі. Якщо ж ваги моделі завантажуватимуться з мережі, це перший мережевий запит застосунку поза StoreKit: тоді оновити фразу «apart from StoreKit the app makes no network requests» у нотатках для App Review, політику приватності («the app has no servers») і перевірити required-reason API. Тоді й фразу «нічого не завантажується» уточнити: стосується даних людини, а не ваг моделі.
 6. ✅ **Бейдж SUPPORTER ♥** лишається як є.

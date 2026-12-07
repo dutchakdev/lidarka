@@ -46,6 +46,8 @@
 #                      `fetch screens <run-id>` hands the PNGs out once the run has ended
 #          testflight  bash scripts/ci/testflight.sh --build-number <N> (reserved by the dispatcher)
 #          appstore    bash scripts/ci/testflight.sh --build-number <N> --appstore
+#          appstore-check  bash scripts/ci/testflight.sh --appstore --check: the App Store path up
+#                      to the upload, an .ipa exported here and checked, nothing uploaded
 #    - <id>.stop (the entry's stop, or its lost connection) stops it: TERM to its process group, KILL
 #      after 10 s, checked gone. The run's exit is then 130.
 #    - THE FINALIZE PHASE, under the lock, with signals held until it ends: what is left of the job's
@@ -55,7 +57,8 @@
 #      ~/lk-build/screens beyond the newest 3); then the record goes and <id>.exit is written, whole.
 #      The cleanup removes what the run's own build left, and nothing else: in the clone, the
 #      generated Lidarka.xcodeproj and App/Info.plist, build/ci/DerivedData, build/testflight/*/
-#      DerivedData and */*.xcarchive, test result bundles beyond the newest 5
+#      DerivedData and */*.xcarchive, a check's build/testflight/check-*/export and */unpacked (its
+#      signed .ipa), test result bundles beyond the newest 5
 #      (build/ci/test-*.xcresult) and screenshot result bundles beyond the newest 4
 #      (build/ci/screens-*.xcresult: two runs); and ~/lk-build/DerivedData (the jobs' LK_DERIVED_DATA). Logs stay,
 #      and so does build/ci/swiftpm (the core's SwiftPM cache). Never anything in the user's
@@ -123,7 +126,7 @@ say() { echo "remote-xcode-runner: $*"; }
 
 lk_valid_job() {
   case "$1" in
-    build | test | test-full | screens | testflight | appstore) return 0 ;;
+    build | test | test-full | screens | testflight | appstore | appstore-check) return 0 ;;
   esac
   return 1
 }
@@ -227,7 +230,8 @@ lk_cleanup() {
   lk_rm_tree "$LK_CLONE/Lidarka.xcodeproj" "$clone" || failed=1
   lk_rm_tree "$LK_CLONE/App/Info.plist" "$clone" || failed=1
   lk_rm_tree "$LK_CLONE/build/ci/DerivedData" "$clone" || failed=1
-  for path in "$LK_CLONE/build/testflight"/*/DerivedData "$LK_CLONE/build/testflight"/*/*.xcarchive; do
+  for path in "$LK_CLONE/build/testflight"/*/DerivedData "$LK_CLONE/build/testflight"/*/*.xcarchive \
+    "$LK_CLONE/build/testflight"/check-*/export "$LK_CLONE/build/testflight"/check-*/unpacked; do
     lk_rm_tree "$path" "$clone" || failed=1
   done
   # Result bundles sort by their UTC stamp: all but the newest few go.
@@ -442,6 +446,7 @@ lk_job() {
       ;;
     testflight) lk_step bash scripts/ci/testflight.sh --build-number "$build" ;;
     appstore) lk_step bash scripts/ci/testflight.sh --build-number "$build" --appstore ;;
+    appstore-check) lk_step bash scripts/ci/testflight.sh --appstore --check ;;
     *) return 2 ;;
   esac
 }

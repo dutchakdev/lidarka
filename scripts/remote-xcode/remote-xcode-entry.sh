@@ -8,7 +8,7 @@
 #
 # sshd puts the client's command in SSH_ORIGINAL_COMMAND. Only these are accepted, each matched whole:
 #   probe                       one JSON line: the probe remote-xcode-choose.cjs reads
-#   run build|test|test-full|screens <sha>  <sha> 40 lowercase hex digits, already pushed
+#   run build|test|test-full|screens|appstore-check <sha>  <sha> 40 lowercase hex digits, already pushed
 #   run testflight|appstore <sha> <n>  with the build number the dispatcher reserved (12 digits)
 #   stop <run-id>               <run-id> as `run` printed it: <UTC yyyymmddThhmmssZ>-<number>
 #   fetch screens <run-id>      the PNGs of an ended `screens` run, as a tar on stdout (below)
@@ -409,7 +409,7 @@ lk_entry_fetch() {
 
 lk_entry_main() {
   local command="${SSH_ORIGINAL_COMMAND:-}" re_run re_tf re_stop re_fetch
-  re_run='^run (build|test|test-full|screens) ([0-9a-f]{40})$'
+  re_run='^run (build|test|test-full|screens|appstore-check) ([0-9a-f]{40})$'
   re_tf='^run (testflight|appstore) ([0-9a-f]{40}) ([0-9]{12})$'
   re_stop='^stop ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   re_fetch='^fetch screens ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'

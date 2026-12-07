@@ -197,7 +197,7 @@ struct LibraryScreen: View {
         if !probe.canScan {
             Banner(
                 .info, title: Text("Scanning needs an iPhone Pro or iPad Pro with LiDAR"),
-                message: Text("You can still view models here."), systemImage: "dot.radiowaves.left.and.right",
+                message: Text("You can still import, view, edit and export models and see them in AR."), systemImage: "dot.radiowaves.left.and.right",
                 actionTitle: Text("Compatible devices")
             ) {
                 showsCompatibleDevices = true
@@ -397,24 +397,32 @@ struct LibraryScreen: View {
                 title: Text("Make your first scan"),
                 message: Text("Put an object on a table and walk around it. About 5 minutes.")
             ) {
-                Button(action: addDemo) { Text(ViewerL10n.tryTheViewer) }
-                    .buttonStyle(.text)
-                    .disabled(imports.isBusy)
+                emptyActions(LibraryEmptyAction.offered(canScan: true))
             }
         } else {
             EmptyState(
                 title: Text("Your models will be here"),
                 message: Text(ViewerL10n.emptyModelsMessage)
             ) {
-                VStack(spacing: Spacing.x2) {
+                emptyActions(LibraryEmptyAction.offered(canScan: false))
+            }
+        }
+    }
+
+    private func emptyActions(_ actions: [LibraryEmptyAction]) -> some View {
+        VStack(spacing: Spacing.x2) {
+            ForEach(actions, id: \.self) { action in
+                switch action {
+                case .importModel:
                     Button { isImporting = true } label: { Text(ViewerL10n.importModel) }
                         .buttonStyle(.secondary)
+                case .tryTheViewer:
                     Button(action: addDemo) { Text(ViewerL10n.tryTheViewer) }
                         .buttonStyle(.text)
                 }
-                .disabled(imports.isBusy)
             }
         }
+        .disabled(imports.isBusy)
     }
 
     private var noResults: some View {
@@ -451,6 +459,19 @@ struct LibraryScreen: View {
         case .support: SupportScreen()
         case .roadmap: RoadmapScreen()
         }
+    }
+}
+
+/// What an empty library offers (S04; S27 on a device without LiDAR). Every device gets the demo
+/// vase («Спробуй переглядач»): App Review often runs on a device without LiDAR, and the demo is how it
+/// reaches the viewer, editing, export and AR there (docs/release/app-store.md, notes for App Review).
+/// Without LiDAR, import comes first.
+enum LibraryEmptyAction: Hashable, CaseIterable {
+    case importModel
+    case tryTheViewer
+
+    static func offered(canScan: Bool) -> [LibraryEmptyAction] {
+        canScan ? [.tryTheViewer] : [.importModel, .tryTheViewer]
     }
 }
 
@@ -502,7 +523,7 @@ struct CompatibleDevicesSheet: View {
                     Label { Text("iPad Pro from 2020 on: 11″, 12.9″ and 13″") } icon: { Image(systemName: "ipad") }
                         .groupedListRow()
                 } footer: {
-                    Text("Scanning uses the LiDAR scanner next to the cameras. Without it you can still view models.")
+                    Text("Scanning uses the LiDAR scanner next to the cameras. Without it you can still import, view, edit and export models.")
                         .font(Typography.footnote)
                         .foregroundStyle(.token(.fgSecondary))
                 }

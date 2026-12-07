@@ -42,6 +42,20 @@ test('an App Store binary carries none of the markers; a TestFlight one is named
   assert.equal(found.stdout, `internal tools in internal: ObjectCleanupLabScreen, FixtureLibrary, AI space lab (3 of ${scan.MARKERS.length} markers)\n`);
 });
 
+test('a menu line counts as a whole string only: a longer production string that holds it is no menu', () => {
+  const dir = tempDir();
+  // FusionCore (linked into every build) writes this into a lab run's PLY header.
+  const store = path.join(dir, 'store');
+  fs.writeFileSync(store, binary('LibraryScreen', 'Lidarka AI cleanup lab', 'Lidarka AI space lab', 'Internal tools are off'));
+  const ok = run(store);
+  assert.equal(ok.status, 0, ok.stdout);
+  assert.equal(ok.stdout, `internal tools in store: none (0 of ${scan.MARKERS.length} markers)\n`);
+  // The menu's own line, as a C string of its own, is still found.
+  assert.deepEqual(scan.found([binary('AI cleanup lab', 'Internal tools')]), ['AI cleanup lab', 'Internal tools']);
+  // A type name is found inside its mangled symbol, as before.
+  assert.deepEqual(scan.found([Buffer.from('$s7Lidarka22ObjectCleanupLabScreenVMn')]), ['ObjectCleanupLabScreen']);
+});
+
 test('an app bundle is its executable and, in Debug, the debug dylib beside it', () => {
   const dir = tempDir();
   const app = path.join(dir, 'Lidarka.app');

@@ -171,16 +171,6 @@
         }
       }
     },
-    "Every core feature works without paying, and Lidarka collects nothing.": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Усі основні функції працюють без оплати, і Lidarka нічого не збирає."
-          }
-        }
-      }
-    },
     "It runs on this device, offline. Nothing is uploaded.": {
       "localizations": {
         "uk": {

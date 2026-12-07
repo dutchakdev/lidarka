@@ -65,7 +65,6 @@ struct ReleaseScopeTextTests {
         #expect(AIText(scope: Self.withoutAI) == nil)
         #expect(ExperimentalFeature.shipping(in: Self.withoutAI).isEmpty)
         #expect(ScopedText.supportersSee(in: Self.withoutAI).key == SupportL10n.supportersSee.key)
-        #expect(ScopedText.onboardingFree(in: Self.withoutAI).key == "Everything works without paying, and Lidarka collects nothing.")
         // The action: hidden for anyone, on any scan.
         for supporter in [false, true] {
             for isOn in [false, true] {
