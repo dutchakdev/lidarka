@@ -118,7 +118,7 @@ struct FinalExtractionTests {
 
     /// A pool filled to 95 %, whose every voxel would outgrow the budget: the stage predicts it and
     /// extracts at stride 2, within the budget, a whole valid surface.
-    @Test func aNearlyFullPoolExtractsCoarserWithinTheBudget() throws {
+    @Test(.tags(.heavy), .heavyRuns) func aNearlyFullPoolExtractsCoarserWithinTheBudget() throws {
         let capacity = 4096
         let field = Self.wavyPool(blocks: capacity * 95 / 100, capacity: capacity)
         #expect(field.blocks.count == 3891)
