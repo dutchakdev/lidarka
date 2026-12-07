@@ -45,11 +45,11 @@
 ```sh
 scripts/swift-linux.sh test                     # портабельне ядро на Linux (Docker, swift:6.4.2)
 bash scripts/ci/build.sh                        # на Mac: ядро + застосунок (generic iOS, без підпису)
-bash scripts/ci/test.sh                         # на Mac: тести ядра і схеми на власному симуляторі
+bash scripts/ci/test.sh [--full]                # на Mac: Vision нативно, схема на власному симуляторі (без важких тестів; --full — з ними)
 bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача на build-Mac (docs/dev/remote-builds.md)
 ```
 
-Проєкт Xcode генерується з `project.yml` (XcodeGen), тож `.xcodeproj` у репозиторії немає: `LK_VERSION="$(cat VERSION)" xcodegen generate`, потім відкрити `Lidarka.xcodeproj`. Версія — лише у файлі `VERSION` (semver), релізи й теги — `scripts/release/release.sh` ([docs/dev/releasing.md](docs/dev/releasing.md)).
+Проєкт Xcode генерується з `project.yml` (XcodeGen), тож `.xcodeproj` у репозиторії немає: `LK_VERSION="$(cat VERSION)" xcodegen generate`, потім відкрити `Lidarka.xcodeproj` (внутрішні інструменти тоді є лише в Debug; для Release додайте `LK_INTERNAL_CONDITION=LIDARKA_INTERNAL`). Версія — лише у файлі `VERSION` (semver), релізи й теги — `scripts/release/release.sh` ([docs/dev/releasing.md](docs/dev/releasing.md)).
 
 - **Код і тести** живуть на Linux-хості розробки. Портабельне ядро (`ScanCore`, `MeshCore`) збирається і тестується там через `swift test`.
 - **Усе, що потребує Xcode** (збірка застосунку, тести на симуляторах, TestFlight), виконує віддалений Mac. Задачу туди відправляє SSH-диспетчер, який бере тільки закомічений код.

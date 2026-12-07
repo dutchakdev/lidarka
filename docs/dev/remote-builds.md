@@ -40,8 +40,10 @@ bash scripts/remote-xcode/remote-xcode.sh choose test                # який 
 bash scripts/remote-xcode/remote-xcode.sh run build                  # HEAD на найкращому Mac
 bash scripts/remote-xcode/remote-xcode.sh run test --host build-mac  # саме цей Mac (якщо придатний)
 bash scripts/remote-xcode/remote-xcode.sh run test --sha 1a2b3c4     # інший коміт (4–40 hex)
+bash scripts/remote-xcode/remote-xcode.sh run test --full            # усе: важкі синтетичні тести й усі сцени Vision
 bash scripts/remote-xcode/remote-xcode.sh run screens                # скріншоти iPhone + iPad → build/screens/<run-id>/
 bash scripts/remote-xcode/remote-xcode.sh run testflight             # архів → upload → VALID
+bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore  # кандидат для App Store: без внутрішніх інструментів
 bash scripts/remote-xcode/remote-xcode.sh stop build-mac 20261205T120651Z-18496348   # зупинити осиротілий запуск
 bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496348  # забрати PNG запуску screens вручну
 ```
@@ -49,9 +51,13 @@ bash scripts/remote-xcode/remote-xcode.sh fetch build-mac 20261205T120651Z-18496
 | Задача | На Mac, у корені клону (`LK_DERIVED_DATA=~/lk-build/DerivedData`) |
 |---|---|
 | `build` | `bash scripts/ci/build.sh`: ядро для macOS і застосунок для generic iOS (Debug, без підпису) |
-| `test` | `bash scripts/ci/test.sh`: `swift test` ядра і `Packages/LidarkaAI` (Vision на Mac, рядки `S-AI-2 Vision (Mac)`), потім тести схеми на симуляторі «LK iPhone 18 Pro Max»; наприкінці — підсумок із result bundle (`test: N/M scheme tests passed` і рядок на кожну сюїту). UI-тестів скріншотів тут немає |
+| `test` | `bash scripts/ci/test.sh`: `swift test` для `Packages/LidarkaAI` (Vision на Mac, рядки `S-AI-2 Vision (Mac)`, чотири сцени з десяти), потім тести схеми на симуляторі «LK iPhone 18 Pro Max» без важких синтетичних тестів (їх ганяє Linux). Наприкінці — підсумок із result bundle: `test: N/N scheme tests passed (M skipped: …)`, рядок на кожну сюїту і десять найповільніших. UI-тестів скріншотів тут немає. Деталі — [Тести на Mac](#тести-на-mac) |
+| `test-full` | `bash scripts/ci/test.sh --full` (або `run test --full`): те саме, але з важкими тестами на симуляторі й усіма десятьма сценами Vision |
 | `screens` | `bash scripts/ci/screens.sh` з `LK_SCREENS_OUT=~/lk-build/screens/<run-id>`: UI-тести `LidarkaScreenshots` на «LK iPhone 18 Pro Max» і «LK iPad Pro 13-inch», PNG з перевіркою розмірів. Диспетчер одразу забирає їх у `build/screens/<run-id>/` ([скріншоти](screenshots.md)) |
-| `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)) |
+| `testflight` | `bash scripts/ci/testflight.sh --build-number <N>`: N резервує диспетчер (див. нижче), версія — з `VERSION` ([релізи й версії](releasing.md)). Внутрішні інструменти в білді є |
+| `appstore` | `bash scripts/ci/testflight.sh --build-number <N> --appstore` (або `run testflight --appstore`): кандидат для App Store, без внутрішніх інструментів. Падає й нічого не завантажує, якщо прапорець `LIDARKA_INTERNAL` лишився в згенерованому проєкті або інструменти знайшлись у бінарнику. Ще до Mac диспетчер відмовляє, якщо `project.yml` коміту називає прапорець сам ([релізи й версії](releasing.md#збірка-для-app-store)). Далі все як у `testflight`: lock, номер, тег |
+
+`test-full` і `appstore` з'явились пізніше за решту. Mac знає їх лише після повторного встановлення Mac-частини ([нижче](#перше-встановлення-на-mac)); стара копія відмовляє з кодом 2 і нічого не запускає.
 
 У прикладах `build-mac` — SSH-аліас вашого Mac з `~/.ssh/config`.
 
@@ -77,11 +83,11 @@ git config lidarka.remote.laptops "laptop-mac"           # необов'язко
 
 1. **Перевірки.** Спершу перевіряє задачу, `--host` і `--sha`; погане значення ніколи не друкується назад. Брудне дерево → exit 1. Версію Xcode бере з `config/xcode-version` **того коміту**, що збирається.
 2. **Лог** пише в `build/remote/<UTC>-<job>.log` (git-ignored). Файл створюється ексклюзивно, тому другий запуск у ту саму секунду отримує `-2.log`. Перший рядок називає sha. Якщо є remote `origin` і жодна його гілка не містить коміт, з'являється попередження, але збірка йде далі.
-3. **Вибір Mac.** Усі Mac опитуються паралельно, кожен не довше 8 с. Друкується вердикт кожного і вибір (правила — у розділі [Придатність і вибір](#придатність-і-вибір)). Задача `testflight` спершу бере **TestFlight-lock** `~/.lk-build/testflight.lock`: один на всі worktrees Linux-хоста. Поки його тримає інший TestFlight-запуск, диспетчер один раз про це каже і чекає (Ctrl-C перериває очікування, нічого не запускалось). `build` і `test` цей lock не беруть.
+3. **Вибір Mac.** Усі Mac опитуються паралельно, кожен не довше 8 с. Друкується вердикт кожного і вибір (правила — у розділі [Придатність і вибір](#придатність-і-вибір)). Задачі `testflight` і `appstore` спершу беруть **TestFlight-lock** `~/.lk-build/testflight.lock`: один на всі worktrees Linux-хоста. Поки його тримає інший TestFlight-запуск, диспетчер один раз про це каже і чекає (Ctrl-C перериває очікування, нічого не запускалось). `build` і `test` цей lock не беруть.
 4. **Push:** `git push <mac>:lk-build/lidarka <sha>:refs/lk-build/<sha>` тим самим ключем.
-5. **Номер білда** (лише `testflight`, під lock). Номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий (`~/.lk-build/testflight-last-build`). Файл перезаписується **до** запуску, тож номер невдалого запуску теж вважається використаним. Два білди ніколи не матимуть однаковий `CFBundleVersion`, хоч би на якому Mac вони збирались. Якщо файл не містить 12 цифр, запуск відхиляється: впишіть туди найбільший номер білда, який уже є в App Store Connect.
+5. **Номер білда** (лише `testflight` і `appstore`, під lock). Номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий (`~/.lk-build/testflight-last-build`). Файл перезаписується **до** запуску, тож номер невдалого запуску теж вважається використаним. Два білди ніколи не матимуть однаковий `CFBundleVersion`, хоч би на якому Mac вони збирались. Якщо файл не містить 12 цифр, запуск відхиляється: впишіть туди найбільший номер білда, який уже є в App Store Connect.
 6. **Запуск:** `ssh <mac> run <job> <sha> [N]`. Вивід Mac іде в термінал і в лог. Код виходу збігається з кодом задачі. Після успіху в `~/.lk-build/history.tsv` додається рядок `host<TAB>job<TAB>seconds`.
-7. **Тег білда** (лише `testflight`, лише exit 0 і `testflight: OK: build <N>`, тобто VALID). На зібраний коміт ставиться локальний annotated-тег `build/<N>` з повідомленням `TestFlight <версія> (<N>)`. Версію беруть з рядка `testflight: archived …`. Тег нікуди не пушиться. Якщо тег створити не вдалося, це лише попередження.
+7. **Тег білда** (лише `testflight` і `appstore`, лише exit 0 і `testflight: OK: build <N>`, тобто VALID). На зібраний коміт ставиться локальний annotated-тег `build/<N>` з повідомленням `TestFlight <версія> (<N>)`. Версію беруть з рядка `testflight: archived …`. Тег нікуди не пушиться. Якщо тег створити не вдалося, це лише попередження.
 8. **Скріншоти** (лише `screens`, будь-який exit, крім 69, 71, 75 і 255: PNG невдалого запуску показують, що пішло не так). Диспетчер робить те саме, що `fetch`: `ssh <mac> fetch screens <run-id>` віддає tar. Диспетчер читає його цілим у тимчасову теку і приймає лише плаский набір звичайних файлів з іменами `[a-z0-9-]+.png`, кожен один раз. Потім розпаковує в `build/screens/<run-id>/` (git-ignored; якщо тека вже є, відмова) і друкує кількість і розмір кадру для кожного пристрою (з заголовка PNG). Невдалий fetch — лише попередження: на Mac лишаються три останні запуски, тож `fetch <mac> <run-id>` можна повторити.
 
 **Ctrl-C / TERM / HUP** (exit 130 / 143 / 129) зупиняє запуск на Mac. Диспетчер надсилає `stop <run-id>`, Mac вбиває групу процесів задачі, прибирає, звільняє lock і записує exit. Диспетчер чекає на це до 30 с. **Смерть диспетчера** (навіть `kill -9`) теж зупиняє запуск: stdin ssh — це FIFO, єдиний кінець запису якого тримає диспетчер. Коли диспетчера не стає, entry на Mac бачить EOF і зупиняє запуск. Після `kill -9` у `/tmp` лишається тека `lk-remote-xcode.*`, її можна видалити.
@@ -92,7 +98,7 @@ git config lidarka.remote.laptops "laptop-mac"           # необов'язко
 |---|---|
 | код задачі | задача відпрацювала; 0 — успіх |
 | 130, 143, 129 | перервано на Linux-хості (INT, TERM, HUP); запуск на Mac зупинено |
-| 1 | брудне дерево; коміт без `config/xcode-version`; push не вдався; немає придатного Mac (причина для кожного — у stderr); TestFlight-lock або номер білда недоступні; немає build-ключа |
+| 1 | брудне дерево; коміт без `config/xcode-version`; `appstore` для коміту, чий `project.yml` сам називає `LIDARKA_INTERNAL`; push не вдався; немає придатного Mac (причина для кожного — у stderr); TestFlight-lock або номер білда недоступні; немає build-ключа |
 | 2 | помилка використання, не задано жодного Mac, або `--sha` не є комітом цього репо; нічого не запускалось |
 | 75 | Mac зайнятий іншим запуском або заблокований до втручання оператора (у лозі: «operator recovery needed») |
 | 74 | задача відпрацювала, але прибирання на Mac не вдалося (у лозі видно, який шлях). Це не успіх, рядок в історію не пишеться |
@@ -116,6 +122,29 @@ Mac придатний, якщо виконуються всі умови. Пе�
 | `low-power` | у ноутбука Low Power Mode точно вимкнений. Будь-який Mac з увімкненим режимом відхиляється |
 
 Серед придатних виграє Mac з найменшим очікуваним часом: медіана задачі з `history.tsv` × `max(1, load1/cores)` × 1.5, якщо memory pressure критичний. Якщо час рівний або історії ще немає, задачу бере перший придатний Mac у порядку `lidarka.remote.hosts`. Ставте настільний Mac першим, тоді ноутбук лишається вільним. `--host` пропускає вибір, але не перевірки.
+
+## Тести на Mac
+
+Кожна тестова ціль проходить на Mac **один раз**. Портативне ядро (`Packages/LidarkaCore`) Linux проганяє повністю (`scripts/swift-linux.sh test`), тож Mac бере на себе лише те, що Linux не може:
+
+| Де | Що | Як |
+|---|---|---|
+| Linux | усе ядро: ScanCore, MeshCore, FusionCore (з важкими синтетичними сценами), DesignTokens, LidarkaMLEval | `scripts/swift-linux.sh test` |
+| Mac, нативно | `LidarkaAITests`: Vision на Neural Engine. У симуляторі моделі Vision не працюють, тож у схемі цієї цілі немає | `swift test --package-path Packages/LidarkaAI` |
+| Mac, симулятор | `LidarkaTests` (застосунок, з Metal-злиттям проти CPU-еталона), `LidarkaUITests` і легкі тести ядра на iOS | схема `Lidarka` |
+
+**Важкі тести** — це синтетичні сцени FusionCore на секунди-хвилину кожна: очищення простору, вирізання предмета всіх розмірів, маски, дзеркала, маршрут «предмет чи простір», реплей стрибка пози. Вони позначені `.tags(.heavy), .heavyRuns` (`Packages/LidarkaCore/Tests/FusionCoreTests/Heavy.swift`). `test.sh` передає симулятору `TEST_RUNNER_LIDARKA_SKIP_HEAVY=1`, і там вони стають `skipped`. На Linux змінної немає, тож вони йдуть завжди. Новий важкий тест позначайте так само.
+
+**Vision.** `visionOnEverySize` за замовчуванням бере чотири сцени з десяти: чашку, вазу, диван і панораму перед диваном (маршрут у простір). Усі десять — з `LIDARKA_TEST_FULL=1`, тобто `run test --full`.
+
+`run test --full` проганяє все, як раніше: важкі тести на симуляторі й усі сцени Vision. Варто запускати перед релізом і після змін у FusionCore, які Linux перевірив, а iOS — ні.
+
+| Запуск `run test` | До (v0.12.0) | Після |
+|---|---|---|
+| `swift test` ядра на macOS | ~8 хв (FusionCore 469 с) | — (Linux) |
+| `swift test` LidarkaAI | 263 с, 10 сцен | ? |
+| `xcodebuild test`, схема | 1445 с, 843/843 | ? |
+| Увесь запуск | **2261 с (~38 хв)** | **?** |
 
 ## На Mac
 

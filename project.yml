@@ -187,7 +187,8 @@ schemes:
         - package: LidarkaCore/FusionCoreTests
         - package: LidarkaCore/DesignTokensTests
         - package: LidarkaUI/LidarkaUITests
-        - package: LidarkaAI/LidarkaAITests
+        # LidarkaAITests is not here: Vision's models do not run in the Simulator, so its tests run
+        # once, natively on the Mac (`swift test --package-path Packages/LidarkaAI`, scripts/ci/test.sh).
     archive:
       config: Release
   LidarkaScreenshots:

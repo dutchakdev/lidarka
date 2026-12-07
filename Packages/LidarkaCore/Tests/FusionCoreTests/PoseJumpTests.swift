@@ -65,7 +65,7 @@ struct PoseJumpTests {
         #expect(stats.bounds?.max.x == 2)
     }
 
-    @Test func aRecordedCaptureReplaysWithItsJump() throws {
+    @Test(.tags(.heavy), .heavyRuns) func aRecordedCaptureReplaysWithItsJump() throws {
         let directory = try temporaryCaptureDirectory()
         let scene = SyntheticScene([.sphere(center: SIMD3(0, 1, 0), radius: 0.2), .floor(height: 0.78)])
         var poses = SyntheticScene.orbit(target: SIMD3(0, 1, 0), radius: 0.8, height: 0.3, count: 16)

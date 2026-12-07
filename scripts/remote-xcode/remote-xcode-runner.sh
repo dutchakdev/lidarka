@@ -28,7 +28,7 @@
 # 3. Each queued run, oldest first, is claimed (<id>.job renamed <id>.run) and run:
 #    - refused (exit 75) when it was queued over 120 s ago: nobody waits for it;
 #    - refused (exit 2) when its job file is not a job, a sha, a time and the job's build number (one
-#      12-digit number for testflight, none for build and test);
+#      12-digit number for testflight and appstore, none for the others);
 #    - the job is `/bin/bash remote-xcode-runner.sh --job <id> <job> <sha> [<n>]`, in a process group
 #      of its own, without the lock's descriptor, stdout and stderr to <id>.log. It does NOTHING until
 #      the runner gives it permission over a pipe whose only write end the runner holds, and the
@@ -40,10 +40,12 @@
 #        with LK_DERIVED_DATA=~/lk-build/DerivedData:
 #          build       bash scripts/ci/build.sh
 #          test        bash scripts/ci/test.sh
+#          test-full   bash scripts/ci/test.sh --full
 #          screens     bash scripts/ci/screens.sh, with LK_SCREENS_OUT=~/lk-build/screens/<run-id>
 #                      (refused when ~/lk-build/screens is not a real directory); the entry's
 #                      `fetch screens <run-id>` hands the PNGs out once the run has ended
 #          testflight  bash scripts/ci/testflight.sh --build-number <N> (reserved by the dispatcher)
+#          appstore    bash scripts/ci/testflight.sh --build-number <N> --appstore
 #    - <id>.stop (the entry's stop, or its lost connection) stops it: TERM to its process group, KILL
 #      after 10 s, checked gone. The run's exit is then 130.
 #    - THE FINALIZE PHASE, under the lock, with signals held until it ends: what is left of the job's
@@ -121,7 +123,7 @@ say() { echo "remote-xcode-runner: $*"; }
 
 lk_valid_job() {
   case "$1" in
-    build | test | screens | testflight) return 0 ;;
+    build | test | test-full | screens | testflight | appstore) return 0 ;;
   esac
   return 1
 }
@@ -394,11 +396,11 @@ lk_step() {
   "$@"
 }
 
-# lk_valid_build <job> <n> <more>: the build number the job carries: testflight one 12-digit number,
-# build and test none.
+# lk_valid_build <job> <n> <more>: the build number the job carries: testflight and appstore one
+# 12-digit number, the others none.
 lk_valid_build() {
   case "$1" in
-    testflight) [[ $2 =~ $LK_RE_BUILD ]] && [ -z "$3" ] ;;
+    testflight | appstore) [[ $2 =~ $LK_RE_BUILD ]] && [ -z "$3" ] ;;
     *) [ -z "$2" ] && [ -z "$3" ] ;;
   esac
 }
@@ -428,6 +430,7 @@ lk_job() {
   case "$job" in
     build) lk_step bash scripts/ci/build.sh ;;
     test) lk_step bash scripts/ci/test.sh ;;
+    test-full) lk_step bash scripts/ci/test.sh --full ;;
     screens)
       if [ -L "$LK_SCREENS" ] || [ ! -d "$LK_SCREENS" ]; then
         say "refused: ~/lk-build/screens is not a real directory (run remote-xcode-install.sh)"
@@ -438,6 +441,7 @@ lk_job() {
       lk_step bash scripts/ci/screens.sh
       ;;
     testflight) lk_step bash scripts/ci/testflight.sh --build-number "$build" ;;
+    appstore) lk_step bash scripts/ci/testflight.sh --build-number "$build" --appstore ;;
     *) return 2 ;;
   esac
 }

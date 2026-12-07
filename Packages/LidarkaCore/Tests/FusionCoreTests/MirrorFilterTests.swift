@@ -5,7 +5,7 @@ import Testing
 
 /// Rooms with a mirror (LiDAR sees the room again behind it) and with a doorway (a real room behind
 /// the wall): the filter removes the first and leaves the second.
-@Suite("Mirror filter: reflections behind walls")
+@Suite("Mirror filter: reflections behind walls", .tags(.heavy), .heavyRuns)
 struct MirrorFilterTests {
     static let voxel: Float = 0.02
     static let thickness: Float = 0.1
