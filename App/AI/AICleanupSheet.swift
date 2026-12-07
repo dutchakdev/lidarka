@@ -6,7 +6,7 @@ import SwiftUI
 /// «AI-обробка» from the viewer (docs/dev/ai-cleanup.md): what it does and that it stays on the device,
 /// then, depending on `AICleanupAvailability`, early access with the way to support, the one reason
 /// this scan can't, or «Почати»; the run's progress with «Скасувати»; what it did. Can't be swiped
-/// away while it runs.
+/// away while it runs. The sheet is as tall as the current phase needs (and can be pulled up).
 struct AICleanupSheet: View {
     let text: AIText
     let item: LibraryScan
@@ -18,6 +18,16 @@ struct AICleanupSheet: View {
     let onSupport: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    /// The padded content's height and the scroll view's insets (navigation bar, home indicator):
+    /// together, the height the sheet needs to show every phase without empty space below.
+    @State private var contentHeight: CGFloat = 0
+    @State private var insets = EdgeInsets()
+    @State private var detent: PresentationDetent = .medium
+
+    /// Fits the current phase; `.medium` until the first layout has measured it.
+    private var fitted: PresentationDetent {
+        contentHeight > 0 ? .height(contentHeight + insets.top + insets.bottom) : .medium
+    }
 
     var body: some View {
         NavigationStack {
@@ -28,7 +38,9 @@ struct AICleanupSheet: View {
                 .frame(maxWidth: LayoutMetrics.readableWidth, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .padding(Spacing.screenMargin)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
             .background(.token(.bgPrimary))
             .navigationTitle(Text(text.title))
             .navigationBarTitleDisplayMode(.inline)
@@ -45,7 +57,11 @@ struct AICleanupSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([fitted, .large], selection: $detent)
+        // A new phase (running, finished) has a new height: follow it unless the sheet was pulled up.
+        .onChange(of: fitted) { _, new in
+            if detent != .large { detent = new }
+        }
         .presentationDragIndicator(model.isRunning ? .hidden : .visible)
         .interactiveDismissDisabled(model.isRunning)
         .onDisappear { model.reset() }
