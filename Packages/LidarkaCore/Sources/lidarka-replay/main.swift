@@ -2,8 +2,8 @@
 // prints what the mesh looks like (docs/dev/diagnostics.md, «Відтворити скан на Linux»).
 //
 //   scripts/diag/replay.sh reports/<name>                       # through Docker, as the tests run
-//   lidarka-replay <capture | report folder> [--voxel <m>] [--keep-mirrors] [--ply <final.ply>] [--raw-ply <raw.ply>]
-//                  [--mirrors-ply <removed.ply>]
+//   lidarka-replay <capture | report folder> [--voxel <m>] [--keep-mirrors] [--no-pose-gate] [--ply <final.ply>]
+//                  [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>]
 //
 // <capture> is a scan's `capture/` folder (with `lidar/session.json`); a report folder or a scan
 // bundle works too (`scan/capture`, `capture`). Exit 0 with a mesh, 1 without one, 2 on bad usage.
@@ -11,7 +11,7 @@ import Foundation
 import FusionCore
 import MeshCore
 
-let usage = "usage: lidarka-replay <capture-folder> [--voxel <metres>] [--keep-mirrors] [--ply <final.ply>] [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>]"
+let usage = "usage: lidarka-replay <capture-folder> [--voxel <metres>] [--keep-mirrors] [--no-pose-gate] [--ply <final.ply>] [--raw-ply <raw.ply>] [--mirrors-ply <removed.ply>]"
 
 func fail(_ message: String, code: Int32) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -24,6 +24,7 @@ var voxel: Float?
 var finalPLY: String?
 var rawPLY: String?
 var keepMirrors = false
+var poseGate = true
 var mirrorsPLY: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
@@ -34,6 +35,9 @@ while !arguments.isEmpty {
         arguments.removeFirst()
     case "--keep-mirrors":
         keepMirrors = true
+    case "--no-pose-gate":
+        // Fuse the frames held after pose jumps too: what the scan looked like before the gate.
+        poseGate = false
     case "--ply":
         guard let value = arguments.first else { fail(usage, code: 2) }
         finalPLY = value
@@ -127,7 +131,8 @@ guard let capture = captureFolder(folder) else {
 
 let result: QuickLidarReplayReport.Result
 do {
-    result = try QuickLidarReplayReport.run(capture: capture, voxelSize: voxel, mirrors: keepMirrors ? nil : QuickLidarPolicy.mirrors)
+    result = try QuickLidarReplayReport.run(
+        capture: capture, voxelSize: voxel, mirrors: keepMirrors ? nil : QuickLidarPolicy.mirrors, holdAfterJumps: poseGate)
 } catch {
     fail("could not read the capture: \(error)", code: 1)
 }
@@ -144,11 +149,26 @@ for (index, jump) in result.jumps.prefix(20) {
     print("  frame \(index): \(text(Double(jump.translation))) m · \(text(Double(jump.rotation) * 180 / .pi, 1))° in \(text(jump.interval)) s")
 }
 if result.jumps.count > 20 { print("  … \(result.jumps.count - 20) more") }
+if !poseGate {
+    print("  held after jumps: none left out (--no-pose-gate)")
+} else {
+    let source = result.heldFromMarks ? "marked by the live fusion" : "the gate over the recorded poses (format 1)"
+    print("  held after jumps: \(result.heldFrames) frames left out (\(source))")
+}
 print("fusion: \(result.blocks) blocks (capacity \(result.parameters.blockCapacity), dropped \(result.droppedBlocks)) · \(result.nonFiniteVoxels) non-finite voxels · \(text(result.seconds.fuse, 2)) s")
 let longEdge = result.parameters.voxelSize * 4
 print(describe("raw mesh (marching cubes, as the live mesh)", result.raw, longEdge: longEdge) + " · \(text(result.seconds.extract, 2)) s")
 print(describeMirrors(result.geometry, kept: keepMirrors))
 print(describe("final mesh (cleaned, simplified)", result.final, longEdge: longEdge) + " · \(text(result.seconds.geometry, 2)) s")
+let extraction = result.geometry.extraction
+var extractionLine = "  extraction: stride \(extraction.stride) · \(result.geometry.extractedTriangles) triangles"
+if extraction.budgetBytes > 0 {
+    extractionLine += " (predicted \(extraction.predictedTriangles) from \(extraction.sampledBlocks) of \(extraction.blocks) blocks; \(extraction.predictedFullTriangles) at stride 1)"
+    extractionLine += " · budget \(extraction.budgetBytes / 1_000_000) MB for \(extraction.maxTriangles) triangles"
+    extractionLine += " · \(extraction.attempts) attempt\(extraction.attempts == 1 ? "" : "s")"
+}
+extractionLine += " · peak \(extraction.peakBytes / 1_000_000) MB\(extraction.truncated ? " · TRUNCATED" : "")"
+print(extractionLine)
 write(result.finalMesh, to: finalPLY, label: "final")
 write(result.rawMesh, to: rawPLY, label: "raw")
 if mirrorsPLY != nil, !keepMirrors, let raw = result.rawMesh {

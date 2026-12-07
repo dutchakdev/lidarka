@@ -38,6 +38,8 @@ final class QuickLidarModel {
     enum Issue: Equatable, CaseIterable {
         /// Tracking is limited (fast motion, relocalizing after an interruption): nothing fuses.
         case trackingLost
+        /// ARKit's pose jumped: fusion holds until the poses settle («Стрибки пози»).
+        case holdStill
         /// The block pool is (nearly) full: new surface no longer fuses.
         case sceneLimit
         case movingTooFast
@@ -187,6 +189,7 @@ final class QuickLidarModel {
         guard step == .ready || step == .recording, !isSessionPaused else { return nil }
         if let until = aimAtSurfaceUntil, uptime() < until { return .aimAtSurface }
         if stats.tracking != .normal { return .trackingLost }
+        if step == .recording, stats.isHoldingAfterJump { return .holdStill }
         if step == .recording, stats.isNearCapacity { return .sceneLimit }
         if stats.isMovingTooFast { return .movingTooFast }
         return nil
@@ -207,6 +210,8 @@ final class QuickLidarModel {
     func start() {
         guard step == .starting else { return }
         flight.opened(detail: detail)
+        // The kernels compile while the user aims, not at «Запис».
+        FusionKernels.warmUp()
         let pipeline = pipeline!
         session.start(
             frames: { frame in pipeline.submit(frame) },
@@ -598,22 +603,34 @@ final class QuickLidarModel {
         elapsedSeconds = Int(recorded.components.seconds)
     }
 
-    /// The live mesh and the timer, ten times a second (five when hot).
+    /// The live mesh and the timer, ten times a second (five when hot), at a fixed rate: each tick is
+    /// due an interval after the previous one was due, not after its work ended (sleeping 0.1 s
+    /// after the work made 8.6–8.9 Hz). A tick that comes late skips the ones it missed instead of
+    /// bunching them up.
     private func startTicker() {
         ticker?.cancel()
         ticker = Task { [weak self] in
+            let clock = ContinuousClock()
+            var due = clock.now
             while !Task.isCancelled {
                 guard let self else { return }
                 self.tick()
-                let interval = self.showsThermalBanner || self.thermalState == .serious
-                    ? QuickLidarPolicy.hotPreviewInterval : QuickLidarPolicy.previewInterval
-                try? await Task.sleep(for: .seconds(interval))
+                let interval = Duration.seconds(self.showsThermalBanner || self.thermalState == .serious
+                    ? QuickLidarPolicy.hotPreviewInterval : QuickLidarPolicy.previewInterval)
+                due += interval
+                let now = clock.now
+                while due <= now { due += interval }
+                try? await Task.sleep(until: due, tolerance: .milliseconds(5), clock: clock)
             }
         }
     }
 
     private func tick() {
         guard step == .recording else { return }
+        if let memory = availableMemory(), memory < QuickLidarPolicy.memoryStopBytes {
+            memoryPressure(reason: "threshold", available: memory)
+            return
+        }
         flight.sample(
             stats, previewRate: previewRate, shownTriangles: preview?.triangles.shown, triangleCapacity: preview?.capacity,
             wantedTriangles: preview?.triangles.wanted, previewStride: preview?.triangles.stride,
@@ -663,6 +680,15 @@ final class QuickLidarModel {
                 announce(String(localized: CaptureL10n.captureResumed), false)
             }
         }
+    }
+
+    /// Memory runs out (the system's warning, or less than `QuickLidarPolicy.memoryStopBytes` left):
+    /// recording stops with what it has, as on «Стоп», before the system ends the app and the scan
+    /// with it. The finalize then extracts at a stride its memory allows («Пам'ять фіналізації»).
+    private func memoryPressure(reason: String, available: UInt64?) {
+        let stopping = step == .recording
+        flight.memoryPressure(reason: reason, availableMemory: available, stats: stats, stopping: stopping)
+        if stopping { stop() }
     }
 
     /// Recording ends without a model: the volume and the bundle go.
@@ -731,6 +757,11 @@ extension QuickLidarModel: CaptureMonitorReporting {
 
     func batteryChanged(level: Double, isCharging: Bool) {
         lowBatteryPercent = CaptureLimits.lowBattery(level: level, isCharging: isCharging)
+    }
+
+    /// The system's memory warning (`UIApplication.didReceiveMemoryWarningNotification`).
+    func memoryWarning() {
+        memoryPressure(reason: "warning", available: availableMemory())
     }
 
     func freeSpaceChanged(_ bytes: Int64?) {

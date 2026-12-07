@@ -97,12 +97,16 @@ sequenceDiagram
 
 ## Entitlement фонового GPU
 
-`App/Lidarka.entitlements` містить лише один ключ:
+`App/Lidarka.entitlements` містить два ключі:
 
 ```xml
 <key>com.apple.developer.background-tasks.continued-processing.gpu</key>
 <true/>
+<key>com.apple.developer.kernel.increased-memory-limit</key>
+<true/>
 ```
+
+Другий — підвищений ліміт пам'яті для пулу й фіналізації Швидкого LiDAR на пристроях з 6 ГБ ([quick-lidar § Пам'ять фіналізації](quick-lidar.md#память-фіналізації)). Це звичайна можливість App ID («Increased Memory Limit»): окремого запиту до Apple не треба, автоматичне підписування вмикає її для App ID саме, як і фоновий GPU. Код від неї теж не залежить: бюджети беруться з `os_proc_available_memory`, тож без ключа вони просто менші. Ключ можна прибрати окремо, не чіпаючи першого.
 
 Він підключений одним рядком у `project.yml` (target `Lidarka` › `settings.base`):
 

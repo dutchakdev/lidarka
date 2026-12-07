@@ -71,13 +71,28 @@ public enum PreviewExtraction {
         return nil
     }
 
+    /// The corner samples kept at most: past it the cache starts over at the next block. Samples
+    /// are a pure function of the field, so this changes the time, never the mesh; without it a
+    /// full pool would keep a sample for every lattice point (~12 million at stride 2).
+    public static let sampleCacheLimit = 1 << 16
+
     /// The welded mesh at `stride` (1, 2 or 4; 1 is `MarchingCubes.extract`). Metres, world axes,
     /// counter-clockwise from free space.
     public static func extract(_ field: VoxelField, stride s: Int, options: MarchingCubes.Options = .init()) -> TriangleMesh {
+        var ledger = ExtractionLedger()
+        return extract(field, stride: s, options: options, maxTriangles: nil, ledger: &ledger).mesh
+    }
+
+    /// `extract`, stopping after the block that takes the surface past `maxTriangles` (`complete`
+    /// false, the mesh so far). `ledger` follows the buffers' bytes block by block.
+    public static func extract(
+        _ field: VoxelField, stride s: Int, options: MarchingCubes.Options, maxTriangles: Int?, ledger: inout ExtractionLedger
+    ) -> (mesh: TriangleMesh, complete: Bool) {
         precondition(QuickLidarPolicy.previewStrides.contains(s), "a stride the live mesh uses")
         let blocks = field.blocks
         let n = VoxelBlock.side / s
         var samples: [Int64: Voxel] = [:]
+        var complete = true
         func corner(_ g: SIMD3<Int32>) -> Voxel? {
             let key = MarchingCubes.edgeKey(g, axis: 0)
             if let known = samples[key] { return known.weight > 0 ? known : nil }
@@ -92,6 +107,7 @@ public enum PreviewExtraction {
         var values = [Float](repeating: 0, count: 8)
         let list = options.blocks ?? (0..<Int32(blocks.count)).map { $0 }
         for block in list.map(Int.init) {
+            if samples.count > sampleCacheLimit { samples.removeAll(keepingCapacity: true) }
             let origin = blocks.coordinates[block] &* Int32(VoxelBlock.side)
             for w in 0..<n {
                 for v in 0..<n {
@@ -135,9 +151,15 @@ public enum PreviewExtraction {
                     }
                 }
             }
+            ledger.observe(ExtractionLedger.bytes(positions: positions, indices: indices, edges: vertexByEdge, samples: samples))
+            if let maxTriangles, indices.count / 3 > maxTriangles {
+                complete = false
+                break
+            }
         }
         // Positions are finite and indices in range by construction.
-        return (try? TriangleMesh(positions: positions, indices: indices)) ?? (try! TriangleMesh(positions: [], indices: []))
+        let mesh = (try? TriangleMesh(positions: positions, indices: indices)) ?? (try! TriangleMesh(positions: [], indices: []))
+        return (mesh, complete)
     }
 
     /// Where the surface cuts the cell edge from voxel `start` along `step` (a unit axis), `stride`
