@@ -15,8 +15,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Swift keeps every type's name in its metadata, in any build that compiles the type: these are the
-// reliable markers. The menu's lines are a second check; a literal of 15 bytes or less may be stored
-// inside the code rather than as text, so their absence alone proves nothing.
+// reliable markers, found anywhere (mangled names wrap them: `22ObjectCleanupLabScreenV`). The menu's
+// lines are a second check; a literal of 15 bytes or less may be stored inside the code rather than
+// as text, so their absence alone proves nothing.
 const MARKERS = Object.freeze([
   'ObjectCleanupLabScreen',
   'SpaceCleanupLabScreen',
@@ -27,6 +28,13 @@ const MARKERS = Object.freeze([
   'AI space lab',
   'Internal tools',
 ]);
+// The menu's lines count only as whole C strings (a NUL before and after): FusionCore, which every
+// build links, writes "Lidarka AI cleanup lab" into a lab run's PLY header, and that is no menu.
+const WHOLE_STRINGS = Object.freeze(new Set(['AI cleanup lab', 'AI space lab', 'Internal tools']));
+
+function needle(marker) {
+  return Buffer.from(WHOLE_STRINGS.has(marker) ? `\0${marker}\0` : marker, 'utf8');
+}
 
 // The files of an app bundle that hold its own code; a file stands for itself.
 function codeFiles(target) {
@@ -42,8 +50,8 @@ function codeFiles(target) {
 // The markers found in `buffers`, in MARKERS' order.
 function found(buffers, markers = MARKERS) {
   return markers.filter((marker) => {
-    const needle = Buffer.from(marker, 'utf8');
-    return buffers.some((buffer) => buffer.indexOf(needle) !== -1);
+    const bytes = needle(marker);
+    return buffers.some((buffer) => buffer.indexOf(bytes) !== -1);
   });
 }
 
@@ -104,4 +112,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv);
 
-module.exports = { MARKERS, codeFiles, found, specLines, main };
+module.exports = { MARKERS, WHOLE_STRINGS, codeFiles, found, specLines, main };
