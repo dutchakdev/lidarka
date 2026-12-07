@@ -75,7 +75,7 @@
   "screenshots": {
     "$comment": "Files of a `screens` run (docs/dev/screenshots.md): <device>-<screens locale>-light-<shot>.png, in this order. The first display type App Store Connect accepts is used for a new set.",
     "devices": {
-      "iphone69": { "width": 1320, "height": 2868, "displayTypes": ["APP_IPHONE_69", "APP_IPHONE_67"] },
+      "iphone69": { "width": 1320, "height": 2868, "displayTypes": ["APP_IPHONE_67"] },
       "ipad13": { "width": 2064, "height": 2752, "displayTypes": ["APP_IPAD_PRO_3GEN_129"] }
     },
     "shots": {
