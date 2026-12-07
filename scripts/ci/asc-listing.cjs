@@ -287,6 +287,16 @@ class Connect {
     }
   }
 
+  /** `all`, or null when App Store Connect answers 404 (a resource that is not set yet). */
+  async allOrNull(p) {
+    try {
+      return await this.all(p);
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw error;
+    }
+  }
+
   /** Every page of a list: { data, included }. */
   async all(p) {
     const data = [];
@@ -534,9 +544,11 @@ async function sync(c, l, screens) {
 
   // Pricing and availability (only when none is set).
   say("pricing and availability");
+  // A schedule without manual prices (404) is no price: App Store Connect answers the schedule itself
+  // for every app.
   const schedule = await c.maybe(`/v1/apps/${app.id}/appPriceSchedule`);
-  if (schedule) {
-    const prices = await c.all(`/v1/appPriceSchedules/${schedule.id}/manualPrices?include=appPricePoint&fields[appPricePoints]=customerPrice&limit=200`);
+  const prices = schedule ? await c.allOrNull(`/v1/appPriceSchedules/${schedule.id}/manualPrices?include=appPricePoint&fields[appPricePoints]=customerPrice&limit=200`) : null;
+  if (prices && prices.data.length > 0) {
     const amounts = [...new Set(prices.included.filter((i) => i.type === "appPricePoints").map((i) => i.attributes.customerPrice))];
     if (amounts.length && amounts.every((a) => Number(a) === Number(l.pricing.customerPrice))) c.same("price", "free");
     else c.todo.push(`price: App Store Connect has a price schedule (${amounts.join(", ") || "no manual prices"}), not free: left as it is`);
@@ -630,8 +642,9 @@ async function sync(c, l, screens) {
 
   const iapSchedule = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/iapPriceSchedule`) : null;
   let current = null;
-  if (iapSchedule) {
-    const prices = await c.all(`/v1/inAppPurchasePriceSchedules/${iapSchedule.id}/manualPrices?include=inAppPurchasePricePoint,territory&limit=200`);
+  const iapPrices = iapSchedule ? await c.allOrNull(`/v1/inAppPurchasePriceSchedules/${iapSchedule.id}/manualPrices?include=inAppPurchasePricePoint,territory&limit=200`) : null;
+  if (iapPrices) {
+    const prices = iapPrices;
     const now = prices.data.find((p) => p.relationships?.territory?.data?.id === iap.price.territory && !p.attributes?.startDate);
     const pointId = now?.relationships?.inAppPurchasePricePoint?.data?.id;
     current = prices.included.find((i) => i.type === "inAppPurchasePricePoints" && i.id === pointId)?.attributes?.customerPrice ?? null;
