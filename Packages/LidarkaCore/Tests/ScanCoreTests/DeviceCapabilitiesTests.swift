@@ -19,29 +19,59 @@ struct DeviceCapabilitiesTests {
         #expect(capabilities.tier == expected)
     }
 
-    @Test func fullTierHasEveryMode() {
-        for mode in CaptureMode.allCases {
+    @Test func fullTierHasEveryModeOfTheRelease() {
+        for mode in ReleaseScope.current.listedModes {
             #expect(Self.iPhoneProWithLiDAR.availability(of: mode) == .available)
+        }
+        for mode in CaptureMode.allCases {
+            #expect(Self.iPhoneProWithLiDAR.availability(of: mode, in: .everything) == .available)
         }
     }
 
-    @Test func lidarTierCapturesObjectsForTheMac() {
+    /// 1.0 has neither rooms nor the Mac app: nothing says a mode works here when it doesn't.
+    @Test func thisReleaseHasNoRoomsAndNoMacApp() {
+        #expect(ReleaseScope.current == ReleaseScope(roomMode: false, macApp: false))
+        #expect(ReleaseScope.current.listedModes == [.object, .quickLidar, .area])
+        #expect(ReleaseScope.everything.listedModes == CaptureMode.allCases)
+        #expect(Self.iPhoneProWithLiDAR.availability(of: .room) == .unavailable(.notInRelease))
+        #expect(Self.iPadPro2020.availability(of: .object) == .unavailable(.noObjectCapture))
+        #expect(Self.iPadPro2020.availability(of: .area) == .unavailable(.noObjectCapture))
+        #expect(Self.iPadPro2020.availability(of: .quickLidar) == .available)
+        #expect(CaptureModeMenu.modes(for: Self.iPadPro2020) == [.quickLidar])
+        // No device captures for a Mac that isn't there, and none offers rooms.
+        for lidar in [false, true] {
+            for objectCapture in [false, true] {
+                for roomPlan in [false, true] {
+                    let device = DeviceCapabilities(
+                        hasLiDAR: lidar, supportsObjectCapture: objectCapture, supportsRoomPlan: roomPlan,
+                        supportsNativeSplatRendering: false)
+                    for mode in CaptureMode.allCases {
+                        #expect(device.availability(of: mode) != .captureOnly, "\(device) \(mode)")
+                    }
+                    #expect(device.availability(of: .room) != .available, "\(device)")
+                }
+            }
+        }
+    }
+
+    @Test func withTheMacAppTheLidarTierCapturesObjectsForTheMac() {
         let device = Self.iPadPro2020
-        #expect(device.availability(of: .quickLidar) == .available)
-        #expect(device.availability(of: .object) == .captureOnly)
-        #expect(device.availability(of: .area) == .captureOnly)
-        #expect(device.availability(of: .room) == .available)
+        #expect(device.availability(of: .quickLidar, in: .everything) == .available)
+        #expect(device.availability(of: .object, in: .everything) == .captureOnly)
+        #expect(device.availability(of: .area, in: .everything) == .captureOnly)
+        #expect(device.availability(of: .room, in: .everything) == .available)
     }
 
     @Test func roomNeedsRoomPlan() {
         var device = Self.iPhoneProWithLiDAR
         device.supportsRoomPlan = false
-        #expect(device.availability(of: .room) == .unavailable(.noRoomPlan))
+        #expect(device.availability(of: .room, in: .everything) == .unavailable(.noRoomPlan))
     }
 
     @Test func limitedTierCapturesNothing() {
         for mode in CaptureMode.allCases {
             #expect(Self.iPhoneWithoutLiDAR.availability(of: mode) == .unavailable(.noLiDAR))
+            #expect(Self.iPhoneWithoutLiDAR.availability(of: mode, in: .everything) == .unavailable(.noLiDAR))
         }
     }
 }

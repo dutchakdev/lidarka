@@ -92,11 +92,15 @@ struct SettingsOptionsTests {
         #expect(lidarOnly.canScan)
     }
 
+    /// Without the Mac app (1.0), the iPad Pro 2020 says plainly it doesn't do objects; with it, the
+    /// row is «partial»: captured here, processed on the Mac.
     @Test func capabilityRowsAreHonestAboutTheMac() {
         let ipad2020 = DeviceCapabilities(
             hasLiDAR: true, supportsObjectCapture: false, supportsRoomPlan: true, supportsNativeSplatRendering: false)
-        #expect(ipad2020.availability(of: .object).rowStatus == .partial)
+        #expect(ipad2020.availability(of: .object).rowStatus == .unavailable)
         #expect(ipad2020.availability(of: .object).explanation != nil)
+        #expect(ipad2020.availability(of: .object, in: .everything).rowStatus == .partial)
+        #expect(ipad2020.availability(of: .object, in: .everything).explanation != nil)
         #expect(ipad2020.availability(of: .quickLidar).rowStatus == .available)
         #expect(ipad2020.availability(of: .quickLidar).explanation == nil)
         let phone = SampleLibrary.limitedProbe.capabilities

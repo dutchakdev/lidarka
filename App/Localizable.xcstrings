@@ -1373,6 +1373,16 @@
         }
       }
     },
+    "Not in this version": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає в цій версії"
+          }
+        }
+      }
+    },
     "Nothing found": {
       "localizations": {
         "uk": {
@@ -1419,6 +1429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Об'єкт"
+          }
+        }
+      }
+    },
+    "Object Capture unsupported": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Object Capture не підтримується"
           }
         }
       }
@@ -1749,6 +1769,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Швидкий LiDAR"
+          }
+        }
+      }
+    },
+    "Quick LiDAR here; Object and Area need a newer chip.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Швидкий LiDAR — тут; для «Об'єкта» й «Ділянки» потрібен новіший чип."
           }
         }
       }
@@ -2263,6 +2293,16 @@
         }
       }
     },
+    "The expected error of the model's size, from the LiDAR depth and the reconstruction.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очікувана похибка розмірів моделі за глибиною LiDAR і реконструкцією."
+          }
+        }
+      }
+    },
     "The expected error of the model's size, from the LiDAR depth and the reconstruction. A Mac run in full detail narrows it.": {
       "localizations": {
         "uk": {
@@ -2409,6 +2449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Цей пристрій не збирає моделі."
+          }
+        }
+      }
+    },
+    "This device doesn't support Object Capture.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій не підтримує Object Capture."
           }
         }
       }

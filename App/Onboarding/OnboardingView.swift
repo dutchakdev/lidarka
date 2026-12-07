@@ -93,7 +93,7 @@ private struct CardScroll<Content: View>: View {
     }
 }
 
-/// Card 1 «Скануй що завгодно».
+/// Card 1 «Скануй що завгодно». The rooms line waits for room capture (`ReleaseScope.roomMode`).
 private struct WelcomeCard: View {
     var body: some View {
         CardScroll {
@@ -108,7 +108,9 @@ private struct WelcomeCard: View {
             VStack(alignment: .leading, spacing: Spacing.x3) {
                 point(Text("Objects from your desk, for printing and AR"), systemImage: CaptureMode.object.symbol)
                 point(Text("Large objects and surfaces"), systemImage: CaptureMode.quickLidar.symbol)
-                point(Text("Rooms with a floor plan"), systemImage: CaptureMode.room.symbol)
+                if let rooms = ScopedText.onboardingRooms() {
+                    point(Text(rooms), systemImage: CaptureMode.room.symbol)
+                }
             }
         }
     }
@@ -175,7 +177,7 @@ private struct PromiseCard: View {
     }
 }
 
-/// Card 3 «Твій пристрій»: what this device does, honestly (the Mac companion is not out yet).
+/// Card 3 «Твій пристрій»: what this device does, honestly: only the modes and tools of this release.
 private struct DeviceCard: View {
     let probe: DeviceProbe
 
@@ -200,24 +202,32 @@ private struct DeviceCard: View {
     }
 }
 
-/// The capability rows of card 3 and of Settings › Можливості пристрою.
+/// The capability rows of card 3 and of Settings › Можливості пристрою: the modes of this release
+/// (`ReleaseScope.listedModes`), then the Mac row once the Mac app ships.
 struct DeviceCapabilityList: View {
     let probe: DeviceProbe
+    var scope: ReleaseScope = .current
 
     var body: some View {
+        let modes = scope.listedModes
+        let macRow = ScopedText.macRow(in: scope)
         VStack(spacing: 0) {
-            ForEach(CaptureMode.allCases, id: \.self) { mode in
-                let availability = probe.capabilities.availability(of: mode)
+            ForEach(modes, id: \.self) { mode in
+                let availability = probe.capabilities.availability(of: mode, in: scope)
                 DeviceCapabilityRow(
                     title: Text(mode.title), systemImage: mode.symbol, status: availability.rowStatus,
                     explanation: availability.explanation)
-                Rectangle()
-                    .fill(.token(.separator))
-                    .frame(height: 1)
+                if mode != modes.last || macRow != nil {
+                    Rectangle()
+                        .fill(.token(.separator))
+                        .frame(height: 1)
+                }
             }
-            DeviceCapabilityRow(
-                title: Text("Maximum on Mac"), systemImage: "laptopcomputer", status: .unavailable,
-                explanation: Text("The free Mac app is in development."))
+            if let macRow {
+                DeviceCapabilityRow(
+                    title: Text(macRow.title), systemImage: "laptopcomputer", status: .unavailable,
+                    explanation: Text(macRow.explanation))
+            }
         }
     }
 }

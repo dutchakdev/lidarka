@@ -23,7 +23,8 @@ enum FixtureObject: String, CaseIterable, Sendable {
         case .pawn: FixtureRenderer.View(yaw: 25, pitch: 12, height: 0.56, width: 0.6)
         case .vase: FixtureRenderer.View(yaw: 0, pitch: 10, height: 0.58, width: 0.6)
         case .lamp: FixtureRenderer.View(yaw: -28, pitch: 14, height: 0.56, width: 0.66)
-        case .room: FixtureRenderer.View(yaw: 0, pitch: 90, orthographic: true, height: 0.6, width: 0.78, shadow: false)
+        // A Quick LiDAR mesh of the room from above a corner, not a plan: 1.0 has no room mode.
+        case .room: FixtureRenderer.View(yaw: -35, pitch: 62, height: 0.6, width: 0.78, shadow: false)
         case .bowl: FixtureRenderer.View(yaw: 0, pitch: 30, height: 0.5, width: 0.64)
         case .mug: FixtureRenderer.View(yaw: -30, pitch: 16, height: 0.52, width: 0.6)
         case .gardenTable: FixtureRenderer.View(yaw: 35, pitch: 24, height: 0.5, width: 0.74)
@@ -70,9 +71,9 @@ enum FixtureObject: String, CaseIterable, Sendable {
             }
             return [base, lower, upper, shade] + joints
         case .room:
-            let floor = FixturePart.Material.clay([1.22, 1.22, 1.2], shine: 0)
-            let wall = FixturePart.Material.clay([0.13, 0.13, 0.14], shine: 0)
-            let furniture = FixturePart.Material.clay([0.9, 0.9, 0.88], shine: 0)
+            let floor = FixturePart.Material.clay([1.02, 1.02, 1], shine: 0)
+            let wall = FixturePart.Material.clay([1, 1, 1], shine: 0)
+            let furniture = FixturePart.Material.clay([0.6, 0.6, 0.6], shine: 0.2)
             let height: Float = 2.4, thick: Float = 0.12
             return [
                 FixtureShapes.box(center: [0, 0.02, 0], size: [4.6, 0.04, 3.8], material: floor),

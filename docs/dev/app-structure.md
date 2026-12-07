@@ -51,7 +51,7 @@ flowchart LR
 | `App/Onboarding/` | S02: три картки, рядки можливостей пристрою |
 | `App/Settings/` | S23 налаштування, S24 сховище (`StorageModel`), S25 про застосунок, ліцензія й «Ліцензії бібліотек», S26 поради |
 | `App/CapabilitiesView.swift` | Налаштування › «Можливості пристрою» і назви режимів / рівнів |
-| `App/Shared/` | `AppSettings` (ключі), значення налаштувань, форматування, місця на диску, оголошення VoiceOver |
+| `App/Shared/` | `AppSettings` (ключі), значення налаштувань, форматування, місця на диску, оголошення VoiceOver; `ScopedText` — єдине місце для рядків про вимкнені частини релізу (нижче); `IdleTimerGuard` — єдиний власник `isIdleTimerDisabled` |
 | `App/Preview/SampleLibrary.swift` | зразкова бібліотека для `#Preview` і тестів; лише `DEBUG` |
 | `App/Capture/` | флоу зйомки: Object Capture ([capture](capture.md)) і `QuickLidar/` — ARKit + Metal TSDF ([quick-lidar](quick-lidar.md)); контракт — `CaptureFlowView(libraryRoot:onClose:)` |
 | `Packages/LidarkaCore/Sources/FusionCore` | злиття глибини без Apple-фреймворків: TSDF-еталон, marching cubes, очищення, текстурний атлас, формат сирих даних LiDAR, експорт камер. Тести на Linux |
@@ -99,7 +99,18 @@ flowchart TD
 - **Sheets:** деталі (`DetailsTarget`), «Сумісні пристрої», експорт. **Full screen:** зйомка, онбординг із Налаштувань, редагування.
 - **«Звіт для розробника»** — `LibraryRoute.developerReport`, рядок у Налаштуваннях після «Про застосунок» ([diagnostics](diagnostics.md#звіт-для-розробника)).
 - **Тулбар бібліотеки:** кільце черги (коли йде обробка), «Імпортувати», «…» (`LibraryMoreMenu`: «Підтримати проєкт», далі тема — Автоматично · Світла · Темна; замість сонця з аркуша 3) і шестерня. Підтримувач бачить під назвою «Скани» бейдж **SUPPORTER ♥**; тап відкриває «Для підтримувачів» ([support-purchase](support-purchase.md#для-підтримувачів)).
-- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture, звіт для розробника) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`); у [режимі скріншотів](screenshots.md) його немає.
+- **Внутрішні інструменти** (галерея компонентів, лабораторія Object Capture, звіт для розробника) — меню з ключем у тулбарі бібліотеки, лише в Debug і TestFlight (`LIDARKA_INTERNAL`); у [режимі скріншотів](screenshots.md) його немає. Білд для App Store збирається без них і падає, якщо вони там є ([релізи](releasing.md#збірка-для-app-store)).
+
+## Обсяг релізу: `ReleaseScope`
+
+Застосунок не обіцяє того, чого в релізі немає. `ScanCore.ReleaseScope.current` має два перемикачі, обидва вимкнені в 1.0:
+
+| Перемикач | Вимкнено (1.0) | Увімкнено |
+|---|---|---|
+| `roomMode` | режиму «Приміщення» немає: `availability(.room)` — `.unavailable(.notInRelease)`, рядка в «Можливостях пристрою» й онбордингу немає, онбординг не обіцяє «план поверху» | RoomPlan вирішує, як раніше |
+| `macApp` | без Object Capture «Об'єкт» і «Ділянка» — `.unavailable(.noObjectCapture)` («Object Capture не підтримується»), рядка «Максимум на Mac» немає, підказка точності не згадує Mac | `.captureOnly`: «знімати тут, обробляти на Mac» |
+
+Тексти, що залежать від перемикачів, живуть лише в `App/Shared/ScopedText.swift`: повертають `nil` або чесну версію, коли перемикач вимкнено. Тест `AppTests/ReleaseScopeTextTests` проходить усі String Catalogs і код застосунку та `LidarkaUI` (без `App/Internal`, `App/Lab`, прев'ю й галереї). Рядок, що згадує застосунок для Mac, план поверху чи «в розробці», має бути в `ScopedText` і не з'являтись із `.current`; інакше тест падає. Фільтр «Кімнати» в бібліотеці й так з'являється лише тоді, коли є скани кімнат. Точність у деталях показується лише тоді, коли модель її має.
 - **iPad:** та сама навігація, екрани ті самі; ширини — [нижче](#ipad).
 
 ## iPad
@@ -182,10 +193,14 @@ sequenceDiagram
 | Черга обробки: журнал, паузи, коди, ETA, переходи (Linux) і `ProcessingRunner` з фейковим рушієм (Simulator) | `ScanCoreTests/Processing*Tests.swift`, `AppTests/ProcessingRunnerTests.swift` | обидві команди вище |
 | Переглядач, експорт, імпорт, рядки `Viewer` | `AppTests/ViewerExportTests.swift`, `AppTests/ViewerStringsTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 | Журнал, звіт для розробника, replay (Linux) і ZIP, черга запису, самописець (Simulator) | `ScanCoreTests/Diagnostics*Tests.swift`, `FusionCoreTests/PoseJumpTests.swift`, `AppTests/DiagnosticsTests.swift` | обидві команди вище; читач — `node --test scripts/diag/report.test.cjs` |
+| Обсяг релізу: режими, рядки каталогів і коду | `ScanCoreTests/DeviceCapabilitiesTests.swift`, `AppTests/ReleaseScopeTextTests.swift` | обидві команди вище |
+| Екран не гасне: причини, черга, пауза, фон | `AppTests/IdleTimerGuardTests.swift`, `AppTests/ProcessingRunnerTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+
+Важкі синтетичні тести FusionCore (`.tags(.heavy)`) Linux проганяє завжди, а Mac — лише з `run test --full` ([тести на Mac](remote-builds.md#тести-на-mac)).
 
 ## Ще не зроблено
 
 - **Обробка:** дозйомка в той самий скан (зараз «Доснімати» відкриває нову зйомку), власна Live Activity, deep link зі сповіщення. Див. [processing](processing.md).
-- **Mac-компаньйон** — дії «Обробити на Mac» сховані, рядок «Максимум на Mac» чесно показує «Недоступно».
+- **Mac-компаньйон** і **режим «Приміщення»** — за `ReleaseScope` ([вище](#обсяг-релізу-releasescope)): дії «Обробити на Mac» сховані, рядків про Mac і план поверху в інтерфейсі немає. Коли щось із цього з'явиться: увімкнути перемикач, переглянути тексти в `ScopedText` і прогнати `ReleaseScopeTextTests`.
 - **Посилання в «Про застосунок»** («Код на GitHub», контриб'ютори, повідомити про проблему) з'являться, щойно буде публічний репозиторій: досить задати URL в `AboutScreen.Links.current`. «Підтримати проєкт» уже є: це добровільна покупка ([support-purchase](support-purchase.md)).
 - **Сортування й multi-select** бібліотеки, iPad sidebar / inspector. Обмеження переглядача, експорту й імпорту описані в [viewer-export.md](viewer-export.md#обмеження).

@@ -29,17 +29,19 @@ public struct DeviceCapabilities: Equatable, Sendable {
         return supportsObjectCapture ? .full : .lidar
     }
 
-    /// Whether a capture mode can be used on this device, and how.
-    public func availability(of mode: CaptureMode) -> ModeAvailability {
+    /// Whether a capture mode can be used on this device, and how, in this release (`ReleaseScope`).
+    public func availability(of mode: CaptureMode, in scope: ReleaseScope = .current) -> ModeAvailability {
         guard hasLiDAR else { return .unavailable(.noLiDAR) }
         switch mode {
         case .quickLidar:
             return .available
         case .object, .area:
-            // Without Object Capture the photos and depth are still captured here and
-            // reconstructed on the user's Mac (Mac companion).
-            return supportsObjectCapture ? .available : .captureOnly
+            if supportsObjectCapture { return .available }
+            // Without Object Capture the photos and depth could still be captured here and
+            // reconstructed on the user's Mac, once the Mac companion ships.
+            return scope.macApp ? .captureOnly : .unavailable(.noObjectCapture)
         case .room:
+            guard scope.roomMode else { return .unavailable(.notInRelease) }
             return supportsRoomPlan ? .available : .unavailable(.noRoomPlan)
         }
     }
@@ -49,8 +51,8 @@ public struct DeviceCapabilities: Equatable, Sendable {
 public enum DeviceTier: String, Codable, Sendable, CaseIterable {
     /// LiDAR and Object Capture (A14 or newer): every mode, processed on the device.
     case full
-    /// LiDAR without Object Capture (iPad Pro 2020, A12Z): Quick LiDAR on the device,
-    /// object and area captures reconstructed on a Mac.
+    /// LiDAR without Object Capture (iPad Pro 2020, A12Z): Quick LiDAR on the device; object and
+    /// area captures reconstructed on a Mac once the Mac app ships (`ReleaseScope.macApp`).
     case lidar
     /// No LiDAR: library, viewer, import, export and AR only.
     case limited
@@ -59,12 +61,16 @@ public enum DeviceTier: String, Codable, Sendable, CaseIterable {
 public enum ModeAvailability: Equatable, Sendable {
     /// Capture and processing on the device.
     case available
-    /// Capture on the device, processing on the user's Mac.
+    /// Capture on the device, processing on the user's Mac (only with `ReleaseScope.macApp`).
     case captureOnly
     case unavailable(UnavailableReason)
 
     public enum UnavailableReason: String, Equatable, Sendable {
         case noLiDAR = "no-lidar"
         case noRoomPlan = "no-roomplan"
+        /// LiDAR without Object Capture (A12Z) while there is no Mac app to process its captures.
+        case noObjectCapture = "no-object-capture"
+        /// The mode is not in this release (`ReleaseScope`): it is never listed.
+        case notInRelease = "not-in-release"
     }
 }

@@ -103,7 +103,7 @@ struct ScanDetailsSheet: View {
         .alert(Text("How accuracy is estimated"), isPresented: $showsAccuracyInfo) {
             Button(role: .cancel) {} label: { Text("OK") }
         } message: {
-            Text("The expected error of the model's size, from the LiDAR depth and the reconstruction. A Mac run in full detail narrows it.")
+            Text(ScopedText.accuracyExplanation())
         }
     }
 
