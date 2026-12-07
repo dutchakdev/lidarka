@@ -6,6 +6,22 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.15.0] - 2026-12-07
+
+### Added
+
+- **texture:** even out keyframe exposure and level seams in the Quick LiDAR atlas (7412805)
+- **screens:** App Store screenshots for both 1.0 variants (be6b5fa)
+- **diag:** the report prints the texture colour step's gains and seam errors (773eccb)
+- **screens:** the AI screen shows the sofa above the cleanup sheet (fe77425)
+
+### Fixed
+
+- **ci:** the VALID wait retries network errors and HTTP 429/5xx (fc75850)
+- **viewer:** the AI cleanup sheet shows its model the first time it opens (16fa7aa)
+- **details:** version rows' separators start at the row's edge (c9e8a04)
+- **screens:** raise the sofa above the AI sheet without the view's size (036f1cc)
+
 ## [0.14.0] - 2026-12-07
 
 ### Added
