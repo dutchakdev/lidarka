@@ -75,7 +75,8 @@ public struct TextureStats: Equatable, Sendable {
 
 /// The plan of a texture: a mesh with UVs into a square atlas, and where each part of the atlas
 /// comes from. Baking is then only copying pixels (`TextureAtlas.bake`), one keyframe at a time, so
-/// a bake never holds more than one decoded keyframe; `TextureAtlas.fill` then colours the
+/// a bake never holds more than one decoded keyframe; `TextureAtlas.harmonize` evens out the
+/// keyframes' exposure and white balance and levels the seams; `TextureAtlas.fill` then colours the
 /// triangles no keyframe saw from their neighbours.
 public struct TextureAtlasPlan: Sendable {
     /// The mesh with UVs (OBJ convention); a vertex used by several charts is stored once per chart.
@@ -93,6 +94,15 @@ public struct TextureAtlasPlan: Sendable {
     public var stats: TextureStats
     /// Whether `fill` has coloured the unseen triangles yet.
     public internal(set) var isFilled = false
+    /// The colour step's numbers (`TextureAtlas.harmonize`); nil before it ran, or when it is off or
+    /// had nothing to do.
+    public internal(set) var colour: TextureColourStats?
+    /// Whether `harmonize` has run (it runs once).
+    public internal(set) var isHarmonized = false
+    /// `Options.harmonizesColour` of the plan.
+    var harmonizesColour = true
+    /// Where the bake samples the keyframes' colours for the gains.
+    var colourProbes = TextureColourProbes()
     /// Per triangle: its chart, −1 without a picture.
     let chartOf: [Int32]
     /// The source mesh's edge adjacency, compressed rows: triangle t's neighbours are
@@ -120,8 +130,10 @@ public struct TextureAtlasPlan: Sendable {
 ///    fallback; neighbours are nudged onto the same keyframe to keep seams few.
 /// 4. **Charts.** Connected triangles of one keyframe are one chart (the crop of that keyframe around
 ///    them), shelf-packed into a square atlas at one common scale.
-/// 5. **Diffusion** (`fill`, after the bake): triangles without a picture take the colour of their
-///    textured neighbours, layer by layer, smoothed; those no textured triangle reaches stay neutral.
+/// 5. **Colour** (`harmonize`, after the bake): a gain per keyframe and channel from triangles several
+///    keyframes see, and the seams levelled (`TextureColour.swift`).
+/// 6. **Diffusion** (`fill`): triangles without a picture take the colour of their textured
+///    neighbours, layer by layer, smoothed; those no textured triangle reaches stay neutral.
 public enum TextureAtlas {
     public struct Options: Sendable {
         /// The atlas side in pixels.
@@ -150,12 +162,14 @@ public enum TextureAtlas {
         public var minQualityGain: Float
         /// Unseen triangles get their neighbours' colours (`fill`); off, they stay neutral.
         public var diffuses: Bool
+        /// Keyframes' gains and seam levelling (`harmonize`); off, the charts keep the pictures' colours.
+        public var harmonizesColour: Bool
 
         public init(
             atlasSize: Int = 2048, minViewCosine: Float = 0.25, occlusionTolerance: Float = 0.03,
             maxScale: Float = 1, gutter: Int = 2, fallbackColor: SIMD3<UInt8> = SIMD3(160, 160, 156),
             maxKeyframes: Int = .max, fallbackViewCosine: Float = 0.05, maxFallbackOvershoot: Float = 0.5,
-            minQualityGain: Float = 0.002, diffuses: Bool = true
+            minQualityGain: Float = 0.002, diffuses: Bool = true, harmonizesColour: Bool = true
         ) {
             self.atlasSize = atlasSize
             self.minViewCosine = minViewCosine
@@ -168,6 +182,7 @@ public enum TextureAtlas {
             self.maxFallbackOvershoot = maxFallbackOvershoot
             self.minQualityGain = minQualityGain
             self.diffuses = diffuses
+            self.harmonizesColour = harmonizesColour
         }
     }
 
@@ -666,9 +681,21 @@ public enum TextureAtlas {
         }
         assert(stats.unseenTriangles == unseen, "unseen triangles")
 
-        return TextureAtlasPlan(
+        var result = TextureAtlasPlan(
             mesh: textured, atlasSize: size, charts: charts, fallback: fallback, palette: palette, scale: scale,
             stats: stats, chartOf: chartOf, neighbourStart: neighbourStart, neighbours: neighbours, gutter: options.gutter)
+
+        // 9. Where the bake samples colours for the keyframes' gains.
+        result.harmonizesColour = options.harmonizesColour
+        result.colourProbes = TextureColourProbes(keyframes: keyframes.count)
+        if options.harmonizesColour && !charts.isEmpty {
+            var used = [Bool](repeating: false, count: keyframes.count)
+            for chart in charts { used[chart.keyframe] = true }
+            result.colourProbes = colourProbes(
+                mesh: mesh, keyframes: keyframes, viewers: viewers, used: used, candidateStart: candidateStart,
+                candidateKeyframe: candidateKeyframe, candidateScore: candidateScore, candidateStrict: candidateStrict)
+        }
+        return result
     }
 
     /// How well a keyframe sees a triangle in the strict pass, or nil when it does not (outside the
@@ -779,10 +806,12 @@ public enum TextureAtlas {
 
     // MARK: Bake
 
-    /// Copies one keyframe's charts into the atlas. `image` may be the keyframe at any resolution
-    /// (the app decodes it scaled down); the charts' source rectangles are in full-resolution pixels.
-    public static func bake(_ plan: TextureAtlasPlan, keyframe: Int, image: RGBAImage, fullWidth: Int, into atlas: inout RGBAImage) {
+    /// Copies one keyframe's charts into the atlas and samples its colours for the gains
+    /// (`harmonize`). `image` may be the keyframe at any resolution (the app decodes it scaled down);
+    /// the charts' source rectangles are in full-resolution pixels.
+    public static func bake(_ plan: inout TextureAtlasPlan, keyframe: Int, image: RGBAImage, fullWidth: Int, into atlas: inout RGBAImage) {
         let ratio = Float(image.width) / Float(fullWidth)
+        sampleColours(&plan.colourProbes, keyframe: keyframe, image: image, ratio: ratio)
         for chart in plan.charts where chart.keyframe == keyframe {
             let d = chart.destination, s = chart.source
             for j in 0..<d.height {
@@ -810,7 +839,9 @@ public enum TextureAtlas {
     /// one the mean of its already coloured neighbours, then smoothed a few times among themselves.
     /// The colours go into the palette (quantized more coarsely when there are too many) and the
     /// triangles' corners point to their colour's square. Does nothing without a palette or twice.
+    /// Runs `harmonize` first if it has not run: the diffused colours come from the corrected charts.
     public static func fill(_ plan: inout TextureAtlasPlan, atlas: inout RGBAImage) {
+        harmonize(&plan, atlas: &atlas)
         guard let palette = plan.palette, !plan.isFilled, let uvs = plan.mesh.uvs else { return }
         let count = plan.chartOf.count
         let mesh = plan.mesh

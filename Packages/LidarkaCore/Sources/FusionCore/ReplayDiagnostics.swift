@@ -80,7 +80,9 @@ public enum QuickLidarReplayReport {
 
     /// What the finalize's texture plan does with this capture: which keyframes, how much of the
     /// model gets no picture and why. The bake needs the JPEGs decoded (ImageIO, the app's job): here
-    /// it copies from a flat stand-in picture of the keyframe's decoded size, for its time only.
+    /// it copies from the pictures a caller decoded (`lidarka-replay --pictures`), or else from a flat
+    /// stand-in picture of the keyframe's decoded size, for its time only (the colour step then has
+    /// nothing to correct).
     public struct Texture: Sendable {
         /// Keyframes the capture has (with their image), and how many it named but no longer has
         /// (replaced by the capture's keyframe budget, or missing).
@@ -91,8 +93,15 @@ public enum QuickLidarReplayReport {
         /// Atlas texels per keyframe pixel.
         public var scale: Float = 0
         public var atlasSize = 0
-        /// The plan, the stand-in bake and the diffusion, seconds.
-        public var seconds: (plan: Double, bake: Double, fill: Double) = (0, 0, 0)
+        /// The plan, the bake, the colour step and the diffusion, seconds.
+        public var seconds: (plan: Double, bake: Double, colour: Double, fill: Double) = (0, 0, 0, 0)
+        /// The bake read real pictures, not stand-ins.
+        public var pictures = 0
+        /// The colour step's numbers (nil when it did not run).
+        public var colour: TextureColourStats?
+        /// The baked atlas and the textured model, when asked for.
+        public var atlas: RGBAImage?
+        public var model: TriangleMesh?
         /// The final mesh's triangles without a picture (diffused or neutral).
         public var untextured: TriangleMesh?
     }
@@ -104,7 +113,8 @@ public enum QuickLidarReplayReport {
     public static func run(
         capture: URL, voxelSize: Float? = nil, availableMemory: UInt64? = 4_000_000_000,
         thresholds: PoseJumpDetector.Thresholds = .init(), mirrors: MirrorPolicy? = QuickLidarPolicy.mirrors,
-        holdAfterJumps: Bool = true, texture: Bool = true, everyFrame: Bool = false
+        holdAfterJumps: Bool = true, texture: Bool = true, everyFrame: Bool = false,
+        pictures: (@Sendable (URL) -> RGBAImage?)? = nil, harmonizesColour: Bool = true, keepsAtlas: Bool = false
     ) throws -> Result {
         let reader = try LidarCaptureReader(captureDirectory: capture)
         var info = reader.info
@@ -161,7 +171,9 @@ public enum QuickLidarReplayReport {
         result.seconds.accuracy = seconds(clock.now - start)
 
         if texture, geometry.mesh.triangleCount > 0 {
-            result.texture = plan(geometry.mesh, reader: reader, detail: info.detail, bake: !everyFrame, everyFrame: everyFrame, held: held)
+            result.texture = plan(
+                geometry.mesh, reader: reader, detail: info.detail, bake: !everyFrame, everyFrame: everyFrame, held: held,
+                pictures: pictures, harmonizesColour: harmonizesColour, keepsAtlas: keepsAtlas)
         }
         return result
     }
@@ -170,16 +182,18 @@ public enum QuickLidarReplayReport {
     /// `everyFrame`: every recorded depth frame counts as a keyframe (poses only, no pictures, no
     /// budget): what the texture could reach had the capture kept a picture of each. `held`: frames
     /// left out of the fusion after a pose jump (by default `QuickLidarReplay.heldRecords`), never
-    /// keyframes.
+    /// keyframes. `pictures`: a keyframe's decoded picture from its image's URL (nil: a flat stand-in).
     public static func plan(
         _ mesh: TriangleMesh, reader: LidarCaptureReader, detail: QuickLidarDetail, bake: Bool = true, everyFrame: Bool = false,
-        held: Set<Int>? = nil
+        held: Set<Int>? = nil, pictures: (@Sendable (URL) -> RGBAImage?)? = nil, harmonizesColour: Bool = true,
+        keepsAtlas: Bool = false
     ) -> Texture? {
         let clock = ContinuousClock()
         var start = clock.now
         let held = held ?? QuickLidarReplay.heldRecords(reader)
         var keyframes = QuickLidarTexturing.keyframes(from: reader, skipping: held)
         var options = QuickLidarTexturing.options(detail)
+        options.harmonizesColour = harmonizesColour
         if everyFrame {
             keyframes = []
             if let handle = try? FileHandle(forReadingFrom: reader.lidarDirectory.appendingPathComponent(LidarCaptureFormat.depthFile)) {
@@ -209,14 +223,28 @@ public enum QuickLidarReplayReport {
             let side = QuickLidarPolicy.keyframeDecodeSize(detail)
             for index in plan.usedKeyframes {
                 let full = keyframes[index].keyframe.intrinsics
-                let height = max(1, side * full.height / max(1, full.width))
-                let standIn = RGBAImage(width: side, height: height, fill: SIMD3(128, 128, 128))
-                TextureAtlas.bake(plan, keyframe: index, image: standIn, fullWidth: full.width, into: &atlas)
+                let image: RGBAImage
+                if let picture = pictures?(keyframes[index].image) {
+                    image = picture
+                    texture.pictures += 1
+                } else {
+                    let height = max(1, side * full.height / max(1, full.width))
+                    image = RGBAImage(width: side, height: height, fill: SIMD3(128, 128, 128))
+                }
+                TextureAtlas.bake(&plan, keyframe: index, image: image, fullWidth: full.width, into: &atlas)
             }
             texture.seconds.bake = seconds(clock.now - start)
             start = clock.now
+            TextureAtlas.harmonize(&plan, atlas: &atlas)
+            texture.colour = plan.colour
+            texture.seconds.colour = seconds(clock.now - start)
+            start = clock.now
             TextureAtlas.fill(&plan, atlas: &atlas)
             texture.seconds.fill = seconds(clock.now - start)
+            if keepsAtlas {
+                texture.atlas = atlas
+                texture.model = plan.mesh
+            }
         }
         texture.stats = plan.stats
         var indices: [UInt32] = []
