@@ -72,7 +72,7 @@ struct ReleaseScopeTextTests {
     /// returns only with that part's switch on.
     @Test(arguments: [
         "App/Localizable.xcstrings", "App/Capture/Capture.xcstrings", "App/Viewer/Viewer.xcstrings",
-        "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings",
+        "App/Support/Support.xcstrings", "App/Export/Export.xcstrings", "App/InfoPlist.xcstrings",
         "Packages/LidarkaUI/Sources/LidarkaUI/Resources/Localizable.xcstrings",
     ])
     func catalogLinesThatPromiseAreScoped(_ path: String) throws {
@@ -95,8 +95,8 @@ struct ReleaseScopeTextTests {
     @Test func everyCatalogIsScanned() throws {
         let found = Self.files(under: ["App", "Packages/LidarkaUI/Sources"], extension: "xcstrings").map(\.path).sorted()
         #expect(found == [
-            "App/Capture/Capture.xcstrings", "App/InfoPlist.xcstrings", "App/Localizable.xcstrings",
-            "App/Support/Support.xcstrings", "App/Viewer/Viewer.xcstrings",
+            "App/Capture/Capture.xcstrings", "App/Export/Export.xcstrings", "App/InfoPlist.xcstrings",
+            "App/Localizable.xcstrings", "App/Support/Support.xcstrings", "App/Viewer/Viewer.xcstrings",
             "Packages/LidarkaUI/Sources/LidarkaUI/Resources/Localizable.xcstrings",
         ])
     }

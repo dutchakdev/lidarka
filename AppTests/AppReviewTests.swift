@@ -180,7 +180,7 @@ struct AppReviewTests {
     /// GitHub under PolyForm Perimeter (not «open source»), and no line says everything is free.
     @Test(arguments: [
         "App/Localizable.xcstrings", "App/Capture/Capture.xcstrings", "App/Viewer/Viewer.xcstrings",
-        "App/Support/Support.xcstrings", "App/InfoPlist.xcstrings",
+        "App/Support/Support.xcstrings", "App/Export/Export.xcstrings", "App/InfoPlist.xcstrings",
         "Packages/LidarkaUI/Sources/LidarkaUI/Resources/Localizable.xcstrings",
     ])
     func noLineOverPromises(_ path: String) throws {
