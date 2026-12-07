@@ -78,9 +78,11 @@ struct ModelViewerScreen: View {
             if let model { Announcer.post(String(localized: summary(model))) }
             if opensExport, model?.item != nil { isExporting = true }
             if aiCleanup != nil, model?.item != nil, aiText != nil, aiAvailability.showsAction {
-                openAI()
+                let cleanup = openAI()
                 #if DEBUG || LIDARKA_INTERNAL
-                if let result = aiCleanup?.result { ai?.showFinished(result) }
+                if let result = aiCleanup?.result { cleanup.showFinished(result) }
+                #else
+                _ = cleanup
                 #endif
             }
         }
@@ -113,7 +115,9 @@ struct ModelViewerScreen: View {
             guard supportAfterAI else { return }
             supportAfterAI = false
             showsSupport = true
-        }) {
+        }) { [ai] in
+            // `ai` read here, in the body: the sheet's first open (`openAI` sets it and opens the sheet
+            // at once) sees the model, not the nil before it (a blank sheet otherwise).
             if let aiText, let ai, let item = currentItem {
                 AICleanupSheet(
                     text: aiText, item: item, availability: aiAvailability, model: ai,
@@ -287,9 +291,12 @@ struct ModelViewerScreen: View {
         return AICleanupAvailability(item, isSupporter: support?.isSupporter ?? false, isOn: aiSwitch)
     }
 
-    private func openAI() {
-        if ai == nil { ai = AICleanupModel(engine: DeviceAICleanupEngine(library: library.library)) }
+    @discardableResult
+    private func openAI() -> AICleanupModel {
+        let model = ai ?? AICleanupModel(engine: DeviceAICleanupEngine(library: library.library))
+        ai = model
         showsAI = true
+        return model
     }
 
     // MARK: Top bar
