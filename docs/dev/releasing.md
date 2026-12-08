@@ -1,118 +1,118 @@
-# Релізи й версії
+# Releases and versioning
 
-Lidarka версіонується за [semver](https://semver.org/). Версія живе в одному файлі, `VERSION`. Реліз робить `scripts/release/release.sh`: рахує наступну версію з conventional commits, дописує `CHANGELOG.md`, комітить і ставить тег `vX.Y.Z`. Кожен TestFlight-білд, який App Store Connect прийняв (VALID), отримує тег `build/<N>` на своєму коміті. Руками версію ніхто не міняє.
+Lidarka follows [semver](https://semver.org/). The version lives in a single file, `VERSION`. Releases are created by `scripts/release/release.sh`: it computes the next version from conventional commits, prepends to `CHANGELOG.md`, commits, and creates a `vX.Y.Z` tag. Every TestFlight build accepted by App Store Connect (VALID) receives a `build/<N>` tag on its commit. Nobody edits the version by hand.
 
-| Що | Де | Хто пише |
+| What | Where | Written by |
 |---|---|---|
-| Версія (`CFBundleShortVersionString`) | `VERSION`: один рядок `MAJOR.MINOR.PATCH`, лише цифри | тільки `release.sh` |
-| Номер білда (`CFBundleVersion`) | резервує диспетчер, останній — у `~/.lk-build/testflight-last-build` | `remote-xcode.sh run testflight` ([віддалені збірки](remote-builds.md)) |
-| Історія змін | `CHANGELOG.md`, секція на версію | `release.sh` |
-| Реліз | annotated-тег `vX.Y.Z` на коміті `chore(release): vX.Y.Z` | `release.sh` |
-| TestFlight-білд | annotated-тег `build/<N>`, повідомлення `TestFlight <версія> (<N>)` | `remote-xcode.sh` після VALID |
+| Version (`CFBundleShortVersionString`) | `VERSION`: single line `MAJOR.MINOR.PATCH`, digits only | `release.sh` only |
+| Build number (`CFBundleVersion`) | reserved by the dispatcher; latest in `~/.lk-build/testflight-last-build` | `remote-xcode.sh run testflight` ([remote builds](remote-builds.md)) |
+| Changelog | `CHANGELOG.md`, one section per version | `release.sh` |
+| Release | annotated tag `vX.Y.Z` on commit `chore(release): vX.Y.Z` | `release.sh` |
+| TestFlight build | annotated tag `build/<N>`, message `TestFlight <version> (<N>)` | `remote-xcode.sh` after VALID |
 
-Усі теги локальні. Публікує їх лише власник (`git push`), скрипти нічого не пушать.
+All tags are local. Only the owner publishes them (`git push`); scripts never push anything.
 
-## Політика semver
+## Semver policy
 
-Рівень релізу — найвищий серед комітів від останнього тегу `v*`. Merge-коміти не рахуються, коміти зі змердженої гілки — рахуються.
+The release bump is the highest level among commits since the last `v*` tag. Merge commits are ignored; commits from merged branches are counted.
 
-| Коміт | До 1.0 (0.x) | Від 1.0 |
+| Commit | Before 1.0 (0.x) | From 1.0 |
 |---|---|---|
 | `feat` | minor | minor |
 | `fix`, `perf` | patch | patch |
-| breaking: `type!:` або рядок `BREAKING CHANGE:` (`BREAKING-CHANGE:`) у тілі | minor | major |
-| `docs`, `test`, `chore`, `ci`, `refactor`, `build`, `style`, `revert`, не-conventional | без релізу | без релізу |
+| breaking: `type!:` or a `BREAKING CHANGE:` (`BREAKING-CHANGE:`) line in the body | minor | major |
+| `docs`, `test`, `chore`, `ci`, `refactor`, `build`, `style`, `revert`, non-conventional | no release | no release |
 
-- **0.x** — доки немає публічного релізу в App Store. До 1.0 API й формати ще ламаються, тому breaking піднімає лише minor.
-- **1.0.0** робиться свідомо, разом із публічним релізом: `release.sh major`.
-- **Примусовий рівень** (`major`, `minor`, `patch`) застосовується, хоч би що казали коміти. Приклад: реліз лише з `refactor` чи `docs`. Якщо від останнього тегу немає жодного коміту, релізу немає й так.
-- Сам релізний коміт — `chore(release)`, тож у наступний реліз він не входить.
+- **0.x** — until there is a public App Store release. Before 1.0, APIs and formats still break, so breaking changes only bump minor.
+- **1.0.0** is cut deliberately, together with the public release: `release.sh major`.
+- **Forced bump** (`major`, `minor`, `patch`) applies regardless of what the commits say — for example, a release containing only `refactor` or `docs`. If there are no commits since the last tag, no release is created either way.
+- The release commit itself is `chore(release)`, so it is excluded from the next release.
 
-## Обмеження App Store
+## App Store constraints
 
-- **Лише три числа.** `CFBundleShortVersionString` — це до трьох чисел через крапку, без `-beta` чи `-rc`. Тому у `VERSION` суфіксів немає. Наш pre-release канал — TestFlight.
-- **Версія росте після кожного релізу в App Store.** Щойно версію випущено, App Store Connect не приймає нових білдів із нею: наступний білд мусить мати вищу версію. Отже, перед поданням на рев'ю — реліз (`release.sh`), і далі вже нова версія.
-- **Номери білдів монотонні.** Диспетчер видає номер більший і за UTC-хвилину (`YYYYMMDDHHmm`), і за останній виданий. Номер не залежить від версії й ніколи не повторюється, навіть після невдалого запуску.
-- **TestFlight-білди можуть ділити версію:** `0.2.0 (202612061010)`, `0.2.0 (202612061130)`. Між релізами TestFlight-білдів може бути скільки завгодно. Нова версія потрібна тоді, коли є що назвати, і обов'язково — перед App Store.
+- **Three numbers only.** `CFBundleShortVersionString` accepts up to three dot-separated integers, with no `-beta` or `-rc`. That is why `VERSION` has no suffixes. Our pre-release channel is TestFlight.
+- **Version increases after every App Store release.** Once a version is released, App Store Connect rejects any new build with that version: the next build must carry a higher version. Therefore, cut a release (`release.sh`) before submitting for review, and move on to the new version afterward.
+- **Monotonic build numbers.** The dispatcher allocates a number strictly greater than both the current UTC minute (`YYYYMMDDHHmm`) and the last issued number. Build numbers are independent of version and are never reused, even after a failed run.
+- **TestFlight builds can share a version:** `0.2.0 (202612061010)`, `0.2.0 (202612061130)`. There can be as many TestFlight builds between releases as needed. A new version is needed whenever there is something worth naming, and always before submitting to the App Store.
 
-## Як версія потрапляє в білд
+## How the version reaches the build
 
-1. `scripts/ci/common.sh` читає `VERSION` і перевіряє формат. Значення експортується як `LK_VERSION`, у лозі задачі з'являється рядок `<job>: version X.Y.Z (VERSION)`.
-2. `project.yml` копії версії не має: `MARKETING_VERSION: "${LK_VERSION}"`. Після `xcodegen generate` задача перевіряє, що в `Lidarka.xcodeproj` стоїть саме ця версія. Якщо там інше значення (наприклад, хтось вписав число в `project.yml`), задача падає.
-3. Кожен `xcodebuild` (build, test, testflight) додатково отримує `MARKETING_VERSION="$LK_VERSION"`.
-4. Перевірка результату. `build` і `test` читають `CFBundleShortVersionString` зібраного `Lidarka.app`, у лозі: `Lidarka.app is version X.Y.Z (CFBundleShortVersionString = VERSION)`. `testflight` перевіряє архів **до** upload: якщо версія не збігається з `VERSION`, нічого не завантажується.
+1. `scripts/ci/common.sh` reads `VERSION` and validates its format. The value is exported as `LK_VERSION`, and the job log prints `<job>: version X.Y.Z (VERSION)`.
+2. `project.yml` holds no duplicate copy of the version: `MARKETING_VERSION: "${LK_VERSION}"`. After `xcodegen generate`, the job verifies that `Lidarka.xcodeproj` carries that exact version. If another value is present (e.g., someone hardcoded a number in `project.yml`), the job fails.
+3. Every `xcodebuild` invocation (build, test, testflight) additionally receives `MARKETING_VERSION="$LK_VERSION"`.
+4. Post-build check: `build` and `test` read `CFBundleShortVersionString` from the built `Lidarka.app`, logging `Lidarka.app is version X.Y.Z (CFBundleShortVersionString = VERSION)`. `testflight` checks the archive **before** upload: if the version does not match `VERSION`, nothing is uploaded.
 
-Якщо генеруєте проєкт руками для Xcode, передайте версію: `LK_VERSION="$(cat VERSION)" xcodegen generate`. Без неї версія в Xcode буде порожня.
+If you generate the project manually for Xcode, pass the version: `LK_VERSION="$(cat VERSION)" xcodegen generate`. Without it, the version in Xcode will be blank.
 
-Так само в білд потрапляє **коміт**: `common.sh` експортує `LK_COMMIT` (`git rev-parse --short=7 HEAD`, у лозі `<job>: commit abc1234`), `project.yml` пише його в Info.plist `LidarkaCommit`, а `build`, `test` і `testflight` логують ключ зібраного застосунку (розбіжність — лише попередження). Без цих скриптів застосунок показує `unknown`. Де він видний — [diagnostics](diagnostics.md#коміт-збірки).
+The **commit** flows into the build the same way: `common.sh` exports `LK_COMMIT` (`git rev-parse --short=7 HEAD`, logged as `<job>: commit abc1234`), `project.yml` writes it into Info.plist as `LidarkaCommit`, and `build`, `test`, and `testflight` log the key from the built app (a mismatch is a warning only). Without these scripts, the app reports `unknown`. Where it appears — [diagnostics](diagnostics.md#build-commit).
 
-## Команди
+## Commands
 
 ```sh
-bash scripts/release/release.sh --dry-run          # план: версії, рівень, секція CHANGELOG; нічого не змінює
-bash scripts/release/release.sh                    # auto: реліз, якщо є feat / fix / perf / breaking
-bash scripts/release/release.sh --testflight       # реліз, потім TestFlight-білд релізного коміту
-bash scripts/release/release.sh --appstore         # реліз, потім білд для App Store (без внутрішніх інструментів)
-bash scripts/release/release.sh minor              # примусовий рівень: major | minor | patch
-git push origin main v0.2.0                        # публікація релізу — вручну
-git push origin 'refs/tags/build/*'                # build-теги — за бажанням
-node --test scripts/release/*.test.cjs            # тести логіки версій і changelog, release.sh, перевірки App Store
+bash scripts/release/release.sh --dry-run          # plan: versions, bump, CHANGELOG section; changes nothing
+bash scripts/release/release.sh                    # auto: release if feat / fix / perf / breaking are present
+bash scripts/release/release.sh --testflight       # release, then a TestFlight build of the release commit
+bash scripts/release/release.sh --appstore         # release, then an App Store build (without internal tools)
+bash scripts/release/release.sh minor              # forced bump: major | minor | patch
+git push origin main v0.2.0                        # publish the release — manual
+git push origin 'refs/tags/build/*'                # build tags — optional
+node --test scripts/release/*.test.cjs            # tests for version/changelog logic, release.sh, App Store checks
 ```
 
-`release.sh` **відмовляє** (exit 1, нічого не змінено), якщо:
-- дерево брудне (змінені або невідстежувані файли);
-- HEAD відʼєднаний або гілка не `main`;
-- з HEAD не досяжний жоден тег `vMAJOR.MINOR.PATCH`;
-- `VERSION` не дорівнює останньому тегу;
-- новий тег уже існує.
+`release.sh` **refuses** (exit 1, nothing changed) if:
+- the working tree is dirty (modified or untracked files);
+- HEAD is detached or the current branch is not `main`;
+- no `vMAJOR.MINOR.PATCH` tag is reachable from HEAD;
+- `VERSION` does not match the latest tag;
+- the new tag already exists.
 
-`LK_RELEASE_ALLOW_BRANCH=1` знімає перевірку гілки. Це **лише для тестування самого скрипта**, наприклад `LK_RELEASE_ALLOW_BRANCH=1 bash scripts/release/release.sh --dry-run` на feature-гілці. Справжній реліз — тільки з `main`.
+`LK_RELEASE_ALLOW_BRANCH=1` bypasses the branch check. This is **only for testing the script itself**, e.g. `LK_RELEASE_ALLOW_BRANCH=1 bash scripts/release/release.sh --dry-run` on a feature branch. Real releases are only cut from `main`.
 
-Коди виходу: 0 — реліз зроблено або релізувати нічого; 1 — відмова чи помилка; 2 — неправильні аргументи (зокрема `--testflight` разом з `--appstore`). З `--testflight` чи `--appstore` код виходу — це код диспетчера (див. [коди виходу](remote-builds.md#коди-виходу)). Якщо TestFlight-запуск не вдався, реліз (коміт і тег) лишається: білд можна повторити через `bash scripts/remote-xcode/remote-xcode.sh run testflight`.
+Exit codes: 0 — release created or nothing to release; 1 — refusal or error; 2 — invalid arguments (including `--testflight` combined with `--appstore`). With `--testflight` or `--appstore`, the exit code is the dispatcher's exit code (see [exit codes](remote-builds.md#exit-codes)). If the TestFlight run fails, the release (commit and tag) stays in place: the build can be retried with `bash scripts/remote-xcode/remote-xcode.sh run testflight`.
 
-## Потік
+## Flow
 
 ```mermaid
 flowchart LR
-  C["коміти на main<br/>feat · fix · perf · breaking · …"] --> R["release.sh<br/>останній тег v*, коміти від нього,<br/>рівень за політикою"]
-  R -->|нічого релізувати| X["exit 0, без змін"]
-  R --> W["VERSION + CHANGELOG.md<br/>коміт chore(release): vX.Y.Z"]
-  W --> T["тег vX.Y.Z<br/>(annotated, секція changelog)"]
-  T -->|--testflight| D["remote-xcode.sh run testflight<br/>резервує номер N"]
-  D --> M["Mac: archive<br/>MARKETING_VERSION = VERSION, build N<br/>перевірка Info.plist → upload"]
-  M -->|VALID| B["тег build/N на коміті<br/>TestFlight X.Y.Z (N)"]
-  D2["remote-xcode.sh run testflight<br/>між релізами"] --> M
+  C["commits on main<br/>feat · fix · perf · breaking · …"] --> R["release.sh<br/>latest v* tag, commits since,<br/>bump per policy"]
+  R -->|nothing to release| X["exit 0, no changes"]
+  R --> W["VERSION + CHANGELOG.md<br/>commit chore(release): vX.Y.Z"]
+  W --> T["tag vX.Y.Z<br/>(annotated, changelog section)"]
+  T -->|--testflight| D["remote-xcode.sh run testflight<br/>reserves build number N"]
+  D --> M["Mac: archive<br/>MARKETING_VERSION = VERSION, build N<br/>Info.plist check → upload"]
+  M -->|VALID| B["tag build/N on commit<br/>TestFlight X.Y.Z (N)"]
+  D2["remote-xcode.sh run testflight<br/>between releases"] --> M
 ```
 
-TestFlight-білд між релізами (`remote-xcode.sh run testflight` напряму) несе поточну `VERSION` і так само отримує тег `build/<N>`.
+A TestFlight build between releases (`remote-xcode.sh run testflight` directly) carries the current `VERSION` and likewise receives a `build/<N>` tag.
 
-## Збірка для App Store
+## App Store build
 
-Внутрішні інструменти (`App/Internal`: галерея компонентів, лабораторії, режим скріншотів) компілюються лише з прапорцем `LIDARKA_INTERNAL`. `project.yml` не пише його сам, а бере з `${LK_INTERNAL_CONDITION}`. `scripts/ci/common.sh` задає цю змінну перед `xcodegen generate`:
+Internal tools (`App/Internal`: component gallery, labs, screenshot mode) are compiled only when `LIDARKA_INTERNAL` is set. `project.yml` does not hardcode it; it reads `${LK_INTERNAL_CONDITION}`. `scripts/ci/common.sh` sets that variable before `xcodegen generate`:
 
-| Збірка | `LK_INTERNAL_CONDITION` | Інструменти |
+| Build | `LK_INTERNAL_CONDITION` | Internal tools |
 |---|---|---|
-| `build`, `test`, `screens`, `testflight` | `LIDARKA_INTERNAL` | є, як і досі в кожному TestFlight-білді для команди |
-| `appstore` (`testflight.sh --appstore`, `LK_APPSTORE=1`) | порожня | немає |
-| `xcodegen generate` вручну, без змінної | порожня | лише в Debug (`#if DEBUG \|\| LIDARKA_INTERNAL`) |
+| `build`, `test`, `screens`, `testflight` | `LIDARKA_INTERNAL` | included, just like every team TestFlight build |
+| `appstore` (`testflight.sh --appstore`, `LK_APPSTORE=1`) | empty | excluded |
+| manual `xcodegen generate`, without the variable | empty | Debug only (`#if DEBUG \|\| LIDARKA_INTERNAL`) |
 
-Білд для App Store — це `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore` або `release.sh --appstore`. Він проходить той самий шлях, що й TestFlight (номер, архів, upload, VALID, тег `build/<N>`), і так само нічого не подає на рев'ю. Подати білд на рев'ю власник вибирає в App Store Connect. Три запобіжники, кожен зупиняє все до upload:
+An App Store build is `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore` or `release.sh --appstore`. It follows the exact same pipeline as TestFlight (build number, archive, upload, VALID, `build/<N>` tag), and likewise submits nothing for review. The owner chooses which build to submit for review in App Store Connect. Three safeguards, each halting before upload:
 
-1. **На Linux, до Mac.** Диспетчер читає `project.yml` коміту (`scripts/release/internal-scan.cjs --spec`). Якщо `LIDARKA_INTERNAL` стоїть поза коментарем, запуск відхиляється з кодом 1. Номер білда не витрачається.
-2. **Згенерований проєкт.** Після `xcodegen generate` `common.sh` шукає `LIDARKA_INTERNAL` у `project.pbxproj`. Знайшов — `App Store build refused`, нічого не зібрано.
-3. **Бінарник.** Після архіву `internal-scan.cjs` шукає в коді застосунку назви внутрішніх типів (`ObjectCleanupLabScreen`, `SpaceCleanupLabScreen`, `ScreenshotFixture`, `FixtureLibrary`, `QuickLidarDiagnosticsView`) і рядки меню («AI cleanup lab», «AI space lab», «Internal tools»). Назви типів Swift зберігає в метаданих будь-якої збірки, де тип є, тож це надійна ознака. Короткі рядки (до 15 байт) компілятор може вбудувати в код, тому вони — лише друга перевірка, і рахуються лише як цілий C-рядок: «Lidarka AI cleanup lab» у заголовку PLY лабораторного прогону (FusionCore, є в кожній збірці) — не меню. До цього уточнення (v0.13.0) перевірка через цей рядок помилково відхиляла кожну App Store-збірку. Знайшов хоч щось — `App Store build refused`, нічого не завантажено.
+1. **On Linux, before touching a Mac.** The dispatcher inspects the commit's `project.yml` (`scripts/release/internal-scan.cjs --spec`). If `LIDARKA_INTERNAL` appears outside a comment, the run is rejected with exit 1. No build number is spent.
+2. **Generated project.** After `xcodegen generate`, `common.sh` searches `project.pbxproj` for `LIDARKA_INTERNAL`. If found — `App Store build refused`, nothing is built.
+3. **Binary.** After archiving, `internal-scan.cjs` scans the app binary for internal type names (`ObjectCleanupLabScreen`, `SpaceCleanupLabScreen`, `ScreenshotFixture`, `FixtureLibrary`, `QuickLidarDiagnosticsView`) and menu strings (“AI cleanup lab”, “AI space lab”, “Internal tools”). Swift stores type names in metadata of any build that includes the type, making them a reliable signal. Short strings (up to 15 bytes) can be inlined by the compiler, so they serve only as a secondary check and match only as whole C strings: “Lidarka AI cleanup lab” in the PLY header of a lab run (in FusionCore, present in every build) is not a menu item. Before this refinement (v0.13.0), that string caused false rejections on every App Store build. If anything matches — `App Store build refused`, nothing is uploaded.
 
-У лозі кожного TestFlight-білда є рядок `internal tools in Lidarka: …`, і `test` друкує такий самий для Debug-збірки симулятора. Там маркери мають знаходитись: так видно, що перевірка бачить інструменти, коли вони є.
+Every TestFlight build log includes `internal tools in Lidarka: …`, and `test` prints the same line for the simulator Debug build. Markers are expected to match there, proving that the scanner sees the tools when they are present.
 
-### Перевірка без завантаження
+### Checking without uploading
 
-`bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` (задача `appstore-check`) проходить шлях App Store до upload і зупиняється. Нічого не потрапляє в App Store Connect, номер білда не резервується, тег не ставиться. Запускайте перед релізом і після змін у `project.yml`, `App/Internal` чи підписі.
+`bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` (job `appstore-check`) runs the App Store path up to upload and stops. Nothing reaches App Store Connect, no build number is reserved, and no tag is created. Run this before a release and after changes to `project.yml`, `App/Internal`, or signing.
 
-1. Ті самі запобіжники 1–3, що вище.
-2. Експорт архіву, підписаний для App Store (`ExportOptions.plist`: `method` = `app-store-connect`, `destination` = `export`). `.ipa` лишається на Mac.
-3. Перевірка `.ipa`: bundle id, версія, номер, `ITSAppUsesNonExemptEncryption=false`, privacy manifest, жодного маркера внутрішніх інструментів, підпис **Apple Distribution**, `get-task-allow` = false. Потім `.ipa` видаляється.
+1. The same safeguards 1–3 as above.
+2. Exports the archive signed for the App Store (`ExportOptions.plist`: `method` = `app-store-connect`, `destination` = `export`). The `.ipa` stays on the Mac.
+3. Verifies the `.ipa`: bundle id, version, build number, `ITSAppUsesNonExemptEncryption=false`, privacy manifest, zero internal-tool markers, **Apple Distribution** signature, and `get-task-allow` = false. The `.ipa` is then deleted.
 
-У лозі (диспетчер повторює їх у підсумку `remote-xcode: App Store check: …`):
+In the log (the dispatcher echoes these in its summary `remote-xcode: App Store check: …`):
 
 ```
 appstore-check: internal tools in Lidarka: none (0 of 8 markers)
@@ -123,34 +123,34 @@ appstore-check: OK: version X.Y.Z, build N checked through the export; nothing u
 
 ```mermaid
 flowchart LR
-  A["run testflight --appstore"] --> S{"project.yml коміту<br/>називає LIDARKA_INTERNAL?"}
-  S -->|так| X1["exit 1 на Linux<br/>номер не витрачено"]
-  S -->|ні| G["Mac: xcodegen з порожнім<br/>LK_INTERNAL_CONDITION"]
-  G --> P{"прапорець у pbxproj?"}
-  P -->|так| X2["refused, нічого не зібрано"]
-  P -->|ні| AR["archive (Release)"]
-  AR --> B{"маркери в бінарнику?"}
-  B -->|так| X3["refused, нічого не завантажено"]
-  B -->|ні| U["upload → VALID → тег build/N"]
+  A["run testflight --appstore"] --> S{"commit's project.yml<br/>mentions LIDARKA_INTERNAL?"}
+  S -->|yes| X1["exit 1 on Linux<br/>build number not spent"]
+  S -->|no| G["Mac: xcodegen with empty<br/>LK_INTERNAL_CONDITION"]
+  G --> P{"flag in pbxproj?"}
+  P -->|yes| X2["refused, nothing built"]
+  P -->|no| AR["archive (Release)"]
+  AR --> B{"markers in binary?"}
+  B -->|yes| X3["refused, nothing uploaded"]
+  B -->|no| U["upload → VALID → tag build/N"]
 ```
 
-### Лістинг App Store
+### App Store listing
 
-Тексти, анкети, ціни, покупку й скріншоти для App Store Connect бере з `config/app-store/` задача `listing`: `bash scripts/remote-xcode/remote-xcode.sh run listing plan`, потім `run listing apply` ([app-store](../release/app-store.md#синхронізація-з-asc-задача-listing)). Номер версії в ASC — `version` з `listing.json` (`1.0.0`): він має дорівнювати `VERSION` білда, який `release.sh major --appstore` подасть на рев'ю. Задача білд не прикріплює й нічого не подає; тести — `node --test scripts/ci/*.test.cjs`.
+Copy, questionnaires, pricing, in-app purchase, and screenshots for App Store Connect come from `config/app-store/` via the `listing` job: `bash scripts/remote-xcode/remote-xcode.sh run listing plan`, then `run listing apply` ([app-store](../release/app-store.md#syncing-with-asc-the-listing-task)). The version string in ASC is `version` in `listing.json` (`1.0.0`): it must equal `VERSION` of the build that `release.sh major --appstore` submits for review. The job never attaches a build or submits anything; tests live in `node --test scripts/ci/*.test.cjs`.
 
-## Як читати `CHANGELOG.md`
+## How to read `CHANGELOG.md`
 
-- **Секція на версію**, новіші зверху: `## [X.Y.Z] - YYYY-MM-DD` (дата релізу, UTC). Формат — [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-- **Групи:**
+- **One section per version**, newest on top: `## [X.Y.Z] - YYYY-MM-DD` (release date, UTC). Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+- **Groups:**
   - **Added** — `feat`;
-  - **Changed** — breaking-зміни (першими, з позначкою **Breaking:** і текстом з `BREAKING CHANGE:`, якщо він є), потім `refactor`;
+  - **Changed** — breaking changes (first, labeled **Breaking:** with the `BREAKING CHANGE:` text if present), followed by `refactor`;
   - **Fixed** — `fix`;
   - **Performance** — `perf`.
-  Інші типи в changelog не потрапляють.
-- **Рядок** має вигляд `- **scope:** subject (hash)`. Subject береться з коміту як є, англійською. Хеш короткий: `git show <hash>` покаже зміну.
-- **«Maintenance release: no user-facing changes.»** — примусовий реліз без таких змін.
-- **Секції «Unreleased» немає:** секції генеруються під час релізу. Що піде в наступний реліз, показує `release.sh --dry-run`.
-- **Білди версії:** `git tag -n1 -l 'build/*'` виведе рядки `build/<N>  TestFlight <версія> (<N>)`. Коміт білда: `git rev-list -n1 build/<N>`.
-- Текст секції можна поправити звичайним комітом. Заголовок версії й дату не змінюйте.
+  Other commit types do not appear in the changelog.
+- **Each entry** has the form `- **scope:** subject (hash)`. The subject is taken verbatim from the commit in English. The hash is abbreviated: `git show <hash>` displays the change.
+- **“Maintenance release: no user-facing changes.”** — a forced release with no user-facing commits.
+- **No “Unreleased” section:** sections are generated at release time. Run `release.sh --dry-run` to see what will go into the next release.
+- **Builds for a version:** `git tag -n1 -l 'build/*'` lists lines like `build/<N>  TestFlight <version> (<N>)`. To get a build's commit: `git rev-list -n1 build/<N>`.
+- Section prose may be edited in a regular commit. Do not alter the version heading or date.
 
-**Бекфіл 0.1.0.** Тег `v0.1.0` стоїть на `79097ff` — коміті TestFlight-білда `202612051437`. Тег `build/202612051332` стоїть на `edf3f16`, `build/202612051437` — на `79097ff`. Відповідність sha ↔ номер узято з логів `build/remote/*-testflight.log`, бо `~/.lk-build/history.tsv` sha не зберігає. Коміти після `79097ff` (scan bundle, ключі налаштувань тощо) увійдуть у наступний реліз.
+**0.1.0 backfill.** Tag `v0.1.0` sits on `79097ff` — the commit of TestFlight build `202612051437`. Tag `build/202612051332` sits on `edf3f16`, and `build/202612051437` sits on `79097ff`. The sha ↔ build-number mapping was recovered from `build/remote/*-testflight.log`, since `~/.lk-build/history.tsv` does not record shas. Commits after `79097ff` (scan bundle, settings keys, etc.) go into the next release.

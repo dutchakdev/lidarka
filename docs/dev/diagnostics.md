@@ -1,282 +1,282 @@
-# Діагностика: журнал на пристрої і звіт для розробника
+# Diagnostics: on-device journal and report for the developer
 
-Власник тестує збірки TestFlight на iPhone, розробник працює на Linux і пристрою не має. Тому застосунок веде **технічний журнал на пристрої**: структуровані записи про те, що й коли відбувалося, плюс звіти iOS про збої (MetricKit). Звіт формується **одним дотиком** і залишає телефон лише тоді, коли людина сама ним поділиться через системне меню «Поділитися». Звіт зі сирими даними скану Швидкого LiDAR можна відтворити на Linux.
+The owner tests TestFlight builds on an iPhone, while the developer works on Linux and does not have a device. Because of this, the app keeps an **on-device technical journal**: structured records of what happened and when, plus iOS crash and diagnostic reports (MetricKit). A report is generated with a **single tap** and leaves the phone only when the user explicitly shares it through the system Share sheet. A report containing raw data from a Quick LiDAR scan can be replayed on Linux.
 
-## Огляд
+## Overview
 
 ```mermaid
 flowchart LR
   subgraph Phone["iPhone (Lidarka)"]
-    CODE["код застосунку<br/>Log.quickLidar.info(…)"] --> OSL["os.Logger<br/>com.dutchakdev.lidarka"]
-    CODE -->|info і вище| SINK["DiagnosticsSink<br/>послідовна черга, буфер 1 с"]
+    CODE["app code<br/>Log.quickLidar.info(…)"] --> OSL["os.Logger<br/>com.dutchakdev.lidarka"]
+    CODE -->|info and above| SINK["DiagnosticsSink<br/>serial queue, 1 s buffer"]
     SINK --> J["Library/Logs/journal/<br/>session-….jsonl"]
     MK["MetricKit"] --> MKD["Library/Logs/metrickit/<br/>diagnostic-….json · metric-….json"]
-    J --> REP["Налаштування › Звіт для розробника"]
+    J --> REP["Settings › Report for the developer"]
     MKD --> REP
-    LAB["Internal › AI cleanup lab"] -->|прогін| AIL["capture/ai-lab/&lt;час&gt;/<br/>run.json · masks.bin · mesh.ply"]
+    LAB["Internal › AI cleanup lab"] -->|run| AIL["capture/ai-lab/&lt;time&gt;/<br/>run.json · masks.bin · mesh.ply"]
     AIL --> SCAN
-    SCAN["скан: capture/ + scan.json<br/>(лише якщо ввімкнено)"] -.-> REP
-    REP -->|Поділитися звітом| ZIP["Lidarka-report-….zip"]
-    REP -->|Скопіювати короткий звіт| TXT["текст ≤ 16 КБ"]
+    SCAN["scan: capture/ + scan.json<br/>(only if enabled)"] -.-> REP
+    REP -->|Share report| ZIP["Lidarka-report-….zip"]
+    REP -->|Copy short report| TXT["text ≤ 16 KB"]
   end
-  ZIP -->|AirDrop · месенджер · Файли| DEV["reports/ у репозиторії"]
-  TXT -->|чат| DEV
+  ZIP -->|AirDrop · messenger · Files| DEV["reports/ in the repo"]
+  TXT -->|chat| DEV
   DEV --> READ["scripts/diag/report.cjs"]
   DEV --> REPLAY["scripts/diag/replay.sh<br/>lidarka-replay (CPU TSDF)"] --> PLY["replay-final.ply"]
   DEV --> AIREPLAY["scripts/diag/ai-lab.sh<br/>lidarka-cleanup --lab-run"] --> AIOUT["replay/kept.ply · dropped.ply · masks.png"]
 ```
 
-## Де що лежить
+## Where things live
 
-| Що | Файл |
+| What | File |
 |---|---|
-| Фасад `Log` (категорії, рівні, `os.Logger`), `AppUptime` | `App/Diagnostics/Log.swift` |
-| Запис журналу: черга, буфер, ранні записи, теки `Library/Logs` | `App/Diagnostics/DiagnosticsSink.swift` |
-| Старт при запуску, заголовок сесії, фази сцени, пам'ять, нагрів, `BuildInfo` | `App/Diagnostics/AppDiagnostics.swift` |
+| `Log` facade (categories, levels, `os.Logger`), `AppUptime` | `App/Diagnostics/Log.swift` |
+| Journal writer: queue, buffer, early records, `Library/Logs` folders | `App/Diagnostics/DiagnosticsSink.swift` |
+| Startup setup, session header, scene phases, memory, thermals, `BuildInfo` | `App/Diagnostics/AppDiagnostics.swift` |
 | MetricKit | `App/Diagnostics/MetricKitReceiver.swift` |
-| Бортовий самописець Швидкого LiDAR | `App/Diagnostics/QuickLidarFlightRecorder.swift` (+ виклики в `QuickLidarModel`, `QuickLidarPipeline`, `ARKitLidarSession`) |
-| Object Capture і флоу зйомки | `App/Diagnostics/CaptureLogging.swift` |
-| ZIP і короткий звіт; екран | `App/Diagnostics/DeveloperReport.swift`, `App/Diagnostics/DeveloperReportScreen.swift` |
-| Запис, кодування, редагування, файли сесій, ротація | `Packages/LidarkaCore/Sources/ScanCore/Diagnostics{Record,Journal,Report}.swift` |
-| Детектор стрибків пози й пауза після них, статистика мешу, replay | `Packages/LidarkaCore/Sources/FusionCore/{PoseJump,ReplayDiagnostics}.swift`, `Sources/lidarka-replay/` |
-| Поля витягу фінальної поверхні (`extract_*`) | `App/Diagnostics/QuickLidarExtractionFields.swift`, `FusionCore/FinalExtraction.swift` |
-| Читач звіту, replay на Linux | `scripts/diag/report.cjs`, `scripts/diag/replay.sh` |
-| AI-обробка: події `ai_run`, `ai_cancelled`, `ai_failed`; запис прогону у внутрішніх збірках | `App/AI/DeviceAICleanupEngine.swift` ([AI-обробка](ai-cleanup.md)) |
-| AI cleanup lab: екран, подія `ai_lab_run`, запис прогону | `App/Internal/ObjectCleanupLab.swift` |
-| Прогін лабораторії (формат `run.json`, маски, меш, `summaryLines`), контактний аркуш масок; саме очищення | `Packages/LidarkaCore/Sources/FusionCore/ObjectCleanupLabRun.swift`, `ObjectCleanupContactSheet.swift`; `ObjectCleanup.swift` |
-| Повтор прогону на Linux | `Sources/lidarka-cleanup/`, `scripts/diag/ai-lab.sh` |
+| Quick LiDAR flight recorder | `App/Diagnostics/QuickLidarFlightRecorder.swift` (+ calls in `QuickLidarModel`, `QuickLidarPipeline`, `ARKitLidarSession`) |
+| Object Capture and capture flow | `App/Diagnostics/CaptureLogging.swift` |
+| ZIP and short report; screen | `App/Diagnostics/DeveloperReport.swift`, `App/Diagnostics/DeveloperReportScreen.swift` |
+| Record, encoding, redaction, session files, rotation | `Packages/LidarkaCore/Sources/ScanCore/Diagnostics{Record,Journal,Report}.swift` |
+| Pose-jump detector and post-jump pause, mesh statistics, replay | `Packages/LidarkaCore/Sources/FusionCore/{PoseJump,ReplayDiagnostics}.swift`, `Sources/lidarka-replay/` |
+| Final surface extraction fields (`extract_*`) | `App/Diagnostics/QuickLidarExtractionFields.swift`, `FusionCore/FinalExtraction.swift` |
+| Report reader, Linux replay | `scripts/diag/report.cjs`, `scripts/diag/replay.sh` |
+| AI cleanup: `ai_run`, `ai_cancelled`, `ai_failed` events; run recording in internal builds | `App/AI/DeviceAICleanupEngine.swift` ([AI cleanup](ai-cleanup.md)) |
+| AI cleanup lab: screen, `ai_lab_run` event, run recording | `App/Internal/ObjectCleanupLab.swift` |
+| Lab run (`run.json` format, masks, mesh, `summaryLines`), mask contact sheet; the cleanup itself | `Packages/LidarkaCore/Sources/FusionCore/ObjectCleanupLabRun.swift`, `ObjectCleanupContactSheet.swift`; `ObjectCleanup.swift` |
+| Replaying a lab run on Linux | `Sources/lidarka-cleanup/`, `scripts/diag/ai-lab.sh` |
 
-## Журнал
+## Journal
 
-- **Де:** `Library/Logs/journal/` (виключено з резервних копій iCloud і Finder). Один файл на запуск: `session-<yyyyMMddTHHmmssZ>-<8 hex>.jsonl`; імена сортуються за часом, тож ротація не читає дат файлів.
-- **Ліміти:** разом ~10 МБ і не більше 40 сесій; найстаріші видаляються під час запуску. Одна сесія — до 4 МБ: далі один запис `journal_full` і тиша до наступного запуску.
-- **Що пишеться:** у журнал — `info` і вище; `debug` іде лише в `os.Logger`. Запис — на власній черзі `utility`, головний потік і черги зйомки не чекають. Буфер скидається за 1 с після першого запису, одразу на `fault`, у фоні, на попередженні про пам'ять, на завершенні й після кожного `ql_summary`.
-- **Гарячі цикли** не пишуть покадрово: `ql_tick` раз на секунду, `ql_pose_jump` ≤ 3/с, `ql_tracking` ≤ 4/с, `oc_feedback` ≤ 1/с (пропущене — лічильник `unlogged`).
-- **Консоль Mac:** те саме видно в Console.app або `log stream --predicate 'subsystem == "com.dutchakdev.lidarka"'`.
+- **Where:** `Library/Logs/journal/` (excluded from iCloud and Finder backups). One file per launch: `session-<yyyyMMddTHHmmssZ>-<8 hex>.jsonl`; filenames sort chronologically, so rotation never reads file timestamps.
+- **Limits:** ~10 MB total and at most 40 sessions; oldest files are deleted on launch. A single session is capped at 4 MB: after that, one `journal_full` record is written and logging stays quiet until the next launch.
+- **What is written:** `info` and above go to the journal; `debug` goes only to `os.Logger`. Writes run on a dedicated `utility` queue, so the main thread and capture queues never wait. The buffer flushes 1 s after the first record, immediately on `fault`, when entering the background, on a memory warning, on termination, and after every `ql_summary`.
+- **Hot loops** do not log per frame: `ql_tick` once per second, `ql_pose_jump` ≤ 3/s, `ql_tracking` ≤ 4/s, `oc_feedback` ≤ 1/s (dropped events are tracked in the `unlogged` counter).
+- **Mac Console:** the same stream is visible in Console.app or via `log stream --predicate 'subsystem == "com.dutchakdev.lidarka"'`.
 
-### Запис
+### Record
 
-Один JSON на рядок, ключі в такому порядку, числа до 4 знаків, `NaN`/`∞` → `null`:
+One JSON object per line, keys in this order, numbers rounded to 4 decimal places, `NaN`/`∞` → `null`:
 
 ```json
 {"time":"2026-12-06T14:12:03.120Z","uptime":42.18,"level":"info","category":"quickLidar","event":"ql_tick","fields":{"blocks":5120,"block_cap":40000,"fuse_hz":29.8,"t":3,"tracking":"normal","tri":180000,"tri_cap":200000}}
 ```
 
-| Поле | Що |
+| Field | Meaning |
 |---|---|
-| `time` | UTC, ISO 8601 з мілісекундами |
-| `uptime` | секунди від запуску, монотонний годинник (`ContinuousClock`, без boot time) |
+| `time` | UTC, ISO 8601 with milliseconds |
+| `uptime` | seconds since launch, monotonic clock (`ContinuousClock`, no boot time) |
 | `level` | `info` · `notice` · `warning` · `error` · `fault` |
 | `category` | `app` · `capture` · `quickLidar` · `objectCapture` · `fusion` · `processing` · `library` · `storage` · `export` · `import` · `support` · `viewer` · `ai` |
-| `event` | стабільна назва snake_case (таблиця нижче) |
-| `message` | короткий текст, відредагований (буває відсутній) |
-| `fields` | плоскі ключ-значення: рядок, ціле, дробове, bool |
+| `event` | stable snake_case name (table below) |
+| `message` | short redacted text (may be omitted) |
+| `fields` | flat key-value pairs: string, integer, float, bool |
 
-Перший запис сесії — `session_start` (`notice`) із заголовком: `app_version`, `build`, `commit`, `internal`, `ios`, `device` (`hw.machine`, напр. `iPhone18,2`), `locale`, `low_power`, `thermal`, `free_disk_bytes`, `memory_bytes`, `session` (UUID запуску), `launch` (номер запуску).
+The first record of a session is `session_start` (`notice`) with the session header: `app_version`, `build`, `commit`, `internal`, `ios`, `device` (`hw.machine`, e.g. `iPhone18,2`), `locale`, `low_power`, `thermal`, `free_disk_bytes`, `memory_bytes`, `session` (launch UUID), `launch` (launch count).
 
-### Категорії й події
+### Categories and events
 
-| Категорія | Події |
+| Category | Events |
 |---|---|
 | `app` | `session_start`, `app_phase`, `memory_warning`, `thermal_state`, `low_power`, `app_terminate`, `journal_full`, `metrickit_diagnostic`, `metrickit_metrics`, `report_made`, `report_handoff`, `report_failed`, `report_copied` |
-| `capture` | `capture_open`, `capture_unavailable`, `capture_step` (`mode`, `step`, `shots`; `failed` → error, `no_room` → warning), `capture_pause`, `capture_resume`, `capture_bundle_failed`, `capture_hint` (підказка: `issue`, `stalled`, `shots`; зупинка кадрів → warning), `capture_hint_end` |
-| `quickLidar` | екран: `ql_open`, `ql_kernels` (ядра Metal скомпільовано, `compile_s`; раз на процес), `ql_hand_off`, `ql_detail`, `ql_limit` («Обмежити»), `ql_no_room`, `ql_call`, `ql_thermal`, `ql_storage`, `ql_memory_warning` (попередження про пам'ять до запису), `ql_camera_interrupted`, `ql_camera_interruption_ended`, `ql_camera_busy`, `ql_camera_failed`, `ql_tracking`; запис: `ql_record_start` (деталізація, `voxel_mm`, `block_cap`, `pool_mb`, `tri_cap`, `mem_mb`, `limit`; `scene_mesh`, коли пишеться сітка ARKit), `ql_tick`, `ql_pose_jump` (`translation_m`, `rotation_deg`, `dt_ms`, `tracking`, `n`, `holds` — пауз злиття досі), `ql_memory_stop` (запис зупинився через пам'ять: `reason` = `warning` — попередження системи, `threshold` — `os_proc_available_memory` < 300 МБ; `mem_mb`, `blocks`, `frames`), `ql_scene_limit`, `ql_pause`, `ql_resume`, `ql_stop`, `ql_discard`, `ql_raw_write_failed`, `ql_bundle_failed`, `ql_record_failed`; фіналізація: `ql_finalize` (тривалість кожного етапу `geometry_s` · `accuracy_s` · `plan_s` · `bake_s` · `colour_s` · `fill_s` · `encode_s` · `write_s`, трикутники `extracted_tri` → `final_tri` → `model_tri`; дзеркала: `mirrors` — знайдено, `mirror_removed_tri` — прибрано трикутників відображень до спрощення, `mirror_s` — секунди, вже в `geometry_s`; витяг поверхні під бюджет пам'яті, [quick-lidar § Пам'ять фіналізації](quick-lidar.md#память-фіналізації): `extract_stride` — крок 1, 2 чи 4, `extract_predicted_tri` — прогноз на цьому кроці проти фактичного `extracted_tri`, `extract_predicted_full_tri` — прогноз на кроці 1, `extract_budget_mb`, `extract_predicted_mb`, `extract_peak_mb` — буфери витягу на піку, `extract_attempts` — більше 1, якщо прогноз схибив, `extract_truncated` — не влізло й на кроці 4; текстура й точність — [нижче](#поля-текстури-й-точності-фіналізації)), `ql_finalize_failed`; класифікована сітка ARKit (internal, [quick-lidar](quick-lidar.md#класифікована-сітка-arkit-internal-s-ai-3)): `ql_scene_mesh` (`anchors`, `retired`, `faces`, `vertices`, `classified` — якорів із класами, `size_mb`, `convert_s` — копія з буферів, `write_s`), `ql_scene_mesh_failed`; підсумок: `ql_summary` |
-| `objectCapture` | `oc_state`, `oc_failed` (справжній збій сесії, `error`; `failure` — вид), `oc_cancelled` (`info`: сесія підтверджує власне скасування — людина скасувала зйомку чи закрила екран; старі збірки писали це як `oc_failed failure=cancelled` з `error`, `scripts/diag/report.cjs` читає такі записи як `oc_cancelled`), `oc_feedback`, `oc_tracking`, `oc_shots` (кожні 25), `oc_pass_completed` |
-| `processing` | `job_start`, `job_stage` (етап, `stage_s`), `job_end` (`completed` · `cancelled` · `failed`), `job_done`, `job_failed`, `job_resumed_after_launch`, `job_failed_after_launch`, `lidar_replay_finalize` («Обробити знову» для LiDAR; ті самі поля етапів, дзеркал, витягу, текстури й точності, що в `ql_finalize`; `held_frames` — записані кадри, пропущені як тримані після стрибка пози) |
-| `library` | `library_loaded` (кількість, обсяги), `library_load_failed`, `captures_recovered` |
-| `storage` | `storage_raw_deleted`, `storage_cache_cleared` (звільнено МБ) |
-| `export` | `export_written` (пресет, формати, куди, секунди), `export_handoff`, `export_failed` |
-| `import` | `import_start` (лише розширення), `import_done`, `import_failed` (етап, вид збою), `import_demo_failed` |
+| `capture` | `capture_open`, `capture_unavailable`, `capture_step` (`mode`, `step`, `shots`; `failed` → error, `no_room` → warning), `capture_pause`, `capture_resume`, `capture_bundle_failed`, `capture_hint` (hint: `issue`, `stalled`, `shots`; stalled shots → warning), `capture_hint_end` |
+| `quickLidar` | screen: `ql_open`, `ql_kernels` (Metal kernels compiled, `compile_s`; once per process), `ql_hand_off`, `ql_detail`, `ql_limit` ("Limit"), `ql_no_room`, `ql_call`, `ql_thermal`, `ql_storage`, `ql_memory_warning` (memory warning before recording), `ql_camera_interrupted`, `ql_camera_interruption_ended`, `ql_camera_busy`, `ql_camera_failed`, `ql_tracking`; recording: `ql_record_start` (detail, `voxel_mm`, `block_cap`, `pool_mb`, `tri_cap`, `mem_mb`, `limit`; `scene_mesh` when recording ARKit mesh), `ql_tick`, `ql_pose_jump` (`translation_m`, `rotation_deg`, `dt_ms`, `tracking`, `n`, `holds` — fusion holds so far), `ql_memory_stop` (recording stopped due to memory: `reason` = `warning` — system warning, `threshold` — `os_proc_available_memory` < 300 MB; `mem_mb`, `blocks`, `frames`), `ql_scene_limit`, `ql_pause`, `ql_resume`, `ql_stop`, `ql_discard`, `ql_raw_write_failed`, `ql_bundle_failed`, `ql_record_failed`; finalization: `ql_finalize` (duration of each stage `geometry_s` · `accuracy_s` · `plan_s` · `bake_s` · `colour_s` · `fill_s` · `encode_s` · `write_s`, triangles `extracted_tri` → `final_tri` → `model_tri`; mirrors: `mirrors` — found, `mirror_removed_tri` — reflection triangles removed before simplification, `mirror_s` — seconds, already included in `geometry_s`; surface extraction under memory budget, [quick-lidar § Finalization memory](quick-lidar.md#finalization-memory): `extract_stride` — stride 1, 2, or 4, `extract_predicted_tri` — prediction at this stride vs actual `extracted_tri`, `extract_predicted_full_tri` — prediction at stride 1, `extract_budget_mb`, `extract_predicted_mb`, `extract_peak_mb` — peak extraction buffers, `extract_attempts` — > 1 if the prediction missed, `extract_truncated` — didn't fit even at stride 4; texture and accuracy — [below](#finalization-texture-and-accuracy-fields)), `ql_finalize_failed`; classified ARKit mesh (internal, [quick-lidar](quick-lidar.md#arkit-classified-mesh-internal-s-ai-3)): `ql_scene_mesh` (`anchors`, `retired`, `faces`, `vertices`, `classified` — anchors with classes, `size_mb`, `convert_s` — copy out of buffers, `write_s`), `ql_scene_mesh_failed`; summary: `ql_summary` |
+| `objectCapture` | `oc_state`, `oc_failed` (genuine session failure, `error`; `failure` — kind), `oc_cancelled` (`info`: session confirms its own cancellation — user cancelled capture or closed the screen; older builds logged this as `oc_failed failure=cancelled` with `error`, and `scripts/diag/report.cjs` reads such records as `oc_cancelled`), `oc_feedback`, `oc_tracking`, `oc_shots` (every 25), `oc_pass_completed` |
+| `processing` | `job_start`, `job_stage` (stage, `stage_s`), `job_end` (`completed` · `cancelled` · `failed`), `job_done`, `job_failed`, `job_resumed_after_launch`, `job_failed_after_launch`, `lidar_replay_finalize` ("Process again" for LiDAR; same stage, mirror, extraction, texture, and accuracy fields as `ql_finalize`; `held_frames` — recorded frames skipped as held after a pose jump) |
+| `library` | `library_loaded` (count, sizes), `library_load_failed`, `captures_recovered` |
+| `storage` | `storage_raw_deleted`, `storage_cache_cleared` (MB freed) |
+| `export` | `export_written` (preset, formats, destination, seconds), `export_handoff`, `export_failed` |
+| `import` | `import_start` (extension only), `import_done`, `import_failed` (stage, failure kind), `import_demo_failed` |
 | `support` | `support_purchase` (`success` · `pending` · `cancelled` · `unverified` · `failed`), `support_restore`, `support_product_unavailable` |
 | `viewer` | `viewer_loaded`, `viewer_missing`, `viewer_load_failed` |
-| `ai` | AI-обробка ([ai-cleanup](ai-cleanup.md)): `ai_run` (нижче), `ai_cancelled` (info: людина скасувала; `stage`, `total_s`), `ai_failed` (`stage`: `model` — оригінал не прочитався або його немає, `cleanup` — Vision чи очищення, `save` — версія не записалась; при `misaligned` ще `depth_agreement_mm`), `ai_bundle_failed` (внутрішня збірка: прогін не записався в `capture/ai-lab/`). AI cleanup lab (лише internal): `ai_lab_run` (нижче), `ai_lab_failed` (`stage`: `model` — модель не прочиталась, `cleanup` — прогін; при `misaligned` ще `depth_agreement_mm`), `ai_lab_bundle_failed` (прогін не записався в `capture/ai-lab/`). AI space lab (S-AI-3): `ai_space_run` (нижче), `ai_space_failed`, `ai_space_bundle_failed` — поля як у `ai_lab_*` |
+| `ai` | AI cleanup ([ai-cleanup](ai-cleanup.md)): `ai_run` (below), `ai_cancelled` (info: user cancelled; `stage`, `total_s`), `ai_failed` (`stage`: `model` — original couldn't be read or is missing, `cleanup` — Vision or cleanup, `save` — version wasn't written; on `misaligned`, also `depth_agreement_mm`), `ai_bundle_failed` (internal build: run failed to write to `capture/ai-lab/`). AI cleanup lab (internal only): `ai_lab_run` (below), `ai_lab_failed` (`stage`: `model` — model couldn't be read, `cleanup` — run; on `misaligned`, also `depth_agreement_mm`), `ai_lab_bundle_failed` (run failed to write to `capture/ai-lab/`). AI space lab (S-AI-3): `ai_space_run` (below), `ai_space_failed`, `ai_space_bundle_failed` — same fields as `ai_lab_*` |
 
-**`ql_tick`** (раз на секунду під час запису): `t`, `tracking` + `reason` (ARKit: `initializing`, `excessive_motion`, `insufficient_features`, `relocalizing`), `fuse_hz`, `preview_hz`, `blocks`/`block_cap`, `dropped`, `tri`/`tri_cap` (трикутники живого мешу проти місткості), `tri_wanted` (скільки їх має об'єм при поточному кроці; більше за `tri` — буфер повний і частину не показано), `tri_stride` (крок живого мешу: 1, 2 або 4 вокселі, [quick-lidar § Крок](quick-lidar.md#крок)), `fused`, `frames`, `keyframes`, `jumps`, `holds` і `hold_s` (паузи злиття після стрибків пози й їхні секунди від початку запису; лише після першої), `holding` (пауза зараз), `thermal`, `mem_mb`, `dist_m`, `paused`, `raw_write_failed`, `ar_hz` (кадри камери, що дійшли до конвеєра за останню секунду: 60, коли ARKit встигає), `skipped` (кадри, які черга злиття пропустила від початку запису, бо ще була зайнята попереднім); з сіткою ARKit — `mesh_anchors`, `mesh_retired`, `mesh_faces`.
+**`ql_tick`** (once per second during recording): `t`, `tracking` + `reason` (ARKit: `initializing`, `excessive_motion`, `insufficient_features`, `relocalizing`), `fuse_hz`, `preview_hz`, `blocks`/`block_cap`, `dropped`, `tri`/`tri_cap` (live mesh triangles vs capacity), `tri_wanted` (how many triangles the volume has at the current stride; larger than `tri` means the buffer is full and part of it is not shown), `tri_stride` (live mesh stride: 1, 2, or 4 voxels, [quick-lidar § Stride](quick-lidar.md#stride)), `fused`, `frames`, `keyframes`, `jumps`, `holds` and `hold_s` (fusion holds after pose jumps and their total seconds since recording start; emitted only after the first), `holding` (currently paused), `thermal`, `mem_mb`, `dist_m`, `paused`, `raw_write_failed`, `ar_hz` (camera frames reaching the pipeline over the last second: 60 when ARKit keeps up), `skipped` (frames dropped by the fusion queue since recording start because it was still busy with the previous frame); with ARKit mesh — `mesh_anchors`, `mesh_retired`, `mesh_faces`.
 
-**`ql_summary`** (один на запис; `warning`, якщо були стрибки, переповнений прев'ю, викинуті блоки, нагрів ≥ serious, зупинка через пам'ять або збій): `outcome`, тривалість, кадри, `blocks_max`/`block_cap`, `dropped`, `tri_max`/`tri_cap`, `preview_full_s` (секунд, коли прев'ю ≥ 98 % місткості або трикутники не влізли), `tri_wanted_max`, `tri_stride_max` (найгрубший крок за запис), `tracking_limited_s`, `jumps`, `jump_holds` і `jump_hold_s` (паузи злиття після стрибків пози, [quick-lidar § Стрибки пози](quick-lidar.md#стрибки-пози)), `memory_stop` (`warning` / `threshold`, якщо запис зупинився через пам'ять), `pauses`, `interruptions`, `thermal_max`, середня й мінімальна частота злиття і прев'ю (`preview_hz_avg`, ціль ≥ 10 Гц), `ar_hz_avg`/`ar_hz_min`, `skipped`, `mem_min_mb`; з сіткою ARKit — `scene_mesh`, `mesh_anchors_max`, `mesh_faces_max`.
+**`ql_summary`** (one per recording; `warning` if there were pose jumps, a full preview buffer, dropped blocks, thermal ≥ serious, memory stop, or failure): `outcome`, duration, frames, `blocks_max`/`block_cap`, `dropped`, `tri_max`/`tri_cap`, `preview_full_s` (seconds where preview was ≥ 98% of capacity or triangles did not fit), `tri_wanted_max`, `tri_stride_max` (coarsest stride during recording), `tracking_limited_s`, `jumps`, `jump_holds` and `jump_hold_s` (fusion holds after pose jumps, [quick-lidar § Pose jumps](quick-lidar.md#pose-jumps)), `memory_stop` (`warning` / `threshold` if recording stopped due to memory), `pauses`, `interruptions`, `thermal_max`, average and minimum fusion and preview rates (`preview_hz_avg`, target ≥ 10 Hz), `ar_hz_avg`/`ar_hz_min`, `skipped`, `mem_min_mb`; with ARKit mesh — `scene_mesh`, `mesh_anchors_max`, `mesh_faces_max`.
 
-**`ai_run`** (один на прогін «AI-обробки», і тоді, коли нічого не збережено): `scan`, `source` (конвеєр оригіналу), `route` (`object` · `space`), `outcome` (`cut_out` · `cleaned` · `nothing_to_clean` · `nothing_found`), `keyframes`, `empty_keyframes`, `subject_share`, `looked_at` · `view_spread_deg` · `inside` (коли предмет знайдено), `tri`, `depth_agreement_mm`; предмет — `kept_tri`, `removed_share`; простір — `space_outcome`, `person_tri`, `transient_tri`, `snapped`, `holes`, `floaters`, `with_people`; текстура — `texture` (`rebuilt` · `dropped` · `none`), `texture_px` (сторона до → після), `texels_kept`, `texels_blanked`; `vision_s`, `cleanup_s`, `texture_s`, `total_s`, `saved`.
+**`ai_run`** (one per "AI cleanup" run, even when nothing was saved): `scan`, `source` (pipeline of the original), `route` (`object` · `space`), `outcome` (`cut_out` · `cleaned` · `nothing_to_clean` · `nothing_found`), `keyframes`, `empty_keyframes`, `subject_share`, `looked_at` · `view_spread_deg` · `inside` (when an object was found), `tri`, `depth_agreement_mm`; object — `kept_tri`, `removed_share`; space — `space_outcome`, `person_tri`, `transient_tri`, `snapped`, `holes`, `floaters`, `with_people`; texture — `texture` (`rebuilt` · `dropped` · `none`), `texture_px` (side before → after), `texels_kept`, `texels_blanked`; `vision_s`, `cleanup_s`, `texture_s`, `total_s`, `saved`.
 
-**`ai_lab_run`** (один на прогін лабораторії, і тоді, коли нічого не лишилось): `scan` (UUID), `outcome` (`kept` · `no_instances` · `no_single_subject` · `target_not_segmented` · `voted_out`), `keyframes`, `empty_keyframes` (Vision нічого не знайшов), `with_instance`, `focus_source` / `target_source` (звідки ціль: `limit_box` · `camera_rays` · `centre_hit` · `given_focus` · `consensus` · `point` · `none`), `focus_used` / `needed` (у скількох кадрах фокус влучив в екземпляр і скільки треба), `views_used`, `views_skipped`, `focus_skip_<причина>` і `skip_<причина>` (лише ненульові: `no_instance`, `no_focus`, `focus_outside_image`, `no_instance_near_focus`, `seed_not_seen`, `seed_not_labelled`), `consensus_seeds` · `consensus_coverage` · `consensus_accepted` (якщо шукали спільний об'єкт), `tri`, `kept_tri`, `kept_m2`, `area_m2`, `people`, `vision_s`, `cleanup_s`, `total_s`, `saved`, `depth_agreement_mm`, `bundle` (ім'я теки прогону). Маршрут «AI-обробки» (S-AI-2b, [правила](../spikes/s-ai-2-object-cleanup.md#маршрут-предмет-чи-простір)): `route` (`object` · `space` — що виконано), `route_auto` (що сказали правила), `route_manual` (вибрано вручну), `subject_share` (частка кадрів з одним предметом), `looked_at` · `view_spread_deg` · `inside` (лише коли предмет знайдено), `subject_m` (діагональ лишеного, м), `route_s`.
+**`ai_lab_run`** (one per lab run, even when nothing was left): `scan` (UUID), `outcome` (`kept` · `no_instances` · `no_single_subject` · `target_not_segmented` · `voted_out`), `keyframes`, `empty_keyframes` (Vision found nothing), `with_instance`, `focus_source` / `target_source` (where the target came from: `limit_box` · `camera_rays` · `centre_hit` · `given_focus` · `consensus` · `point` · `none`), `focus_used` / `needed` (in how many frames the focus hit an instance and how many are required), `views_used`, `views_skipped`, `focus_skip_<reason>` and `skip_<reason>` (non-zero only: `no_instance`, `no_focus`, `focus_outside_image`, `no_instance_near_focus`, `seed_not_seen`, `seed_not_labelled`), `consensus_seeds` · `consensus_coverage` · `consensus_accepted` (when searching for a shared object), `tri`, `kept_tri`, `kept_m2`, `area_m2`, `people`, `vision_s`, `cleanup_s`, `total_s`, `saved`, `depth_agreement_mm`, `bundle` (run folder name). "AI cleanup" route (S-AI-2b, [rules](../spikes/s-ai-2-object-cleanup.md#routing-object-or-space)): `route` (`object` · `space` — what ran), `route_auto` (what the rules decided), `route_manual` (chosen manually), `subject_share` (fraction of frames with a single object), `looked_at` · `view_spread_deg` · `inside` (only when an object was found), `subject_m` (diagonal of kept geometry, m), `route_s`.
 
-**`ai_space_run`** (один на прогін AI space lab, [спайк S-AI-3](../spikes/s-ai-3-space-cleanup.md)): `scan`, `outcome` (`cleaned` · `no_structure` · `unchanged`), `labels` (`arkit` · `none`), `scene_mesh` (скан має сітку ARKit), `label_coverage`, `keyframes`, `with_people`, `failed_keyframes`, `tri`, `planes`, `snapped`, `rms_before_mm` → `rms_after_mm` (на площинах, зважено за площею), `person_tri`, `transient_tri` (те, що рухалось), `grown_tri`, `protected_tri`, `holes_filled`, `hole_m2`, `hole_skip_<причина>`, `floaters`, `removed_tri`, `removed_m2`, `kept_tri`, `added_tri`, `people`, `vision_s`, `cleanup_s`, `total_s`, `saved`, `depth_agreement_mm`, `vision_error`, `bundle`.
+**`ai_space_run`** (one per AI space lab run, [spike S-AI-3](../spikes/s-ai-3-space-cleanup.md)): `scan`, `outcome` (`cleaned` · `no_structure` · `unchanged`), `labels` (`arkit` · `none`), `scene_mesh` (scan has an ARKit mesh), `label_coverage`, `keyframes`, `with_people`, `failed_keyframes`, `tri`, `planes`, `snapped`, `rms_before_mm` → `rms_after_mm` (on planes, area-weighted), `person_tri`, `transient_tri` (moving objects), `grown_tri`, `protected_tri`, `holes_filled`, `hole_m2`, `hole_skip_<reason>`, `floaters`, `removed_tri`, `removed_m2`, `kept_tri`, `added_tri`, `people`, `vision_s`, `cleanup_s`, `total_s`, `saved`, `depth_agreement_mm`, `vision_error`, `bundle`.
 
-**Стрибок пози** (`PoseJumpDetector`, чиста функція в `FusionCore`): між сусідніми кадрами зсув > max(5 см, 1,5 м/с · Δt) або поворот > max(10°, 240°/с · Δt); проміжки довші за 0,5 с не судяться (пауза, перерва трекінгу).
+**Pose jump** (`PoseJumpDetector`, pure function in `FusionCore`): between adjacent frames, translation > max(5 cm, 1.5 m/s · Δt) or rotation > max(10°, 240°/s · Δt); gaps longer than 0.5 s are not judged (pause, tracking interruption).
 
-### Поля текстури й точності фіналізації
+### Finalization texture and accuracy fields
 
-`ql_finalize` і `lidar_replay_finalize` ([quick-lidar § Текстура](quick-lidar.md#текстура), [§ Точність](quick-lidar.md#точність)):
+`ql_finalize` and `lidar_replay_finalize` ([quick-lidar § Texture](quick-lidar.md#texture), [§ Accuracy](quick-lidar.md#accuracy)):
 
-| Поле | Що це |
+| Field | Meaning |
 |---|---|
-| `keyframes` | ключових кадрів оцінено (≤ 160) |
-| `capture_kf`, `kf_dropped` | ключових кадрів у capture; скільки бюджет запису замінив (їхніх JPEG уже немає) |
-| `kf_chosen`, `texture_kf` | кадрів обрано жадібним покриттям; кадрів, які справді дали чарт (їх декодує запікання) |
-| `kf_budget_hit` | бюджет текстури (120 / 96) зупинив вибір, хоча інші кадри ще додали б поверхню |
-| `textured_tri`, `fallback_tri` | трикутники з картинкою: строгий прохід; запасний (дуже навскіс або обрізані краєм кадру) |
-| `diffused_tri`, `neutral_tri` | без картинки: колір від сусідів; нейтральний сірий (сусідів із текстурою немає) |
-| `unseen_tri`, `unseen_share` | без картинки разом (`diffused_tri` + `neutral_tri`) і їхня частка моделі |
-| `miss_outside_tri`, `miss_partial_tri`, `miss_oblique_tri`, `miss_occluded_tri`, `miss_budget_tri` | чому строгий прохід не дав картинки, одна причина на трикутник (у сумі — `fallback_tri` + `unseen_tri`): поза кожним кадром або спиною до нього; обрізаний краєм; надто навскіс; заслонений; бачив кадр, який бюджет не обрав |
-| `gain_kf`, `gain_min`, `gain_max`, `gain_clamped` | колір ([quick-lidar § Колір](quick-lidar.md#колір-експозиція-баланс-білого-шви)): кадрів, чиє підсилення вирішили перекриття (решта — 1); найменше й найбільше підсилення (будь-який канал); кадрів, які вперлися в обмеження |
-| `colour_samples`, `colour_outliers` | вибірок «кадр — трикутник» для підсилень; скільки робастний розв'язок відкинув (відблиски, заслони, похибки пози) |
-| `overlap_err_before`, `overlap_err_after` | середня \|Δ\| кольору того самого трикутника у двох кадрах, рівні 0–255: як знято → з підсиленнями |
-| `seam_edges`, `seam_err_before`, `seam_err_gains`, `seam_err_after` | ребер меша, де сходяться чарти різних кадрів; середня \|Δ\| поперек шва: як запечено → з підсиленнями → у готовому атласі (і зсуви чартів, і вирівнювання) |
-| `accuracy_mm`, `accuracy_px`, `accuracy_frames` | медіана \|модель − LiDAR\|, мм; скільки пікселів і кадрів глибини порівняно. Це узгодженість із сенсором, не точність проти рулетки |
+| `keyframes` | keyframes scored (≤ 160) |
+| `capture_kf`, `kf_dropped` | keyframes in capture; how many the recording budget replaced (their JPEGs are gone) |
+| `kf_chosen`, `texture_kf` | frames chosen by greedy coverage; frames that actually produced a chart (decoded during baking) |
+| `kf_budget_hit` | the texture budget (120 / 96) stopped selection even though other frames would still have added surface |
+| `textured_tri`, `fallback_tri` | triangles with imagery: strict pass; fallback pass (very oblique or clipped by the frame edge) |
+| `diffused_tri`, `neutral_tri` | without imagery: color diffused from neighbors; neutral grey (no textured neighbors) |
+| `unseen_tri`, `unseen_share` | total without imagery (`diffused_tri` + `neutral_tri`) and their share of the model |
+| `miss_outside_tri`, `miss_partial_tri`, `miss_oblique_tri`, `miss_occluded_tri`, `miss_budget_tri` | why the strict pass gave no imagery, one reason per triangle (summing to `fallback_tri` + `unseen_tri`): outside every frame or facing away; clipped by the edge; too oblique; occluded; seen by a frame the budget did not pick |
+| `gain_kf`, `gain_min`, `gain_max`, `gain_clamped` | color ([quick-lidar § Color](quick-lidar.md#color-exposure-white-balance-seams)): frames whose gains were solved from overlaps (the rest stay 1); smallest and largest gain (any channel); frames clamped against the limit |
+| `colour_samples`, `colour_outliers` | "frame — triangle" samples used for gains; how many the robust solver rejected (glare, occlusion, pose error) |
+| `overlap_err_before`, `overlap_err_after` | mean \|Δ\| color of the same triangle across two frames, 0–255 levels: as shot → with gains |
+| `seam_edges`, `seam_err_before`, `seam_err_gains`, `seam_err_after` | mesh edges where charts from different frames meet; mean \|Δ\| across the seam: as baked → with gains → in the finished atlas (both chart offsets and seam leveling) |
+| `accuracy_mm`, `accuracy_px`, `accuracy_frames` | median \|model − LiDAR\|, mm; how many depth pixels and frames were compared. This measures agreement with the sensor, not tape-measure accuracy |
 
-Журнали 0.12 і раніше мають лише `keyframes` і `unseen_tri` (там це сірі трикутники). Поля кольору й `colour_s` — у збірках після 0.14; `report.cjs` друкує їх рядком `colour:`.
+Journals from 0.12 and earlier only contain `keyframes` and `unseen_tri` (grey triangles in those builds). Color fields and `colour_s` appear in builds after 0.14; `report.cjs` prints them on a `colour:` line.
 
-### Чого журнал не пише ніколи
+### What the journal never writes
 
-- Назв сканів і файлів, шляхів (у повідомленнях замінюються на `<path>`), тексту, який людина ввела (пошук, перейменування), кадрів і зображень, геолокації, email (`<email>`), ідентифікаторів Apple ID і транзакцій.
-- Скан — лише UUID. Системні помилки — домен і код (`NSCocoaErrorDomain 640`), без їхнього тексту з іменами файлів; власні — тип і значення, відредаговані.
-- `os.Logger` отримує той самий рядок із `privacy: .public`: усі значення неособисті за побудовою.
+- Scan or file names, file paths (replaced with `<path>` in messages), user-entered text (search queries, renames), camera frames or images, geolocation, email addresses (`<email>`), Apple ID or transaction identifiers.
+- A scan is represented by its UUID only. System errors log domain and code (`NSCocoaErrorDomain 640`) without their localized text containing filenames; custom errors log redacted type and value.
+- `os.Logger` receives the same string with `privacy: .public`: all values are non-personal by construction.
 
 ## MetricKit
 
-`MetricKitReceiver` підписується при запуску. Діагностика (збої, зависання, CPU- і disk-write-винятки) приходить зазвичай під час наступного запуску, метрики — раз на добу. Кожен payload зберігається як є (`jsonRepresentation()`) у `Library/Logs/metrickit/diagnostic-<кінець>-<id>.json` або `metric-…`, до 20 файлів і 2,5 МБ кожного виду, і логується `metrickit_diagnostic` (`error`, якщо там збій або зависання: `exception_type`, `signal`, `hang_s`) чи `metrickit_metrics`.
+`MetricKitReceiver` subscribes on launch. Diagnostics (crashes, hangs, CPU and disk-write exceptions) typically arrive on the next launch; metrics arrive once a day. Each payload is stored verbatim (`jsonRepresentation()`) in `Library/Logs/metrickit/diagnostic-<end>-<id>.json` or `metric-…`, up to 20 files and 2.5 MB of each kind, and logged as `metrickit_diagnostic` (`error` if it contains a crash or hang: `exception_type`, `signal`, `hang_s`) or `metrickit_metrics`.
 
-## Звіт для розробника
+## Report for the developer
 
-Налаштування › «Звіт для розробника» (рядок одразу після «Про застосунок», іконка `ladybug`) і меню внутрішніх інструментів. У макеті v1 цього рядка немає: це свідоме доповнення в стилі решти налаштувань.
+Located at Settings › "Report for the developer" (the row right after "About", `ladybug` icon) and in the internal tools menu. This row is not in the v1 mockup: it is an intentional addition styled to match the rest of Settings.
 
-Екран простими словами каже, що всередині, чого там немає, і що звіт лишається на пристрої, доки ним не поділишся. Нижче — пристрій, iOS, версія, коміт, **вільне місце** (показується до відправлення: причина `7D9E.1` у privacy manifest), обсяг журналу, кількість сесій і звітів про збої.
+The screen explains in plain language what is inside, what is left out, and that the report stays on the device until shared. Below that it shows the device, iOS version, app version, commit, **free space** (displayed before sending: reason `7D9E.1` in the privacy manifest), journal size, and counts of sessions and crash reports.
 
-**«Поділитися звітом»** → `Lidarka-report-<yyyyMMdd-HHmm>.zip` (локальний час) через системне меню. ZIP без стиснення, без ZIP64 (до 4 ГіБ):
+**"Share report"** → `Lidarka-report-<yyyyMMdd-HHmm>.zip` (local time) via the system Share sheet. Uncompressed ZIP, no ZIP64 (up to 4 GiB):
 
-| Шлях | Що | Ліміт |
+| Path | Contents | Limit |
 |---|---|---|
-| `report.json` | заголовок зараз, сесії (записи, попередження, помилки), останні `ql_summary` і `ql_finalize`, кількість MetricKit, зміст ZIP, що не влізло (`skipped`), сирий скан | — |
-| `journal/*.jsonl` | сесії журналу | 12 МБ, найновіші першими |
-| `metrickit/*.json` | payload-и MetricKit | 40 файлів, 5 МБ |
-| `scan/scan.json` | маніфест вибраного скану, назва замінена на `Scan`, текст збою відредаговано | лише з перемикачем |
-| `scan/capture/**` | `lidar/` (глибина, пози) першим, потім `ai-lab/` (прогони AI cleanup lab, [нижче](#ai-cleanup-lab-повтор-прогону-на-linux)), потім кадри; без `checkpoint/` Object Capture | 3,5 ГБ |
+| `report.json` | current header, sessions (records, warnings, errors), latest `ql_summary` and `ql_finalize`, MetricKit counts, ZIP contents, anything omitted (`skipped`), raw scan | — |
+| `journal/*.jsonl` | journal sessions | 12 MB, newest first |
+| `metrickit/*.json` | MetricKit payloads | 40 files, 5 MB |
+| `scan/scan.json` | manifest of the selected scan, title replaced with `Scan`, failure text redacted | only with toggle |
+| `scan/capture/**` | `lidar/` (depth, poses) first, then `ai-lab/` (AI cleanup lab runs, [below](#ai-cleanup-lab-replaying-a-run-on-linux)), then frames; excludes Object Capture `checkpoint/` | 3.5 GB |
 
-Перемикач **«Додати сирі дані скану»** вимкнений за замовчуванням; під ним — вибір скану з сирими даними й їхній обсяг. Тимчасовий ZIP видаляється, щойно меню «Поділитися» закриється.
+The **"Add raw scan data"** toggle is off by default; underneath it sits a picker of scans with raw data and their sizes. The temporary ZIP is deleted as soon as the Share sheet closes.
 
-**«Скопіювати короткий звіт»** кладе в буфер текст ≤ 16 КБ: заголовок, останні `ql_summary`/`ql_finalize`, потім попередження й помилки від найновішої сесії; обрізане позначено.
+**"Copy short report"** copies ≤ 16 KB of text to the clipboard: the header, latest `ql_summary`/`ql_finalize`, followed by warnings and errors from the newest session; any truncation is marked.
 
-### Як власник надсилає звіт
+### How the owner sends a report
 
-1. Відтворити проблему (або одразу після неї) відкрити Налаштування › «Звіт для розробника».
-2. «Поділитися звітом» → AirDrop, Telegram, Пошта чи «Зберегти у Файли». Для проблем меша Швидкого LiDAR — увімкнути «Додати сирі дані скану» і вибрати цей скан (великий файл: краще AirDrop або Файли).
-3. Для швидкого питання — «Скопіювати короткий звіт» і вставити в чат.
-4. Після **AI cleanup lab** — «Додати сирі дані скану» і вибрати той скан, на якому її запускали: її прогони лежать у його сирих даних (`capture/ai-lab/`).
+1. Reproduce the issue (or immediately after it occurs), open Settings › "Report for the developer".
+2. Tap "Share report" → AirDrop, Telegram, Mail, or "Save to Files". For Quick LiDAR mesh issues, enable "Add raw scan data" and pick that scan (large file: AirDrop or Files works best).
+3. For a quick question, tap "Copy short report" and paste it into chat.
+4. After **AI cleanup lab**, enable "Add raw scan data" and pick the scan you ran it on: its runs live inside that scan's raw data (`capture/ai-lab/`).
 
-Розробник кладе ZIP у `reports/` у корені репозиторію (тека в `.gitignore`, звіти ніколи не комітяться).
+The developer places the ZIP into `reports/` at the repository root (listed in `.gitignore`; reports are never committed).
 
-### Як розробник читає звіт
-
-```sh
-node scripts/diag/report.cjs reports/Lidarka-report-20261206-1412.zip   # розпакує в reports/Lidarka-report-20261206-1412/
-node scripts/diag/report.cjs reports/Lidarka-report-20261206-1412       # уже розпакований
-node scripts/diag/report.cjs <zip> --all                                # увесь таймлайн (типово — останні 200 рядків)
-```
-
-Виводить: пристрій і збірку; сесії; попередження й помилки за часом (UTC, `+uptime`); кожен запис Швидкого LiDAR як посекундну таблицю `ql_tick` (колонка `step` — крок живого мешу, `hold` — паузи злиття / їхні секунди, `*` — пауза зараз; `-` у старих журналах) з рядком `memory stop:`, підсумком і фіналізацією (і рядками `mirrors: N found · M triangle(s) of reflections removed · s` , `extraction: stride 2 · predicted X → actual Y triangles (Z at stride 1) · budget … MB, predicted … MB · extractor peak … MB`, `texture: … keyframes used · … chosen of … scored (… in the capture, … replaced)` з розкладом трикутників і причин, `accuracy: median |model − LiDAR| … mm`; для старих журналів — `texture: N keyframes · untextured M triangle(s) (…%)`); «Обробити знову» (`lidar_replay_finalize`) з тими самими рядками й `held after pose jumps: N recorded frame(s) left out`; секцію **AI cleanup lab** (події категорії `ai` і кожен прогін із `scan/capture/ai-lab/`: пристрій і збірка, `outcome`, звідки фокус і в скількох кадрах він влучив, причини пропусків, спільний об'єкт, ціль, модель проти LiDAR, і команда `scripts/diag/ai-lab.sh` для найновішого; якщо подія є, а прогону у звіті немає, — підказка надіслати звіт із сирими даними); **аномалії** — стрибки пози, паузи злиття після них (скільки й секунд), зупинка через пам'ять (причина, скільки лишалось), фінальна поверхня з кроком > 1 або обрізана через бюджет, прев'ю ≥ 98 % місткості або `tri_wanted` > `tri` (скільки не влізло), нагрів serious/critical, пам'ять < 400 МБ, викинуті блоки, трекінг не normal (з причинами), збої запису сирих даних, понад 20 % моделі без картинки (і для «Обробити знову»), бюджет ключових кадрів (запис замінював кадри; у старих збірках — жодного кадру після 120-го, видно з `ql_tick`; бюджет текстури зупинив вибір), `journal_full`, попередження про пам'ять; MetricKit — назви винятку й сигналу (`EXC_BAD_ACCESS / SIGSEGV`), причина, верхні кадри потоку збою як `binary +offset`, тривалість зависань. ZIP перевіряється: CRC, імена без `..` і абсолютних шляхів. ZIP, перепакований Finder (deflate, тека всередині), теж читається.
-
-Кадри стеку — зміщення в бінарнику; символи дає dSYM з архіву TestFlight (`uploadSymbols` увімкнено, тож ті самі збої видно й в Xcode › Organizer).
-
-### Відтворити скан на Linux
-
-Якщо у звіті є `scan/capture`, `report.cjs` друкує команду:
+### How the developer reads a report
 
 ```sh
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412              # параметри як на пристрої
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --voxel 0.02 # інший воксель
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --keep-mirrors                 # без фільтра дзеркал
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --mirrors-ply /data/mirrors.ply # що прибрав фільтр
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --no-pose-gate                 # злити й кадри, тримані після стрибків пози
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --untextured-ply /data/untextured.ply # що лишилось без картинки
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --every-frame                  # межа: кожен записаний кадр як ключовий
-scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --pictures /data/pictures --views-ppm /data/views # колір і шви на справжніх кадрах (PPM у pictures/)
+node scripts/diag/report.cjs reports/Lidarka-report-20261206-1412.zip   # unpacks into reports/Lidarka-report-20261206-1412/
+node scripts/diag/report.cjs reports/Lidarka-report-20261206-1412       # already unpacked
+node scripts/diag/report.cjs <zip> --all                                # full timeline (default: last 200 lines)
 ```
 
-`replay.sh` запускає `lidarka-replay` (release) у Docker через `scripts/swift-linux.sh` з текою звіту в `/data`. Еталон TSDF на CPU (`FusionCore`, той самий, що «Обробити знову») зливає записану глибину й пози, друкує кадри, тривалість, стрибки пози між записаними кадрами (до 20), скільки кадрів пропущено як тримані після стрибків (`held after jumps: N frames left out` — з міток живого злиття у форматі 2 або з того самого правила по записаних позах у форматі 1; `--no-pose-gate` зливає все), блоки й викинуті блоки, а для сирого і фінального мешу — трикутники, межі, найдовше ребро, трикутники з ребром > 4 вокселів, вершини NaN/∞, вироджені трикутники; пише `replay-raw.ply` і `replay-final.ply` поруч. Під фінальним мешем — рядок `extraction:`: крок, трикутники, прогноз (з кількох блоків вибірки), бюджет і стеля, спроби, пік буферів витягу, `TRUNCATED`. Рядок `mirrors:` — фільтр дзеркал ([quick-lidar § Дзеркала](quick-lidar.md#дзеркала)): скільки знайдено, скільки стін перевірено, скільки трикутників прибрано. Під ним — рядок на кожну стіну, за якою щось є: нормаль, центр, площа, де площина дзеркала (см перед стіною, нахил), яка частка доказів за стіною збіглася з відображенням, що прибрано. Або «the camera was behind it: not checked». `--keep-mirrors` вимикає фільтр, `--mirrors-ply <шлях у /data>` пише прибрані трикутники окремим PLY. Довгі ребра шукати в сирому меші (він такий, як живий): у фінальному їх дає спрощення пласких ділянок. Приймає також теку скану (`capture/`) або саму `capture/`. Код виходу: 0 — є меш, 1 — порожньо, 2 — неправильний виклик.
+Outputs: device and build; sessions; warnings and errors in chronological order (UTC, `+uptime`); each Quick LiDAR recording as a per-second `ql_tick` table (`step` column — live mesh stride, `hold` — fusion holds / their seconds, `*` — currently holding; `-` in older journals) with a `memory stop:` line, summary, and finalization (plus lines `mirrors: N found · M triangle(s) of reflections removed · s`, `extraction: stride 2 · predicted X → actual Y triangles (Z at stride 1) · budget … MB, predicted … MB · extractor peak … MB`, `texture: … keyframes used · … chosen of … scored (… in the capture, … replaced)` with triangle and miss-reason breakdowns, `accuracy: median |model − LiDAR| … mm`; for older journals — `texture: N keyframes · untextured M triangle(s) (…%)`); "Process again" (`lidar_replay_finalize`) with the same lines plus `held after pose jumps: N recorded frame(s) left out`; an **AI cleanup lab** section (`ai`-category events and every run in `scan/capture/ai-lab/`: device and build, `outcome`, focus source and how many frames it hit, skip reasons, consensus object, target, model vs LiDAR, and the `scripts/diag/ai-lab.sh` command for the latest run; if an event is present without a bundled run, a hint to resend the report with raw data); **anomalies** — pose jumps, post-jump fusion holds (count and seconds), memory stop (reason, remaining memory), final surface extracted at stride > 1 or truncated by budget, preview ≥ 98% capacity or `tri_wanted` > `tri` (how many did not fit), thermal serious/critical, memory < 400 MB, dropped blocks, non-normal tracking (with reasons), raw data write failures, over 20% of the model without imagery (including "Process again"), keyframe budgets (recording replaced keyframes; in older builds — no keyframes after the 120th, visible in `ql_tick`; texture budget stopped selection), `journal_full`, memory warnings; MetricKit — exception and signal names (`EXC_BAD_ACCESS / SIGSEGV`), reason, top frames of the crashing thread as `binary +offset`, hang durations. ZIP integrity is verified: CRC, no `..` or absolute paths. ZIPs repacked by Finder (deflate, nested folder) are also supported.
 
-Далі рядок `accuracy:` — медіана |модель − LiDAR| фінального мешу по 12 записаних кадрах, як її міряє фіналізація ([quick-lidar § Точність](quick-lidar.md#точність)). Потім план текстури, як на пристрої (`QuickLidarTexturing`): скільки кадрів оцінено, обрано й використано (скільки в capture і скільки замінено), `BUDGET HIT`, чарти й масштаб атласу. Час: план; запікання-замінник (пласкі картинки, без декодування JPEG, тож на пристрої довше); колір; дифузія. Рядок `colour:` — підсилення кадрів і |Δ| на перекриттях і швах до й після кожного кроку ([quick-lidar § Колір](quick-lidar.md#колір-експозиція-баланс-білого-шви)); на пласких картинках вони нічого не кажуть. `--pictures <тека>` бере справжні кадри: двійкові PPM з тими самими іменами, що JPEG (`kf-000001.ppm`), розміром, як декодує застосунок. На Linux немає декодера JPEG, тож спершу `magick kf-000001.jpg -resize 1280x1280 <тека>/kf-000001.ppm`. `--no-colour` вимикає крок кольору (для порівняння), `--atlas-ppm <файл>` пише готовий атлас, `--views-ppm <префікс>` — рендери текстурованої моделі з чотирьох записаних поз камери (`<префікс>-1.ppm`…, 640×480), щоб роздивитися шви. Ці файли — приватні дані запису: лише локально, не в git. Розклад трикутників (з картинкою, запасний прохід, дифузія, нейтральні), частка без картинки в трикутниках і в м², причини строгого проходу. `--untextured-ply` пише трикутники без картинки окремим PLY. `--every-frame` планує з кожним записаним кадром як ключовим (лише пози, без бюджету; тримані після стрибків пози пропускаються, як і для точності): так видно, скільки дала б зйомка з кадром у кожній точці. Приймає також теку скану (`capture/`) або саму `capture/`. Код виходу: 0 — є меш, 1 — порожньо, 2 — неправильний виклик.
+Stack frames are binary offsets; symbols come from the dSYM in the TestFlight archive (`uploadSymbols` is enabled, so the same crashes also appear in Xcode › Organizer).
 
-### AI cleanup lab: повтор прогону на Linux
+### Replaying a scan on Linux
 
-Кожен прогін **AI cleanup lab** ([спайк S-AI-2](../spikes/s-ai-2-object-cleanup.md#лабораторія-на-пристрої)) записує все, що треба для точного повтору, у сирі дані скану, навіть коли нічого не лишилось:
+If the report contains `scan/capture`, `report.cjs` prints the command:
 
-| Файл у `capture/ai-lab/<yyyyMMddTHHmmssZ>/` | Що |
+```sh
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412              # device parameters
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --voxel 0.02 # different voxel size
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --keep-mirrors                 # disable mirror filter
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --mirrors-ply /data/mirrors.ply # what the filter removed
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --no-pose-gate                 # fuse frames held after pose jumps too
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --untextured-ply /data/untextured.ply # what stayed untextured
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --every-frame                  # upper bound: every recorded frame as a keyframe
+scripts/diag/replay.sh reports/Lidarka-report-20261206-1412 --pictures /data/pictures --views-ppm /data/views # color and seams on real frames (PPM in pictures/)
+```
+
+`replay.sh` runs `lidarka-replay` (release) in Docker via `scripts/swift-linux.sh` with the report folder mounted at `/data`. The CPU TSDF reference implementation (`FusionCore`, the same code as "Process again") fuses the recorded depth and poses, prints frame counts, duration, pose jumps between recorded frames (up to 20), how many frames were skipped as held after jumps (`held after jumps: N frames left out` — from live-fusion flags in format 2 or the same rule over recorded poses in format 1; `--no-pose-gate` fuses everything), blocks and dropped blocks, and for both the raw and final mesh — triangles, bounds, longest edge, triangles with an edge > 4 voxels, NaN/∞ vertices, and degenerate triangles; it writes `replay-raw.ply` and `replay-final.ply` alongside. Below the final mesh is an `extraction:` line: stride, triangles, prediction (from a sample of blocks), budget and cap, attempts, peak extraction buffers, `TRUNCATED`. The `mirrors:` line reports the mirror filter ([quick-lidar § Mirrors](quick-lidar.md#mirrors)): how many were found, how many walls were checked, how many triangles were removed. Underneath is one line per wall that has geometry behind it: normal, center, area, mirror plane location (cm in front of the wall, tilt), fraction of behind-wall evidence matching the reflection, and what was removed — or "the camera was behind it: not checked". `--keep-mirrors` disables the filter, and `--mirrors-ply <path in /data>` writes the removed triangles to a separate PLY. Look for long edges in the raw mesh (which matches the live mesh): in the final mesh, long edges come from simplifying flat areas. Also accepts a scan directory (`capture/`) or `capture/` itself. Exit codes: 0 — mesh produced, 1 — empty, 2 — invalid invocation.
+
+Next is the `accuracy:` line — median |model − LiDAR| of the final mesh over 12 recorded frames, measured the same way as finalization ([quick-lidar § Accuracy](quick-lidar.md#accuracy)). Then the texture plan, as on device (`QuickLidarTexturing`): frames scored, chosen, and used (in capture and replaced), `BUDGET HIT`, charts, and atlas scale. Timings: plan; placeholder bake (flat images without JPEG decoding, so on-device is slower); color; diffusion. The `colour:` line shows frame gains and |Δ| on overlaps and seams before and after each step ([quick-lidar § Color](quick-lidar.md#color-exposure-white-balance-seams)); on flat placeholder images these numbers are meaningless. `--pictures <dir>` loads real frames: binary PPMs with the same names as the JPEGs (`kf-000001.ppm`), sized as decoded by the app. Linux has no JPEG decoder here, so convert first with `magick kf-000001.jpg -resize 1280x1280 <dir>/kf-000001.ppm`. `--no-colour` disables the color step (for comparison), `--atlas-ppm <file>` writes the finished atlas, and `--views-ppm <prefix>` renders the textured model from four recorded camera poses (`<prefix>-1.ppm`…, 640×480) to inspect seams. These files are private capture data: keep them local, never commit to git. Also prints the triangle breakdown (textured, fallback pass, diffused, neutral), untextured share by triangle count and by m², and strict-pass miss reasons. `--untextured-ply` writes untextured triangles to a separate PLY. `--every-frame` plans with every recorded frame as a keyframe (poses only, no budget; frames held after pose jumps are skipped, just as for accuracy), showing how much a capture with a frame at every position would have covered. Also accepts a scan directory (`capture/`) or `capture/` itself. Exit codes: 0 — mesh produced, 1 — empty, 2 — invalid invocation.
+
+### AI cleanup lab: replaying a run on Linux
+
+Every **AI cleanup lab** run ([spike S-AI-2](../spikes/s-ai-2-object-cleanup.md#on-device-lab)) saves everything needed for an exact replay into the scan's raw data, even when nothing is left:
+
+| File in `capture/ai-lab/<yyyyMMddTHHmmssZ>/` | Contents |
 |---|---|
-| `run.json` | `format` 1; збірка й пристрій; модель (шлях у скані, трикутники); ціль (`automatic` · `limit_box` · `point`); усі опції очищення й Vision; сітка масок; час кроків; модель проти LiDAR; повний звіт очищення (`report`: фокус і звідки він, ціль, причини пропусків, спільний об'єкт, `outcome`); на кожен кадр — індекс, ключовий кадр (`images/kf-…jpg`), орієнтація, екземпляри Vision, мітка, причина пропуску, піксель фокуса; рядки, які показала лабораторія; `route` (S-AI-2b): маршрут, що сказали правила, чи вибрано вручну, кожна перевірка зі значенням і порогом, докази (у прогонах до S-AI-2b поля немає) |
-| `masks.bin` | маски без стиснення: на кадр `width × height` байтів екземплярів (рядки згори), за ними стільки ж — люди; розміри в `run.json` (`masks`) |
-| `mesh.ply` | рівно той меш, який чистили (бінарний PLY: позиції й нормалі) |
+| `run.json` | `format` 1; build and device; model (path inside scan, triangles); target (`automatic` · `limit_box` · `point`); all cleanup and Vision options; mask grid; stage timings; model vs LiDAR; full cleanup report (`report`: focus and its source, target, skip reasons, consensus object, `outcome`); per frame — index, keyframe (`images/kf-…jpg`), orientation, Vision instances, label, skip reason, focus pixel; lines shown by the lab; `route` (S-AI-2b): chosen route, automatic rules decision, whether manually selected, each check with its value and threshold, evidence (absent in runs before S-AI-2b) |
+| `masks.bin` | uncompressed masks: per frame, `width × height` instance bytes (rows top-down), followed by the same number of bytes for people; dimensions are in `run.json` (`masks`) |
+| `mesh.ply` | the exact mesh that was cleaned (binary PLY: positions and normals) |
 
-У ZIP «Звіт для розробника» тека йде одразу після `lidar/` (з «Додати сирі дані скану» для цього скану). Прогін на 78 кадрів важить ~9 МБ: маски 256×192 з людьми — 7,7 МБ, меш на 60 тис. трикутників — ~1,5 МБ.
+In the "Report for the developer" ZIP, this folder is packed right after `lidar/` (when "Add raw scan data" is enabled for that scan). A 78-frame run takes ~9 MB: 256×192 masks with people are 7.7 MB, and a 60k-triangle mesh is ~1.5 MB.
 
 ```sh
-node scripts/diag/report.cjs reports/Lidarka-report-20261206-1412.zip    # секція «AI cleanup lab» і команда нижче
-scripts/diag/ai-lab.sh reports/Lidarka-report-20261206-1412               # найновіший прогін
+node scripts/diag/report.cjs reports/Lidarka-report-20261206-1412.zip    # "AI cleanup lab" section and the command below
+scripts/diag/ai-lab.sh reports/Lidarka-report-20261206-1412               # latest run
 scripts/diag/ai-lab.sh reports/Lidarka-report-20261206-1412 20261206T141203Z --min-subject-share 0.4
 ```
 
-`ai-lab.sh` приймає звіт, теку скану або `capture/`, і назву прогону (без неї — найновіший). Решта опцій ідуть у `lidarka-cleanup --lab-run`: `--min-subject-share`, `--seed-share`, `--focus-search-radius`, `--keep-people`, `--no-depth`, `--tap x,y,z` (ціль натиском у метрах), `--route object|space` (маршрут вручну), `--out-dir /data/…`. Запускає `lidarka-cleanup` (release) у Docker з текою в `/data` і друкує:
+`ai-lab.sh` accepts a report, a scan folder, or `capture/`, plus an optional run name (defaults to the latest). Remaining options are forwarded to `lidarka-cleanup --lab-run`: `--min-subject-share`, `--seed-share`, `--focus-search-radius`, `--keep-people`, `--no-depth`, `--tap x,y,z` (tap target in meters), `--route object|space` (manual route), `--out-dir /data/…`. It runs `lidarka-cleanup` (release) in Docker with the folder mounted at `/data` and prints:
 
-- `on the device:` — рядки, які показала лабораторія;
-- `replay (…)` — той самий звіт заново з тими самими масками, мешем, опціями й ціллю: кадри з екземпляром, фокус (джерело, точка, у скількох кадрах влучив і скільки треба), пропуски фокуса за причинами, спільний об'єкт, голоси й пропуски, що лишилось, `outcome`;
-- `the device had: … the same` (або `DIFFERENT`) — порівняння з телефоном;
-- `route: object|space (automatic|manual …)` — маршрут «AI-обробки» з рядком на кожне правило (✓/✗, значення й поріг) і доказами; `the device had: route …` — порівняння з маршрутом телефона (якщо прогін його має);
-- рядок на кожен кадр: екземпляри, піксель фокуса → мітка або причина, підсумкова мітка або причина.
+- `on the device:` — the lines displayed by the lab;
+- `replay (…)` — the same report recomputed from the exact same masks, mesh, options, and target: frames with an instance, focus (source, point, how many frames it hit and how many are required), focus skips by reason, consensus object, votes and skips, what remained, `outcome`;
+- `the device had: … the same` (or `DIFFERENT`) — comparison with the phone;
+- `route: object|space (automatic|manual …)` — "AI cleanup" route with one line per rule (✓/✗, value and threshold) and evidence; `the device had: route …` — comparison with the phone's route (if present in the run);
+- one line per frame: instances, focus pixel → label or reason, final label or reason.
 
-І пише в `<прогін>/replay/`: `kept.ply` і `dropped.ply` (лишене й викинуте) та `masks.png` — **контактний аркуш** масок, 8 кадрів у ряд:
+And writes into `<run>/replay/`: `kept.ply` and `dropped.ply` (kept and discarded geometry) and `masks.png` — a mask **contact sheet**, 8 frames per row:
 
-| На аркуші | Що |
+| On the sheet | Meaning |
 |---|---|
-| сірий | глибина мешу в кадрі |
-| кольори | екземпляри Vision; той, за який голосували, яскравіше |
-| червоний відтінок | люди |
-| жовтий хрест і пунктирне коло | фокус і радіус пошуку екземпляра; квадрат на краю — фокус поза кадром |
-| блакитний хрест | ціль (спільний об'єкт або натиск) |
-| рамка | зелена — кадр голосував, червона — пропущений, сіра — екземплярів немає |
-| у куті | індекс і літера причини: `N` немає екземпляра, `B` немає фокуса або він за камерою, `X` фокус поза кадром, `F` біля фокуса немає екземпляра, `U` зерно цілі не видно, `L` зерно не в екземплярі |
+| grey | mesh depth in the frame |
+| colors | Vision instances; the one voted for is brighter |
+| red tint | people |
+| yellow cross and dashed circle | focus and instance search radius; square on the edge — focus outside the frame |
+| cyan cross | target (consensus object or tap) |
+| border | green — frame voted, red — skipped, grey — no instances |
+| corner tag | index and reason letter: `N` no instance, `B` no focus or behind camera, `X` focus outside frame, `F` no instance near focus, `U` target seed not visible, `L` seed not inside an instance |
 
-Синтетичний прогін без телефона (той самий формат): `scripts/swift-linux.sh run -c release lidarka-cleanup --synthetic [--subject vase] [--scan object] --lab-run-out /data/<тека>` з `LK_SWIFT_DATA=<тека на хості>`. `--subject`: `ring_box` · `wallet` · `cup` · `figurine` (малі, на тумбі), `vase` (середній), `chair` · `sofa` (великі, на підлозі; диван біля стіни). `--scan`: `object` (як сканують цей предмет), `room` (кімнату обвели поглядом, `no_single_subject`; `--room` — те саме), `walk` (пройшли кімнатою), `pan` (панорама за кілька кроків від предмета), `close` (уздовж передньої сторони впритул), `sweep` (повз вазу). Ще `--detail normal|high` або `--voxel <м>` (крок злиття, за замовчуванням — як у Швидкого LiDAR на цій відстані), `--spill <px>` («розлиті» краї масок, як у Vision), `--scene-mesh` (меш сцени без злиття), `--route object|space`.
+Synthetic run without a phone (same format): `scripts/swift-linux.sh run -c release lidarka-cleanup --synthetic [--subject vase] [--scan object] --lab-run-out /data/<dir>` with `LK_SWIFT_DATA=<host dir>`. `--subject`: `ring_box` · `wallet` · `cup` · `figurine` (small, on a nightstand), `vase` (medium), `chair` · `sofa` (large, on the floor; sofa against a wall). `--scan`: `object` (typical scan of that object), `room` (panning around a room, `no_single_subject`; `--room` is an alias), `walk` (walking through a room), `pan` (panorama a few steps away from the object), `close` (close pass along the front side), `sweep` (sweeping past a vase). Also `--detail normal|high` or `--voxel <m>` (fusion step, defaulting to Quick LiDAR at that distance), `--spill <px>` ("bleeding" mask edges like Vision), `--scene-mesh` (scene mesh without fusion), `--route object|space`.
 
-### AI space lab: повтор прогону на Linux
+### AI space lab: replaying a run on Linux
 
-**AI space lab** ([спайк S-AI-3](../spikes/s-ai-3-space-cleanup.md#лабораторія-на-пристрої)) пише кожен прогін у `capture/ai-lab/<yyyyMMddTHHmmssZ>-space/`, поруч із прогонами AI cleanup lab:
+**AI space lab** ([spike S-AI-3](../spikes/s-ai-3-space-cleanup.md#on-device-lab)) writes every run into `capture/ai-lab/<yyyyMMddTHHmmssZ>-space/`, alongside AI cleanup lab runs:
 
-| Файл | Що |
+| File | Contents |
 |---|---|
-| `run.json` | `"tool": "space"`, `format` 1; збірка й пристрій; модель; усі опції очищення (`cleanup`); звідки класи (`labels`: `arkit` · `none`, якорі й трикутники сітки ARKit); Vision (запит, кадрів з людьми, збої, час); модель проти LiDAR; повний звіт (`report`: площини з RMS до й після, люди, рухоме, дірки з причинами пропуску, сміття, час кроків, `outcome`); на кожен кадр — ключовий кадр, орієнтація, чи є маска людей, пікселі людей; рядки, які показала лабораторія |
-| `people.bin` | маски людей без стиснення: на кадр `width × height` байтів 0…255 (рядки згори, орієнтація сенсора); нулі для кадру без маски |
-| `mesh.ply` | рівно той меш, який чистили |
+| `run.json` | `"tool": "space"`, `format` 1; build and device; model; all cleanup options (`cleanup`); class source (`labels`: `arkit` · `none`, ARKit mesh anchors and triangles); Vision (request, frames with people, failures, time); model vs LiDAR; full report (`report`: planes with RMS before and after, people, transient objects, holes with skip reasons, floaters, stage timings, `outcome`); per frame — keyframe, orientation, whether a person mask exists, person pixel count; lines shown by the lab |
+| `people.bin` | uncompressed person masks: per frame, `width × height` bytes 0…255 (rows top-down, sensor orientation); zeros for frames without a mask |
+| `mesh.ply` | the exact mesh that was cleaned |
 
-Сітку ARKit прогін не копіює: вона вже лежить у `lidar/scene-mesh.*` цього скану. `ai-lab.sh` і `report.cjs` розпізнають такий прогін за `tool`: звіт друкує його п'ятьма рядками (класи, площини й RMS, що прибрано, дірки, час), а `ai-lab.sh` запускає `lidarka-cleanup --lab-run` для простору:
+The run does not copy the ARKit mesh: it already lives in `lidar/scene-mesh.*` for that scan. `ai-lab.sh` and `report.cjs` detect this run type via `tool`: the report prints it in five lines (labels, planes and RMS, removed geometry, holes, timing), and `ai-lab.sh` launches `lidarka-cleanup --lab-run` for space cleanup:
 
 ```sh
 scripts/diag/ai-lab.sh reports/Lidarka-report-20261206-1940 20261206T193832Z-space
-scripts/diag/ai-lab.sh reports/Lidarka-report-20261206-1940 20261206T193832Z-space --no-labels   # як без сітки ARKit
+scripts/diag/ai-lab.sh reports/Lidarka-report-20261206-1940 20261206T193832Z-space --no-labels   # simulate without ARKit mesh
 ```
 
-Опції: `--no-labels` (без класів ARKit, лише геометрія), `--no-depth` (без LiDAR), `--tolerance 0.015` (допуск площин, м), `--out-dir /data/…`. Друкує рядки з телефона, звіт повтору, `the device had: … the same` (або `DIFFERENT`) і рядок на кожен кадр (пікселі людей). Пише в `<прогін>/replay/`: `cleaned.ply` (результат), `removed.ply` (прибране), `filled.ply` (латки дірок) і `labels.ply` (точка на трикутник, колір — клас ARKit).
+Options: `--no-labels` (without ARKit classes, geometry only), `--no-depth` (without LiDAR), `--tolerance 0.015` (plane tolerance, m), `--out-dir /data/…`. Prints the device lines, replay report, `the device had: … the same` (or `DIFFERENT`), and one line per frame (person pixels). Writes into `<run>/replay/`: `cleaned.ply` (result), `removed.ply` (removed geometry), `filled.ply` (hole patches), and `labels.ply` (one point per triangle colored by ARKit class).
 
-Синтетична кімната без телефона: `scripts/swift-linux.sh run -c release lidarka-cleanup --space --synthetic [--no-labels] [--walk-away] [--no-masks] --lab-run-out /data/<тека>` з `LK_SWIFT_DATA=<тека на хості>` — той самий формат прогону, зі сценою, сіткою ARKit і повтором.
+Synthetic room without a phone: `scripts/swift-linux.sh run -c release lidarka-cleanup --space --synthetic [--no-labels] [--walk-away] [--no-masks] --lab-run-out /data/<dir>` with `LK_SWIFT_DATA=<host dir>` — same run format, with scene, ARKit mesh, and replay.
 
-## Коміт збірки
+## Build commit
 
-`scripts/ci/common.sh` (`lk_load_commit`) експортує `LK_COMMIT` = `git rev-parse --short=7 HEAD` перед `xcodegen generate`; `project.yml` записує його в Info.plist `LidarkaCommit`. Задачі `build`, `test`, `testflight` логують `commit …` і перевіряють ключ у зібраному застосунку (розбіжність — лише попередження). Збірка без цих скриптів (Xcode вручну) має `unknown`. Коміт видно в заголовку журналу і звіту, на екрані звіту та в «Про застосунок» внутрішніх збірок (не в режимі скріншотів).
+`scripts/ci/common.sh` (`lk_load_commit`) exports `LK_COMMIT` = `git rev-parse --short=7 HEAD` before `xcodegen generate`; `project.yml` writes it to Info.plist as `LidarkaCommit`. The `build`, `test`, and `testflight` jobs log `commit …` and verify the key inside the built app (a mismatch is only a warning). A build made without these scripts (manual Xcode build) reports `unknown`. The commit is visible in the journal and report headers, on the report screen, and in "About" on internal builds (hidden in screenshot mode).
 
-## Приватність
+## Privacy
 
-- App Privacy лишається **Data Not Collected**: застосунок нічого не передає сам; звіт іде лише через системне меню «Поділитися», коли людина цього хоче ([app-store](../release/app-store.md#приватність)).
-- Privacy manifest: вільне місце в журналі й звіті — `DiskSpace` `7D9E.1` (додаткова причина до `E174.1` і `85F4.1`). Дати файлів і boot time не читаються: ротація за іменами, годинник — `ContinuousClock`.
-- Політика приватності сайту (`site/privacy/`, `site/uk/privacy/`) описує журнал і звіт.
+- App Privacy stays **Data Not Collected**: the app transmits nothing on its own; a report leaves the device only via the system Share sheet when the user chooses to share it ([app-store](../release/app-store.md#privacy)).
+- Privacy manifest: free disk space in the journal and report uses `DiskSpace` `7D9E.1` (an additional reason alongside `E174.1` and `85F4.1`). File timestamps and system boot time are never read: rotation relies on filenames, and the monotonic clock uses `ContinuousClock`.
+- The website privacy policy (`site/privacy/`, `site/uk/privacy/`) describes the journal and report.
 
-## Тести
+## Tests
 
-| Що | Де | Команда |
+| What | Where | Command |
 |---|---|---|
-| Кодування запису, час, рівні, редагування, ротація й ліміти журналу | `ScanCoreTests/DiagnosticsJournalTests.swift` | `scripts/swift-linux.sh test` |
-| План ZIP (порядок, ліміти, сирий скан лише за вибором, `ai-lab/` одразу після `lidar/`), `report.json`, короткий звіт і обрізання | `ScanCoreTests/DiagnosticsReportTests.swift` | те саме |
-| AI cleanup lab: звідки ціль і причини пропусків, спільний об'єкт, кімната без одного об'єкта, маска Vision на кадрі, запис і повтор прогону, старі опції, контактний аркуш | `FusionCoreTests/ObjectCleanupSubjectTests.swift` | те саме |
-| Детектор стрибків, статистика мешу, replay синтетичного запису зі стрибком | `FusionCoreTests/PoseJumpTests.swift` | те саме |
-| Фільтр дзеркал і його звіт у replay | `FusionCoreTests/MirrorFilterTests.swift` | те саме |
-| Коміт, справжній ZIP (з/без скану, ліміт), короткий звіт, черга запису, самописець → журнал | `AppTests/DiagnosticsTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
-| Поля дзеркал у фіналізації (`mirrors`, `mirror_removed_tri`, `mirror_s`), поля текстури й точності, `.measured` для раннера | `AppTests/LidarReplayEngineTests.swift` | те саме |
-| Числа плану текстури (`TextureStats`) сходяться; бюджет за покриттям | `FusionCoreTests/TextureAtlasTests.swift` | `scripts/swift-linux.sh test` |
-| Точність моделі проти LiDAR, вибір кадрів глибини, медіана | `FusionCoreTests/LidarCaptureFormatTests.swift` | те саме |
-| Читач звіту: ZIP (stored/deflate, CRC, небезпечні імена), таблиці, аномалії (зокрема частка без картинки й бюджети ключових кадрів, нові поля й старі журнали), рядки дзеркал, текстури й точності, «Обробити знову», MetricKit, AI cleanup lab (події, прогони, команда повтору), CLI | `scripts/diag/report.test.cjs` | `node --test scripts/diag/*.test.cjs` |
+| Record encoding, timestamps, levels, redaction, journal rotation and limits | `ScanCoreTests/DiagnosticsJournalTests.swift` | `scripts/swift-linux.sh test` |
+| ZIP plan (ordering, limits, raw scan opt-in, `ai-lab/` right after `lidar/`), `report.json`, short report and truncation | `ScanCoreTests/DiagnosticsReportTests.swift` | same |
+| AI cleanup lab: target source and skip reasons, consensus object, room with no single subject, Vision mask on frame, saving and replaying a run, legacy options, contact sheet | `FusionCoreTests/ObjectCleanupSubjectTests.swift` | same |
+| Pose-jump detector, mesh statistics, replay of a synthetic recording with a jump | `FusionCoreTests/PoseJumpTests.swift` | same |
+| Mirror filter and its replay report | `FusionCoreTests/MirrorFilterTests.swift` | same |
+| Commit, real ZIP (with/without scan, limits), short report, write queue, flight recorder → journal | `AppTests/DiagnosticsTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Finalization mirror fields (`mirrors`, `mirror_removed_tri`, `mirror_s`), texture and accuracy fields, `.measured` for runner | `AppTests/LidarReplayEngineTests.swift` | same |
+| Texture plan counts (`TextureStats`) reconcile; coverage-based budget | `FusionCoreTests/TextureAtlasTests.swift` | `scripts/swift-linux.sh test` |
+| Model vs LiDAR accuracy, depth frame selection, median | `FusionCoreTests/LidarCaptureFormatTests.swift` | same |
+| Report reader: ZIP (stored/deflate, CRC, unsafe paths), tables, anomalies (including untextured share and keyframe budgets, new fields and legacy journals), mirror/texture/accuracy lines, "Process again", MetricKit, AI cleanup lab (events, runs, replay command), CLI | `scripts/diag/report.test.cjs` | `node --test scripts/diag/*.test.cjs` |

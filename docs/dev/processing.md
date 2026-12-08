@@ -1,103 +1,103 @@
-# Обробка на пристрої: черга, фон, помилки
+# On-device processing: queue, background, errors
 
-Як скан стає моделлю на iPhone чи iPad (крок 4 MVP). Рішення й межі описано у спеці [2026-12-05-processing](../specs/2026-12-05-processing.md), загальну будову застосунку — у [app-structure](app-structure.md).
+How a scan becomes a model on iPhone or iPad (MVP step 4). Decisions and scope boundaries are documented in the spec [2026-12-05-processing](../specs/2026-12-05-processing.md), and the overall app layout in [app-structure](app-structure.md).
 
-## Коротко
+## At a glance
 
-- **Черга — це скани зі статусом `processing`.** Сама черга нічого не вигадує, вона читає маніфести. Порядок FIFO і лічильники запусків зберігає журнал `Application Support/Processing/journal.json`. Якщо його видалити, черга відновиться з маніфестів.
-- **Одна задача за раз.** `PhotogrammetrySession` з деталізацією `.reduced`. Вхід — `capture/images`, `checkpointDirectory` — `capture/checkpoint`. Результат пишеться в `models/on-device.usdz` (або `on-device-2.usdz`, якщо назва зайнята). Для режиму «ділянка» маскування об'єкта вимкнене.
-- **Результат** потрапляє в маніфест як `ModelEntry(quality: on-device, pipelineVersion: oc-reduced-ios<major>)` з трикутниками, габаритами в мм і розміром найбільшої текстури. Статус стає `ready`.
-- **Швидкий LiDAR** зазвичай приходить уже з моделлю (`ready`). У черзі він опиняється лише після «Переобробити» в бібліотеці. Якщо фіналізація на пристрої не вдалася, скан лежить як `captured` з помилкою `quick-lidar-finalize-failed`, і «Обробити» ставить його в чергу. Тоді `ProcessingRunner` віддає його `LidarReplayEngine`: той зливає `capture/lidar` наново на CPU й пише модель тим самим кодом, що й фіналізація (`pipelineVersion` `lidar-tsdf-1`).
-- **Нічого не губиться.** Під час скасування, помилки чи паузи сирі кадри лишаються, а недороблений файл моделі видаляється.
+- **The queue consists of scans with `processing` status.** The queue invents no state of its own — it reads scan manifests. FIFO order and launch counters are persisted in the journal at `Application Support/Processing/journal.json`. If the journal is deleted, the queue rebuilds from manifests.
+- **One job at a time.** `PhotogrammetrySession` runs at `.reduced` detail. Input is `capture/images`, `checkpointDirectory` is `capture/checkpoint`. Output writes to `models/on-device.usdz` (or `on-device-2.usdz` if the name is taken). For `Area` mode, object masking is disabled.
+- **The result** is added to the manifest as `ModelEntry(quality: on-device, pipelineVersion: oc-reduced-ios<major>)` with triangle count, dimensions in mm, and largest texture dimension. Status becomes `ready`.
+- **Quick LiDAR** normally arrives already with a model (`ready`). It enters the queue only after "Reprocess" in the library. If on-device finalization failed, the scan remains `captured` with failure `quick-lidar-finalize-failed`, and "Process" puts it in the queue. `ProcessingRunner` then hands it to `LidarReplayEngine`, which fuses `capture/lidar` from scratch on the CPU and writes the model using the same code as finalization (`pipelineVersion` `lidar-tsdf-1`).
+- **Nothing is lost.** On cancellation, error, or pause, raw frames remain untouched and any incomplete model file is deleted.
 
-## Стани
+## States
 
 ```mermaid
 stateDiagram-v2
   direction LR
-  [*] --> Waiting: «Обробити» · «Переобробити» · «Спробувати ще раз»<br/>(status = processing)
-  Waiting --> Running: черга вільна, паузи немає
-  Waiting --> Held: нагрів critical · енергозбереження · фон без задачі
-  Held --> Waiting: охолов · «Продовжити все одно» · застосунок знову відкритий
-  Running --> Ready: модель записана → status = ready
-  Running --> Failed: помилка → status = failed + failure.code
-  Running --> Captured: «Скасувати» → captured (ready, якщо модель уже була)
-  Running --> Waiting: пауза на межі етапів · задачу у фоні завершено ·<br/>застосунок помер → з checkpoint
-  Waiting --> Captured: «Прибрати з черги»
-  Failed --> Waiting: «Спробувати ще раз»
+  [*] --> Waiting: "Process" · "Reprocess" · "Try again"<br/>(status = processing)
+  Waiting --> Running: queue free, no pause
+  Waiting --> Held: thermal critical · Low Power Mode · background without task
+  Held --> Waiting: cooled down · "Continue anyway" · app reopened
+  Running --> Ready: model written → status = ready
+  Running --> Failed: error → status = failed + failure.code
+  Running --> Captured: "Cancel" → captured (ready if a model already existed)
+  Running --> Waiting: pause at stage boundary · background task ended ·<br/>app terminated → from checkpoint
+  Waiting --> Captured: "Remove from queue"
+  Failed --> Waiting: "Try again"
   Ready --> [*]
   Captured --> [*]
 ```
 
-Прогрес іде через чотири етапи дизайну: **Кадри · Реконструкція · Текстури · Збереження**. Етапи сесії (`preProcessing`, `imageAlignment`, `pointCloudGeneration`, `meshGeneration`, `textureMapping`, `optimization`) зводяться до них. Коли сесія не повідомляє етап, його визначає частка виконаного. Відсоток тільки росте й тримається на 99 % до запису файлу. Час до кінця береться з оцінки системи, згладженої між вимірами. Якщо такої оцінки немає, його рахує темп роботи: щонайменше після 15 с і 3 %. Показ: «<1 хв», «~3 хв», понад 10 хв — кроками по 5.
+Progress advances through the four design stages: **Frames · Reconstruction · Textures · Saving**. Session stages (`preProcessing`, `imageAlignment`, `pointCloudGeneration`, `meshGeneration`, `textureMapping`, `optimization`) are mapped onto those four. When the session does not report a stage, it is inferred from the completed fraction. Percentage only increases and holds at 99% until the file is written. Remaining time comes from the system's estimate, smoothed across samples; when unavailable, it is derived from observed throughput after at least 15 s and 3%. Display format: `"<1 min"`, `"~3 min"`, and above 10 min in 5-minute steps.
 
-## Паузи
+## Pauses
 
-| Причина | Коли | Що бачить людина | Що далі |
+| Reason | When | What the user sees | What happens next |
 |---|---|---|---|
-| Нагрів `critical` | перед стартом і на межі етапів | «Пауза: пристрій нагрівся» | продовжить сама, коли охолоне |
-| Режим енергозбереження | те саме | «Пауза: режим енергозбереження» і «Однаково продовжити» | або кнопка, або вимкнення режиму |
-| Фон без задачі | застосунок пішов у фон, а `BGContinuedProcessingTask` немає | «Продовжиться, коли Lidarka відкрита» | продовжить, щойно застосунок відкриють |
+| Thermal `critical` | before start and at stage boundaries | `"Paused: the device is hot"` | resumes automatically once it cools down |
+| Low Power Mode | same | `"Paused: Low Power Mode"` and `"Continue anyway"` | either tapping the button or turning off Low Power Mode |
+| Background without task | app moved to background without a `BGContinuedProcessingTask` | `"Continues when Lidarka is open"` | resumes as soon as the app is opened |
 
-Задача, що вже йде, зупиняється лише на межі етапів. Checkpoint на цей момент зберігає зроблене, тож наступний запуск продовжує з нього.
+An already running job pauses only at a stage boundary. At that point the checkpoint preserves completed work, so the next run picks up from there.
 
-## Екран не гасне
+## Keeping the screen awake
 
-Поки задача йде на передньому плані, екран не гасне й не блокується: на iPhone реконструкція Object Capture йде лише на передньому плані, і заблокований екран її зупинив би. `ProcessingRunner` тримає причину `.processing` в `IdleTimerGuard` (`App/Shared/IdleTimerGuard.swift`), єдиному власнику `UIApplication.isIdleTimerDisabled`:
+While a job runs in the foreground, the screen stays awake and does not lock: on iPhone, Object Capture reconstruction only runs in the foreground, and locking the screen would interrupt it. `ProcessingRunner` holds the `.processing` reason in `IdleTimerGuard` (`App/Shared/IdleTimerGuard.swift`), the sole owner of `UIApplication.isIdleTimerDisabled`:
 
-- **тримає**, коли задача стартує на передньому плані або застосунок повертається, а задача ще йде чи стартує знову;
-- **відпускає** одразу на паузі (нагрів, фон без задачі), на скасуванні (ще до того, як рушій зупинився), на помилці, коли черга спорожніла, і коли застосунок іде у фон, навіть якщо задача там продовжується;
-- між задачами черги не відпускає: екран не блимає.
+- **acquires** when a job starts in the foreground, or when the app returns to the foreground while a job is still running or restarting;
+- **releases** immediately on pause (thermals, background without task), on cancellation (even before the engine finishes stopping), on failure, when the queue empties, and when the app enters the background even if the job keeps running there;
+- does not release between consecutive queued jobs, so the screen does not flicker.
 
-Зйомка тримає свою причину `.capture`, лабораторія Object Capture — `.labCapture` і `.labReconstruction`. Екран гасне лише тоді, коли не лишилось жодної причини, тож закриття зйомки не вимикає захист обробки, і навпаки.
+Capture holds its own `.capture` reason, and the Object Capture lab holds `.labCapture` and `.labReconstruction`. The idle timer is re-enabled only when zero reasons remain, so closing capture never cancels processing's wake lock, and vice versa.
 
-## Фон
+## Background
 
 ```mermaid
 sequenceDiagram
-  participant P as Людина
+  participant P as User
   participant R as ProcessingRunner
   participant S as BGTaskScheduler
   participant E as PhotogrammetrySession
-  P->>R: «Обробити» (застосунок відкритий)
-  R->>E: старт задачі одразу
-  R->>S: register(<bundle id>.processing.<UUID>) + submit(.fail, GPU якщо є)
+  P->>R: "Process" (app open)
+  R->>E: start job immediately
+  R->>S: register(<bundle id>.processing.<UUID>) + submit(.fail, GPU if available)
   S-->>R: launch handler → BGContinuedProcessingTask
-  R->>S: progress (1000 одиниць на скан), назва і «етап · % · ~хв»
-  Note over P,S: Live Activity системи: екран блокування, Dynamic Island
-  P->>P: виходить із застосунку
-  alt є фоновий GPU (iPad з M3+)
-    E-->>R: робота триває
-  else лише CPU (iPhone)
-    E-->>R: триває, доки дозволяє система; помилка = пауза, не провал (до 3 разів)
+  R->>S: progress (1000 units per scan), title and "stage · % · ~min"
+  Note over P,S: System Live Activity: Lock Screen, Dynamic Island
+  P->>P: leaves the app
+  alt background GPU available (iPad with M3+)
+    E-->>R: work continues
+  else CPU only (iPhone)
+    E-->>R: continues while system allows; error = pause, not failure (up to 3 times)
   end
-  alt система або людина зупинила задачу
-    S-->>R: expirationHandler → стоп на checkpoint, продовжить на передньому плані
-  else черга порожня
+  alt system or user stopped the task
+    S-->>R: expirationHandler → stop at checkpoint, resumes in foreground
+  else queue empty
     R->>S: setTaskCompleted(success:)
-    R->>P: сповіщення «Модель готова» / «Не вдалося обробити», якщо застосунок не на екрані
+    R->>P: notification "Model ready" / "Couldn't process" if app is not on screen
   end
 ```
 
-- **Одна задача на весь прогін черги.** Так радить Apple DTS. Її Live Activity показує загальний прогрес: зроблені скани плюс частку поточного.
-- **Задачу просимо лише з переднього плану** і лише коли робота вже почалася. Старт не чекає на неї: якщо система відмовила, обробка просто йде, поки застосунок відкритий.
-- **Ідентифікатори.** У `Info.plist` дозволено шаблон `$(PRODUCT_BUNDLE_IDENTIFIER).processing.*`. Кожен запит отримує свій `…processing.<UUID>`, а handler реєструється перед кожним submit: повторна реєстрація того самого id вбиває застосунок.
-- **API.** На iOS 27+ використовуємо `submitTaskRequest(_:)`, на iOS 26 — `submit(_:)` (на 27 його оголошено застарілим). Стратегія `.fail`: стартуємо зараз або отримуємо відмову, без черги в системі.
-- **Force quit** з перемикача застосунків скасовує задачу без колбека. Журнал пам'ятає, що застосунок був у фоні, тож така смерть не рахується як падіння. Наступного запуску задача продовжиться з checkpoint.
+- **One task for the entire queue run.** This follows Apple DTS guidance. Its Live Activity shows combined progress: completed scans plus the fraction of the current scan.
+- **Requested only from the foreground** and only once work has already started. Job startup does not wait for it: if the system declines the request, processing simply runs while the app stays open.
+- **Identifiers.** `Info.plist` permits the `$(PRODUCT_BUNDLE_IDENTIFIER).processing.*` wildcard. Each request gets a fresh `…processing.<UUID>`, and its handler is registered before each submission: re-registering the same ID crashes the app.
+- **API.** Uses `submitTaskRequest(_:)` on iOS 27+ and `submit(_:)` on iOS 26 (deprecated in 27). Strategy is `.fail`: start now or fail immediately, without queueing in the system.
+- **Force quit** from the app switcher cancels the task without firing a callback. The journal records that the app was in the background, so such termination is not counted as a crash. On the next launch, the job resumes from its checkpoint.
 
-### Обмеження iOS
+### iOS limitations
 
-| Пристрій | Фон | Що каже S15 |
+| Device | Background | What S15 says |
 |---|---|---|
-| iPad з M3 і новіші (`supportedResources` містить `.gpu`) | GPU у фоні, обробка йде далі | «Обробка триває у фоні — прогрес на екрані блокування» |
-| iPhone (за DTS, грудень 2025: фонового GPU немає на жодному) | лише CPU: система може пригальмувати або зупинити роботу | «Тримай Lidarka відкритою — так найшвидше…» |
-| Simulator | `BGContinuedProcessingTask` недоступний, `PhotogrammetrySession` теж | черга одразу дає `unsupported` |
+| iPad with M3 and newer (`supportedResources` contains `.gpu`) | background GPU, processing keeps running | `"Processing continues in the background — progress on the Lock Screen."` |
+| iPhone (per DTS, Dec 2025: no iPhone supports background GPU) | CPU only: the system may throttle or stop work | `"Keep Lidarka open for the fastest result…"` |
+| Simulator | neither `BGContinuedProcessingTask` nor `PhotogrammetrySession` is available | queue immediately returns `unsupported` |
 
-Банер не обіцяє того, чого пристрій не вміє: текст вибирається за `BGTaskScheduler.supportedResources`.
+The banner never promises what the device cannot do: copy is chosen based on `BGTaskScheduler.supportedResources`.
 
-## Entitlement фонового GPU
+## Background GPU entitlement
 
-`App/Lidarka.entitlements` містить два ключі:
+`App/Lidarka.entitlements` contains two keys:
 
 ```xml
 <key>com.apple.developer.background-tasks.continued-processing.gpu</key>
@@ -106,78 +106,78 @@ sequenceDiagram
 <true/>
 ```
 
-Другий — підвищений ліміт пам'яті для пулу й фіналізації Швидкого LiDAR на пристроях з 6 ГБ ([quick-lidar § Пам'ять фіналізації](quick-lidar.md#память-фіналізації)). Це звичайна можливість App ID («Increased Memory Limit»): окремого запиту до Apple не треба, автоматичне підписування вмикає її для App ID саме, як і фоновий GPU. Код від неї теж не залежить: бюджети беруться з `os_proc_available_memory`, тож без ключа вони просто менші. Ключ можна прибрати окремо, не чіпаючи першого.
+The second raises the memory ceiling for Quick LiDAR's pool and finalization on 6 GB devices ([quick-lidar § Finalization memory](quick-lidar.md#finalization-memory)). It is a standard App ID capability ("Increased Memory Limit"): no special Apple approval is required, and automatic signing enables it on the App ID automatically, just like background GPU. The code does not hard-depend on it either: budgets are computed from `os_proc_available_memory`, so without the key they are simply smaller. The key can be removed independently without touching the first one.
 
-Він підключений одним рядком у `project.yml` (target `Lidarka` › `settings.base`):
+The file is wired in via a single line in `project.yml` (target `Lidarka` › `settings.base`):
 
 ```yaml
 CODE_SIGN_ENTITLEMENTS: App/Lidarka.entitlements
 ```
 
-**Як вимкнути.** Якщо підпис, профіль або App Store Connect відмовляють («Background GPU Access» не ввімкнено для App ID чи потрібен запит до Apple), видали цей рядок і запусти `xcodegen generate`. Код від entitlement не залежить: GPU просимо, лише коли система його пропонує. Відмову з GPU застосунок повторює без нього, а без entitlement задача у фоні працює на CPU. Локальні `run build` і `run test` збирають без підпису, тож проблема з entitlement проявиться лише в архіві для TestFlight.
+**How to disable.** If signing, provisioning, or App Store Connect rejects it ("Background GPU Access" not enabled on the App ID or requiring an Apple request), delete that line and run `xcodegen generate`. The code does not depend on the entitlement: GPU is only requested when the system advertises it, a GPU-rejected submission is retried without GPU, and without the entitlement the background task runs on CPU. Local `run build` and `run test` compile unsigned, so entitlement issues only surface when archiving for TestFlight.
 
-## Коди помилок
+## Failure codes
 
-`failure.code` стабільний, на нього спираються UI і тести. Повідомлення системи зберігається дослівно у `failure.message`, але людині не показується.
+`failure.code` is stable and relied on by the UI and tests. The system error text is preserved verbatim in `failure.message` but is never shown to the user.
 
-| Код | Коли | Що бачить людина | Дії |
+| Code | When | What the user sees | Actions |
 |---|---|---|---|
-| `not-enough-images` | немає кадрів; `stitchingIncomplete`; половина кадрів і більше непридатні | «Замало кадрів з перекриттям. Доснімемо?» | «Доснімати» (нова зйомка) |
-| `out-of-memory` | помилка після попередження про пам'ять; двічі вбитий системою з попередженням | «Цьому скану забракло пам’яті пристрою.» | «Спробувати ще раз» |
-| `insufficient-storage` | `PhotogrammetrySession.Error.insufficientStorage` | «Замало вільного місця, щоб зібрати модель.» | «Спробувати ще раз» |
-| `interrupted` | застосунок помер під час обробки тричі поспіль на передньому плані | «Обробка кілька разів переривалася й не завершилася.» | «Спробувати ще раз» |
-| `unsupported` | пристрій без `PhotogrammetrySession`, Simulator | «Цей пристрій не збирає моделі.» | — (сирі дані — для Mac) |
-| `reconstruction-failed` | будь-яка інша помилка реконструкції | «З цих кадрів не вдалося зібрати модель.» | «Спробувати ще раз» |
+| `not-enough-images` | no frames; `stitchingIncomplete`; half or more frames unusable | `"Not enough overlapping shots. Add more?"` | `"Add more shots"` (new capture) |
+| `out-of-memory` | error after a memory warning; killed twice by the system after warnings | `"This scan needs more memory than the device could give."` | `"Try again"` |
+| `insufficient-storage` | `PhotogrammetrySession.Error.insufficientStorage` | `"Not enough free space to build the model."` | `"Try again"` |
+| `interrupted` | app terminated during foreground processing three times in a row | `"Processing kept stopping before it finished."` | `"Try again"` |
+| `unsupported` | device without `PhotogrammetrySession`, Simulator | `"This device can't build models."` | — (raw data is for Mac) |
+| `reconstruction-failed` | any other reconstruction error | `"Couldn't build a model from these frames."` | `"Try again"` |
 
-«Спробувати ще раз» просто ставить скан у чергу знову (`ScanLibrary.markForReprocessing`).
+`"Try again"` simply puts the scan back in the queue (`ScanLibrary.markForReprocessing`).
 
-## Журнал і захист від циклу падінь
+## Journal and crash-loop protection
 
-Журнал — це невеликий JSON, що записується атомарно на кожній зміні стану (прогрес — на зміні етапу або раз на 15 с). Для кожної задачі він зберігає: момент постановки в чергу (ключ FIFO), кількість запусків, чи йде запуск і де (передній план чи фон), чи було попередження про пам'ять, кількість смертей, останній етап і частку.
+The journal is a small JSON file written atomically on every state transition (progress updates on stage changes or every 15 s). For each job it records: enqueue timestamp (FIFO key), launch count, whether a run is active and where (foreground or background), whether a memory warning occurred, termination count, last stage, and last fraction.
 
-Під час запуску застосунку задача, позначена як «йде», означає, що застосунок помер під час неї:
+On app launch, a job still marked as "running" means the app terminated mid-job:
 
-- смерть на передньому плані: +1; після **3** таких — `interrupted`;
-- з них після попередження про пам'ять: +1; після **2** таких — `out-of-memory`;
-- смерть у фоні не рахується (система має право вбити застосунок у фоні);
-- інакше задача продовжиться з checkpoint, а S15 покаже «Продовжено з 42 %».
+- foreground termination: +1; after **3** in a row → `interrupted`;
+- of those, after a memory warning: +1; after **2** → `out-of-memory`;
+- background termination does not count (the OS is entitled to kill backgrounded apps);
+- otherwise the job resumes from its checkpoint, and S15 shows `"Resumed from 42%"`.
 
-Пошкоджений журнал або журнал новішої версії читається як порожній. Тоді черга збирається з маніфестів наново, порядок — від найстаршого скану.
+A corrupted journal or one from a newer schema version is treated as empty; the queue is then reconstructed from scan manifests ordered oldest-first.
 
-## Сповіщення й доступність
+## Notifications and accessibility
 
-- **Дозвіл** на сповіщення просимо один раз за життя застосунку, коли стартує перша задача. На відповідь не чекаємо. Сповіщення («Модель готова», «Не вдалося обробити «…»») з'являються лише тоді, коли застосунок не на екрані.
-- **VoiceOver** оголошує зміну етапу й пороги 25 / 50 / 75 %, не частіше ніж раз на 15 с, а також результат. Кільце в тулбарі читається як «Черга обробки, 2 скани». Картку в черзі можна прибрати дією VoiceOver.
-- **Dynamic Type** до AX5: кнопки помилки стають у стовпчик. **Reduce Motion:** анімується лише кільце (`ProgressRing`), і воно цей режим враховує; етапи (`ProgressStages`) не анімуються.
+- **Permission** for notifications is requested once in the app's lifetime when the first job starts, without waiting for the response. Notifications (`"Model ready"`, `"Couldn't process “…”"`) are delivered only when the app is not on screen.
+- **VoiceOver** announces stage transitions and the 25 / 50 / 75% thresholds at most once every 15 s, plus the final outcome. The toolbar ring reads `"Processing queue, 2 scans"`. Queued cards can be removed via a VoiceOver custom action.
+- **Dynamic Type** up to AX5: error action buttons stack vertically. **Reduce Motion:** only the ring (`ProgressRing`) animates, and it respects the setting; stage indicators (`ProgressStages`) do not animate.
 
-## Де код
+## Where the code lives
 
-| Файл | Що там |
+| File | Contents |
 |---|---|
-| `ScanCore/ProcessingQueue.swift` | `ProcessingJournal` (FIFO, запуски, відновлення), `ReconstructionStage` |
-| `ScanCore/ProcessingPolicy.swift` | паузи, `ProcessingFailureCode`, класифікація помилок |
-| `ScanCore/ProcessingProgress.swift` | прогрес, `ETAEstimator`, `ProcessingETA`, оголошення |
-| `ScanCore/ProcessingTransitions.swift` | переходи маніфесту: підготовка, готово, помилка, скасовано |
-| `ScanCore/USDZArchive.swift` | вміст USDZ і розмір текстур без RealityKit |
-| `App/Processing/ProcessingRunner.swift` | черга на `@MainActor`: старт, паузи, фон, журнал, результати |
-| `App/Processing/ReconstructionEngine.swift` | `PhotogrammetrySession` (пристрій) / `unsupported` (Simulator) |
-| `App/Processing/LidarReplayEngine.swift` | рушій для сканів Швидкого LiDAR: сирі дані `capture/lidar` → модель на CPU, `pipelineVersion` `lidar-tsdf-1` ([quick-lidar](quick-lidar.md)) |
-| `App/Processing/BackgroundProcessing.swift` | `BGContinuedProcessingTask`, лог `com.dutchakdev.lidarka` / `processing` |
-| `App/Processing/ProcessingNotifier.swift` | локальні сповіщення |
-| `App/Processing/ProcessingScreen.swift` | S15 і кільце в тулбарі бібліотеки |
+| `ScanCore/ProcessingQueue.swift` | `ProcessingJournal` (FIFO, launches, recovery), `ReconstructionStage` |
+| `ScanCore/ProcessingPolicy.swift` | pauses, `ProcessingFailureCode`, error classification |
+| `ScanCore/ProcessingProgress.swift` | progress, `ETAEstimator`, `ProcessingETA`, announcements |
+| `ScanCore/ProcessingTransitions.swift` | manifest transitions: prepare, ready, failed, cancelled |
+| `ScanCore/USDZArchive.swift` | USDZ inspection and texture sizes without RealityKit |
+| `App/Processing/ProcessingRunner.swift` | `@MainActor` queue: startup, pauses, background, journal, results |
+| `App/Processing/ReconstructionEngine.swift` | `PhotogrammetrySession` (device) / `unsupported` (Simulator) |
+| `App/Processing/LidarReplayEngine.swift` | engine for Quick LiDAR scans: raw `capture/lidar` → CPU model, `pipelineVersion` `lidar-tsdf-1` ([quick-lidar](quick-lidar.md)) |
+| `App/Processing/BackgroundProcessing.swift` | `BGContinuedProcessingTask`, log `com.dutchakdev.lidarka` / `processing` |
+| `App/Processing/ProcessingNotifier.swift` | local notifications |
+| `App/Processing/ProcessingScreen.swift` | S15 screen and library toolbar ring |
 
-## Тести
+## Tests
 
-| Що | Де | Команда |
+| What | Where | Command |
 |---|---|---|
-| Журнал, паузи, коди, ETA, оголошення, переходи маніфесту, USDZ | `Packages/LidarkaCore/Tests/ScanCoreTests/Processing*Tests.swift`, `USDZArchiveTests.swift` | `scripts/swift-linux.sh test` |
-| Runner з фейковим рушієм: FIFO, помилки, скасування, нагрів, енергозбереження, фон, відновлення після запуску, екран не гасне; `unsupported` у Simulator | `AppTests/ProcessingRunnerTests.swift`, `AppTests/IdleTimerGuardTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Journal, pauses, codes, ETA, announcements, manifest transitions, USDZ | `Packages/LidarkaCore/Tests/ScanCoreTests/Processing*Tests.swift`, `USDZArchiveTests.swift` | `scripts/swift-linux.sh test` |
+| Runner with fake engine: FIFO, failures, cancellation, thermals, Low Power Mode, background, post-launch recovery, idle timer; `unsupported` on Simulator | `AppTests/ProcessingRunnerTests.swift`, `AppTests/IdleTimerGuardTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 
-**Перевірка на пристрої** (Simulator цього не покаже):
+**On-device verification** (Simulator cannot exercise these):
 
-1. Обробити скан об'єкта: етапи, %, ETA на S15, кільце й % на картці, модель у деталях (трикутники, габарити, текстура). Екран не гасне всю обробку, а після готовності знову гасне за налаштуванням «Автоблокування».
-2. Під час обробки вийти із застосунку: Live Activity на Dynamic Island і екрані блокування; після готовності — сповіщення.
-3. Зупинити задачу з Live Activity: скан лишається в черзі й продовжує з checkpoint після відкриття.
-4. Вбити застосунок під час обробки на передньому плані: після запуску «Продовжено з N %».
-5. Увімкнути режим енергозбереження: пауза й «Однаково продовжити».
-6. Логи: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — чи дала система задачу і з GPU чи без.
+1. Process an Object scan: stages, %, ETA on S15, ring and % on the card, model metadata in Details (triangles, dimensions, texture). Screen stays awake throughout processing, and returns to the system "Auto-Lock" behavior once done.
+2. Leave the app during processing: Live Activity appears on the Dynamic Island and Lock Screen; notification arrives upon completion.
+3. Stop the task from the Live Activity: the scan stays queued and resumes from its checkpoint once the app is reopened.
+4. Kill the app during foreground processing: on relaunch, `"Resumed from N%"` appears.
+5. Enable Low Power Mode: job pauses with `"Continue anyway"`.
+6. Logs: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — check whether the system granted the task and whether GPU was included.

@@ -1,6 +1,6 @@
 # Contributing to Lidarka
 
-Thanks for helping. Lidarka is a free, local-first LiDAR 3D scanner for iPhone and iPad, written in Swift. Its code is public under the PolyForm Perimeter License 1.0.1. The project docs (`docs/`) are in Ukrainian; code, comments, commit messages, issues and pull requests are in English.
+Thanks for helping. Lidarka is a free, local-first LiDAR 3D scanner for iPhone and iPad, written in Swift. Its code is public under the PolyForm Perimeter License 1.0.1. Documentation (`docs/`), code, comments, commit messages, issues and pull requests are all in English.
 
 ## Ways to help
 
@@ -39,7 +39,7 @@ Most geometry and export work can be done this way, test first, without a Mac.
 
 ### Your own build Mac (optional)
 
-If you develop on Linux and have a Mac, `scripts/remote-xcode/remote-xcode.sh` sends committed work to it over SSH (build, test, TestFlight). Name your Mac once per clone with `git config lidarka.remote.hosts "<ssh alias>"`. Setup, protocol and troubleshooting: [docs/dev/remote-builds.md](docs/dev/remote-builds.md) (Ukrainian).
+If you develop on Linux and have a Mac, `scripts/remote-xcode/remote-xcode.sh` sends committed work to it over SSH (build, test, TestFlight). Name your Mac once per clone with `git config lidarka.remote.hosts "<ssh alias>"`. Setup, protocol and troubleshooting: [docs/dev/remote-builds.md](docs/dev/remote-builds.md).
 
 ## Pull requests
 

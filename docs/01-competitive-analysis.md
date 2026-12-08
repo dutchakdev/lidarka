@@ -1,32 +1,31 @@
-# 01 · Конкурентний аналіз — iOS 3D-сканери
+# 01 · Competitive Analysis — iOS 3D Scanners
 
-> Зріз станом на **2026-12-05**. Ціни/рейтинги — US App Store та офіційні сторінки; що не вдалося перевірити першоджерелом — позначено *(неперевірено)*. Reddit недоступний для краулера — болі зібрані з відгуків App Store, HN, форумів Apple/Unreal, Prusa/iFixit/Hackaday.
+> Snapshot as of **2026-12-05**. Prices and ratings are from the US App Store and official pages; items that could not be verified from a primary source are marked *(unverified)*. Reddit is inaccessible to crawlers — pain points were collected from App Store reviews, HN, Apple/Unreal forums, and Prusa/iFixit/Hackaday.
 
 ## TL;DR
 
-1. **Лідери пішли в B2B.** Polycam → AEC/страхування (плани, ESX, Enterprise), Scaniverse → Niantic Spatial (VPS, роботика, кредити), Matterport (CoStar) прибрав дешеві плани. **Споживач/просюмер, що сканує об'єкти, лишився без фокусного продукту.**
-2. **Головна монетизація ринку = головна скарга:** пейвол на експорт (Polycam Free — лише GLTF, Qlone — весь експорт платний), тижневі підписки (3d Scanner App), невдалі хмарні обробки, що з'їдають ліміт.
-3. **Втрата сканів — системна біль** (RealityScan, Scaniverse, KIRI, magicplan, Polycam) + платформи зникають (Luma, Trnio, WIDAR, Capture).
-4. **Малі об'єкти обслуговуються погано:** LiDAR надто грубий, фото-пайплайни гублять геометрію/дно, масштаб «випадковий», немає підготовки до 3D-друку.
-5. **On-device уже доведено** (Object Capture, Scaniverse Classic, Scantic, Voxelio) — хмара більше не обов'язкова.
-6. **Ніхто не публікує точність цифрою**; незалежний тест ISPRS 2026 показав сантиметрові й нерівномірні похибки.
-7. **Ризик платформи Apple:** Object Capture падає на iPhone 17 Pro (iOS 26.4–26.5), RoomPlan з iOS 26.4 занижує розміри на 4–6″; новий iPhone Duo без LiDAR.
+1. **Market leaders moved to B2B.** Polycam → AEC/insurance (floor plans, ESX, Enterprise), Scaniverse → Niantic Spatial (VPS, robotics, credits), Matterport (CoStar) dropped cheap plans. **Consumers and prosumers scanning objects are left without a focused product.**
+2. **The market's primary monetization = its #1 complaint:** export paywalls (Polycam Free is GLTF-only; Qlone charges for all exports), weekly subscriptions (3d Scanner App), and failed cloud jobs burning through quota.
+3. **Losing scans is a systemic pain point** (RealityScan, Scaniverse, KIRI, magicplan, Polycam) + platforms shutting down (Luma, Trnio, WIDAR, Capture).
+4. **Small objects are poorly served:** LiDAR is too coarse, photo pipelines lose geometry/bottoms, scale is "random," and there is no 3D print prep.
+5. **On-device is already proven** (Object Capture, Scaniverse Classic, Scantic, Voxelio) — the cloud is no longer mandatory.
+6. **Nobody publishes accuracy numbers**; an independent ISPRS 2026 benchmark showed centimeter-level, uneven errors.
+7. **Apple platform risk:** Object Capture crashes on iPhone 17 Pro (iOS 26.4–26.5), RoomPlan since iOS 26.4 under-measures by 4–6″; the new iPhone Duo lacks LiDAR.
+8. **The open-source niche is virtually empty:** the only published, polished OSS scanner is RTAB-Map (SLAM, rooms, not objects); the rest (Forma, ObjectScanner, ScanForge) are early prototypes not on the App Store.
 
-8. **Open-source ніша фактично порожня:** єдиний опублікований і відшліфований OSS-сканер — RTAB-Map (SLAM, кімнати, не об'єкти); решта (Forma, ObjectScanner, ScanForge) — ранні прототипи без App Store.
+**Takeaway for us:** **the best completely free, source-available** scanner. Positioning: *local-first "shoot → get a usable file"*: all features and exports free, no account, no ads, honest scale/accuracy, print readiness, and our own fallback pipeline on top of Apple APIs (maximum LiDAR device coverage). We don't compete on price (ours is 0), but on **quality, speed, and trust** — with public source code as a guarantee that scans will never be held hostage.
 
-**Висновок для нас:** **найкращий повністю безкоштовний і open-source** сканер. Позиція: *local-first «зняв → отримав придатний файл»*: увесь функціонал і експорт безкоштовно, без акаунта, без реклами, з чесним масштабом/точністю, готовністю до друку і власним fallback-пайплайном поверх Apple API (максимальне покриття LiDAR-пристроїв). Конкуруємо не ціною (вона 0), а **якістю, швидкістю і довірою** — і відкритим кодом як гарантією, що скани не стануть заручниками.
-
-## Карта ринку
+## Market Map
 
 ```mermaid
 quadrantChart
-    title Позиціонування (якісна оцінка)
-    x-axis "Хмара та акаунт" --> "Local-first без акаунта"
-    y-axis "Споживчий" --> "Pro та AEC"
+    title Positioning (qualitative assessment)
+    x-axis "Cloud and account" --> "Local-first without account"
+    y-axis "Consumer" --> "Pro and AEC"
     quadrant-1 "Pro on-device"
-    quadrant-2 "Pro хмарні платформи"
-    quadrant-3 "Хмарні споживчі"
-    quadrant-4 "Наша зона"
+    quadrant-2 "Pro cloud platforms"
+    quadrant-3 "Cloud consumer"
+    quadrant-4 "Our zone"
     Polycam: [0.25, 0.70]
     Scaniverse new: [0.20, 0.55]
     Scaniverse Classic: [0.80, 0.25]
@@ -41,128 +40,128 @@ quadrantChart
     Matterport: [0.15, 0.85]
     Voxelio Scantic: [0.90, 0.30]
     RTAB-Map OSS: [0.92, 0.65]
-    Ми ціль: [0.88, 0.20]
+    Our target: [0.88, 0.20]
 ```
 
-## Сегмент 1 — споживчі / просюмер сканери об'єктів
+## Segment 1 — Consumer / Prosumer Object Scanners
 
-| App | Режими | Обробка / акаунт | Експорт (free → paid) | Ціна (US) | Рейтинг |
+| App | Modes | Processing / Account | Export (free → paid) | Price (US) | Rating |
 |---|---|---|---|---|---|
-| **Polycam** | фото, LiDAR, Space Mode (iPhone 13+ без LiDAR), splats, 360, дрон, плани | фото/splats у хмарі; акаунт | Free: лише GLTF · Basic: OBJ/FBX/STL/USDZ/PLY/LAS/DXF | Basic $30/міс, $150/рік; Business $400/рік | 4.6 (44K) |
-| **Scaniverse** (Niantic Spatial) | splats on-device (Classic), меш, хмарні splats, 360, VPS | Classic — on-device безліміт; нова — хмара за кредити, **новий акаунт** | SPZ, PLY, GLB, FBX, USDZ | Free 20K кредитів, Plus $20/міс, Pro $50/міс (комерція лише Pro) | 4.8 (12K) |
-| **KIRI Engine** | фото, featureless (Pro), 3DGS (500 фото / 5 хв), LiDAR | фото/3DGS у хмарі; реєстрація | OBJ/STL/FBX/GLB/USDZ/PLY — безкоштовно (за сайтом) | Pro $49.99–79.99/рік | 4.4 (1.3K) |
-| **RealityScan Mobile** (Epic) | фото: AR/Object/manual, автозйомка; без LiDAR | хмара; навчання на сканах (opt-out) | OBJ, Sketchfab | безкоштовно | 3.8 (358) |
-| **3d Scanner App** | LiDAR, RoomPlan, TrueDepth, Object Capture, point cloud | на пристрої | найширший: USDZ/OBJ/GLB/STL/PLY/LAS/DXF/KMZ | **тижнева** підписка $2.99–4.99, рік $29.99–69.99 (з 05.2026) | 4.4 (16K) |
-| **Abound** (ex-Metascan) | LiDAR, фото, AI (фото/текст→3D) | фото на сервері | USDZ/OBJ/GLTF/FBX/STL | Pro $19.99 / $119.99 | 4.5 (861) |
-| **Qlone** | друкований мат + AR-купол | on-device (мат) / хмара | **увесь експорт платний** | разові $15.99–59.99 | 3.9 (1.6K) |
-| **Heges** | TrueDepth, LiDAR, стрім екрану на 2-й девайс | on-device, без акаунта | PLY/OBJ/USDZ/STL/GLB | разово $7.99 | 2.8 (309) |
-| **Record3D** | RGBD-відео, стрім point cloud | on-device | FBX/GLB/OBJ/PLY, EXR depth | разові $2.99–4.99 | 4.2 (64) |
-| **Reality Composer** (Apple) | Object Capture | on-device | лише USDZ | безкоштовно | 4.2 — не оновлюється з 10.2023 |
-| **Voxelio** (новий 2026) | LiDAR, RoomPlan, Object Capture, splats, MultiCam | **on-device, без акаунта** | PLY/SPZ/SOG, COLMAP/Nerfstudio, USDZ, DXF | IAP $2.99–89.99, **lifetime $149.99**; free з водяним знаком | 4.0 (3) |
-| **Scantic** (новий 08.2026) | splats | повністю on-device | — | безкоштовно | 5.0 (3) |
+| **Polycam** | photo, LiDAR, Space Mode (iPhone 13+ without LiDAR), splats, 360, drone, floor plans | photo/splats in cloud; account | Free: GLTF only · Basic: OBJ/FBX/STL/USDZ/PLY/LAS/DXF | Basic $30/mo, $150/yr; Business $400/yr | 4.6 (44K) |
+| **Scaniverse** (Niantic Spatial) | on-device splats (Classic), mesh, cloud splats, 360, VPS | Classic — on-device unlimited; new — cloud on credits, **new account** | SPZ, PLY, GLB, FBX, USDZ | Free 20K credits, Plus $20/mo, Pro $50/mo (commercial Pro only) | 4.8 (12K) |
+| **KIRI Engine** | photo, featureless (Pro), 3DGS (500 photos / 5 min), LiDAR | photo/3DGS in cloud; sign-up | OBJ/STL/FBX/GLB/USDZ/PLY — free (per website) | Pro $49.99–79.99/yr | 4.4 (1.3K) |
+| **RealityScan Mobile** (Epic) | photo: AR/Object/manual, auto-capture; no LiDAR | cloud; trains on scans (opt-out) | OBJ, Sketchfab | free | 3.8 (358) |
+| **3d Scanner App** | LiDAR, RoomPlan, TrueDepth, Object Capture, point cloud | on-device | broadest: USDZ/OBJ/GLB/STL/PLY/LAS/DXF/KMZ | **weekly** subscription $2.99–4.99, annual $29.99–69.99 (since 05.2026) | 4.4 (16K) |
+| **Abound** (ex-Metascan) | LiDAR, photo, AI (photo/text→3D) | photo on server | USDZ/OBJ/GLTF/FBX/STL | Pro $19.99 / $119.99 | 4.5 (861) |
+| **Qlone** | printed mat + AR dome | on-device (mat) / cloud | **all export paid** | one-time $15.99–59.99 | 3.9 (1.6K) |
+| **Heges** | TrueDepth, LiDAR, screen streaming to a 2nd device | on-device, no account | PLY/OBJ/USDZ/STL/GLB | one-time $7.99 | 2.8 (309) |
+| **Record3D** | RGBD video, point cloud streaming | on-device | FBX/GLB/OBJ/PLY, EXR depth | one-time $2.99–4.99 | 4.2 (64) |
+| **Reality Composer** (Apple) | Object Capture | on-device | USDZ only | free | 4.2 — not updated since 10.2023 |
+| **Voxelio** (new 2026) | LiDAR, RoomPlan, Object Capture, splats, MultiCam | **on-device, no account** | PLY/SPZ/SOG, COLMAP/Nerfstudio, USDZ, DXF | IAP $2.99–89.99, **lifetime $149.99**; free with watermark | 4.0 (3) |
+| **Scantic** (new 08.2026) | splats | completely on-device | — | free | 5.0 (3) |
 
-## Сегмент 1b — open-source на iOS (наша пряма «ліга»)
+## Segment 1b — Open-Source on iOS (Our Direct "League")
 
-| Проєкт | Що це | Ліцензія | App Store | Режими | Зрілість |
+| Project | What It Is | License | App Store | Modes | Maturity |
 |---|---|---|---|---|---|
-| **[RTAB-Map iOS](https://github.com/introlab/rtabmap)** | SLAM-сканер просторів (ARKit VIO + loop closure) | BSD | так, безкоштовно, 4.8 (43), iOS 15.6+ | LiDAR-меш/point cloud, AprilTag, сирий запис ARKit | відшліфований, але C++/не-Swift UI, не для об'єктів |
-| **[Forma](https://github.com/RobiiAragon/Forma)** | «локальна студія» iPhone/iPad/Mac | MIT | ні (у роадмапі) | LiDAR + фото, Object Capture, RoomPlan, splats (Metal-порт msplat), Mac-хелпер | ранній, UI лише іспанською |
-| **[ObjectScanner](https://github.com/burakSahinkaya/ObjectScanner)** | 4 рушії за одним `ScanEngine`-контрактом | Apache-2.0 | ні | Object Capture, turntable, TrueDepth, RoomPlan | серйозний pet-project; on-device лише `.reduced` деталізація, full — на Mac |
-| **[ScanForge](https://github.com/ma6x9x/ScanForge)** | «companion для друку» | **немає ліцензії** | ні | LiDAR, RoomPlan, Object Capture, Core ML depth | прототип |
-| **[CavernSeer](https://github.com/skgrush/CavernSeer)** | зйомка печер: план/розріз | MIT | ні | LiDAR-меш | hobby, застарілий (iOS 14) |
-| **[Stray Scanner](https://github.com/strayrobots/scanner)** | запис сирих RGB-D датасетів | MIT | так | сирі RGB-D + пози | стабільний, але не сканер |
-| **[StandardCyborgCocoa](https://github.com/StandardCyborg/StandardCyborgCocoa)** | SDK TrueDepth-фьюжну (C++ core) | MIT | — | TrueDepth | компанія закрита, підтримка спільнотою |
-| **[MetalSplatter](https://github.com/scier/MetalSplatter)** | рендер Gaussian splats на Metal | MIT | — | рендер PLY/SPZ/.splat | хороша бібліотека, без доків |
+| **[RTAB-Map iOS](https://github.com/introlab/rtabmap)** | SLAM space scanner (ARKit VIO + loop closure) | BSD | yes, free, 4.8 (43), iOS 15.6+ | LiDAR mesh/point cloud, AprilTag, raw ARKit recording | polished, but C++/non-Swift UI, not for objects |
+| **[Forma](https://github.com/RobiiAragon/Forma)** | "local studio" for iPhone/iPad/Mac | MIT | no (on roadmap) | LiDAR + photo, Object Capture, RoomPlan, splats (Metal port of msplat), Mac helper | early, Spanish-only UI |
+| **[ObjectScanner](https://github.com/burakSahinkaya/ObjectScanner)** | 4 engines behind a single `ScanEngine` contract | Apache-2.0 | no | Object Capture, turntable, TrueDepth, RoomPlan | serious pet project; on-device `.reduced` detail only, full on Mac |
+| **[ScanForge](https://github.com/ma6x9x/ScanForge)** | "3D printing companion" | **no license** | no | LiDAR, RoomPlan, Object Capture, Core ML depth | prototype |
+| **[CavernSeer](https://github.com/skgrush/CavernSeer)** | cave surveying: plan/cross-section | MIT | no | LiDAR mesh | hobby, outdated (iOS 14) |
+| **[Stray Scanner](https://github.com/strayrobots/scanner)** | raw RGB-D dataset recording | MIT | yes | raw RGB-D + poses | stable, but not a scanner |
+| **[StandardCyborgCocoa](https://github.com/StandardCyborg/StandardCyborgCocoa)** | TrueDepth fusion SDK (C++ core) | MIT | — | TrueDepth | company shut down, community-maintained |
+| **[MetalSplatter](https://github.com/scier/MetalSplatter)** | Gaussian splat renderer on Metal | MIT | — | PLY/SPZ/.splat rendering | good library, no docs |
 
-**Висновок:** повноцінного, відшліфованого, локалізованого OSS-сканера об'єктів в App Store **немає**. Корисні як бібліотеки/референси: MetalSplatter (рендер splats), RTAB-Map core (loop closure для великих просторів), StandardCyborg `scsdk` (TrueDepth-фьюжн), формат Stray Scanner (сирі RGB-D), `ScanEngine`-патерн ObjectScanner.
+**Takeaway:** there is **no** full-featured, polished, localized OSS object scanner on the App Store. Useful as libraries/references: MetalSplatter (splat rendering), RTAB-Map core (loop closure for large spaces), StandardCyborg `scsdk` (TrueDepth fusion), Stray Scanner format (raw RGB-D), and ObjectScanner's `ScanEngine` pattern.
 
-**Вибули / покинуті:** Luma 3D Capture (пішли у відео, Genie закрито 01.2026), Trnio (~2023), WIDAR (остання версія 01.2025), Capture: 3D Scan Anything (2019).
+**Dropped out / abandoned:** Luma 3D Capture (pivoted to video, Genie shut down 01.2026), Trnio (~2023), WIDAR (last version 01.2025), Capture: 3D Scan Anything (2019).
 
-### Що варто запозичити (UX-патерни)
-- **RealityScan:** живий point cloud з непокритими зонами, focus peaking, інтервальна автозйомка, попередження про перегрів, watertight-меш за замовчуванням в Object-режимі.
-- **Qlone:** AR-купол над об'єктом як наочна мапа покриття.
-- **Heges:** дзеркалювання екрана на 2-й пристрій для самосканування.
-- **Scaniverse:** метричний масштаб безкоштовно, on-device splats.
-- **KIRI:** щедрий безкоштовний меш-експорт; «featureless»-режим для однотонних/блискучих.
-- **Voxelio:** lifetime-ліцензія, експорт сирого пакета (COLMAP/Nerfstudio).
+### What to Borrow (UX Patterns)
+- **RealityScan:** live point cloud with uncovered areas, focus peaking, interval auto-capture, overheating warning, watertight mesh by default in Object mode.
+- **Qlone:** AR dome over the object as an intuitive coverage map.
+- **Heges:** screen mirroring to a 2nd device for self-scanning.
+- **Scaniverse:** metric scale for free, on-device splats.
+- **KIRI:** generous free mesh export; "featureless" mode for uniform/glossy objects.
+- **Voxelio:** lifetime license, raw package export (COLMAP/Nerfstudio).
 
-### Анти-патерни (не робити)
-Пейвол на базовий експорт · тижневі підписки · таймери «знижка згорить за 40 хв» · обов'язковий акаунт · списання ліміту за невдалу обробку · міграція без перенесення даних (Scaniverse) · проєкти по 15 ГБ без контролю розміру.
+### Anti-Patterns (Avoid)
+Paywall on basic export · weekly subscriptions · "discount expires in 40 min" countdown timers · mandatory account · deducting quota for failed processing · migration without data transfer (Scaniverse) · 15 GB projects with no size controls.
 
-## Сегмент 2 — pro / простори (суміжний, не ціль MVP)
+## Segment 2 — Pro / Spaces (Adjacent, Not MVP Target)
 
-| App | Для кого | Експорт | Ціна |
+| App | Audience | Export | Price |
 |---|---|---|---|
-| **SiteScape** (FARO → AMETEK) | AEC | E57, CAD/BIM | Pro $49.99; рік $499 |
-| **Twindo** (ex-Canvas) | ремонт, архітектори | 2D/3D CAD як сервіс | від $0.18/ft² |
-| **magicplan** | ремонт, страхові claims | звіти, Xactimate | $129.99–899.99/рік |
-| **Dot3D** | AEC/BIM, форензика | E57/LAS/LAZ/PLY/PTS | $349.99/рік, on-device |
-| **PIX4Dcatch** | геодезія (RTK) | PIX4D, ArcGIS, IFC в AR | Professional $159 *(період неперевірено)* |
-| **Matterport** (CoStar) | нерухомість | E57/OBJ/RVT/DWG — add-ons | від $90/міс *(неперевірено)* |
-| **RoomScan Pro / BeaverPlot / BIM Scanner** | підрядники, scan-to-BIM | DXF/IFC/ESX/PDF | $100–250/рік |
-| **Recon-3D** | форензика, ДТП | E57, AprilTag-масштаб | $299–599/рік |
+| **SiteScape** (FARO → AMETEK) | AEC | E57, CAD/BIM | Pro $49.99; annual $499 |
+| **Twindo** (ex-Canvas) | renovation, architects | 2D/3D CAD as a service | from $0.18/ft² |
+| **magicplan** | renovation, insurance claims | reports, Xactimate | $129.99–899.99/yr |
+| **Dot3D** | AEC/BIM, forensics | E57/LAS/LAZ/PLY/PTS | $349.99/yr, on-device |
+| **PIX4Dcatch** | surveying (RTK) | PIX4D, ArcGIS, IFC in AR | Professional $159 *(billing period unverified)* |
+| **Matterport** (CoStar) | real estate | E57/OBJ/RVT/DWG — add-ons | from $90/mo *(unverified)* |
+| **RoomScan Pro / BeaverPlot / BIM Scanner** | contractors, scan-to-BIM | DXF/IFC/ESX/PDF | $100–250/yr |
+| **Recon-3D** | forensics, crash reconstruction | E57, AprilTag scale | $299–599/yr |
 
-**Висновок:** pro-місце коштує **$250–600/рік**; RoomPlan-застосунки вже продають DXF/IFC за ~$100/рік. Між $0 і $250 — провал, куди можна зайти пізніше з «Room/Space»-режимом.
+**Takeaway:** a pro seat costs **$250–600/year**; RoomPlan apps already sell DXF/IFC for ~$100/year. Between $0 and $250 there is a gap we can enter later with a "Room/Space" mode.
 
-## Динаміка ринку 2025–2026
+## Market Dynamics 2025–2026
 
-| Дата | Подія |
+| Date | Event |
 |---|---|
-| 2025-02 | CoStar закрив купівлю Matterport ($1.6 млрд); 10.2026 — дешеві плани прибрано |
-| 2025-03 | Niantic продав ігри Scopely; Scaniverse → Niantic Spatial; 04.2026 — перезапуск на кредитах |
-| 2025-06 | RealityCapture → RealityScan 2.0 (Epic); мобільний безкоштовний, навчання на сканах за замовчуванням |
-| 2025-07 | AMETEK закрив купівлю FARO (SiteScape) |
-| 2025-11 | Luma — $900M Series C, пішла у відео; Meta SAM 3D Objects (3D з одного фото) |
-| 2026-01 | Polycam Space Mode без LiDAR (iPhone 13+, ~800M пристроїв) |
-| 2026-01…03 | Bambu MakerWorld вбудував генеративне 3D (PrintU, Meshy-6 → STL/3MF) |
-| 2026-05 | 3d Scanner App перейшов на тижневу підписку — хвиля 1★ |
-| 2026-06 | Object Capture падає на iPhone 17 Pro (iOS 26.4–26.5), фіксу немає |
-| 2026-08 | Scantic: splats повністю офлайн; PocketGS — ~4 хв тренування на iPhone 15 |
-| 2026-09 | KIRI — Series A (сотні млн юанів); iPhone Duo без LiDAR |
-| 2026-10 | RoomPlan (iOS 26.4) занижує розміри на 4–6″ |
+| 2025-02 | CoStar closed acquisition of Matterport ($1.6B); 10.2026 — cheap plans removed |
+| 2025-03 | Niantic sold games division to Scopely; Scaniverse → Niantic Spatial; 04.2026 — relaunch on credits |
+| 2025-06 | RealityCapture → RealityScan 2.0 (Epic); mobile app free, training on scans enabled by default |
+| 2025-07 | AMETEK closed acquisition of FARO (SiteScape) |
+| 2025-11 | Luma — $900M Series C, pivoted to video; Meta SAM 3D Objects (3D from a single photo) |
+| 2026-01 | Polycam Space Mode without LiDAR (iPhone 13+, ~800M devices) |
+| 2026-01…03 | Bambu MakerWorld integrated generative 3D (PrintU, Meshy-6 → STL/3MF) |
+| 2026-05 | 3d Scanner App switched to a weekly subscription — wave of 1★ reviews |
+| 2026-06 | Object Capture crashes on iPhone 17 Pro (iOS 26.4–26.5), no fix |
+| 2026-08 | Scantic: fully offline splats; PocketGS — ~4 min training on iPhone 15 |
+| 2026-09 | KIRI — Series A (hundreds of millions of CNY); iPhone Duo without LiDAR |
+| 2026-10 | RoomPlan (iOS 26.4) under-measures by 4–6″ |
 
-**Тренди:** Gaussian splats на пристрої стали мінімальною вимогою ринку, але для друку/CAD потрібен меш. Генеративне 3D забирає «декоративні» сценарії (фігурки), але не функціональні (деталі, обміри, документування).
+**Trends:** on-device Gaussian splats have become table stakes, but printing and CAD still require a mesh. Generative 3D is taking over "decorative" scenarios (figurines), not functional ones (replacement parts, measurements, documentation).
 
-Ринок 3D-сканування загалом: **$4.8 млрд (2026, GMI)** / **$7.75 млрд (2025, Technavio)** — методології різні. Окремої оцінки мобільних scan-застосунків немає; проксі: Polycam 10M+ користувачів, KIRI 2M+.
+Overall 3D scanning market: **$4.8B (2026, GMI)** / **$7.75B (2025, Technavio)** — methodologies differ. There is no separate estimate for mobile scanning apps; proxies: Polycam 10M+ users, KIRI 2M+.
 
-## Jobs-to-be-done (за частотою згадок, якісна оцінка)
+## Jobs-to-be-Done (by Mention Frequency, Qualitative)
 
-| # | Job | Головна біль | Наш фокус |
+| # | Job | Main Pain Point | Our Focus |
 |---|---|---|---|
-| 1 | Обміри кімнат, плани | розміри «пливуть», плани за пейволом | v2 |
-| 2 | **Об'єкт → STL для 3D-друку** (запчастини, репліки, фігурки) | дірка знизу, немає основи, масштаб випадковий, експорт платний | **MVP** |
-| 3 | As-built / scan-to-BIM | точність, E57/IFC, перегрів | поза скоупом |
-| 4 | Нерухомість, тури | ціна за space | поза скоупом |
-| 5 | Страхові claims | юридично значущі розміри | поза скоупом |
-| 6 | Форензика / ДТП | доказовість, on-device | поза скоупом |
-| 7 | Культурна спадщина / колекції | неповні моделі, формат архіву | v1 (меш + splat) |
-| 8 | Ігрові / VFX-асети | splat→меш, топологія, повільна хмара | v1–v2 |
-| 9 | **Товари для e-commerce / AR** | блискучі товари, 10–15 хв на SKU | **MVP** (USDZ/GLB, AR Quick Look) |
-| 10 | Люди, бюсти, тварини, «3D-спогади» | рух об'єкта | v2 (TrueDepth / splats) |
+| 1 | Room measurements, floor plans | dimensions drift, floor plans paywalled | v2 |
+| 2 | **Object → STL for 3D printing** (spare parts, replicas, figurines) | hole on bottom, no flat base, random scale, paid export | **MVP** |
+| 3 | As-built / scan-to-BIM | accuracy, E57/IFC, overheating | out of scope |
+| 4 | Real estate, virtual tours | per-space pricing | out of scope |
+| 5 | Insurance claims | legally defensible measurements | out of scope |
+| 6 | Forensics / crash reconstruction | evidentiary reliability, on-device | out of scope |
+| 7 | Cultural heritage / collections | incomplete models, archive format | v1 (mesh + splat) |
+| 8 | Game / VFX assets | splat→mesh, topology, slow cloud | v1–v2 |
+| 9 | **Products for e-commerce / AR** | glossy products, 10–15 min per SKU | **MVP** (USDZ/GLB, AR Quick Look) |
+| 10 | People, busts, pets, "3D memories" | subject movement | v2 (TrueDepth / splats) |
 
-## Ринкові прогалини → наші можливості
+## Market Gaps → Our Opportunities
 
-| Прогалина (доказ) | Наша відповідь |
+| Gap (Evidence) | Our Answer |
 |---|---|
-| Пейвол на експорт (Polycam, Qlone, Hackaday-кейс) | **Усі формати — безкоштовно, без водяних знаків, без лімітів** |
-| Втома від підписок (3d Scanner App, Polycam) | **Повністю безкоштовно й open source** — немає ні підписок, ні IAP, ні реклами |
-| Немає відшліфованого OSS-сканера в App Store | Перший «продуктового рівня» OSS-сканер: дизайн, локалізація, доки, стабільні релізи |
-| Втрата сканів, зникаючі платформи | **Local-first:** сирі кадри + пози зберігаються, перепроцесинг, бекап у Files/iCloud, експорт «сирого пакета» |
-| Хмарні черги 8–18 год | Усе on-device; хмара лише опційно в майбутньому |
-| Малі об'єкти погано (LiDAR грубий, дно, масштаб) | Гібрид: деталь з фото (Object Capture), масштаб з LiDAR, flip для дна, автомаска фону |
-| Масштаб і виміри за пейволом | Метричний масштаб + лінійка + показ похибки «±X мм» безкоштовно |
-| Splat ≠ придатний асет | Один прохід → меш (друк/AR) + опційно splat (поділитися) |
-| Блискучі/темні поверхні | Детекція відблисків під час зйомки + підказки (матування, світло) |
-| Приватність (Niantic LGM, Epic EULA) | Без акаунта, без навчання на сканах, без аналітики контенту |
-| Залежність від Apple API (баги iPhone 17 Pro, RoomPlan) | Власний fallback-пайплайн (LiDAR TSDF/меш) + сирі дані для перепроцесингу |
-| Друк потребує ручної підготовки (Prusa) | **Print Prep:** watertight, плоска основа, масштаб у мм, перевірка стінок, 3MF/STL → Bambu/Prusa |
+| Export paywall (Polycam, Qlone, Hackaday case) | **All formats free, no watermarks, no limits** |
+| Subscription fatigue (3d Scanner App, Polycam) | **Completely free and source-available** — no subscriptions, no IAP, no ads |
+| No polished open-source scanner on the App Store | The first product-grade public-source scanner: design, localization, docs, stable releases |
+| Lost scans, disappearing platforms | **Local-first:** raw frames + poses preserved, reprocessing, backup to Files/iCloud, "Raw data" bundle export |
+| 8–18 hr cloud queues | Everything on-device; cloud only optional in the future |
+| Small objects poorly served (coarse LiDAR, bottom, scale) | Hybrid: detail from photos (Object Capture), scale from LiDAR, flip for bottom, automatic background masking |
+| Scale and measurements behind a paywall | Metric scale + ruler + accuracy display "±X mm" for free |
+| Splat ≠ usable asset | One pass → mesh (printing/AR) + optional splat (sharing) |
+| Glossy/dark surfaces | Specular highlight detection during capture + tips (matting, lighting) |
+| Privacy (Niantic LGM, Epic EULA) | No account, no training on scans, no content analytics |
+| Dependency on Apple APIs (iPhone 17 Pro bugs, RoomPlan) | Own fallback pipeline (LiDAR TSDF/mesh) + Raw data for reprocessing |
+| Printing requires manual prep (Prusa) | **Print Prep:** watertight, flat base, scale in mm, wall-thickness check, 3MF/STL → Bambu/Prusa |
 
-## Джерела
+## Sources
 
-**Споживчі:** [Polycam App Store](https://apps.apple.com/us/app/polycam-3d-scanner-lidar-360/id1532482376) · [poly.cam/pricing](https://poly.cam/pricing) · [Polycam Space Mode 2026](https://poly.cam/press-release/space-mode-access-expanded-2026) · [Scaniverse App Store](https://apps.apple.com/us/app/scaniverse-3d-scanner/id1541433223) · [nianticspatial.com/pricing](https://nianticspatial.com/pricing) · [Niantic LGM](https://www.nianticspatial.com/blog/largegeospatialmodel) · [KIRI App Store](https://apps.apple.com/us/app/kiri-engine-3d-scanner-lidar/id1577127142) · [kiriengine.app/pricing](https://www.kiriengine.app/pricing) · [RealityScan App Store](https://apps.apple.com/us/app/realityscan-mobile/id1584832280) · [RealityScan EULA](https://www.realityscan.com/eula-mobile) · [3d Scanner App](https://apps.apple.com/us/app/3d-scanner-app/id1419913995) · [Abound/Metascan](https://apps.apple.com/us/app/metascan-3d-scanner/id1472387724) · [Qlone](https://apps.apple.com/us/app/qlone-3d-scanner/id1229460906) · [Heges](https://apps.apple.com/us/app/heges-3d-scanner/id1382310112) · [Record3D](https://apps.apple.com/us/app/record3d-3d-videos/id1477716895) · [Reality Composer](https://apps.apple.com/us/app/reality-composer/id1462358802) · [Voxelio](https://apps.apple.com/us/app/voxelio-3d-lidar-scanner/id6764829442) · [Scantic](https://apps.apple.com/us/app/scantic/id6795293934) · [Luma (radiancefields)](https://radiancefields.com/luma-ai)
+**Consumer:** [Polycam App Store](https://apps.apple.com/us/app/polycam-3d-scanner-lidar-360/id1532482376) · [poly.cam/pricing](https://poly.cam/pricing) · [Polycam Space Mode 2026](https://poly.cam/press-release/space-mode-access-expanded-2026) · [Scaniverse App Store](https://apps.apple.com/us/app/scaniverse-3d-scanner/id1541433223) · [nianticspatial.com/pricing](https://nianticspatial.com/pricing) · [Niantic LGM](https://www.nianticspatial.com/blog/largegeospatialmodel) · [KIRI App Store](https://apps.apple.com/us/app/kiri-engine-3d-scanner-lidar/id1577127142) · [kiriengine.app/pricing](https://www.kiriengine.app/pricing) · [RealityScan App Store](https://apps.apple.com/us/app/realityscan-mobile/id1584832280) · [RealityScan EULA](https://www.realityscan.com/eula-mobile) · [3d Scanner App](https://apps.apple.com/us/app/3d-scanner-app/id1419913995) · [Abound/Metascan](https://apps.apple.com/us/app/metascan-3d-scanner/id1472387724) · [Qlone](https://apps.apple.com/us/app/qlone-3d-scanner/id1229460906) · [Heges](https://apps.apple.com/us/app/heges-3d-scanner/id1382310112) · [Record3D](https://apps.apple.com/us/app/record3d-3d-videos/id1477716895) · [Reality Composer](https://apps.apple.com/us/app/reality-composer/id1462358802) · [Voxelio](https://apps.apple.com/us/app/voxelio-3d-lidar-scanner/id6764829442) · [Scantic](https://apps.apple.com/us/app/scantic/id6795293934) · [Luma (radiancefields)](https://radiancefields.com/luma-ai)
 
 **Pro:** [SiteScape](https://apps.apple.com/app/id1524700432) · [Twindo/Canvas](https://www.prnewswire.com/news-releases/canvas-is-now-twindo-ushering-in-a-new-standard-for-spatial-intelligence-302679486.html) · [magicplan](https://apps.apple.com/us/app/magicplan/id427424432) · [Dot3D](https://apps.apple.com/us/app/dot3d-lidar-3d-scanning/id1641016966) · [PIX4Dcatch](https://apps.apple.com/us/app/pix4dcatch/id1511483044) · [Matterport plans](https://matterport.com/plans) · [RoomScan Pro](https://apps.apple.com/us/app/-/id1504050801) · [BeaverPlot](https://apps.apple.com/app/beaverplot/id6759852722) · [BIM Scanner](https://apps.apple.com/app/id6740094405) · [Recon-3D](https://apps.apple.com/us/app/recon-3d/id1594797748)
 
-**Ринок і ризики:** [ISPRS 2026 тест точності](https://isprs-archives.copernicus.org/articles/XLIX-M-1-2026/1/2026/isprs-archives-XLIX-M-1-2026-1-2026.pdf) · [RoomPlan регресія](https://developer.apple.com/forums/thread/849917) · [Object Capture iPhone 17 Pro](https://developer.apple.com/forums/thread/828928) · [iPhone Duo без LiDAR](https://macrumors.com/2026/09/11/iphone-duo-is-missing-these-features) · [CoStar/Matterport](https://www.businesswire.com/news/home/20250228873241/en) · [Niantic/Scopely](https://techcrunch.com/2025/03/12/pokemon-go-maker-niantic-is-selling-its-games-division-to-scopely-for-3-5b) · [Niantic Spatial](https://www.geekwire.com/2026/from-pokemon-go-to-physical-ai-niantic-spatial-unveils-its-global-3d-mapping-platform/) · [RealityScan 2.0](https://www.cgchannel.com/2025/06/epic-games-releases-realityscan-2-0-and-realityscan-mobile-1-7/) · [AMETEK/FARO](https://www.faro.com/en/News-Library/2025/AMETEK-Completes-Acquisition-of-FARO-Technologies) · [Luma Series C](https://www.businesswire.com/news/home/20251119678010/en/) · [SAM 3D](https://ai.meta.com/blog/sam-3d/) · [Meshy × MakerWorld](https://3dprintingindustry.com/news/meshy-and-makerworld-team-up-to-put-ai-3d-model-generation-in-bambu-lab-users-hands-250281/) · [KIRI Series A](https://dealroom.co/news/149301-kiri-raises-hundreds-of-millions-of-yuan-to-turn-the-real-world-into-3d/) · [Splats на iPhone](https://digitalproduction.com/2026/08/20/gaussian-splats-on-the-iphone/) · [PocketGS](https://arxiv.org/abs/2601.17354v1) · [GMI](https://www.gminsights.com/industry-analysis/3d-scanning-market) · [Technavio](https://technavio.com/report/3d-scanner-market-industry-analysis)
+**Market & risks:** [ISPRS 2026 accuracy test](https://isprs-archives.copernicus.org/articles/XLIX-M-1-2026/1/2026/isprs-archives-XLIX-M-1-2026-1-2026.pdf) · [RoomPlan regression](https://developer.apple.com/forums/thread/849917) · [Object Capture iPhone 17 Pro](https://developer.apple.com/forums/thread/828928) · [iPhone Duo without LiDAR](https://macrumors.com/2026/09/11/iphone-duo-is-missing-these-features) · [CoStar/Matterport](https://www.businesswire.com/news/home/20250228873241/en) · [Niantic/Scopely](https://techcrunch.com/2025/03/12/pokemon-go-maker-niantic-is-selling-its-games-division-to-scopely-for-3-5b) · [Niantic Spatial](https://www.geekwire.com/2026/from-pokemon-go-to-physical-ai-niantic-spatial-unveils-its-global-3d-mapping-platform/) · [RealityScan 2.0](https://www.cgchannel.com/2025/06/epic-games-releases-realityscan-2-0-and-realityscan-mobile-1-7/) · [AMETEK/FARO](https://www.faro.com/en/News-Library/2025/AMETEK-Completes-Acquisition-of-FARO-Technologies) · [Luma Series C](https://www.businesswire.com/news/home/20251119678010/en/) · [SAM 3D](https://ai.meta.com/blog/sam-3d/) · [Meshy × MakerWorld](https://3dprintingindustry.com/news/meshy-and-makerworld-team-up-to-put-ai-3d-model-generation-in-bambu-lab-users-hands-250281/) · [KIRI Series A](https://dealroom.co/news/149301-kiri-raises-hundreds-of-millions-of-yuan-to-turn-the-real-world-into-3d/) · [Splats on iPhone](https://digitalproduction.com/2026/08/20/gaussian-splats-on-the-iphone/) · [PocketGS](https://arxiv.org/abs/2601.17354v1) · [GMI](https://www.gminsights.com/industry-analysis/3d-scanning-market) · [Technavio](https://technavio.com/report/3d-scanner-market-industry-analysis)
 
-**Болі:** [ARKit обмеження](https://developer.apple.com/forums/thread/650184) · [HN](https://news.ycombinator.com/item?id=42815995) · [Hackaday](https://hackaday.com/2024/06/25/3d-scanning-phone-edition) · [Prusa](https://blog.prusa3d.com/photogrammetry-2-3d-scanning-simpler-better-than-ever_29393/) · [iFixit](https://www.ifixit.com/Wiki/Dare_to_Repair_Scanning) · [Shopify](https://www.shopify.com/au/blog/shopify-app-3d-scanner) · [RealityScan втрата сканів](https://forums.unrealengine.com/t/realityscan-1-6-release-notes/2307066)
+**Pain points:** [ARKit limitations](https://developer.apple.com/forums/thread/650184) · [HN](https://news.ycombinator.com/item?id=42815995) · [Hackaday](https://hackaday.com/2024/06/25/3d-scanning-phone-edition) · [Prusa](https://blog.prusa3d.com/photogrammetry-2-3d-scanning-simpler-better-than-ever_29393/) · [iFixit](https://www.ifixit.com/Wiki/Dare_to_Repair_Scanning) · [Shopify](https://www.shopify.com/au/blog/shopify-app-3d-scanner) · [RealityScan lost scans](https://forums.unrealengine.com/t/realityscan-1-6-release-notes/2307066)

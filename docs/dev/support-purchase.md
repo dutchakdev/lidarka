@@ -1,121 +1,121 @@
-# Підтримка проєкту: добровільна покупка
+# Support the project: voluntary purchase
 
-Lidarka безкоштовна для всіх без обмежень: усі режими, увесь експорт, необмежена кількість моделей, без обов'язкових підписок, реєстрації й реклами. Підтримати проєкт можна **добровільною** разовою покупкою в застосунку «Підтримати проєкт» (non-consumable, близько 4,99 $), і це єдиний спосіб. На знак подяки підтримувач бачить бейдж **SUPPORTER ♥** і отримує **ранній доступ до експериментальних функцій**: у 1.0 це **AI-обробка** на пристрої ([ai-cleanup](ai-cleanup.md)), далі те, що з'явиться згодом. Ми не продаємо функції, а дякуємо ними ([Для підтримувачів](#для-підтримувачів)). Підтримувач бачить розділ **«Для підтримувачів»**: перемикач «AI-обробка», родмап і «Запропонувати функцію» (лист розробнику з власної пошти). Чи є AI-обробка в збірці, вирішує перемикач релізу `ReleaseScope.aiProcessing` (у 1.0 увімкнено); без нього тексти її не називають. Ні власного мережевого коду, ні сервера чеків немає: StoreKit перевіряє покупку на пристрої.
+Lidarka is free for everyone without limits: every mode, every export, unlimited models, with no required subscriptions, sign-in, or ads. You can support the project with a **voluntary** one-time in-app purchase, "Support the project" (non-consumable, around $4.99), and it is the only way. As a thank-you, supporters see the **SUPPORTER ♥** badge and receive **early access to experimental features**: in 1.0 this is on-device **AI cleanup** ([ai-cleanup](ai-cleanup.md)), followed by whatever comes next. We don't sell features; we thank supporters with them ([For supporters](#for-supporters)). Supporters see the **"For supporters"** section: the "AI cleanup" switch, the roadmap, and "Suggest a feature" (an email to the developer from the user's own mail app). Whether AI cleanup is included in a build is controlled by the `ReleaseScope.aiProcessing` release switch (enabled in 1.0); without it, app copy does not mention AI cleanup. There is no custom networking code and no receipt server: StoreKit verifies the purchase on device.
 
-Рішення власника від 2026-12-05 і 2026-12-06. Коди підтримки з підписом Ed25519 і Patreon прибрано 2026-12-06 ([що прибрано](#що-прибрано-2026-12-06)).
+Owner decisions from 2026-12-05 and 2026-12-06. Ed25519-signed support codes and Patreon were removed on 2026-12-06 ([what was removed](#what-was-removed-on-2026-12-06)).
 
-## Де що лежить
+## Where things live
 
-| Що | Файл |
+| What | File |
 |---|---|
-| Id продукту (`<bundle id>.supporter`), StoreKit 2: завантаження, покупка, `Transaction.updates`, entitlements, відновлення; `entry` і гейт `unlocks(_:)` | `App/Support/SupportStore.swift` |
-| `PremiumFeature` (гейт) і `SupportEntry` (де й що показувати), чиста логіка | `Packages/LidarkaCore/Sources/ScanCore/Premium.swift` |
-| Бейдж SUPPORTER ♥ (`SupporterBadge`, у шапці — `SupporterHeaderBadge`) | `App/Support/SupporterBadge.swift` |
-| Меню «…» бібліотеки (`LibraryMoreMenu`) і бейдж у шапці | `App/Library/LibraryScreen.swift` |
-| Перша секція Налаштувань | `App/Settings/SettingsScreen.swift` (`SupportRow(…, showsBadge: true)`) |
-| Екран «Підтримати проєкт», рядок у Налаштуваннях і «Про застосунок» | `App/Support/SupportScreen.swift` |
-| Розділ «Для підтримувачів» (`SupportersSection`), перемикачі експериментальних функцій (`ExperimentalFeature.shipping(in:)` / `inThisBuild`), лист «Запропонувати функцію» (`FeatureRequestMailer`) | `App/Support/SupportersSection.swift` |
-| AI-обробка: хто бачить дію (`AICleanupAvailability`), екран, тексти (`AIText`, лише з `ReleaseScope.aiProcessing`); рядок, що з AI звучить інакше (`ScopedText.supportersSee`) | `Packages/LidarkaCore/Sources/ScanCore/AICleanup.swift`, `App/AI/`, `App/Shared/ScopedText.swift` ([ai-cleanup](ai-cleanup.md)) |
-| Екран «Родмап» і його джерело | `App/Support/RoadmapScreen.swift`, `App/Support/Roadmap.json` |
-| Лист (`FeatureRequestMail`), читання родмапу (`Roadmap`), видимість розділу (`SupportEntry.showsSupportersSection`), чиста логіка | `Packages/LidarkaCore/Sources/ScanCore/Supporters.swift` |
-| Банер-підказка в бібліотеці, лічильник запусків (`AppSession`) | `App/Support/SupportPromptBanner.swift` |
-| Тексти (`en` → `uk`, таблиця `Support`) | `App/Support/SupportL10n.swift`, `App/Support/Support.xcstrings` |
-| Правило підказки (чиста логіка) | `Packages/LidarkaCore/Sources/ScanCore/SupportPrompt.swift` |
-| Локальна конфігурація StoreKit (⌘R у Xcode, тести) | `App/Lidarka.storekit`; схема `run.storeKitConfiguration` у `project.yml` |
-| Ключі `AppSettings` | `support.prompt.*`, `app.launches`. Старий `support.redeemedCode` (код підтримки v0.6–v0.7) `SupportStore.init` видаляє при запуску |
+| Product ID (`<bundle id>.supporter`), StoreKit 2: loading, purchase, `Transaction.updates`, entitlements, restore; `entry` and `unlocks(_:)` gate | `App/Support/SupportStore.swift` |
+| `PremiumFeature` (gate) and `SupportEntry` (what and where to show), pure logic | `Packages/LidarkaCore/Sources/ScanCore/Premium.swift` |
+| `SUPPORTER ♥` badge (`SupporterBadge`, in the header — `SupporterHeaderBadge`) | `App/Support/SupporterBadge.swift` |
+| Library "…" menu (`LibraryMoreMenu`) and header badge | `App/Library/LibraryScreen.swift` |
+| First section of Settings | `App/Settings/SettingsScreen.swift` (`SupportRow(…, showsBadge: true)`) |
+| "Support the project" screen, rows in Settings and About | `App/Support/SupportScreen.swift` |
+| "For supporters" section (`SupportersSection`), experimental feature toggles (`ExperimentalFeature.shipping(in:)` / `inThisBuild`), "Suggest a feature" email (`FeatureRequestMailer`) | `App/Support/SupportersSection.swift` |
+| AI cleanup: who sees the action (`AICleanupAvailability`), screen, copy (`AIText`, only with `ReleaseScope.aiProcessing`); line that reads differently with AI (`ScopedText.supportersSee`) | `Packages/LidarkaCore/Sources/ScanCore/AICleanup.swift`, `App/AI/`, `App/Shared/ScopedText.swift` ([ai-cleanup](ai-cleanup.md)) |
+| "Roadmap" screen and its data source | `App/Support/RoadmapScreen.swift`, `App/Support/Roadmap.json` |
+| Email (`FeatureRequestMail`), roadmap parsing (`Roadmap`), section visibility (`SupportEntry.showsSupportersSection`), pure logic | `Packages/LidarkaCore/Sources/ScanCore/Supporters.swift` |
+| Prompt banner in Library, launch counter (`AppSession`) | `App/Support/SupportPromptBanner.swift` |
+| Copy (`en` → `uk`, table `Support`) | `App/Support/SupportL10n.swift`, `App/Support/Support.xcstrings` |
+| Prompt rule (pure logic) | `Packages/LidarkaCore/Sources/ScanCore/SupportPrompt.swift` |
+| Local StoreKit configuration (⌘R in Xcode, tests) | `App/Lidarka.storekit`; scheme `run.storeKitConfiguration` in `project.yml` |
+| `AppSettings` keys | `support.prompt.*`, `app.launches`. The legacy `support.redeemedCode` key (v0.6–v0.7 support codes) is deleted at launch by `SupportStore.init` |
 
-Id продукту виводиться з bundle id під час роботи: офіційна збірка має `com.dutchakdev.lidarka.supporter`. Форк із власним `LK_BUNDLE_ID` (`config/app-ids.local.conf`) отримує `<свій id>.supporter` без змін у коді. Форку треба лише створити такий продукт у своєму App Store Connect і замінити `productID` в `App/Lidarka.storekit`.
+The product ID is derived from the bundle ID at runtime: the official build uses `com.dutchakdev.lidarka.supporter`. A fork with its own `LK_BUNDLE_ID` (`config/app-ids.local.conf`) automatically gets `<your id>.supporter` with no code changes. A fork only needs to create that product in its own App Store Connect and replace `productID` in `App/Lidarka.storekit`.
 
-## Стани
+## States
 
-`isSupporter` = покупка в entitlements, і більше нічого. `hasPurchase` завжди береться з `Transaction.currentEntitlements`, куди не потрапляють повернуті (refund) і відкликані транзакції.
+`isSupporter` equals having the purchase in entitlements and nothing else. `hasPurchase` is always read from `Transaction.currentEntitlements`, which excludes refunded and revoked transactions.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Loading: start() при запуску
-  Loading --> Unavailable: немає мережі / продукт не налаштований
-  Unavailable --> Loading: «Спробувати ще раз» або відкриття екрана
+  [*] --> Loading: start() at launch
+  Loading --> Unavailable: no network / product not configured
+  Unavailable --> Loading: "Try again" or opening the screen
   Loading --> Available: Product.products(for:)
-  Available --> Purchasing: «Підтримати · ціна»
+  Available --> Purchasing: "Support · price"
   Purchasing --> Available: userCancelled
-  Purchasing --> Failed: помилка або unverified
-  Failed --> Purchasing: «Спробувати ще раз»
+  Purchasing --> Failed: error or unverified
+  Failed --> Purchasing: "Try again"
   Purchasing --> Pending: Ask to Buy
-  Pending --> Supporter: схвалено (Transaction.updates)
+  Pending --> Supporter: approved (Transaction.updates)
   Purchasing --> Supporter: success, verified → finish()
-  Available --> Supporter: «Відновити покупки» (AppStore.sync) або транзакція ззовні (Transaction.updates)
+  Available --> Supporter: "Restore purchases" (AppStore.sync) or external transaction (Transaction.updates)
   Supporter --> Available: refund / revocation (revocationDate)
-  Supporter: Бейдж SUPPORTER ♥, розділ «Для підтримувачів»
+  Supporter: SUPPORTER ♥ badge, "For supporters" section
 ```
 
-- **Слухач `Transaction.updates`** стартує в `LidarkaApp.init`. Він ловить схвалення Ask to Buy, покупки з інших пристроїв, повернення й відкликання.
-- **Offer code App Store — лише опція власника, не шлях, який ми просуваємо.** Якщо власник колись подарує комусь offer code на `com.dutchakdev.lidarka.supporter` (App Store Connect › In-App Purchases › Offer Codes) і людина погасить його в застосунку App Store, це така сама покупка: вона приходить у `Transaction.updates` або `currentEntitlements` і робить людину підтримувачем без жодного інтерфейсу в застосунку.
-- **`finish()`** викликається для кожної транзакції одразу: доставляти нічого. Непідтверджена (unverified) транзакція теж закривається, але підтримувачем не робить.
-- **Ціна** береться лише з `Product.displayPrice` і ніколи не зашивається в код. Єдиний виняток — режим скріншотів внутрішніх збірок: там StoreKit не викликається, а ціна — з фікстури ([скріншоти](screenshots.md#маршрути--lkscreenshotroute)).
-- **Недоступний продукт** (немає мережі, продукт ще не створено в App Store Connect) показує спокійне повідомлення «Підтримка зараз недоступна». Банер-підказка тоді не з'являється.
+- **The `Transaction.updates` listener** starts in `LidarkaApp.init`. It receives Ask to Buy approvals, purchases made on other devices, refunds, and revocations.
+- **App Store Offer Codes are an owner-only option, not a promoted flow.** If the owner ever gifts someone an offer code for `com.dutchakdev.lidarka.supporter` (App Store Connect › In-App Purchases › Offer Codes) and the recipient redeems it in the App Store app, it behaves like any other purchase: it arrives via `Transaction.updates` or `currentEntitlements` and grants supporter status without any in-app code UI.
+- **`finish()`** is called immediately for every transaction: there is nothing to deliver asynchronously. Unverified transactions are also finished, but do not grant supporter status.
+- **Price** always comes from `Product.displayPrice` and is never hardcoded. The sole exception is screenshot mode in internal builds, where StoreKit is not called and the price comes from the fixture ([screenshots](screenshots.md#routes--lkscreenshotroute)).
+- **Unavailable product** (offline, or product not yet created in App Store Connect) displays a calm "Support isn't available right now" message. The prompt banner does not appear in that state.
 
-## Для підтримувачів
+## For supporters
 
-Рішення власника від 2026-12-06, остаточне позиціонування:
+Owner decision from 2026-12-06, final positioning:
 
-- **Lidarka безкоштовна для всіх без обмежень:** усі режими, увесь експорт, необмежена кількість моделей. Без обов'язкових підписок, входу, реєстрації й реклами.
-- **Підтримка — добровільна разова покупка.** На знак подяки підтримувачі отримують **ранній доступ до експериментальних функцій**:
-  - **AI на пристрої** (On-device AI): працює локально на Neural Engine, без інтернету, нічого не завантажує, без акаунта й хмари. У 1.0 — **«AI-обробка»**: «Вирізати предмет» або «Очистити простір» ([ai-cleanup](ai-cleanup.md)), якщо пройде поріг на iPhone (гейт G2); уточнення глибини (S-AI-1) відкладено ([план продукту](../02-product-plan.md#ai-на-пристрої));
-  - згодом те, що з'явиться далі, наприклад десктопний компаньйон з дорожньої карти.
-- **Ми не продаємо функції, а дякуємо ними.**
-- «Підтримати проєкт» легко знайти: меню «…» бібліотеки й перша секція Налаштувань. Хто купив, бачить бейдж **SUPPORTER ♥** у шапці бібліотеки, а замість екрана покупки — [розділ «Для підтримувачів»](#розділ-для-підтримувачів): експериментальні функції, «Запропонувати функцію» і родмап.
+- **Lidarka is free for everyone without limits:** every mode, every export, unlimited models. No required subscriptions, sign-in, registration, or ads.
+- **Support is a voluntary one-time purchase.** As a thank-you, supporters receive **early access to experimental features**:
+  - **On-device AI**: runs locally on the Neural Engine, offline, uploads nothing, with no account or cloud. In 1.0 this is **"AI cleanup"**: "Cut out object" or "Clean up space" ([ai-cleanup](ai-cleanup.md)), subject to passing the iPhone threshold (gate G2); depth refinement (S-AI-1) is deferred ([product plan](../02-product-plan.md#on-device-ai));
+  - future experimental features as they arrive, such as the desktop companion on the roadmap.
+- **We don't sell features; we thank supporters with them.**
+- "Support the project" is easy to find: the Library "…" menu and the first section of Settings. Supporters see the **SUPPORTER ♥** badge in the Library header, and instead of the purchase screen they get [the "For supporters" section](#the-for-supporters-section): experimental features, "Suggest a feature", and the roadmap.
 
-**Правила текстів** (App Store 2.3 Accurate Metadata і 3.1.1):
+**Copy rules** (App Store 2.3 Accurate Metadata and 3.1.1):
 
-- Тексти, що виходять зі збіркою (у застосунку, в App Store, опис покупки), називають лише ті переваги, які в цій збірці вже є.
-- Збірка без AI-обробки (`ReleaseScope.aiProcessing` вимкнено) описує покупку як підтримку плюс ранній доступ до експериментальних функцій, щойно вони з'являться, **без жодної конкретної функції**, а підтримувач отримує бейдж, родмап і «Запропонувати функцію»: «Підтримувачі бачать родмап і можуть запропонувати функцію».
-- Збірка з AI-обробкою (1.0) каже й про неї: «Підтримувачі отримують ранній доступ до AI-обробки, бачать родмап і можуть запропонувати функцію.» Обидва варіанти вибирає `ScopedText` (`AIText` існує лише з перемикачем), а `AppTests/ReleaseScopeTextTests` перевіряє обидва стани. Фразу «нічого не відкриває» з текстів у застосунку, опису покупки, App Store і сайту прибрано 2026-12-06: вона перестала бути правдою.
-- Дорожню карту показувати можна, але ніколи як те, що купує покупка.
+- Copy shipped with a build (in-app, App Store listing, IAP description) mentions only benefits that are actually present in that build.
+- A build without AI cleanup (`ReleaseScope.aiProcessing` off) describes the purchase as supporting the project plus early access to experimental features once they arrive, **without naming any specific feature**, while supporters receive the badge, roadmap, and "Suggest a feature": `"Supporters see the roadmap and can suggest a feature."`
+- A build with AI cleanup (1.0) mentions it too: `"Supporters get early access to AI cleanup, see the roadmap and can suggest a feature."` `ScopedText` selects between the two (`AIText` only exists when the switch is enabled), and `AppTests/ReleaseScopeTextTests` verifies both states. The phrase "unlocks nothing" was removed from the app, IAP description, App Store listing, and website on 2026-12-06: it was no longer true.
+- Showing the roadmap is allowed, but never framed as something the purchase buys.
 
-### Де видно підтримку
+### Where support appears
 
-| Місце | Ще не підтримує | Підтримувач |
+| Location | Not yet a supporter | Supporter |
 |---|---|---|
-| Бібліотека, меню «…» | ♡ «Підтримати проєкт», далі тема | ♥ «Ви підтримуєте Lidarka ♥», далі тема |
-| Бібліотека, шапка | нічого | капсула **SUPPORTER ♥** під «Скани»; тап відкриває «Для підтримувачів» |
-| Налаштування, перша секція | ♡ «Підтримати проєкт», під ним «Разовий добровільний внесок. Усі основні функції лишаються безкоштовними.», › | ♥ **SUPPORTER ♥** «Дякуємо за підтримку», › |
-| Екран «Підтримати проєкт» | обіцянка, рядок «Підтримувачі отримують ранній доступ до AI-обробки, бачать родмап і можуть запропонувати функцію.» (без AI-обробки в збірці — «Підтримувачі бачать родмап…»), кнопка з ціною, «Відновити покупки», дрібний шрифт | розділ «Для підтримувачів» |
-| Переглядач, кнопка «AI-обробка» | пояснення, «Ранній доступ для підтримувачів», «Про підтримку» (екран «Підтримати проєкт»); нічого не запускається | запускає обробку; кнопки немає, якщо перемикач «AI-обробка» вимкнено ([ai-cleanup](ai-cleanup.md#хто-бачить-і-коли-не-працює)) |
-| Про застосунок, остання картка | «Підтримати проєкт» з тим самим рядком | «Ви підтримуєте Lidarka ♥» |
-| Банер-підказка в бібліотеці | за [правилом](#правило-підказки), без змін | ніколи |
+| Library, "…" menu | ♡ "Support the project", followed by appearance | ♥ "You support Lidarka ♥", followed by appearance |
+| Library, header | nothing | **SUPPORTER ♥** capsule under "Scans"; tapping opens "For supporters" |
+| Settings, first section | ♡ "Support the project", subtitle "A one-time, voluntary contribution. Every core feature stays free.", › | ♥ **SUPPORTER ♥** "Thank you for your support", › |
+| "Support the project" screen | pitch, line "Supporters get early access to AI cleanup, see the roadmap and can suggest a feature." (without AI cleanup in the build — "Supporters see the roadmap…"), priced button, "Restore purchases", small print | "For supporters" section |
+| Viewer, "AI cleanup" button | explanation, "Early access for supporters", "About support" (opens "Support the project"); nothing runs | runs AI cleanup; button is hidden if the "AI cleanup" switch is turned off ([ai-cleanup](ai-cleanup.md#visibility-and-when-it-cannot-run)) |
+| About, last card | "Support the project" with the same detail line | "You support Lidarka ♥" |
+| Prompt banner in Library | per the [prompt rule](#prompt-rule), unchanged | never |
 
-**Чому меню «…», а не нова іконка.** На аркуші 3 у тулбарі лише дві кнопки: кільце черги й сонце (тема). У застосунку їх уже більше: кільце, «Імпортувати», тема, шестерня, а у внутрішніх збірках ще ключ. П'ята окрема іконка перевантажила б тулбар. Тому сонце стало «…»: у ньому «Підтримати проєкт» першим пунктом, а під ним тема (підменю з поточним значенням). Кількість кнопок та сама, що й до зміни, а перемикання теми коштує один додатковий тап.
+**Why the "…" menu instead of a new icon.** Design sheet 3 had only two toolbar buttons: the queue ring and the sun (theme). The app already has more: queue ring, "Import", theme, gear, plus the wrench in internal builds. A fifth standalone icon would crowd the toolbar. So the sun became "…": "Support the project" is its first item, followed by theme (a submenu showing the current setting). The toolbar keeps the same button count as before, and switching appearance costs one extra tap.
 
-**Бейдж.** *Рішення власника 2026-12-06: «SUPPORTER ♥», а не «PREMIUM».* Капсула, як «Максимум · Mac» на картках: заливка `accent`, текст `fgOnAccent`, тож вона монохромна і в світлій, і в темній темі. Текст «SUPPORTER ♥» однаковий в обох мовах (`SupportL10n.sameInEveryLanguage`). VoiceOver читає «Підтримувач Lidarka, дякуємо», підказка — «Відкриває «Для підтримувачів»». Бейдж стоїть у підзаголовку навігаційної панелі: `.subtitle` для вбудованого заголовка, `.largeSubtitle` для великого (iOS 26). Висота панелі фіксована, тож бейдж росте з Dynamic Type до `xxxLarge`, а далі показує Large Content Viewer, як інші елементи панелі. Хто ще не підтримав, бейджа не бачить узагалі.
+**Badge.** *Owner decision 2026-12-06: `"SUPPORTER ♥"`, not `"PREMIUM"`.* A capsule styled like `"Maximum · Mac"` on scan cards: `accent` fill, `fgOnAccent` text, so it stays monochrome in both light and dark modes. The label `"SUPPORTER ♥"` is identical in both languages (`SupportL10n.sameInEveryLanguage`). VoiceOver reads `"Lidarka supporter, thank you"`, with hint `"Opens For supporters"`. The badge sits in the navigation bar subtitle: `.subtitle` for inline titles and `.largeSubtitle` for large titles (iOS 26). Because the bar height is fixed, the badge scales with Dynamic Type up to `xxxLarge` and then presents the Large Content Viewer like other bar items. Non-supporters never see the badge.
 
-Що показувати, вирішує `SupportEntry` (`.offer` / `.supporter`, `showsBadge`), а читається він через `SupportStore.entry`. Тести: `ScanCoreTests/PremiumTests.swift`, `AppTests/SupportStoreTests.swift` (`thePurchaseIsThePremiumGate`), `ScreenshotSupportOfferTests`.
+`SupportEntry` (`.offer` / `.supporter`, `showsBadge`) decides what to show, exposed via `SupportStore.entry`. Tests: `ScanCoreTests/PremiumTests.swift`, `AppTests/SupportStoreTests.swift` (`thePurchaseIsThePremiumGate`), `ScreenshotSupportOfferTests`.
 
-### Розділ «Для підтримувачів»
+### The "For supporters" section
 
-*Рішення власника 2026-12-06.* Підтримувач потрапляє сюди з бейджа в шапці, з меню «…» і з першої секції Налаштувань: розділ заміняє колишній стан «Дякуємо». Хто не підтримує, бачить екран покупки з одним чесним рядком про те, що отримують підтримувачі, і без жодної майбутньої функції.
+*Owner decision 2026-12-06.* Supporters reach this screen from the header badge, the "…" menu, or the first section of Settings: it replaces the old "Thank you" state. Non-supporters see the purchase screen with one honest line describing what supporters get, naming no unshipped features.
 
 ```mermaid
 flowchart TD
-  S["«Для підтримувачів»"] --> T["Подяка й бейдж SUPPORTER ♥"]
-  S --> E["Експериментальні функції<br/>перемикач на кожну з цієї збірки"]
-  S --> M["Запропонувати функцію"]
-  S --> R["Родмап: Зараз · Далі · Пізніше"]
-  M --> C{"Є поштовий акаунт?"}
-  C -->|так| MC["Системний редактор листа<br/>MFMailComposeViewController"]
-  C -->|ні| MT{"mailto: відкрився?"}
-  MT -->|так| MA["Поштовий застосунок"]
-  MT -->|ні| AD["Адреса lidarka@aws.ci<br/>і «Скопіювати адресу»"]
+  S["“For supporters”"] --> T["Thank-you note and SUPPORTER ♥ badge"]
+  S --> E["Experimental features<br/>one switch per feature in this build"]
+  S --> M["Suggest a feature"]
+  S --> R["Roadmap: Now · Next · Later"]
+  M --> C{"Mail account configured?"}
+  C -->|yes| MC["System mail composer<br/>MFMailComposeViewController"]
+  C -->|no| MT{"mailto: opened?"}
+  MT -->|yes| MA["Mail app"]
+  MT -->|no| AD["Address lidarka@aws.ci<br/>and “Copy the address”"]
 ```
 
-**Експериментальні функції.** Кожна функція з цієї збірки має свій перемикач (`ExperimentalFeature.inThisBuild`, ключ `experimental.<case>`; стан до першого дотику — `PremiumFeature.isOnByDefault`). Функція працює, лише коли людина — підтримувач, перемикач увімкнено і функція є в збірці (`SupportStore.isActive(_:)`). У 1.0 це одна функція, **«AI-обробка»**: увімкнена, доки підтримувач її не вимкне, з рядком про те, що вона робить. `ExperimentalFeature.shipping(in:)` повертає її лише з `ReleaseScope.aiProcessing`; без неї розділ показує один спокійний рядок «Експериментальні функції з'являтимуться тут» і не називає майбутніх функцій.
+**Experimental features.** Every feature shipping in the current build gets its own toggle (`ExperimentalFeature.inThisBuild`, key `experimental.<case>`; default before first touch is `PremiumFeature.isOnByDefault`). A feature is active only when the user is a supporter, the toggle is on, and the feature is included in the build (`SupportStore.isActive(_:)`). In 1.0 there is one feature, **"AI cleanup"**: enabled by default until the supporter turns it off, with a one-line summary of what it does. `ExperimentalFeature.shipping(in:)` returns it only when `ReleaseScope.aiProcessing` is on; without it, the section displays a single calm line `"Experimental features will appear here"` and names no upcoming features.
 
-**Запропонувати функцію.** Лист на **lidarka@aws.ci** з темою «Lidarka: запит на функцію» / "Lidarka: feature request". Тіло: коротке запитання, місце для відповіді, а під рискою — версія й збірка, коміт і модель пристрою (`FeatureRequestMail.Footer`), і більше нічого. Людина бачить і може змінити весь лист перед надсиланням. Застосунок сам нічого не надсилає: лист іде з власної пошти людини. Якщо поштового акаунта немає, відкривається `mailto:` з тим самим листом. Якщо й це не вдалося, розділ показує адресу і кнопку «Скопіювати адресу».
+**Suggest a feature.** Composes an email to **lidarka@aws.ci** with subject `"Lidarka: feature request"` / `"Lidarka: запит на функцію"`. Body: a short prompt, space to reply, and below a divider — app version and build, commit, and device model (`FeatureRequestMail.Footer`), and nothing else. The user sees and can edit the entire email before sending. The app itself sends nothing: the email goes out from the user's own mail app. If no Mail account is configured, it opens `mailto:` with the same content. If that fails too, the section shows the address and a `"Copy the address"` button.
 
-Приватність: це добровільний лист, який людина надсилає сама, тож за правилами Apple App Privacy це «optional disclosure» (рідко, не основна функція, людина щоразу сама вирішує), і «Data Not Collected» лишається. Листи на lidarka@aws.ci використовуються лише для відповіді; ця сама адреса — контакт для питань приватності (політика приватності на сайті й у [app-store.md](../release/app-store.md#політика-приватності-текст-для-сторінки)).
+Privacy: this is a voluntary email sent by the user, which qualifies as "optional disclosure" under Apple's App Privacy rules (infrequent, not a core feature, user chooses every time), so "Data Not Collected" still holds. Emails to lidarka@aws.ci are used only to reply; the same address serves as the privacy contact (privacy policy on the website and in [app-store.md](../release/app-store.md#privacy-policy-page-text)).
 
-**Родмап** (лише для підтримувачів). Групи «Зараз / Далі / Пізніше», без дат. Першим рядком екран каже, що це план, а не обіцянка, і не те, що купує підтримка. Зміст іде з [плану продукту](../02-product-plan.md): зараз — 1.0 (MVP) і «AI-обробка, ранній доступ» (у збірці без неї — «AI на пристрої, експериментально»); далі — Приміщення, Вимірювання, компаньйон для Mac; пізніше — AI-інструменти для моделей (очищення, доповнення).
+**Roadmap** (supporters only). Grouped into "Now / Next / Later" with no dates. The opening line explains that this is a plan, not a promise, and not what support buys. Content mirrors the [product plan](../02-product-plan.md): Now — 1.0 (MVP) and "AI cleanup, early access" (or "On-device AI, experimental" in builds without it); Next — Rooms, Measure, Mac companion; Later — AI tools for models (cleanup, completion).
 
-Джерело одне: `App/Support/Roadmap.json`, обидві мови поруч:
+Single source of truth: `App/Support/Roadmap.json`, with both languages side by side:
 
 ```json
 {
@@ -125,61 +125,61 @@ flowchart TD
 }
 ```
 
-Як змінити родмап:
+How to update the roadmap:
 
-1. Відредагуйте `App/Support/Roadmap.json`: пункти йдуть у порядку показу, кожен має `title` і `detail` англійською та українською.
-2. Без дат: рік (1900–2099) у тексті — помилка читання (`Roadmap.ReadError.hasADate`). Порожня група чи пропущений переклад теж помилка.
-   Пункт, який залежить від перемикача релізу, має `"with": "aiProcessing"` (показати лише з ним) або `"without": "aiProcessing"` (лише без нього). Невідома назва перемикача — помилка читання (`unknownSwitch`).
-3. Оновіть очікування в `AppTests/SupportersTests.swift` (`theBundledRoadmapReadsInBothLanguages`): тест звіряє назви пунктів, щоб родмап не розійшовся з планом продукту непомітно.
-4. `run test`: тест `theBundleCarriesTheRepositorysRoadmap` перевіряє, що в застосунок потрапив саме цей файл.
+1. Edit `App/Support/Roadmap.json`: items appear in display order, each with `title` and `detail` in English and Ukrainian.
+2. No dates: any year (1900–2099) in the text is a read error (`Roadmap.ReadError.hasADate`). An empty group or missing translation is also an error.
+   An item gated by a release switch carries `"with": "aiProcessing"` (shown only when enabled) or `"without": "aiProcessing"` (only when disabled). An unknown switch name is a read error (`unknownSwitch`).
+3. Update expectations in `AppTests/SupportersTests.swift` (`theBundledRoadmapReadsInBothLanguages`): the test checks item titles so the roadmap does not silently drift from the product plan.
+4. Run `run test`: `theBundleCarriesTheRepositorysRoadmap` verifies that the app bundle ships this exact file.
 
-Мова: мова застосунку (`Bundle.main.preferredLocalizations`), для будь-якої іншої — англійська.
+Language selection follows the app language (`Bundle.main.preferredLocalizations`), falling back to English for any other locale.
 
-### Гейт для експериментальної функції
+### Gating an experimental feature
 
 ```swift
 // Packages/LidarkaCore/Sources/ScanCore/Premium.swift
 public enum PremiumFeature: String, CaseIterable, Sendable {
-    case aiRefinement   // «AI-обробка» (App/AI, docs/dev/ai-cleanup.md); назва case — ключ перемикача
+    case aiRefinement   // "AI cleanup" (App/AI, docs/dev/ai-cleanup.md); case name is the toggle key
 }
 
-// В експериментальній функції (будь-який екран під RootView):
+// Inside an experimental feature (any screen under RootView):
 @Environment(SupportStore.self) private var support
 // …
-if support.unlocks(.aiRefinement) { /* запустити обробку */ } else { /* пояснити й відкрити «Підтримати проєкт» */ }
+if support.unlocks(.aiRefinement) { /* run cleanup */ } else { /* explain and open "Support the project" */ }
 ```
 
-Гейт читає переглядач через `AICleanupAvailability` (ScanCore, тести на Linux): `.hidden` (немає в релізі або перемикач вимкнено), `.earlyAccess` (не підтримувач), `.unavailable(причина)`, `.ready`. Як ним користується функція:
+The viewer reads the gate through `AICleanupAvailability` (ScanCore, tested on Linux): `.hidden` (not in this release or toggle is off), `.earlyAccess` (not a supporter), `.unavailable(reason)`, `.ready`. How a feature integrates with it:
 
-1. **Новий case у `PremiumFeature` (наступна експериментальна функція раннього доступу) додається лише за рішенням власника.** Тест `onlyTheOnDeviceAIIsGated` впаде й нагадає оновити P1 у [плані продукту](../02-product-plan.md).
-2. Функція додається в `ExperimentalFeature.inThisBuild` (`App/Support/SupportersSection.swift`) зі своєю назвою (рядок у `SupportL10n` і `Support.xcstrings`): так у розділі «Для підтримувачів» з'являється її перемикач, а рядок «з'являтимуться тут» зникає сам. Тест `aiCleanupIsTheExperimentalFeature` у `AppTests/SupportersTests.swift` треба оновити тоді ж.
-3. Екран читає `support.isActive(.aiRefinement)` (підтримувач, перемикач увімкнено, функція в збірці), а щоб пояснити закриту функцію — `support.unlocks(.aiRefinement)`. `SupportStore` спостережуваний (`@Observable`), тож покупка, відновлення чи повернення коштів одразу відкривають або закривають функцію.
-4. Закрита функція видима: пояснення, що вона робить, і кнопка на екран «Підтримати проєкт». Звичайні функції ніколи не ховаються й не обмежуються.
-5. Тест функції з StoreKit Test: до покупки закрито, після відкрито, після refund знову закрито (як `thePurchaseIsThePremiumGate`).
+1. **Adding a new case to `PremiumFeature` (the next early-access experimental feature) requires an owner decision.** `onlyTheOnDeviceAIIsGated` will fail as a reminder to update P1 in the [product plan](../02-product-plan.md).
+2. Add the feature to `ExperimentalFeature.inThisBuild` (`App/Support/SupportersSection.swift`) with its title (strings in `SupportL10n` and `Support.xcstrings`): its switch then appears in "For supporters" and the `"Experimental features will appear here"` placeholder disappears automatically. Update `aiCleanupIsTheExperimentalFeature` in `AppTests/SupportersTests.swift` at the same time.
+3. The screen checks `support.isActive(.aiRefinement)` (supporter, switch on, feature in build), and uses `support.unlocks(.aiRefinement)` to decide whether to show the early-access explanation. `SupportStore` is `@Observable`, so purchasing, restoring, or refunding unlocks or locks the feature immediately.
+4. A gated feature stays visible: it explains what it does and links to "Support the project". Regular core features are never hidden or restricted.
+5. Test with StoreKit Test: locked before purchase, unlocked after purchase, locked again after a refund (like `thePurchaseIsThePremiumGate`).
 
-### Коли з'явиться AI-обробка
+### When AI cleanup ships
 
-AI-обробка в збірці 1.0 є (`ReleaseScope.aiProcessing`, гейт G2 у [плані 1.0](../release/1.0-plan.md)). Якщо на iPhone вона не пройде поріг, перемикач вимикають, і застосунок сам повертається до текстів без неї ([правила](#для-підтримувачів)). Чекліст (✅ — зроблено в репозиторії, ☐ — ще треба):
+AI cleanup is included in the 1.0 build (`ReleaseScope.aiProcessing`, gate G2 in the [1.0 release plan](../release/1.0-plan.md)). If it does not pass the threshold on iPhone, flipping the switch off automatically reverts the app to the non-AI copy ([rules](#for-supporters)). Checklist (✅ — done in the repository, ☐ — still needed):
 
-1. ✅ **Гейт і перемикач.** Функція в `ExperimentalFeature.inThisBuild`, переглядач читає гейт через `AICleanupAvailability` ([кроки](#гейт-для-експериментальної-функції)). Покупка лишається тим самим non-consumable `com.dutchakdev.lidarka.supporter`, нового продукту не треба.
-2. ✅ **Наявні підтримувачі отримують функцію автоматично.** Їхня покупка — non-consumable entitlement у `Transaction.currentEntitlements`, тож після оновлення застосунку вона відкриває AI без жодної міграції. На новому пристрої чи після перевстановлення — «Відновити покупки» або автоматично з `currentEntitlements`.
-3. ✅ **Назва й головна думка.** «AI-обробка» / "AI cleanup" (у плані продукту й родмапі без неї — «AI на пристрої» / "On-device AI"). Працює локально на Neural Engine, без інтернету, нічого не завантажується, без акаунта й хмари. Це подяка підтримувачам (ранній доступ до експериментальної функції), а не платна функція.
-4. **Тексти в тому самому релізі, en і uk** (готові тексти нижче):
-   - ✅ екран «Підтримати проєкт»: `supportersSee` з AI-обробкою — «Підтримувачі отримують ранній доступ до AI-обробки, бачать родмап і можуть запропонувати функцію.» (`AIText`, `ScopedText.supportersSee`). `pitch`, `smallPrint` і `aboutDetail` лишено як є: вони правдиві з AI-обробкою й без неї (тексти для 1.0 нижче — варіант на розсуд власника);
-   - ✅ родмап: «AI-обробка, ранній доступ» з `"with": "aiProcessing"`, старий пункт «AI на пристрої, експериментально» з `"without"`;
-   - ✅ онбординг, друга картка: «Усі основні функції працюють без оплати, і Lidarka нічого не збирає.» (`App/Onboarding/OnboardingView.swift`, `App/Localizable.xcstrings`) — чесна й з AI-обробкою, й без неї: AI для підтримувачів не основна функція. Так само «App Store не відповів. Усі основні функції працюють і без нього.» (`SupportL10n.unavailableMessage`);
-   - ✅ README, рядок про підтримку; ✅ P1 у [плані продукту](../02-product-plan.md) і цей документ;
-   - ☐ сайт en і uk: головна (рядок про підтримку), FAQ підтримки; перевірка HTML ([website](website.md));
-   - ☐ App Store ([app-store.md](../release/app-store.md)): тексти з AI і без є; вибрати варіант за G2, дописати `<…>` у нотатках для App Review (дія — «AI cleanup» у нижній панелі переглядача), за потреби новий review screenshot;
-   - ☐ `App/Lidarka.storekit`: Description покупки — той самий, що в App Store Connect (`Tip + early access to on-device AI`).
-5. ✅ **Приватність не змінюється**: AI-обробка — Vision на пристрої, без ваг і мережі. Загалом, якщо обробка лишається на пристрої, дані не покидають iPhone, «Data Not Collected» і privacy manifest ті самі. Якщо ж ваги моделі завантажуватимуться з мережі, це перший мережевий запит застосунку поза StoreKit: тоді оновити фразу «apart from StoreKit the app makes no network requests» у нотатках для App Review, політику приватності («the app has no servers») і перевірити required-reason API. Тоді й фразу «нічого не завантажується» уточнити: стосується даних людини, а не ваг моделі.
-6. ✅ **Бейдж SUPPORTER ♥** лишається як є.
+1. ✅ **Gate and toggle.** Feature is in `ExperimentalFeature.inThisBuild`; the viewer checks the gate via `AICleanupAvailability` ([steps](#gating-an-experimental-feature)). The purchase remains the same non-consumable `com.dutchakdev.lidarka.supporter`; no new product is needed.
+2. ✅ **Existing supporters get the feature automatically.** Their purchase is a non-consumable entitlement in `Transaction.currentEntitlements`, so after updating the app it unlocks AI cleanup with zero migration. On a new device or after reinstalling, "Restore purchases" or automatic `currentEntitlements` sync restores access.
+3. ✅ **Name and core framing.** `"AI cleanup"` / `"AI-обробка"` (referred to as `"On-device AI"` / `"AI на пристрої"` in the product plan and in the no-AI roadmap). Runs locally on the Neural Engine, offline, uploads nothing, with no account or cloud. It is a thank-you for supporters (early access to an experimental feature), not a paid feature.
+4. **Copy updated in the same release, en and uk** (ready-to-use copy below):
+   - ✅ "Support the project" screen: `supportersSee` with AI cleanup reads `"Supporters get early access to AI cleanup, see the roadmap and can suggest a feature."` (`AIText`, `ScopedText.supportersSee`). `pitch`, `smallPrint`, and `aboutDetail` were left as-is because they are accurate with or without AI cleanup (the 1.0 copy below is an alternative at the owner's discretion);
+   - ✅ roadmap: `"AI cleanup, early access"` with `"with": "aiProcessing"`, older item `"On-device AI, experimental"` with `"without"`;
+   - ✅ onboarding, second card: `"Every core feature works without paying, and Lidarka collects nothing."` (`App/Onboarding/OnboardingView.swift`, `App/Localizable.xcstrings`) — honest with or without AI cleanup, since early-access AI is not a core feature. Likewise `"The App Store didn't answer. Every core feature works without it."` (`SupportL10n.unavailableMessage`);
+   - ✅ README support line; ✅ P1 in the [product plan](../02-product-plan.md) and this document;
+   - ☐ website en and uk: home page (support line), support FAQ; HTML validation ([website](website.md));
+   - ☐ App Store ([app-store.md](../release/app-store.md)): both with-AI and without-AI texts are ready; pick the variant after G2, fill any `<…>` in App Review notes (the action is `"AI cleanup"` in the viewer's bottom bar), and use the matching review screenshot if needed;
+   - ☐ `App/Lidarka.storekit`: purchase Description matching App Store Connect (`Tip + early access to on-device AI`).
+5. ✅ **Privacy does not change:** AI cleanup uses on-device Vision with no downloaded weights and no network calls. As long as processing stays on device, data never leaves the iPhone, and both "Data Not Collected" and the privacy manifest remain unchanged. If model weights are ever downloaded over the network, that becomes the app's first network request outside StoreKit: at that point, update `"apart from StoreKit the app makes no network requests"` in App Review notes, update `"the app has no servers"` in the privacy policy, check required-reason APIs, and clarify `"nothing is uploaded"` so it explicitly refers to user data rather than model weights.
+6. ✅ **The SUPPORTER ♥ badge** stays as is.
 
-#### Тексти для 1.0
+#### Copy for 1.0
 
-Вставляти лише в релізі, де AI-обробка справді є (`ReleaseScope.aiProcessing`). Довжини перевірено.
+Use only in a release that actually includes AI cleanup (`ReleaseScope.aiProcessing`). All character limits have been verified.
 
-**App Store, опис: абзац замість «FREE, FOR REAL» / «СПРАВДІ БЕЗКОШТОВНО»**
+**App Store description: paragraph replacing "FREE, FOR REAL" / "СПРАВДІ БЕЗКОШТОВНО"**
 
 ```text
 FREE, FOR REAL
@@ -191,20 +191,20 @@ Every mode, every export, unlimited models: free for everyone. No subscription r
 Усі режими, увесь експорт, необмежена кількість моделей — безкоштовно для всіх. Без обов'язкових підписок, реєстрації й реклами. Якщо Lidarka вам допомагає, можна підтримати проєкт добровільною разовою покупкою. На знак подяки підтримувачі першими отримують експериментальні функції, і перша з них — AI на пристрої: працює на Neural Engine вашого iPhone, без інтернету, нічого не завантажує. Ми не продаємо функції, а дякуємо ними. Код застосунку публічний, на GitHub.
 ```
 
-**Покупка (IAP): Display Name ≤ 30, Description ≤ 45** (і в `App/Lidarka.storekit`)
+**In-App Purchase (IAP): Display Name ≤ 30, Description ≤ 45** (and in `App/Lidarka.storekit`)
 
-| Локаль | Display Name | Description |
+| Locale | Display Name | Description |
 |---|---|---|
-| en | `Support Lidarka` (15, як зараз) | `Tip + early access to on-device AI` (34) |
-| uk | `Підтримати Lidarka` (18, як зараз) | `Підтримка й ранній доступ до AI на пристрої` (43) |
+| en | `Support Lidarka` (15, unchanged) | `Tip + early access to on-device AI` (34) |
+| uk | `Підтримати Lidarka` (18, unchanged) | `Підтримка й ранній доступ до AI на пристрої` (43) |
 
-**Review notes покупки**
+**IAP Review notes**
 
 ```text
 Optional support. Every regular feature is free. As a thank-you, supporters get early access to experimental features; in this version that is On-device AI, which runs entirely on the device.
 ```
 
-**Нотатки для App Review, абзац про покупку** (`<…>` — дописати, де саме в застосунку запускається AI)
+**App Review notes, purchase paragraph** (fill in any `<…>` with where AI is triggered in the app)
 
 ```text
 Lidarka is a free 3D scanner: every mode and every export is free, with no limits. There is one
@@ -221,7 +221,7 @@ Support the project becomes "For supporters": a switch for each experimental fea
 support screen. No sign-in; apart from StoreKit the app makes no network requests.
 ```
 
-**Екран «Підтримати проєкт», `pitch`**
+**"Support the project" screen, `pitch`**
 
 ```text
 Lidarka is free for everyone, and it stays that way: every mode, every export, unlimited models. If Lidarka is useful to you, a one-time contribution helps the project grow. As a thank-you, you get early access to experimental features, starting with On-device AI: it runs on your iPhone's Neural Engine, offline, and nothing is uploaded.
@@ -231,86 +231,86 @@ Lidarka is free for everyone, and it stays that way: every mode, every export, u
 Lidarka безкоштовна для всіх і такою залишиться: усі режими, увесь експорт, необмежена кількість моделей. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости. На знак подяки ви першими отримуєте експериментальні функції, і перша з них — AI на пристрої: працює на Neural Engine вашого iPhone, без інтернету, нічого не завантажується.
 ```
 
-`smallPrint` для 1.0: en `A one-time purchase. Every regular feature stays free; supporters get early access to experimental features.` · uk «Разова покупка. Усі звичайні функції лишаються безкоштовними, а підтримувачі першими отримують експериментальні.»
+`smallPrint` for 1.0: en `A one-time purchase. Every regular feature stays free; supporters get early access to experimental features.` · uk `"Разова покупка. Усі звичайні функції лишаються безкоштовними, а підтримувачі першими отримують експериментальні."`
 
-## Що прибрано 2026-12-06
+## What was removed on 2026-12-06
 
-Рішення власника: підтримка — лише покупка в застосунку. Коди підтримки й Patreon прибрано повністю, без заміни на інший механізм кодів. Того ж дня бейдж став «SUPPORTER ♥», а підтримувачі отримали власний розділ (останні три рядки таблиці).
+Owner decision: support is in-app purchase only. Support codes and Patreon were removed completely, with no replacement code mechanism. On the same day the badge became `"SUPPORTER ♥"` and supporters received their own section (the last three rows below).
 
-| Що було (v0.6–v0.7) | Що з ним тепер |
+| What existed (v0.6–v0.7) | Status now |
 |---|---|
-| Коди підтримки: Crockford base32 + підпис Ed25519, `SupportCode`, `SupportCodeVerifier`, `CrockfordBase32`, `SupportLink` (ScanCore) і їхні тести | видалено |
-| Таблиця публічних ключів `SupportCodeKeys`, перевірка CryptoKit, `RedeemedSupportCode` | видалено |
-| Збережений код у UserDefaults, ключ `support.redeemedCode` | `SupportStore.init` видаляє його при запуску (`retiredRedeemedCodeKey`); тест `theRetiredSupporterCodeIsDeletedAtLaunch` |
-| Посилання `lidarka://support/redeem?code=…` і схема `lidarka` (`CFBundleURLTypes` у `project.yml`) | видалено: схема більше нічим не використовувалась |
-| «Маєте код підтримки?», поле коду, «Активувати» й тексти помилок коду (9 рядків `Support.xcstrings`) | видалено |
-| Інструмент видачі `scripts/support/support-code.cjs`, його тест і `test-vector.json` | видалено |
-| Patreon: FAQ сайту, політика приватності, README, план продукту, нотатки для App Review (абзац про 3.1.3(b)) | прибрано всюди |
-| Бейдж «PREMIUM» і VoiceOver «Lidarka Premium, …» | бейдж «SUPPORTER ♥», VoiceOver «Підтримувач Lidarka, дякуємо» |
-| Стан «Дякуємо» на екрані підтримки з рядком «У застосунку нічого не змінюється…» | розділ «Для підтримувачів»; рядок тепер «Ваш внесок іде в те, що буде далі.» |
-| «Нічого не відкриває» в текстах застосунку (`aboutDetail`, `smallPrint`), описі покупки, App Store, на сайті й у README | замінено на «Усі основні функції лишаються безкоштовними» і «Підтримувачі бачать родмап і можуть запропонувати функцію» |
+| Support codes: Crockford base32 + Ed25519 signature, `SupportCode`, `SupportCodeVerifier`, `CrockfordBase32`, `SupportLink` (ScanCore) and their tests | deleted |
+| Public key table `SupportCodeKeys`, CryptoKit verification, `RedeemedSupportCode` | deleted |
+| Saved code in UserDefaults, key `support.redeemedCode` | deleted at launch by `SupportStore.init` (`retiredRedeemedCodeKey`); test `theRetiredSupporterCodeIsDeletedAtLaunch` |
+| Deep link `lidarka://support/redeem?code=…` and `lidarka` URL scheme (`CFBundleURLTypes` in `project.yml`) | deleted: nothing else used the scheme |
+| "Have a support code?", code field, "Redeem", and code error messages (9 strings in `Support.xcstrings`) | deleted |
+| Code-issuing CLI `scripts/support/support-code.cjs`, its test, and `test-vector.json` | deleted |
+| Patreon: website FAQ, privacy policy, README, product plan, App Review notes (3.1.3(b) paragraph) | removed everywhere |
+| `"PREMIUM"` badge and VoiceOver `"Lidarka Premium, …"` | `"SUPPORTER ♥"` badge, VoiceOver `"Lidarka supporter, thank you"` |
+| "Thank you" state on the support screen saying "Nothing changes in the app…" | "For supporters" section; line now reads `"Your contribution goes into what comes next."` |
+| "Unlocks nothing" across app copy (`aboutDetail`, `smallPrint`), IAP description, App Store listing, website, and README | replaced with `"Every core feature stays free."` and `"Supporters see the roadmap and can suggest a feature."` |
 
-Приватний ключ підпису (`~/.config/lidarka/support-signing-1.pem`) і журнал виданих кодів лишились лише на машині власника: репозиторій їх ніколи не містив. Тепер вони нічого не відкривають і нікому не потрібні. Видані коди (якщо такі були) у нових збірках нічого не дають: статус підтримувача тепер дає тільки покупка.
+The private signing key (`~/.config/lidarka/support-signing-1.pem`) and the issued-code log existed only on the owner's machine; the repository never contained them. They now unlock nothing and are no longer needed. Any previously issued codes have no effect in newer builds: supporter status comes strictly from the in-app purchase.
 
-## Правило підказки
+## Prompt rule
 
-У бібліотеці один раз з'являється неблокуючий банер «Подобається Lidarka? Підтримайте проєкт» з кнопкою «Детальніше» (відкриває екран підтримки) і ×. Він показується, лише якщо виконано **все** з переліку:
+A non-blocking banner `"Enjoying Lidarka? Support the project"` with a `"Learn more"` button (opens the support screen) and an × dismiss button appears once in Library, only when **all** of the following hold:
 
-1. є щонайменше **3 готові моделі, зняті на цьому пристрої**. Демо й імпорт не рахуються (`origin == nil`, статус `ready`, файл моделі на місці);
-2. це **не перший запуск** застосунку (`app.launches > 1`), тобто не сесія онбордингу й перших сканів;
-3. зараз **не йде зйомка й не працює черга обробки**;
-4. продукт завантажено, і людина **ще не підтримувач** (`canOffer`);
-5. людина **ніколи не купувала** (`support.prompt.supported`; навіть після повернення коштів банер більше не з'являється);
-6. банер ще **жодного разу не закривали**, **або** його закрили один раз, відтоді минуло **≥ 60 днів** і з'явилось **більше власних готових моделей**, ніж було в момент закриття.
+1. there are at least **3 ready models captured on this device**. Demo and imported scans do not count (`origin == nil`, status `ready`, model file present);
+2. this is **not the first launch** of the app (`app.launches > 1`), i.e., not the onboarding and first-scan session;
+3. **no capture is active and the processing queue is not running**;
+4. the product is loaded and the user is **not yet a supporter** (`canOffer`);
+5. the user has **never purchased** (`support.prompt.supported`; even after a refund, the banner never returns);
+6. the banner has **never been dismissed**, **or** it was dismissed once, at least **60 days** have passed since then, and there are **more own ready models** than at the time of dismissal.
 
-× і «Детальніше» однаково рахуються як закриття. Після другого закриття банер не з'являється вже ніколи. Пам'ять: `support.prompt.dismissals`, `support.prompt.lastDismissedAt`, `support.prompt.readyModelsAtDismissal`, `support.prompt.supported`. Тести: `ScanCoreTests/SupportPromptTests.swift`.
+Tapping × and tapping "Learn more" both count as dismissals. After the second dismissal, the banner never appears again. Stored keys: `support.prompt.dismissals`, `support.prompt.lastDismissedAt`, `support.prompt.readyModelsAtDismissal`, `support.prompt.supported`. Tests: `ScanCoreTests/SupportPromptTests.swift`.
 
-## Тестування
+## Testing
 
-| Що | Де | Команда |
+| What | Where | Command |
 |---|---|---|
-| Правило підказки; гейт `PremiumFeature` і `SupportEntry` | `ScanCoreTests/SupportPromptTests.swift`, `PremiumTests.swift` | `scripts/swift-linux.sh test` |
-| StoreKit Test (`SKTestSession` з `App/Lidarka.storekit`): покупка, скасування, помилка й повтор, Ask to Buy (схвалення / відмова), refund, відновлення, немає мережі, немає продукту, покупка ззовні при наступному запуску, гейт для підтримувачів, видалення старого коду | `AppTests/SupportStoreTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
-| Рядки `en`/`uk`, текст власника дослівно, SUPPORTER ♥ однаковий в обох мовах, жодних «open source» / «Apache», жодних кодів, Patreon і схеми `lidarka://` | `AppTests/SupportStringsTests.swift` | те саме |
-| Режим скріншотів: пропозиція й стан підтримувача без StoreKit | `AppTests/ScreenshotFixtureTests.swift` | те саме |
-| Розділ для підтримувачів: видимість за покупкою, перемикачі, лист (тема, запитання, футер — і нічого більше; `mailto:` з тим самим листом), читання родмапу й його помилки (порожня група, пропущений переклад, дата) | `ScanCoreTests/SupportersTests.swift` | `scripts/swift-linux.sh test` |
-| Те саме в застосунку: розділ з'являється й зникає з покупкою, у збірці одна експериментальна функція — AI-обробка (`aiCleanupIsTheExperimentalFeature`; без `aiProcessing` — жодної), лист із цією збіркою й пристроєм, вбудований родмап читається en/uk і збігається з файлом у репозиторії; рядки розділу | `AppTests/SupportersTests.swift`, `SupportStoreTests` (`thePurchaseIsThePremiumGate`), `SupportStringsTests` (`supportersCopy`) | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Prompt rule; `PremiumFeature` gate and `SupportEntry` | `ScanCoreTests/SupportPromptTests.swift`, `PremiumTests.swift` | `scripts/swift-linux.sh test` |
+| StoreKit Test (`SKTestSession` with `App/Lidarka.storekit`): purchase, cancel, failure and retry, Ask to Buy (approve / decline), refund, restore, offline, missing product, external purchase on next launch, supporter gate, legacy code cleanup | `AppTests/SupportStoreTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| `en`/`uk` strings, verbatim owner copy, `SUPPORTER ♥` identical in both languages, no forbidden `"open source"` / `"Apache"`, no support codes, Patreon, or `lidarka://` scheme | `AppTests/SupportStringsTests.swift` | same as above |
+| Screenshot mode: offer and supporter state without StoreKit | `AppTests/ScreenshotFixtureTests.swift` | same as above |
+| Supporters section: purchase-gated visibility, toggles, email (subject, prompt, footer — and nothing else; `mailto:` carrying the same email), roadmap parsing and error handling (empty group, missing translation, date) | `ScanCoreTests/SupportersTests.swift` | `scripts/swift-linux.sh test` |
+| Same inside the app: section appears and disappears with purchase, build exposes one experimental feature — AI cleanup (`aiCleanupIsTheExperimentalFeature`; none when `aiProcessing` is off), email includes current build and device, bundled roadmap parses in en/uk and matches the repository file; section copy | `AppTests/SupportersTests.swift`, `SupportStoreTests` (`thePurchaseIsThePremiumGate`), `SupportStringsTests` (`supportersCopy`) | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 
-**Локально в Xcode.** Схема `Lidarka` запускає застосунок із `App/Lidarka.storekit` (`run.storeKitConfiguration`), тож покупка йде без App Store Connect. Транзакції видно в Debug › StoreKit › Manage Transactions: звідти їх можна повернути (refund), видалити, а також схвалити чи відхилити Ask to Buy.
+**Locally in Xcode.** The `Lidarka` scheme launches the app with `App/Lidarka.storekit` (`run.storeKitConfiguration`), so purchases work without App Store Connect. Transactions appear under Debug › StoreKit › Manage Transactions, where you can refund, delete, or approve/decline Ask to Buy.
 
-**TestFlight (sandbox).** Покупки в TestFlight ідуть через sandbox App Store і не списують гроші. Перевіряється лише там:
+**TestFlight (sandbox).** Purchases in TestFlight go through the App Store sandbox and charge no money. Things that can only be verified there:
 
-- що продукт справді приходить з App Store Connect (id, ціна в локальній валюті, локалізовані назва й опис);
-- реальний лист оплати, вхід в Apple Account, Face ID;
-- `AppStore.sync()` з реальним обліковим записом;
-- покупка на одному пристрої з'являється на іншому через `Transaction.updates`;
-- повернення коштів (refund) у sandbox: `revocationDate` має прийти в `Transaction.updates`, і статус зникає. Спосіб ініціювати повернення в sandbox звіряйте з актуальною документацією Apple («Testing refund requests»); локально те саме робить Xcode › Manage Transactions або `SKTestSession.refundTransaction`;
-- Ask to Buy з реальною родиною Family Sharing;
-- бейдж SUPPORTER ♥ і розділ «Для підтримувачів» після справжньої sandbox-покупки й після «Відновити покупки» на другому пристрої;
-- «Запропонувати функцію» на пристрої: з поштовим акаунтом відкривається заповнений системний лист; без акаунта — `mailto:` або адреса з «Скопіювати адресу» (Simulator листів не надсилає).
+- the product loads from App Store Connect (ID, price in local currency, localized name and description);
+- real payment sheet, Apple Account sign-in, Face ID;
+- `AppStore.sync()` against a real account;
+- a purchase made on one device appears on another via `Transaction.updates`;
+- refund in sandbox: `revocationDate` arrives through `Transaction.updates` and supporter status disappears. Check Apple's current documentation ("Testing refund requests") for how to trigger a sandbox refund; locally, Xcode › Manage Transactions or `SKTestSession.refundTransaction` tests the same path;
+- Ask to Buy with a real Family Sharing group;
+- `SUPPORTER ♥` badge and "For supporters" section after a real sandbox purchase and after "Restore purchases" on a second device;
+- "Suggest a feature" on a real device: opens a pre-filled system mail sheet when a mail account is configured, or falls back to `mailto:` / the address with "Copy the address" when not (Simulator cannot send email).
 
-## Що має бути в App Store Connect
+## What must be configured in App Store Connect
 
-1. **Paid Applications Agreement** підписано, а **банківські й податкові дані** заповнено (Business). Без цього продукт не завантажується навіть у sandbox.
-2. **In-App Purchase → Non-Consumable** з Product ID `com.dutchakdev.lidarka.supporter` і Reference Name, наприклад «Supporter (lifetime)».
-3. **Ціна:** $4.99 (інші країни — автоматично).
-4. **Локалізації** (назва ≤ 30, опис ≤ 45 символів): en — «Support Lidarka» / «Support, roadmap and feature suggestions»; uk — «Підтримати Lidarka» / «Підтримка, родмап і пропозиції функцій». Ті самі тексти в `Lidarka.storekit`; джерело — таблиця в [app-store.md](../release/app-store.md#покупка-в-застосунку-підтримати-проєкт).
-5. **Family Sharing** — вимкнено (як у `Lidarka.storekit`). Це не обов'язково, але так простіше пояснювати.
-6. **Review screenshot:** екран «Підтримати проєкт» з кнопкою й ціною, `iphone69-<locale>-light-support.png` із задачі `screens`; **Review notes** — з таблиці в app-store.md.
-7. **Перший IAP подається разом із версією застосунку:** на сторінці версії в розділі «In-App Purchases and Subscriptions» додайте продукт, і він піде на рев'ю разом зі збіркою.
-8. **App Privacy** лишається «Data Not Collected»: дані покупки обробляє Apple, а застосунок нічого не передає з пристрою. Лист «Запропонувати функцію» людина надсилає сама зі своєї пошти, коли захоче: це «optional disclosure» за правилами Apple ([деталі](#розділ-для-підтримувачів)).
+1. **Paid Applications Agreement** signed and **banking and tax details** completed (Business). Without this, the product does not load even in sandbox.
+2. **In-App Purchase → Non-Consumable** with Product ID `com.dutchakdev.lidarka.supporter` and a Reference Name such as `"Supporter (lifetime)"`.
+3. **Price:** $4.99 (other countries priced automatically).
+4. **Localizations** (Display Name ≤ 30, Description ≤ 45 characters): en — `"Support Lidarka"` / `"Support, roadmap and feature suggestions"`; uk — `"Підтримати Lidarka"` / `"Підтримка, родмап і пропозиції функцій"`. The same strings go in `Lidarka.storekit`; source table in [app-store.md](../release/app-store.md#in-app-purchase-support-the-project).
+5. **Family Sharing** — disabled (matching `Lidarka.storekit`). Not mandatory, but simpler to explain.
+6. **Review screenshot:** the "Support the project" screen showing the button and price, `iphone69-<locale>-light-support.png` from the `screens` task; **Review notes** from the table in `app-store.md`.
+7. **The first IAP is submitted alongside an app version:** on the version page under "In-App Purchases and Subscriptions", attach the product so it goes into review with the build.
+8. **App Privacy** stays "Data Not Collected": Apple processes the purchase, and the app transmits nothing off device. The "Suggest a feature" email is sent manually by the user from their own mail app whenever they choose: "optional disclosure" under Apple's rules ([details](#the-for-supporters-section)).
 
-## Відповідність App Review
+## App Review compliance
 
-Прочитано 2026-12-05 на https://developer.apple.com/app-store/review/guidelines/ (розділи 2.3, 3.1.1, 3.1.1(a), 3.1.3, 3.2.2).
+Reviewed on 2026-12-05 at https://developer.apple.com/app-store/review/guidelines/ (sections 2.3, 3.1.1, 3.1.1(a), 3.1.3, 3.2.2).
 
-- **3.1.1:** «Apps may use in-app purchase currencies to enable customers to "tip" the developer or digital content providers in the app.» Покупка за своєю суттю чайові з подякою: бейдж SUPPORTER ♥ і розділ «Для підтримувачів» (родмап, лист розробнику), а в 1.0 ще й ранній доступ до AI-обробки. Усі основні функції застосунку працюють без неї, а розділ і AI-обробка відкриваються лише через IAP, як і вимагає «If you want to unlock features or functionality within your app, … you must use in-app purchase» ([чекліст](#коли-зявиться-ai-обробка)).
-- **2.3 Accurate Metadata:** не можна описувати функції, яких у застосунку немає. Тому текст про AI-обробку є лише в збірці, де вона є (`ReleaseScope.aiProcessing`, `ReleaseScopeTextTests`).
-- **3.1.1, відновлення:** «…you should make sure you have a restore mechanism for any restorable in-app purchases.» Кнопка «Відновити покупки» (`AppStore.sync()` лише після тапу) розташована на тому ж екрані.
-- **3.1.3, вступ, і 3.1.1(a) (anti-steering):** у застосунку немає ні слова про інші способи оплати, ні посилань на них, у жодній країні. Інших способів і немає: підтримка — лише IAP.
-- **3.2.2(x):** не можна змушувати людину до дій, пов'язаних зі стором, «in order to access functionality». Банер-підказку можна закрити, вона з'являється максимум двічі й нічого не блокує; меню «…» і перша секція Налаштувань — звичайні пункти, які нічого не перекривають.
+- **3.1.1:** "Apps may use in-app purchase currencies to enable customers to 'tip' the developer or digital content providers in the app." The purchase is fundamentally a tip with a thank-you: the `SUPPORTER ♥` badge and the "For supporters" section (roadmap, email to the developer), plus early access to AI cleanup in 1.0. Every core feature of the app works without it, and both the section and AI cleanup unlock exclusively through IAP, satisfying "If you want to unlock features or functionality within your app, … you must use in-app purchase" ([checklist](#when-ai-cleanup-ships)).
+- **2.3 Accurate Metadata:** never describe features that are not in the app. AI cleanup copy therefore appears only in builds that include it (`ReleaseScope.aiProcessing`, `ReleaseScopeTextTests`).
+- **3.1.1, restore:** "…you should make sure you have a restore mechanism for any restorable in-app purchases." The "Restore purchases" button (`AppStore.sync()` called only on tap) sits on the same screen.
+- **3.1.3 (intro) and 3.1.1(a) (anti-steering):** the app contains zero mentions of or links to alternative payment methods in any country. None exist: support is IAP-only.
+- **3.2.2(x):** never force users to take App Store actions "in order to access functionality". The prompt banner is dismissible, appears at most twice, and blocks nothing; the "…" menu and the first Settings section are standard non-blocking entries.
 
-## Експорт і приватність
+## Export compliance and privacy
 
-- **`ITSAppUsesNonExemptEncryption = false` лишається правильним.** Після видалення кодів підтримки застосунок не використовує жодної криптографії сам: CryptoKit більше не імпортується, а транзакції перевіряє StoreKit (ОС). За документацією Apple ([Complying with encryption export regulations](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations), прочитано 2026-12-05) значення `NO` ставлять, якщо застосунок «only uses forms of encryption that are exempt from export compliance documentation requirements».
-- **Privacy manifest** (`App/PrivacyInfo.xcprivacy`): StoreKit не належить до required-reason API, а UserDefaults (CA92.1) уже задекларовано; згадку про збережений код з коментаря прибрано. Нових даних, що залишають пристрій, немає, тому «Data Not Collected» лишається. «Запропонувати функцію» не має мережевого коду: лист складає й надсилає системна пошта (MessageUI або `mailto:`), а що в ньому буде, людина бачить до надсилання.
+- **`ITSAppUsesNonExemptEncryption = false` remains accurate.** After removing support codes, the app uses no cryptography of its own: CryptoKit is no longer imported, and StoreKit (the OS) verifies transactions. Per Apple's documentation ([Complying with encryption export regulations](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations), reviewed 2026-12-05), `NO` applies when an app "only uses forms of encryption that are exempt from export compliance documentation requirements".
+- **Privacy manifest** (`App/PrivacyInfo.xcprivacy`): StoreKit is not a required-reason API, and UserDefaults (`CA92.1`) is already declared; the comment referencing the saved code has been removed. No new data leaves the device, so "Data Not Collected" remains accurate. "Suggest a feature" contains no networking code: the system mail client (MessageUI or `mailto:`) composes and sends the email, and the user reviews its contents before sending.

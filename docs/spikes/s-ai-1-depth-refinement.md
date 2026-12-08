@@ -1,126 +1,126 @@
-# Спайк S-AI-1 · Уточнення глибини LiDAR + RGB (Prompt Depth Anything)
+# Spike S-AI-1 · LiDAR + RGB Depth Refinement (Prompt Depth Anything)
 
-> 2026-12-06 · план продукту: [02 · AI на пристрої, спайки S-AI-1 і S-AI](../02-product-plan.md#ai-на-пристрої) · режим: [Швидкий LiDAR](../dev/quick-lidar.md) · інструменти: [`tools/ml`](../../tools/ml/README.md).
-> **Статус:** фаза A (Linux, CPU) завершена. **Вердикт: у злитій моделі Швидкого LiDAR не краще.** Окремі кадри глибини стають помітно кращими, але після злиття TSDF виграшу немає. Інтегрувати зараз не варто. Фаза B (пристрій) — лише вимір вартості, див. нижче.
+> 2026-12-06 · product plan: [02 · On-device AI, Spikes S-AI-1 and S-AI](../02-product-plan.md#on-device-ai) · mode: [Quick LiDAR](../dev/quick-lidar.md) · tools: [`tools/ml`](../../tools/ml/README.md).
+> **Status:** Phase A (Linux, CPU) complete. **Verdict: not better in the fused Quick LiDAR model.** Individual depth frames improve noticeably, but there is no gain after TSDF fusion. Not worth integrating right now. Phase B (on device) is cost measurement only; see below.
 
-## Питання
+## Question
 
-Чи стає модель Швидкого LiDAR кращою, якщо глибину кожного ключового кадру уточнити нейромережею? На вході LiDAR 256×192 як підказка і кадр 1920×1440, на виході щільна метрична глибина. Що саме дивимось: шум на великих площинах, діри, тонкі деталі, скло, дзеркало, темні й глянцеві поверхні, краї, ціна в часі.
+Does a Quick LiDAR model improve if each keyframe's depth is refined by a neural network? Input is 256×192 LiDAR as a prompt plus the 1920×1440 RGB frame; output is dense metric depth. What we evaluate: noise on large planes, holes, thin details, glass, mirrors, dark and glossy surfaces, edges, and runtime cost.
 
-## Кандидат і ліцензія
+## Candidate and License
 
-[Prompt Depth Anything](https://github.com/DepthAnything/PromptDA) (CVPR 2025) бере глибину ARKit LiDAR як «підказку» до RGB і дає метричну глибину до 4K. У спайку — малі чекпойнти ViT-S (25 М параметрів). Код і ваги взято на закріплених ревізіях, ваги перевіряються sha256 (`tools/ml/common.py`).
+[Prompt Depth Anything](https://github.com/DepthAnything/PromptDA) (CVPR 2025) takes ARKit LiDAR depth as a "prompt" alongside RGB and outputs metric depth up to 4K. This spike uses the small ViT-S checkpoints (25M parameters). Code and weights are fetched at pinned revisions, and weights are verified by sha256 (`tools/ml/common.py`).
 
-| Що | Ліцензія | Джерело | Висновок |
+| Asset | License | Source | Verdict |
 |---|---|---|---|
-| Код PromptDA @ `9161547` | Apache-2.0 | [LICENSE](https://github.com/DepthAnything/PromptDA/blob/9161547ca7151e14fcc8f490ad3cc02fa9437483/LICENSE) | ок |
-| `torchhub/facebookresearch_dinov2_main` у тому ж репо (код енкодера) | файл LICENSE — **CC-BY-NC-4.0**: знімок DINOv2 до переліцензування; заголовки файлів змішані | [LICENSE](https://github.com/DepthAnything/PromptDA/blob/9161547ca7151e14fcc8f490ad3cc02fa9437483/torchhub/facebookresearch_dinov2_main/LICENSE) | у застосунок не йде. Граф для Core ML брати з апстріму DINOv2, у якого код і ваги під [Apache-2.0](https://github.com/facebookresearch/dinov2#license) (архітектура та сама) |
-| Ваги `prompt-depth-anything-vits` @ `bdc8715` | Apache-2.0 (картка) | [HF](https://huggingface.co/depth-anything/prompt-depth-anything-vits) | ок |
-| Ваги `prompt-depth-anything-vits-transparent` @ `9380192` (донавчена на HAMMER) | Apache-2.0 (картка) | [HF](https://huggingface.co/depth-anything/prompt-depth-anything-vits-transparent) | ок |
-| Звідки ініціалізація: метрична модель Depth Anything V2 (стаття, §3.4) | Small і Metric-Hypersim-Small — Apache-2.0; Base/Large/Giant — CC-BY-NC-4.0 | [DA-V2 LICENSE](https://github.com/DepthAnything/Depth-Anything-V2#license), [HF](https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Hypersim-Small) | ланцюжок ViT-S чистий |
-| `prompt-depth-anything-vitl` | картка каже Apache-2.0, але велика DA-V2 має CC-BY-NC-4.0 | [HF](https://huggingface.co/depth-anything/prompt-depth-anything-vitl) | не беремо (і для пристрою вона завелика) |
-| Дані навчання: Hypersim (CC BY-SA 3.0), ScanNet++ і ARKitScenes (умови лише для досліджень), HAMMER (ліцензію не вказано) | — | [стаття](https://arxiv.org/abs/2412.14015) | залишковий ризик: умови даних не переходять на опубліковані ваги прямо, а автори випустили ваги під Apache-2.0 |
+| PromptDA code @ `9161547` | Apache-2.0 | [LICENSE](https://github.com/DepthAnything/PromptDA/blob/9161547ca7151e14fcc8f490ad3cc02fa9437483/LICENSE) | ok |
+| `torchhub/facebookresearch_dinov2_main` in the same repo (encoder code) | LICENSE file is **CC-BY-NC-4.0**: DINOv2 snapshot from before relicensing; mixed file headers | [LICENSE](https://github.com/DepthAnything/PromptDA/blob/9161547ca7151e14fcc8f490ad3cc02fa9437483/torchhub/facebookresearch_dinov2_main/LICENSE) | do not ship in the app. Take the Core ML graph from upstream DINOv2, where code and weights are [Apache-2.0](https://github.com/facebookresearch/dinov2#license) (identical architecture) |
+| Weights `prompt-depth-anything-vits` @ `bdc8715` | Apache-2.0 (model card) | [HF](https://huggingface.co/depth-anything/prompt-depth-anything-vits) | ok |
+| Weights `prompt-depth-anything-vits-transparent` @ `9380192` (fine-tuned on HAMMER) | Apache-2.0 (model card) | [HF](https://huggingface.co/depth-anything/prompt-depth-anything-vits-transparent) | ok |
+| Initialization source: Depth Anything V2 metric model (paper, §3.4) | Small and Metric-Hypersim-Small are Apache-2.0; Base/Large/Giant are CC-BY-NC-4.0 | [DA-V2 LICENSE](https://github.com/DepthAnything/Depth-Anything-V2#license), [HF](https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Hypersim-Small) | ViT-S lineage is clean |
+| `prompt-depth-anything-vitl` | card says Apache-2.0, but large DA-V2 is CC-BY-NC-4.0 | [HF](https://huggingface.co/depth-anything/prompt-depth-anything-vitl) | skip (and too large for on-device anyway) |
+| Training data: Hypersim (CC BY-SA 3.0), ScanNet++ and ARKitScenes (research-only terms), HAMMER (license unspecified) | — | [paper](https://arxiv.org/abs/2412.14015) | residual risk: dataset terms do not directly transfer to published weights, and the authors released the weights under Apache-2.0 |
 
-**Ліцензійний вердикт:** обидва чекпойнти ViT-S можна поширювати в застосунку App Store. Умови Apache-2.0: текст ліцензії й NOTICE у [THIRD_PARTY_NOTICES](../../THIRD_PARTY_NOTICES.md), коли модель справді потрапить у застосунок. Код енкодера для конвертації брати з апстріму DINOv2.
+**License verdict:** both ViT-S checkpoints can be shipped in an App Store app. Apache-2.0 obligations: include license text and NOTICE in [THIRD_PARTY_NOTICES](../../THIRD_PARTY_NOTICES.md) if the model actually ships in the app. Use upstream DINOv2 encoder code for conversion.
 
-## Метод
+## Method
 
 ```mermaid
 flowchart LR
-  C[("скан власника<br/>635 кадрів глибини · 78 ключових")] --> R["refine.py · ViT-S<br/>1008×756, CPU"]
-  R --> E["lidarka-ml-eval · FusionCore TSDF<br/>raw · refined · both · fill<br/>15 мм (як наживо) і 8 мм"]
+  C[("owner's scan<br/>635 depth frames · 78 keyframes")] --> R["refine.py · ViT-S<br/>1008×756, CPU"]
+  R --> E["lidarka-ml-eval · FusionCore TSDF<br/>raw · refined · both · fill<br/>15 mm (live) and 8 mm"]
   C --> E
-  E --> M["метрики + PLY + рендери з поз кадрів"]
+  E --> M["metrics + PLY + renders from frame poses"]
 ```
 
-- **Дані** — реальний скан власника з телефона. У кадрі тонкі металеві деталі (рейки, змішувачі, шланг), скляна перегородка, дзеркало й темні глянцеві поверхні. Сирі дані, глибини, меші й картинки лишаються в `reports/` і в репозиторій не йдуть. Тут лише агреговані числа.
-- **Уточнення** (`refine.py`). Ключовий кадр зменшується до 1008×756 (як у авторів: кратне патчу 14, рівно 4:3). Його кадр LiDAR іде підказкою, нулі в ньому заповнюються сусідами. Вихід пишеться з інтринсиками, масштабованими як `CameraIntrinsics.scaled`. Вхід в орієнтації сенсора, як у авторів: поворот «верхом догори» систематично нічого не змінив (на 3 кадрах медіана |Δ| 1,77 см проти 1,69).
-- **Злиття** (`lidarka-ml-eval`, CPU-еталон `TSDFVolume.update` на всіх ядрах). `raw` — усі кадри LiDAR, як «Обробити знову». `refined` — лише 78 уточнених кадрів. `both` — LiDAR + уточнений кадр одразу після свого кадру з вагою 1 або 4. `fill` — те саме, але уточнена глибина лише там, де LiDAR був слабким. `+offset` — від кадру віднято його знакову медіану розбіжності з LiDAR (див. «Зсув»).
-- **Метрики** — [tools/ml/README](../../tools/ml/README.md#режими-й-метрики-lidarka-ml-eval). Площини (6 найбільших, RANSAC) беруться з `raw` і однакові для всіх прогонів. Діри й «фантоми» рахуються проти LiDAR з поз усіх 78 ключових кадрів. Для `raw` стовпчик «Меш − LiDAR» — це узгодженість мешу з власними вхідними даними.
+- **Data** — a real scan from the owner's phone. The scene contains thin metallic details (rails, faucets, hose), a glass partition, a mirror, and dark glossy surfaces. Raw data, depths, meshes, and images stay in `reports/` and are not committed to the repo. Only aggregated numbers appear here.
+- **Refinement** (`refine.py`). Each keyframe is resized to 1008×756 (matching the authors: a multiple of patch size 14, exact 4:3). Its LiDAR frame serves as the prompt, with zeros filled from neighbors. Output is written with intrinsics scaled the same way as `CameraIntrinsics.scaled`. Input stays in sensor orientation, as in the authors' code: rotating "upright" made no systematic difference (across 3 frames, median |Δ| 1.77 cm vs. 1.69).
+- **Fusion** (`lidarka-ml-eval`, CPU reference `TSDFVolume.update` across all cores). `raw` — all LiDAR frames, matching "Reprocess". `refined` — only the 78 refined frames. `both` — LiDAR plus the refined frame immediately after its corresponding frame with weight 1 or 4. `fill` — same, except refined depth is used only where LiDAR confidence was weak. `+offset` — subtracts each frame's signed median discrepancy against LiDAR (see "Scale offset").
+- **Metrics** — [tools/ml/README](../../tools/ml/README.md#lidarka-ml-eval-modes-and-metrics). Planes (6 largest via RANSAC) are extracted from `raw` and reused across all runs. Holes and "phantoms" are measured against LiDAR from all 78 keyframe poses. For `raw`, the "Mesh − LiDAR" column measures self-consistency of the mesh with its own input data.
 
-## Результати
+## Results
 
-Машина: i5-12400F, torch 2.7 CPU (6 потоків). Злиття — CPU, усі 12 потоків. Час відносний: на пристрої злиття йде на GPU.
+Machine: i5-12400F, torch 2.7 CPU (6 threads). Fusion runs on CPU across all 12 threads. Timings are relative: on device, fusion runs on the GPU.
 
-**Уточнена глибина проти LiDAR** (пікселі високої впевненості, 78 кадрів):
+**Refined depth vs. LiDAR** (high-confidence pixels, 78 frames):
 
-| Модель | |Δ| мед / p90, см | Знаковий зсув, см | Після `offset`, мед / p90, см | Час на кадр, 1008×756 | 672×504 |
+| Model | |Δ| med / p90, cm | Signed offset, cm | After `offset`, med / p90, cm | Time per frame, 1008×756 | 672×504 |
 |---|---|---|---|---|---|
-| vits | 1,40 / 2,90 | **+1,40** | 0,31 / 1,17 | 2,35 с (p90 2,59) | 0,71 с |
-| vits-transparent | 0,90 / 1,60 | **+0,90** | 0,14 / 0,47 | 2,39 с | — |
+| vits | 1.40 / 2.90 | **+1.40** | 0.31 / 1.17 | 2.35 s (p90 2.59) | 0.71 s |
+| vits-transparent | 0.90 / 1.60 | **+0.90** | 0.14 / 0.47 | 2.39 s | — |
 
-Слабкі пікселі LiDAR (впевненість низька або немає) — 5,3 % кадру, і 94 % з них бачить меш `raw` з інших кадрів. Там уточнена глибина відрізняється від мешу на 8,7–8,9 см (медіана; подалі від країв — 8,2), а сам слабкий LiDAR — на 9,4 (9,0). Отже, слабкі значення модель виправляє лише на ~0,5–0,8 см і переважно йде за підказкою.
+Weak LiDAR pixels (low or zero confidence) make up 5.3% of a frame, and 94% of them are seen by the `raw` mesh from other frames. On those pixels, refined depth differs from the mesh by 8.7–8.9 cm (median; away from edges: 8.2), while weak LiDAR itself differs by 9.4 (9.0). Thus the model improves weak values by only ~0.5–0.8 cm and mostly follows the prompt.
 
-**Злиття, 15 мм** (воксель запису, деталізація «Звичайна»):
+**Fusion, 15 mm** (capture voxel, "Normal" detail):
 
-| Прогін | Модель | Кадрів | Трикутн. до спрощ. | Межа, м/м² | Площини RMS, мм | Локально 10 см, мм | Зсув площин, мм | Пропущено, % | Фантом, % | Слабкі покрито, % | Меш − LiDAR, мед / p90, см | Злиття + фіналізація, с |
+| Run | Model | Frames | Pre-decim. tri | Boundary, m/m² | Planes RMS, mm | Local 10 cm, mm | Plane shift, mm | Missed, % | Phantom, % | Weak covered, % | Mesh − LiDAR, med / p90, cm | Fuse + finalize, s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| raw | — | 635 | 488 тис. | 7,24 | 4,91 | 0,42 | −0,3 | 5,00 | 5,33 | 93,9 | 0,57 / 2,40 | 1,2 + 0,4 |
-| refined | vits | 78 | 437 тис. | 9,82 | 6,41 | 0,73 | −13,7 | 12,13 | 5,22 | 87,7 | 1,72 / 5,46 | 1,4 + 0,4 |
-| refined | transparent | 78 | 428 тис. | 9,86 | 5,75 | 0,61 | −9,1 | 9,27 | 5,28 | 87,8 | 1,07 / 3,91 | 1,4 + 0,4 |
-| refined+offset | transparent | 78 | 415 тис. | 10,32 | 5,73 | 0,58 | −0,9 | 8,35 | 5,38 | 87,0 | 0,55 / 2,85 | 1,5 + 0,3 |
-| both | vits | 713 | 514 тис. | 6,88 | 5,15 | 0,46 | −2,6 | 5,75 | 5,24 | 95,1 | 0,59 / 2,83 | 2,6 + 0,4 |
-| both+offset | vits | 713 | 502 тис. | 7,52 | 5,16 | 0,42 | −0,6 | 5,32 | 5,37 | 95,0 | 0,57 / 2,50 | 2,7 + 0,4 |
-| both+offset | transparent | 713 | 500 тис. | 7,67 | 5,08 | 0,41 | −0,5 | 5,17 | 5,39 | 94,9 | 0,56 / 2,43 | 2,6 + 0,4 |
-| both+offset, вага 4 | transparent | 713 | 506 тис. | 7,65 | 5,23 | 0,43 | −0,8 | 5,42 | 5,32 | 94,7 | 0,53 / 2,46 | 2,8 + 0,4 |
-| fill+offset | transparent | 713 | 502 тис. | 7,89 | 5,10 | 0,42 | −0,4 | 5,27 | 5,46 | 94,2 | 0,58 / 2,45 | 1,6 + 0,5 |
+| raw | — | 635 | 488k | 7.24 | 4.91 | 0.42 | −0.3 | 5.00 | 5.33 | 93.9 | 0.57 / 2.40 | 1.2 + 0.4 |
+| refined | vits | 78 | 437k | 9.82 | 6.41 | 0.73 | −13.7 | 12.13 | 5.22 | 87.7 | 1.72 / 5.46 | 1.4 + 0.4 |
+| refined | transparent | 78 | 428k | 9.86 | 5.75 | 0.61 | −9.1 | 9.27 | 5.28 | 87.8 | 1.07 / 3.91 | 1.4 + 0.4 |
+| refined+offset | transparent | 78 | 415k | 10.32 | 5.73 | 0.58 | −0.9 | 8.35 | 5.38 | 87.0 | 0.55 / 2.85 | 1.5 + 0.3 |
+| both | vits | 713 | 514k | 6.88 | 5.15 | 0.46 | −2.6 | 5.75 | 5.24 | 95.1 | 0.59 / 2.83 | 2.6 + 0.4 |
+| both+offset | vits | 713 | 502k | 7.52 | 5.16 | 0.42 | −0.6 | 5.32 | 5.37 | 95.0 | 0.57 / 2.50 | 2.7 + 0.4 |
+| both+offset | transparent | 713 | 500k | 7.67 | 5.08 | 0.41 | −0.5 | 5.17 | 5.39 | 94.9 | 0.56 / 2.43 | 2.6 + 0.4 |
+| both+offset, weight 4 | transparent | 713 | 506k | 7.65 | 5.23 | 0.43 | −0.8 | 5.42 | 5.32 | 94.7 | 0.53 / 2.46 | 2.8 + 0.4 |
+| fill+offset | transparent | 713 | 502k | 7.89 | 5.10 | 0.42 | −0.4 | 5.27 | 5.46 | 94.2 | 0.58 / 2.45 | 1.6 + 0.5 |
 
-**Злиття, 8 мм** (дрібніше, ніж «Висока» на 1–2 м):
+**Fusion, 8 mm** (finer than "High" at 1–2 m):
 
-| Прогін | Модель | Кадрів | Трикутн. до спрощ. | Межа, м/м² | Площини RMS, мм | Локально 10 см, мм | Зсув площин, мм | Пропущено, % | Фантом, % | Слабкі покрито, % | Меш − LiDAR, мед / p90, см | Злиття + фіналізація, с |
+| Run | Model | Frames | Pre-decim. tri | Boundary, m/m² | Planes RMS, mm | Local 10 cm, mm | Plane shift, mm | Missed, % | Phantom, % | Weak covered, % | Mesh − LiDAR, med / p90, cm | Fuse + finalize, s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| raw | — | 635 | 1875 тис. | 13,84 | 5,78 | 0,61 | −3,5 | 8,47 | 5,26 | 90,8 | 0,54 / 3,95 | 1,9 + 1,9 |
-| refined | vits | 78 | 1618 тис. | 18,06 | 6,50 | 0,81 | −15,2 | 16,32 | 5,50 | 86,8 | 2,09 / 6,88 | 2,8 + 1,9 |
-| refined | transparent | 78 | 1565 тис. | 16,76 | 5,73 | 0,66 | −10,9 | 12,50 | 5,57 | 86,6 | 1,18 / 5,58 | 1,7 + 1,7 |
-| refined+offset | transparent | 78 | 1517 тис. | 17,55 | 5,91 | 0,65 | −2,7 | 10,95 | 5,61 | 85,8 | 0,52 / 4,29 | 1,7 + 1,5 |
-| both | vits | 713 | 2340 тис. | 12,32 | 7,14 | 1,62 | −8,2 | 12,27 | 5,20 | 91,6 | 0,65 / 5,99 | 3,9 + 2,4 |
-| both+offset | vits | 713 | 1930 тис. | 15,00 | 5,92 | 0,63 | −4,0 | 9,41 | 5,56 | 91,8 | 0,55 / 4,50 | 3,9 + 2,1 |
-| both+offset | transparent | 713 | 1905 тис. | 13,93 | 5,82 | 0,58 | −3,7 | 8,66 | 5,31 | 92,5 | 0,53 / 4,10 | 3,9 + 2,0 |
-| both+offset, вага 4 | transparent | 713 | 1989 тис. | 13,72 | 5,77 | 0,55 | −3,6 | 8,67 | 5,27 | 93,1 | 0,51 / 4,27 | 3,9 + 2,1 |
-| fill+offset | transparent | 713 | 1910 тис. | 14,81 | 5,88 | 0,62 | −3,7 | 8,86 | 5,38 | 91,3 | 0,55 / 4,07 | 2,7 + 2,1 |
+| raw | — | 635 | 1,875k | 13.84 | 5.78 | 0.61 | −3.5 | 8.47 | 5.26 | 90.8 | 0.54 / 3.95 | 1.9 + 1.9 |
+| refined | vits | 78 | 1,618k | 18.06 | 6.50 | 0.81 | −15.2 | 16.32 | 5.50 | 86.8 | 2.09 / 6.88 | 2.8 + 1.9 |
+| refined | transparent | 78 | 1,565k | 16.76 | 5.73 | 0.66 | −10.9 | 12.50 | 5.57 | 86.6 | 1.18 / 5.58 | 1.7 + 1.7 |
+| refined+offset | transparent | 78 | 1,517k | 17.55 | 5.91 | 0.65 | −2.7 | 10.95 | 5.61 | 85.8 | 0.52 / 4.29 | 1.7 + 1.5 |
+| both | vits | 713 | 2,340k | 12.32 | 7.14 | 1.62 | −8.2 | 12.27 | 5.20 | 91.6 | 0.65 / 5.99 | 3.9 + 2.4 |
+| both+offset | vits | 713 | 1,930k | 15.00 | 5.92 | 0.63 | −4.0 | 9.41 | 5.56 | 91.8 | 0.55 / 4.50 | 3.9 + 2.1 |
+| both+offset | transparent | 713 | 1,905k | 13.93 | 5.82 | 0.58 | −3.7 | 8.66 | 5.31 | 92.5 | 0.53 / 4.10 | 3.9 + 2.0 |
+| both+offset, weight 4 | transparent | 713 | 1,989k | 13.72 | 5.77 | 0.55 | −3.6 | 8.67 | 5.27 | 93.1 | 0.51 / 4.27 | 3.9 + 2.1 |
+| fill+offset | transparent | 713 | 1,910k | 14.81 | 5.88 | 0.62 | −3.7 | 8.86 | 5.38 | 91.3 | 0.55 / 4.07 | 2.7 + 2.1 |
 
-Фінальна модель після спрощення в усіх прогонах ≈ 150 тис. трикутників (бюджет «Звичайна»). Картинки «фото | raw | refined | both» з поз 10 ключових кадрів лежать у `reports/s-ai-1/eval-*/compare/`, прев'ю глибин — у `reports/s-ai-1/refined-*/preview/`. Обидві теки локальні, у репозиторії їх немає.
+The final decimated model is ≈ 150k triangles across all runs ("Normal" budget). "Photo | raw | refined | both" comparisons rendered from 10 keyframe poses live in `reports/s-ai-1/eval-*/compare/`, and depth previews live in `reports/s-ai-1/refined-*/preview/`. Both directories are local and excluded from the repository.
 
-## Що видно
+## Findings
 
-- **Зсув масштабу.** Модель ставить поверхні на 0,9 см (transparent) або 1,4 см (vits) далі за LiDAR. Зсув сталий по глибині: нахил 0,996–1,007, вільний член +1,2…2,1 см на трьох кадрах від 0,5 до 3 м. На власному прикладі авторів iPhone теж +1,7 / +1,8 см, тож це властивість моделі, а не нашого конвеєра. Без вирівнювання стіни відʼїжджають на 9–15 мм. На 8 мм `both` дає подвійні поверхні: у vits +25 % трикутників і локальний шум ×2,7. Хто правий, LiDAR чи модель, без рулетки не сказати. Точність застосунку (S2: ≤ 1 см на 1 м) спирається на LiDAR, тому вирівнювання `offset` обовʼязкове.
-- **Тонкі деталі.** У окремому кадрі модель чітко малює змішувачі, петлю шланга й рейки там, де LiDAR їх не має або розмиває. Transparent робить це чіткіше, а vits розмазує рейку в тло. **У злитому меші цього немає в жодному режимі**, навіть з `--keep-small` (без прибирання дрібних шматків). Деталь у 2–3 см займає 1–2 вокселі. Інші кадри з похибкою пози ~1 см вирізають її як вільний простір, а точкова вибірка вокселя з різкої глибини 1008×756 частіше промахується повз неї, ніж з розмитої 256×192. У vits навіть та частина рейки, що була в `raw` 15 мм, зникає в `refined` і `both`.
-- **Дзеркало.** Обидві моделі йдуть за підказкою LiDAR і малюють відбиту кімнату за дзеркалом, а не площину дзеркала. Допомоги від них тут немає: дзеркало лишається задачею геометричного фільтра.
-- **Скло.** vits бачить крізь скло, як і LiDAR. Transparent біля рами й рейки домальовує вузьку смугу скла, але цілої площини не дає. У меші скла немає в жодному режимі.
-- **Темні й глянцеві поверхні, краї.** Краї й обідки, де LiDAR слабкий, у кадрі заповнені правдоподібно. Але на межах глибини модель дає плавний перехід від переднього плану до тла («літаючі» пікселі). Через це в `refined` з'являються бахрома й діри біля силуетів: межа +20–50 %, пропущено +2,5–8 п. п.
-- **Площини.** 635 усереднених кадрів LiDAR уже гладкі: 0,42 мм локально на 15 мм. 78 уточнених кадрів самі дають шумніше (0,58–0,73), а разом з LiDAR — те саме, що й `raw`. Єдиний помітний плюс — 8 мм, `both+offset` з вагою 4 (transparent): локальний шум −10 % (0,55 проти 0,61) і +2,3 п. п. покриття слабких пікселів. Але дір не менше (8,67 % проти 8,47 %).
-- **Час.** CPU: 2,4 с на кадр при 1008×756 і 0,7 с при 672×504, тобто ~3 хв на 78 кадрів. Злиття `both` удвічі довше за `raw`, бо інтегрується 713 кадрів і кожен уточнений має 0,76 Мп.
+- **Scale offset.** The model places surfaces 0.9 cm (transparent) or 1.4 cm (vits) farther than LiDAR. The bias is constant with depth: slope 0.996–1.007, intercept +1.2…2.1 cm across three frames from 0.5 to 3 m. The authors' own iPhone sample shows +1.7 / +1.8 cm as well, so this is a property of the model rather than our pipeline. Without alignment, walls shift by 9–15 mm. At 8 mm, `both` produces doubled surfaces: vits gains +25% triangles and ×2.7 local noise. Without a tape measure we cannot tell whether LiDAR or the model is closer to ground truth. App accuracy (S2: ≤ 1 cm per 1 m) relies on LiDAR, making `offset` alignment mandatory.
+- **Thin details.** In an individual frame, the model cleanly delineates faucets, the hose loop, and rails where LiDAR misses or blurs them. Transparent renders them sharper, while vits smears the rail into the background. **None of that survives in the fused mesh in any mode**, even with `--keep-small` (skipping small-component removal). A 2–3 cm feature spans only 1–2 voxels. Other frames with ~1 cm pose error carve it away as free space, and point sampling a voxel from crisp 1008×756 depth misses it more often than from blurred 256×192 depth. With vits, even the section of rail present in 15 mm `raw` vanishes in `refined` and `both`.
+- **Mirror.** Both models follow the LiDAR prompt and predict the reflected room behind the mirror rather than the mirror plane itself. They do not help here: mirrors remain a geometric filtering problem.
+- **Glass.** vits sees straight through glass just like LiDAR. Transparent fills a narrow strip of glass near the frame and rail, but does not recover the full plane. Glass does not appear in the mesh in any mode.
+- **Dark and glossy surfaces, edges.** Edges and rims where LiDAR is weak are filled in plausibly per frame. However, at depth discontinuities the model produces smooth ramps from foreground to background ("flying" pixels). As a result, `refined` develops fringes and holes around silhouettes: boundary length +20–50%, missed +2.5–8 pp.
+- **Planes.** 635 averaged LiDAR frames are already smooth: 0.42 mm local RMS at 15 mm. 78 refined frames on their own are noisier (0.58–0.73), and combined with LiDAR match `raw`. The only noticeable positive is 8 mm `both+offset` weight 4 (transparent): −10% local noise (0.55 vs. 0.61) and +2.3 pp weak-pixel coverage. Even there, holes do not decrease (8.67% vs. 8.47%).
+- **Time.** CPU: 2.4 s per frame at 1008×756 and 0.7 s at 672×504, i.e. ~3 min for 78 frames. `both` fusion takes twice as long as `raw` because it integrates 713 frames and each refined frame is 0.76 MP.
 
-## Core ML (без пристрою)
+## Core ML (Off-Device)
 
-`convert_coreml.py` на Linux (coremltools 9.0, torch 2.7) **конвертує** ViT-S в ML Program FP16 (`iOS17`). Пакет кладеться в `~/.cache/lidarka-ml/coreml`, у репозиторій не комітиться.
+`convert_coreml.py` on Linux (coremltools 9.0, torch 2.7) **converts** ViT-S into an FP16 ML Program (`iOS17`). The package is written to `~/.cache/lidarka-ml/coreml` and is not committed to the repo.
 
-- Як є, без змін, не конвертуються дві операції: `quantile` (мін/макс підказки) і `upsample_bicubic2d` (інтерполяція позиційних ембедингів DINOv2). Дві зміни лише для експорту знімають обидві: `amin`/`amax` замість `quantile(0/1)` і ембединг, порахований один раз для фіксованого розміру. Вихід у fp32 від цього не змінюється (max |Δ| 0,0000 мм). Після змін непідтримуваних операцій немає.
-- Входи: `image` — ImageType RGB 1008×756 (або 672×504), масштаб 1/255; `prompt_depth` — 1×1×192×256 float32, метри. Вихід `depth` — 1×1×756×1008 (504×672), метри. 1236 операцій MIL: `const` 843, `linear` 48, `conv` 43, `layer_norm` 28, `matmul` 24, `softmax` 12…
-- Розмір: **52,2 МБ** (1008×756) і **50,5 МБ** (672×504). Це більше за весь бюджет застосунку ≤ 50 МБ, тож ваги — окреме завантаження або палетизація до 8 / 6 біт. Якість після палетизації — питання фази B.
-- Передбачення, компіляція під ANE і точність FP16 на Linux недоступні: немає `libcoremlpython`. Це фаза B.
+- Unmodified, two ops fail conversion: `quantile` (prompt min/max) and `upsample_bicubic2d` (DINOv2 positional embedding interpolation). Two export-only patches eliminate both: `amin`/`amax` in place of `quantile(0/1)`, and positional embeddings precomputed once for the fixed input size. FP32 output is unchanged (max |Δ| 0.0000 mm). After patching, zero unsupported ops remain.
+- Inputs: `image` — ImageType RGB 1008×756 (or 672×504), scale 1/255; `prompt_depth` — 1×1×192×256 float32, meters. Output `depth` — 1×1×756×1008 (504×672), meters. 1,236 MIL ops: `const` 843, `linear` 48, `conv` 43, `layer_norm` 28, `matmul` 24, `softmax` 12…
+- Size: **52.2 MB** (1008×756) and **50.5 MB** (672×504). That exceeds the entire ≤ 50 MB app budget, so weights would require on-demand download or 8-/6-bit palettization. Post-palettization quality is a Phase B question.
+- Inference, ANE compilation, and FP16 accuracy cannot be tested on Linux (`libcoremlpython` is unavailable). Those belong to Phase B.
 
-## Вердикт
+## Verdict
 
-**Не краще** для Швидкого LiDAR у нинішньому вигляді, тобто TSDF 8–15 мм на позах ARKit.
+**Not better** for Quick LiDAR as currently built, i.e. 8–15 mm TSDF on ARKit poses.
 
-1. Жодна метрика злитої моделі на вокселі запису (15 мм) не покращилась понад шум. Діри не зменшились у жодному режимі. Тонкі деталі, скло й дзеркало виглядають так само або гірше.
-2. Сирий вихід моделі зсуває поверхні на +0,9…1,4 см. Без вирівнювання на кожен кадр він погіршує розміри.
-3. Вартість: ~50 МБ ваг і 0,7–2,4 с CPU на кадр. Ціну на ANE ще треба виміряти.
+1. No metric of the fused model at capture voxel size (15 mm) improved beyond noise. Holes did not decrease in any mode. Thin details, glass, and mirrors look the same or worse.
+2. Raw model output shifts surfaces by +0.9…1.4 cm. Without per-frame alignment it degrades dimensional accuracy.
+3. Cost: ~50 MB of weights and 0.7–2.4 s CPU per frame. ANE cost still needs to be measured.
 
-Модель цінна там, де глибину кадру використовують напряму, без TSDF. Найближчий кандидат — тест видимості в атласі текстур: `TextureKeyframe` бере глибину ключового кадру, і різкі силуети зменшили б затікання текстури через краї. Ще варіанти — маски об'єкта й вимірювання тонких деталей по одному кадру. Це тема окремого спайку, а не цього.
+The model is valuable where per-frame depth is used directly without TSDF. The closest candidate is the visibility test in the texture atlas: `TextureKeyframe` consumes keyframe depth, and crisp silhouettes would reduce texture bleeding across edges. Other candidates are object masks and single-frame measurements of thin details. Those belong to a separate spike, not this one.
 
-**Якщо повертатись до злиття**, то так: лише на фіналізації (не під час запису, бо ANE/GPU і нагрів зайняті живим злиттям), лише ключові кадри, `offset` на кожен кадр, `both` з вагою ~4 на вокселі «Високої» (7,5–8 мм), transparent-чекпойнт. Спершу на Linux потрібно показати режим злиття, що зберігає тонкі деталі (локальний дрібний об'єм навколо них або ваги з урахуванням країв глибини). Цих інструментів для цього вистачає.
+**If revisiting fusion**, use this setup: finalization only (not during live capture, when ANE/GPU and thermals are busy with live fusion), keyframes only, per-frame `offset`, `both` with weight ~4 at "High" voxel size (7.5–8 mm), and the transparent checkpoint. First, prove on Linux a fusion method that preserves thin details (a local fine volume around them or depth-edge-aware weights). These tools are sufficient for that exploration.
 
-## Фаза B (на пристрої) — план
+## Phase B (On Device) — Plan
 
-Лише вимір вартості, без інтеграції в UI. Мета — закрити відкриті числа на випадок, якщо інша задача (атлас, маски) захоче цю модель.
+Cost measurement only, with no UI integration. Goal: close the open numbers in case another feature (atlas, masks) wants this model.
 
-| # | Що | Як | Ціль |
+| # | Item | How | Target |
 |---|---|---|---|
-| B1 | FP16 проти FP32 і палетизація 8 / 6 біт | build-Mac: обидва `.mlpackage`, приклад авторів, |Δ| проти torch fp32 | медіана ≤ 2 мм; 8 біт ≤ 26 МБ без втрати |
-| B2 | Час і пам'ять на ANE | внутрішній бенчмарк у Debug / TestFlight (як діагностика S2), iPhone 18 Pro Max: холодне завантаження, мс на кадр при 672×504 і 1008×756, пік пам'яті, 78 кадрів поспіль (нагрів) | ≤ 0,2 с на кадр, тобто фіналізація +≤ 15 с на 78 кадрів; без `.serious` |
-| B3 | Хто правий щодо масштабу | скан з 2–3 відстанями, виміряними рулеткою: LiDAR проти моделі | рішення, чи лишати `offset` до LiDAR |
-| B4 | Доставка ваг | Background Assets або завантаження за вимогою, перевірка підпису й sha256 | поза бюджетом застосунку ≤ 50 МБ |
+| B1 | FP16 vs. FP32 and 8-/6-bit palettization | build-Mac: both `.mlpackage` bundles, authors' sample, |Δ| vs. torch fp32 | median ≤ 2 mm; 8-bit ≤ 26 MB with no quality loss |
+| B2 | ANE latency and memory | internal benchmark in Debug / TestFlight (like S2 diagnostics), iPhone 18 Pro Max: cold load, ms/frame at 672×504 and 1008×756, peak memory, 78 consecutive frames (thermals) | ≤ 0.2 s/frame, i.e. finalization +≤ 15 s for 78 frames; no `.serious` |
+| B3 | Scale ground truth | scan with 2–3 tape-measured distances: LiDAR vs. model | decide whether to keep `offset` to LiDAR |
+| B4 | Weight delivery | Background Assets or on-demand download, signature and sha256 verification | outside the ≤ 50 MB app budget |
 
-Відтворити: [tools/ml/README](../../tools/ml/README.md). `scripts/swift-linux.sh test` перевіряє читання формату, масштабування інтринсиків і злиття (`LidarkaMLEvalTests`).
+To reproduce: [tools/ml/README](../../tools/ml/README.md). `scripts/swift-linux.sh test` tests format parsing, intrinsics scaling, and fusion (`LidarkaMLEvalTests`).

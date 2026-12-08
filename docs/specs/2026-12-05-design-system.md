@@ -1,100 +1,100 @@
-# Spec · Дизайн-система в коді (крок 1 MVP)
+# Spec · Design System in Code (MVP Step 1)
 
-> 2026-12-05 · джерела: [05 · Дизайн v1](../05-design-review.md), [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), [ТЗ §9–§11](../03-design-brief.md).
+> 2026-12-05 · sources: [05 · Design v1](../05-design-review.md), [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), [Brief §9–§11](../03-design-brief.md).
 
-**Мета:** кожен екран MVP складається з готових токенів і компонентів. У коді екранів немає жодного довільного кольору, шрифту чи відступу.
+**Goal:** every MVP screen is composed from ready-made tokens and components. Screen code contains zero ad-hoc colors, fonts, or spacing values.
 
-**Не входить:** самі екрани (крок 2+); компоненти переглядача й експорту (`PresetCard`, `FormatRow`, `LiveEstimate`, `ChecklistRow`, `Gizmo3D`, `MeasurePin`) — це крок 5 і v1.0; Mac-компаньйон.
+**Out of scope:** the screens themselves (step 2+); viewer and export components (`PresetCard`, `FormatRow`, `LiveEstimate`, `ChecklistRow`, `Gizmo3D`, `MeasurePin`) — those belong to step 5 and v1.0; Mac companion.
 
-## Архітектура
+## Architecture
 
 ```mermaid
 flowchart LR
-  T["DesignTokens<br/>(LidarkaCore, Foundation-only)<br/>кольори light/dark/capture · відступи · радіуси · WCAG-контраст"] --> UI["LidarkaUI<br/>(окремий пакет, SwiftUI)<br/>Color/Font-мапінг · компоненти · галерея"]
-  UI --> APP["Lidarka (app)<br/>екрани з кроку 2"]
-  T -. тести на Linux .-> L[scripts/swift-linux.sh test]
-  UI -. тести на симуляторі .-> M[remote-xcode run test]
+  T["DesignTokens<br/>(LidarkaCore, Foundation-only)<br/>light/dark/capture colors · spacing · radii · WCAG contrast"] --> UI["LidarkaUI<br/>(separate package, SwiftUI)<br/>Color/Font mapping · components · gallery"]
+  UI --> APP["Lidarka (app)<br/>screens from step 2"]
+  T -. Linux tests .-> L[scripts/swift-linux.sh test]
+  UI -. Simulator tests .-> M[remote-xcode run test]
 ```
 
-- **`DesignTokens`** — новий портабельний target у `Packages/LidarkaCore`. Містить значення токенів як дані (sRGB), відступи й радіуси, а також функцію контрасту WCAG 2.x. Тестується на Linux. Пізніше його ж візьме Mac-компаньйон.
-- **`LidarkaUI`** — новий пакет `Packages/LidarkaUI`. Мапить токени в SwiftUI (`Color`, `Font`, `ShapeStyle`), містить компоненти та галерею. Може бути лише для iOS, якщо так простіше (`UIColor(dynamicProvider:)`).
-- **Додаток** підключає `LidarkaUI` через `project.yml`. Тести пакета входять у схему `Lidarka`.
+- **`DesignTokens`** — new portable target in `Packages/LidarkaCore`. Holds token values as data (sRGB), spacing and radii, plus a WCAG 2.x contrast function. Tested on Linux. The Mac companion will reuse it later.
+- **`LidarkaUI`** — new package `Packages/LidarkaUI`. Maps tokens into SwiftUI (`Color`, `Font`, `ShapeStyle`) and contains the components and gallery. May be iOS-only if simpler (`UIColor(dynamicProvider:)`).
+- **The app** links `LidarkaUI` via `project.yml`. The package tests are included in the `Lidarka` scheme.
 
-## Токени
+## Tokens
 
-Значення беремо з PDF. Частину вже заміряно в [05 §Токени](../05-design-review.md); решту знімаємо так само: `pdftoppm -r 144` + `magick … -format '%[hex:p{x,y}]'`. Кожне значення документуємо з аркушем, звідки воно взяте.
+Values are sampled from the PDF. Some are already measured in [05 §Tokens](../05-design-review.md); the rest are sampled the same way: `pdftoppm -r 144` + `magick … -format '%[hex:p{x,y}]'`. Every value is documented with the sheet it came from.
 
-| Група | Токени | Примітки |
+| Group | Tokens | Notes |
 |---|---|---|
-| Фони | `bg.primary` · `bg.secondary` · `bg.elevated` · `bg.capture` | capture — завжди темний |
-| Текст | `fg.primary` · `fg.secondary` · `fg.tertiary` · `fg.onAccent` | AA: ≥ 4.5:1 на своїх фонах |
-| Акцент | `accent` · `accent.pressed` | монохром: `#171717` / `#F8F8F6`; синхронно з `AccentColor` в Assets |
-| Лінії | `separator` · `stroke.subtle` | |
-| Семантика | `state.warning` · `state.danger` · `state.success` · `state.info` | на базі системних; помаранчевий — з **темним** текстом |
-| Покриття | `coverage.good` · `coverage.partial` · `coverage.none` | яскравість + патерн (none — штрихування), без червоного й зеленого |
-| Осі | `axis.x` · `axis.y` · `axis.z` | системні red / green / blue; літери X / Y / Z обов'язкові |
+| Backgrounds | `bg.primary` · `bg.secondary` · `bg.elevated` · `bg.capture` | capture is always dark |
+| Text | `fg.primary` · `fg.secondary` · `fg.tertiary` · `fg.onAccent` | AA: ≥ 4.5:1 on their respective backgrounds |
+| Accent | `accent` · `accent.pressed` | monochrome: `#171717` / `#F8F8F6`; kept in sync with `AccentColor` in Assets |
+| Lines | `separator` · `stroke.subtle` | |
+| Semantic | `state.warning` · `state.danger` · `state.success` · `state.info` | based on system colors; orange uses **dark** text |
+| Coverage | `coverage.good` · `coverage.partial` · `coverage.none` | luminance + pattern (none uses hatching), no red/green pair |
+| Axes | `axis.x` · `axis.y` · `axis.z` | system red / green / blue; X / Y / Z letters required |
 
-**Теми:** Light, Dark, Capture. Capture завжди темна, з максимальним контрастом над камерою.
-**Відступи:** база 4 pt; поля екрана 16 / 20 pt. **Радіуси:** картки 20–24 pt, кнопки — capsule.
-**Типографіка:**
-- системні text styles з Dynamic Type; заголовки — `largeTitle` bold, як «Скани»;
-- числа — `monospacedDigit()`; технічні значення (трикутники, формати, версія пайплайна) — SF Mono;
-- довільних кеглів немає.
+**Themes:** Light, Dark, Capture. Capture is always dark, with maximum contrast over the camera feed.
+**Spacing:** 4 pt base; 16 / 20 pt screen margins. **Radii:** cards 20–24 pt, buttons are capsule-shaped.
+**Typography:**
+- system text styles with Dynamic Type; headings use bold `largeTitle`, as in "Scans";
+- numbers use `monospacedDigit()`; technical values (triangles, formats, pipeline version) use SF Mono;
+- no arbitrary point sizes.
 
-## Компоненти
+## Components
 
-Кожен компонент має:
-- варіанти й стани: default / pressed / disabled / loading;
-- light, dark і capture, де це доречно;
-- коректну роботу до AX5 (HUD — до XXXL);
-- VoiceOver-мітки;
-- `#Preview` і місце в галереї.
+Every component has:
+- variants and states: default / pressed / disabled / loading;
+- light, dark, and capture themes where appropriate;
+- proper behavior up to AX5 (HUD up to XXXL);
+- VoiceOver labels;
+- `#Preview` and a slot in the gallery.
 
-| Компонент | Аркуш PDF | Для екранів |
+| Component | PDF Sheet | Used on Screens |
 |---|---|---|
-| Кнопки: `primary` (capsule, accent) · `secondary` · `destructive` (текст) · `circleIcon` (44 pt; glass-варіант над камерою) | 1, 2, 9, 16 | усі |
-| `ScanButton` — плаваюча капсула «Сканувати» | 3 | S04 |
-| `FilterChipBar` — горизонтальні чипи з лічильником («Усі · 24») | 3 | S04 |
-| `ScanCard` + `StatusBadge` (обробляється N %, Максимум · Mac, тільки сирі дані — пунктир, помилка, імпорт, демо) + смужка прогресу | 3, 5 | S04, S27 |
-| `Banner` (info / warning / success / danger; заголовок, підзаголовок, дія) | 5, 9 | S04, S27, S29 |
-| `EmptyState` (ілюстрація + заголовок + текст + дія) | 5 | S04, S27 |
-| `SkeletonCard` (без shimmer при Reduce Motion) | 5 | S04 |
-| `InterruptState` — повноекранний і рядковий варіанти, плюс каталог `InterruptKind` з текстами | 9, 17 | S03, S29 |
-| `StorageMeter` — сегменти + легенда; сирі дані заштриховані | 6, 16 | S05, S24 |
-| `ProgressStages` — Кадри · Реконструкція · Текстури · Збереження; % і ETA | 12 | S15 |
-| `DeviceCapabilityRow` — ✓ / «частково» / недоступно + пояснення | 1 | S02, S23 |
-| `AccuracyBadge` — «±2 мм» + метод + info | 6, 13 | S05, S16 |
-| `PillPicker` — сегментований вибір (Авто/Ручна, Текстура/Глина/Сітка/Точність) у світлому й capture-стилі | 8, 11, 13 | S09, S12, S16 |
-| `FeedbackChip` (info glass / warning помаранчевий / blocking) і `HUDCounter` («Прохід 1 з 3», «84 / 200») | 8, 19 | S09, S12, S13 |
-| `ProgressRing` — кільце з % моноширинними цифрами | 8, 9 | S09 |
+| Buttons: `primary` (capsule, accent) · `secondary` · `destructive` (text) · `circleIcon` (44 pt; glass variant over camera) | 1, 2, 9, 16 | all |
+| `ScanButton` — floating "Scan" capsule | 3 | S04 |
+| `FilterChipBar` — horizontal chips with counts ("All · 24") | 3 | S04 |
+| `ScanCard` + `StatusBadge` (processing N%, Maximum · Mac, raw data only — dashed, error, imported, demo) + progress bar | 3, 5 | S04, S27 |
+| `Banner` (info / warning / success / danger; title, subtitle, action) | 5, 9 | S04, S27, S29 |
+| `EmptyState` (illustration + title + body + action) | 5 | S04, S27 |
+| `SkeletonCard` (no shimmer with Reduce Motion) | 5 | S04 |
+| `InterruptState` — full-screen and inline variants, plus `InterruptKind` catalog with copy | 9, 17 | S03, S29 |
+| `StorageMeter` — segments + legend; raw data is hatched | 6, 16 | S05, S24 |
+| `ProgressStages` — Frames · Reconstruction · Textures · Saving; % and ETA | 12 | S15 |
+| `DeviceCapabilityRow` — ✓ / "partial" / unavailable + explanation | 1 | S02, S23 |
+| `AccuracyBadge` — "±2 mm" + method + info | 6, 13 | S05, S16 |
+| `PillPicker` — segmented picker (Auto/Manual, Texture/Clay/Wireframe/Accuracy) in light and capture styles | 8, 11, 13 | S09, S12, S16 |
+| `FeedbackChip` (info glass / orange warning / blocking) and `HUDCounter` ("Pass 1 of 3", "84 / 200") | 8, 19 | S09, S12, S13 |
+| `ProgressRing` — ring with monospaced percentage digits | 8, 9 | S09 |
 | `ShutterButton` — idle / recording / processing / disabled | 7, 11 | S06, S09, S12 |
-| Стиль груп списків (`insetGrouped` на токенах) | 6, 16 | S05, S23–S25 |
+| Grouped list style (`insetGrouped` on tokens) | 6, 16 | S05, S23–S25 |
 
-**Тексти `InterruptKind`** (en + uk) беремо з аркуша 17, з правкою 05 №1. Для охолодження: без таймера — «Продовжимо, щойно пристрій охолоне». Набір станів: дзвінок, нагрів (`serious`-банер і `critical`-пауза), низький заряд, мало місця, обробку перервано, файл пошкоджено, трекінг втрачено, камера зайнята, немає доступу до камери.
+**`InterruptKind` copy** (en + uk) comes from sheet 17, with 05 edit #1. For thermal cooldown: no timer — "We'll continue once the device cools down". States included: phone call, thermal (`serious` banner and `critical` pause), low battery, low storage, processing interrupted, corrupted file, tracking lost, camera in use, no camera access.
 
-**Галерея** (`ComponentGallery` у `LidarkaUI`) показує всі компоненти й стани. У ній є перемикачі light / dark / capture і Dynamic Type аж до AX5. Відкривається з додатка через `App/Internal/ComponentGalleryScreen.swift` → меню внутрішніх інструментів у TestFlight-збірках.
+**Gallery** (`ComponentGallery` in `LidarkaUI`) showcases every component and state. It includes light / dark / capture switches and Dynamic Type up to AX5. Opened from the app via `App/Internal/ComponentGalleryScreen.swift` → internal tools menu in TestFlight builds.
 
-## Локалізація і доступність
+## Localization and Accessibility
 
-- Тексти компонентів лежать у String Catalog пакета: source `en`, переклад `uk`. Тест перевіряє, що кожен ключ має `uk`.
-- Контраст перевіряють тести `DesignTokens` для кожної пари текст / фон у light, dark і capture: текст ≥ 4.5:1, UI-елементи ≥ 3:1.
-- Reduce Motion вимикає анімації та shimmer. Reduce Transparency замінює glass суцільними підкладками.
-- Тач-цілі ≥ 44 pt; основні дії в камері ≥ 56 pt.
+- Component strings live in the package's String Catalog: source `en`, translated to `uk`. A test verifies that every key has a `uk` entry.
+- Contrast is checked by `DesignTokens` tests for every text/background pair across light, dark, and capture: text ≥ 4.5:1, UI elements ≥ 3:1.
+- Reduce Motion disables animations and shimmer. Reduce Transparency replaces glass with solid fills.
+- Touch targets ≥ 44 pt; primary camera actions ≥ 56 pt.
 
-## Перевірка й приймання
+## Verification and Acceptance
 
-1. `scripts/swift-linux.sh test` зелений; тести `DesignTokens` проходять на Linux.
-2. `bash scripts/remote-xcode/remote-xcode.sh run build` і `run test` — exit 0. Тести `LidarkaUI` рендерять кожну секцію галереї через `ImageRenderer` у light і dark, на розмірі за замовчуванням і на AX5: без крешу, ненульовий розмір.
-3. Перевірка grep: у `Packages/LidarkaUI/Sources` немає `Color(red:`, `Color(hex`, `.font(.system(size:` поза модулем токенів.
-4. Документація: [`docs/dev/design-system.md`](../dev/design-system.md) — токени з джерелом значення, таблиця компонентів → екрани, правила використання, як відкрити галерею.
+1. `scripts/swift-linux.sh test` is green; `DesignTokens` tests pass on Linux.
+2. `bash scripts/remote-xcode/remote-xcode.sh run build` and `run test` exit 0. `LidarkaUI` tests render every gallery section through `ImageRenderer` in light and dark, at default size and AX5: no crash, non-zero size.
+3. Grep check: `Packages/LidarkaUI/Sources` contains no `Color(red:`, `Color(hex`, or `.font(.system(size:` outside the tokens module.
+4. Documentation: [`docs/dev/design-system.md`](../dev/design-system.md) — tokens with their value sources, component-to-screen table, usage rules, how to open the gallery.
 
-## План
+## Plan
 
-1. **`DesignTokens`, TDD на Linux.** Спершу тести, потім код:
-   - `Contrast`: відомі пари (чорне/біле = 21:1, однакові = 1:1, `#767676` на білому ≈ 4.54:1);
-   - матриця пар текст/фон і UI/фон для light, dark і capture → палітра (значення з PDF, решта виведена до AA);
-   - сітка: кратність 4 pt, тач-цілі ≥ 44 / 56 pt, радіуси карток 20–24 pt.
-2. **Каркас `LidarkaUI`.** `Package.swift` (лише iOS), мапінг токенів (`.token(_:)` як `ShapeStyle`, `Color`, `Typography`, `captureTheme()`), String Catalog (`en` → `uk`) і тест покриття `uk`.
-3. **Компоненти в порядку залежностей:** кнопки → `StatusBadge` → `ScanCard` / `SkeletonCard` → `FilterChipBar` → `ScanButton` → `Banner` → `EmptyState` → `InterruptKind` / `InterruptState` → `StorageMeter` → `ProgressStages` → `DeviceCapabilityRow` → `AccuracyBadge` → `PillPicker` → `FeedbackChip` / `HUDCounter` → `ProgressRing` → `ShutterButton` → стиль груп списків. Кожен — з `#Preview` і секцією галереї.
-4. **`ComponentGallery`** і тест рендеру: кожна секція × light / dark / capture × default / AX5. `ComponentGalleryScreen` у застосунку відкриває галерею.
-5. **Інтеграція.** `project.yml`, [`docs/dev/design-system.md`](../dev/design-system.md), grep-перевірка (ще й тестом), Mac `run build` і `run test`.
+1. **`DesignTokens`, TDD on Linux.** Tests first, then code:
+   - `Contrast`: known pairs (black/white = 21:1, identical = 1:1, `#767676` on white ≈ 4.54:1);
+   - matrix of text/background and UI/background pairs for light, dark, and capture → palette (values from the PDF, remaining values derived to meet AA);
+   - grid: 4 pt multiples, touch targets ≥ 44 / 56 pt, card radii 20–24 pt.
+2. **`LidarkaUI` skeleton.** `Package.swift` (iOS only), token mapping (`.token(_:)` as `ShapeStyle`, `Color`, `Typography`, `captureTheme()`), String Catalog (`en` → `uk`), and `uk` coverage test.
+3. **Components in dependency order:** buttons → `StatusBadge` → `ScanCard` / `SkeletonCard` → `FilterChipBar` → `ScanButton` → `Banner` → `EmptyState` → `InterruptKind` / `InterruptState` → `StorageMeter` → `ProgressStages` → `DeviceCapabilityRow` → `AccuracyBadge` → `PillPicker` → `FeedbackChip` / `HUDCounter` → `ProgressRing` → `ShutterButton` → grouped list style. Each with `#Preview` and a gallery section.
+4. **`ComponentGallery`** and render test: every section × light / dark / capture × default / AX5. `ComponentGalleryScreen` in the app opens the gallery.
+5. **Integration.** `project.yml`, [`docs/dev/design-system.md`](../dev/design-system.md), grep check (also enforced in tests), Mac `run build` and `run test`.

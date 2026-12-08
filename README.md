@@ -1,69 +1,69 @@
 # Lidarka
 
-**Безкоштовний** 3D-сканер для iPhone та iPad з LiDAR, з публічним кодом. Предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин. Також великі об'єкти, ділянки поверхні та приміщення.
+A **free**, source-available 3D scanner for iPhone and iPad with LiDAR. An object on a table → a true-to-scale model for 3D printing or AR in 5 minutes. Also supports large objects, surface areas, and rooms.
 
-- **Безкоштовно без обмежень:** усі режими, увесь експорт, необмежена кількість моделей; без обов'язкових підписок, входу, реклами й водяних знаків. Підтримати проєкт можна добровільною разовою покупкою в застосунку. На знак подяки підтримувач бачить бейдж SUPPORTER ♥, родмап і «Запропонувати функцію», а також ранній доступ до експериментальних функцій: у 1.0 це **AI-обробка** на пристрої — вирізати предмет або очистити кімнату, без інтернету ([ai-cleanup](docs/dev/ai-cleanup.md)). Ми не продаємо функції, а дякуємо ними ([support-purchase](docs/dev/support-purchase.md#для-підтримувачів)).
-- **Local-first:** уся обробка на пристрої, без акаунта, без аналітики. Максимальна якість — на власному Mac користувача через безкоштовний компаньйон.
-- **Native і швидкий:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Neural Engine.
-- **Усі LiDAR-пристрої:** iPhone 12 Pro і новіші, iPad Pro 2020 і новіші (iOS/iPadOS 26+).
-- **Відкриті формати:** USDZ · OBJ · STL · 3MF · GLB · PLY + сирі дані (COLMAP / Nerfstudio).
+- **Free without limits:** every mode, every export, unlimited models; no required subscriptions, sign-in, ads, or watermarks. You can support the project with an optional one-time in-app purchase. As a thank-you, supporters see a `SUPPORTER ♥` badge, the roadmap, "Suggest a feature", and early access to experimental features: in 1.0 this is on-device **AI cleanup** — cut out an object or clean up a room, completely offline ([ai-cleanup](docs/dev/ai-cleanup.md)). We don't sell features; we thank supporters with them ([support-purchase](docs/dev/support-purchase.md#for-supporters)).
+- **Local-first:** all processing runs on-device, with no account and no analytics. Maximum quality runs on the user's own Mac via a free companion app.
+- **Native and fast:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Neural Engine.
+- **All LiDAR devices:** iPhone 12 Pro and newer, iPad Pro 2020 and newer (iOS/iPadOS 26+).
+- **Open formats:** USDZ · OBJ · STL · 3MF · GLB · PLY + raw data (COLMAP / Nerfstudio).
 
-> **Статус:** MVP у роботі (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Готово: дизайн-система, бібліотека, захоплення Object/Area, обробка на пристрої, переглядач, редагування, експорт, AR, імпорт, Швидкий LiDAR (чекає перевірки на пристрої — [спайк S2](docs/spikes/s2-metal-tsdf.md)). Далі — підготовка до App Store ([05 · Дизайн v1](docs/05-design-review.md)).
+> **Status:** MVP in progress (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Done: design system, library, Object/Area capture, on-device processing, viewer, editing, export, AR, import, Quick LiDAR (awaiting on-device verification — [spike S2](docs/spikes/s2-metal-tsdf.md)). Next — App Store release preparation ([05 · Design v1](docs/05-design-review.md)).
 
-## Документація
+## Documentation
 
-| Документ | Зміст |
+| Document | Contents |
 |---|---|
-| [01 · Конкурентний аналіз](docs/01-competitive-analysis.md) | 30+ застосунків (споживчі, pro, open source), ринок 2025–2026, JTBD, прогалини |
-| [02 · План продукту](docs/02-product-plan.md) | принципи, режими, матриця пристроїв, обсяг MVP → v2, архітектура, бюджети продуктивності, ризики, дорожня карта, відкриті рішення |
-| [03 · ТЗ на дизайн](docs/03-design-brief.md) | бренд, принципи, IA, флоу, специфікація 29 екранів + Mac, компоненти, візуальна система, доступність, копірайтинг, формат здачі |
-| [04 · Назва](docs/04-naming.md) | шортлист і рішення: **Lidarka** |
-| [05 · Дизайн v1](docs/05-design-review.md) | рев'ю макетів ([PDF](design/lidarka-design-v1.pdf)): покриття ТЗ, токени, правки, порядок реалізації MVP |
-| [Розробка: віддалені збірки](docs/dev/remote-builds.md) | диспетчер збірок на build-Mac, хости в git config, задачі, перше встановлення |
-| [Розробка: версії й релізи](docs/dev/releasing.md) | semver з комітів, `CHANGELOG.md`, теги `vX.Y.Z` і `build/<N>`, TestFlight |
-| [Розробка: формати експорту](docs/dev/export-formats.md) | OBJ · PLY · GLB · 3MF · STL, одиниці й осі, пресети, оцінка розміру, спрощення (meshoptimizer); [сторонній код](THIRD_PARTY_NOTICES.md) |
-| [Розробка: структура застосунку](docs/dev/app-structure.md) | екрани, модулі, потік даних, як додати екран |
-| [Розробка: захоплення](docs/dev/capture.md) | режими Object/Area/Швидкий LiDAR, світчер і hand-off, тири, стани сесії, бандл скану, чекліст на пристрої |
-| [Розробка: Швидкий LiDAR](docs/dev/quick-lidar.md) | S12: Metal TSDF, живий меш, стрибки пози, фіналізація (і її пам'ять), дзеркала, сирі дані (формат, COLMAP / Nerfstudio), пам'ять і нагрів, обмеження; відхилення від дизайну |
-| [Розробка: обробка на пристрої](docs/dev/processing.md) | черга реконструкції, фонові задачі й їхні межі, GPU-entitlement, коди збоїв |
-| [Розробка: переглядач, експорт, імпорт](docs/dev/viewer-export.md) | S16 переглядач, S17 редагування, S20 експорт, S21 AR, S28 імпорт, ліцензії бібліотек; відхилення від дизайну |
-| [AI-обробка й версії моделі](docs/dev/ai-cleanup.md) | «Вирізати предмет» / «Очистити простір» на пристрої, ранній доступ для підтримувачів, версії в «Деталях», текстура без кімнати, перемикач релізу |
-| [Розробка: операції над мешем](docs/dev/mesh-editing.md) | обрізка, підлога, масштаб, демо-модель, читачі форматів |
-| [Розробка: діагностика](docs/dev/diagnostics.md) | журнал на пристрої (JSONL, категорії й події), бортовий самописець Швидкого LiDAR, MetricKit, «Звіт для розробника» (ZIP, короткий звіт), читач `scripts/diag/report.cjs`, replay на Linux і повтор прогону AI cleanup lab (`scripts/diag/ai-lab.sh`) |
-| [Перевірка на iPhone](docs/dev/device-test-protocol.md) | протокол ручних тестів: «Object», «Quick LiDAR» (предмети й кімнати), AI-лабораторії, розміри рулеткою, як надіслати звіт; поріг для AI в 1.0 |
-| [Розробка: дизайн-система](docs/dev/design-system.md) | токени (з джерелом у PDF), компоненти `LidarkaUI` → екрани, правила, галерея |
-| [Розробка: скріншоти](docs/dev/screenshots.md) | режим скріншотів (фікстура, маршрути), UI-тести, задача `screens` (iPhone + iPad, uk/en, світла/темна), розміри для App Store |
-| [План релізу 1.0](docs/release/1.0-plan.md) | що лишилося до 1.0: розробка (AI-обробка, друк, рев'ю), задачі власника, ворота G1/G2 і поріг для AI |
-| [Реліз в App Store](docs/release/app-store.md) | лістинг en/uk, приватність (privacy manifest, nutrition label), нотатки для App Review, чекліст сабміту |
-| [Розробка: сайт](docs/dev/website.md) | статичний сайт на GitHub Pages (`site/`, en/uk): головна, приватність, підтримка; деплой і базова адреса |
-| [Спайк S1 · Object Capture](docs/spikes/s1-object-capture.md) | лабораторія на пристрої, протокол тесту, результати |
-| [Спайк S2 · Metal TSDF](docs/spikes/s2-metal-tsdf.md) | Швидкий LiDAR на пристрої: частоти, фіналізація, похибка розміру, пам'ять; протокол і таблиця результатів |
-| [Спайк S-AI-1 · Уточнення глибини](docs/spikes/s-ai-1-depth-refinement.md) | Prompt Depth Anything (LiDAR + RGB) для Швидкого LiDAR: ліцензії, A/B злиття на Linux ([`tools/ml`](tools/ml/README.md)), вердикт, план фази B на пристрої |
-| [Спайк S-AI-2 · «Вирізати предмет»](docs/spikes/s-ai-2-object-cleanup.md) | AI-очищення скану Швидкого LiDAR масками Vision з ключових кадрів: алгоритм (`ObjectCleanup`), синтетичні тести, Vision на Mac / Simulator, лабораторія на пристрої, вердикт, ескіз інтеграції; S-AI-2b — малі й великі предмети та маршрут «AI-обробки» (предмет чи простір, `AIProcessingKind`) |
-| [Спайк S-AI-3 · AI-обробка кімнати](docs/spikes/s-ai-3-space-cleanup.md) | гілка «простір»: люди (Vision) і те, що рухалось (LiDAR), рівні стіни, підлога й стеля (допуск 1 см, рельєф лишається), дрібні дірки, сміття (`SpaceCleanup`); класи ARKit (internal-запис сітки) і запасний шлях на геометрії; ліцензії моделей; ціна запису й протокол на iPhone; вердикт |
+| [01 · Competitive Analysis](docs/01-competitive-analysis.md) | 30+ apps (consumer, pro, open source), 2025–2026 market, JTBD, gaps |
+| [02 · Product Plan](docs/02-product-plan.md) | principles, modes, device matrix, MVP → v2 scope, architecture, performance budgets, risks, roadmap, open decisions |
+| [03 · Design Brief](docs/03-design-brief.md) | brand, principles, IA, flows, spec for 29 screens + Mac, components, visual system, accessibility, copywriting, deliverables |
+| [04 · Naming](docs/04-naming.md) | shortlist and decision: **Lidarka** |
+| [05 · Design v1](docs/05-design-review.md) | mockup review ([PDF](design/lidarka-design-v1.pdf)): brief coverage, tokens, revisions, MVP implementation order |
+| [Dev: Remote Builds](docs/dev/remote-builds.md) | build dispatcher for build Mac, hosts in git config, jobs, first-time setup |
+| [Dev: Versioning & Releases](docs/dev/releasing.md) | semver from commits, `CHANGELOG.md`, `vX.Y.Z` and `build/<N>` tags, TestFlight |
+| [Dev: Export Formats](docs/dev/export-formats.md) | OBJ · PLY · GLB · 3MF · STL, units and axes, presets, size estimation, decimation (meshoptimizer); [third-party notices](THIRD_PARTY_NOTICES.md) |
+| [Dev: App Structure](docs/dev/app-structure.md) | screens, modules, data flow, how to add a screen |
+| [Dev: Capture](docs/dev/capture.md) | Object/Area/Quick LiDAR modes, switcher and handoff, tiers, session states, scan bundle, on-device checklist |
+| [Dev: Quick LiDAR](docs/dev/quick-lidar.md) | S12: Metal TSDF, live mesh, pose jumps, finalization (and its memory), mirrors, raw data (format, COLMAP / Nerfstudio), memory and thermals, limitations; design departures |
+| [Dev: On-Device Processing](docs/dev/processing.md) | reconstruction queue, background tasks and their limits, GPU entitlement, failure codes |
+| [Dev: Viewer, Export, Import](docs/dev/viewer-export.md) | S16 viewer, S17 edit, S20 export, S21 AR, S28 import, library licenses; design departures |
+| [AI Cleanup & Model Versions](docs/dev/ai-cleanup.md) | On-device "Cut out object" / "Clean up space", early access for supporters, versions in Details, room-free texture, release toggle |
+| [Dev: Mesh Editing](docs/dev/mesh-editing.md) | crop, floor removal, scale, demo model, format readers |
+| [Dev: Diagnostics](docs/dev/diagnostics.md) | on-device journal (JSONL, categories & events), Quick LiDAR flight recorder, MetricKit, "Report for the developer" (ZIP, short report), `scripts/diag/report.cjs` reader, Linux replay and AI cleanup lab replay (`scripts/diag/ai-lab.sh`) |
+| [On-Device iPhone Verification](docs/dev/device-test-protocol.md) | manual test protocol: Object, Quick LiDAR (objects & rooms), AI labs, tape-measure verification, how to send a report; threshold for AI in 1.0 |
+| [Dev: Design System](docs/dev/design-system.md) | tokens (with PDF sources), `LidarkaUI` components → screens, rules, gallery |
+| [Dev: Screenshots](docs/dev/screenshots.md) | screenshot mode (fixture, routes), UI tests, `screens` job (iPhone + iPad, uk/en, light/dark), App Store sizes |
+| [Release 1.0 Plan](docs/release/1.0-plan.md) | remaining work for 1.0: engineering (AI cleanup, printing, review), owner tasks, G1/G2 gates and AI threshold |
+| [App Store Release](docs/release/app-store.md) | en/uk listing, privacy (privacy manifest, nutrition label), App Review notes, submission checklist |
+| [Dev: Website](docs/dev/website.md) | static website on GitHub Pages (`site/`, en/uk/es/zh): home, privacy, support; deployment and base URL |
+| [Spike S1 · Object Capture](docs/spikes/s1-object-capture.md) | on-device lab, test protocol, results |
+| [Spike S2 · Metal TSDF](docs/spikes/s2-metal-tsdf.md) | Quick LiDAR on device: frame rates, finalization, dimensional error, memory; protocol and results table |
+| [Spike S-AI-1 · Depth Refinement](docs/spikes/s-ai-1-depth-refinement.md) | Prompt Depth Anything (LiDAR + RGB) for Quick LiDAR: licenses, A/B fusion on Linux ([`tools/ml`](tools/ml/README.md)), verdict, phase B on-device plan |
+| [Spike S-AI-2 · "Cut Out Object"](docs/spikes/s-ai-2-object-cleanup.md) | AI cleanup of Quick LiDAR scans with Vision masks from keyframes: algorithm (`ObjectCleanup`), synthetic tests, Vision on Mac / Simulator, on-device lab, verdict, integration sketch; S-AI-2b — small and large objects and AI cleanup routing (object vs space, `AIProcessingKind`) |
+| [Spike S-AI-3 · Room AI Cleanup](docs/spikes/s-ai-3-space-cleanup.md) | "space" branch: people (Vision) and moving objects (LiDAR), flat walls, floor and ceiling (1 cm tolerance, relief preserved), small holes, clutter (`SpaceCleanup`); ARKit classes (internal mesh recording) and geometry fallback; model licenses; recording cost and iPhone protocol; verdict |
 
-## Як ми розробляємо
+## How We Develop
 
 ```sh
-scripts/swift-linux.sh test                     # портабельне ядро на Linux (Docker, swift:6.4.2)
-bash scripts/ci/build.sh                        # на Mac: ядро + застосунок (generic iOS, без підпису)
-bash scripts/ci/test.sh [--full]                # на Mac: Vision нативно, схема на власному симуляторі (без важких тестів; --full — з ними)
-bash scripts/remote-xcode/remote-xcode.sh run test   # з Linux: задача на build-Mac (docs/dev/remote-builds.md)
+scripts/swift-linux.sh test                     # portable core on Linux (Docker, swift:6.4.2)
+bash scripts/ci/build.sh                        # on Mac: core + app (generic iOS, unsigned)
+bash scripts/ci/test.sh [--full]                # on Mac: Vision natively, scheme on dedicated simulator (without heavy tests; --full includes them)
+bash scripts/remote-xcode/remote-xcode.sh run test   # from Linux: job on build Mac (docs/dev/remote-builds.md)
 ```
 
-Проєкт Xcode генерується з `project.yml` (XcodeGen), тож `.xcodeproj` у репозиторії немає: `LK_VERSION="$(cat VERSION)" xcodegen generate`, потім відкрити `Lidarka.xcodeproj` (внутрішні інструменти тоді є лише в Debug; для Release додайте `LK_INTERNAL_CONDITION=LIDARKA_INTERNAL`). Версія — лише у файлі `VERSION` (semver), релізи й теги — `scripts/release/release.sh` ([docs/dev/releasing.md](docs/dev/releasing.md)).
+The Xcode project is generated from `project.yml` (XcodeGen), so `.xcodeproj` is not committed to the repository: run `LK_VERSION="$(cat VERSION)" xcodegen generate`, then open `Lidarka.xcodeproj` (internal tools are included only in Debug; to enable them in Release, add `LK_INTERNAL_CONDITION=LIDARKA_INTERNAL`). The version lives only in `VERSION` (semver); releases and tags are handled by `scripts/release/release.sh` ([docs/dev/releasing.md](docs/dev/releasing.md)).
 
-- **Код і тести** живуть на Linux-хості розробки. Портабельне ядро (`ScanCore`, `MeshCore`) збирається і тестується там через `swift test`.
-- **Усе, що потребує Xcode** (збірка застосунку, тести на симуляторах, TestFlight), виконує віддалений Mac. Задачу туди відправляє SSH-диспетчер, який бере тільки закомічений код.
-- **Зйомку й реконструкцію** перевіряємо лише на фізичних LiDAR-пристроях через TestFlight: симулятор не має камери й LiDAR.
-- **Контриб'ютори** працюють у звичайному Xcode на Mac (Apple Silicon, Xcode з `config/xcode-version`): [CONTRIBUTING](CONTRIBUTING.md) (англійською).
+- **Code and tests** live on the Linux development host. The portable core (`ScanCore`, `MeshCore`) builds and tests there via `swift test`.
+- **Everything requiring Xcode** (app builds, simulator tests, TestFlight) runs on a remote Mac. Jobs are dispatched over SSH and only operate on committed code.
+- **Capture and reconstruction** are verified only on physical LiDAR devices via TestFlight: the simulator has no camera or LiDAR.
+- **Contributors** work in regular Xcode on a Mac (Apple Silicon, Xcode from `config/xcode-version`): [CONTRIBUTING](CONTRIBUTING.md).
 
-Детально — [план, §9.2](docs/02-product-plan.md#92-інфраструктура-розробки-linux-хост--build-mac-).
+Details — [Product Plan, §9.2](docs/02-product-plan.md#92-development-infrastructure-linux-host--build-mac-).
 
-## Ліцензія
+## License
 
-**[PolyForm Perimeter 1.0.1](LICENSE)** ([NOTICE](NOTICE)). Код можна читати, збирати, змінювати й використовувати для себе. Не можна надавати продукт, що конкурує з Lidarka, — зокрема публікувати її чи похідну в App Store або іншому сторі. Публікує лише автор. Це source-available, а не open source у сенсі OSI ([план §9.1](docs/02-product-plan.md#91-код-і-фінансування)). Назва, іконка й лого не ліцензуються — [TRADEMARKS](TRADEMARKS.md). Сторонній код має власні ліцензії — [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
+**[PolyForm Perimeter 1.0.1](LICENSE)** ([NOTICE](NOTICE)). You may read, build, modify, and use the code for yourself. You may not provide a product that competes with Lidarka — including publishing it or a derivative on the App Store or another store. Only the author publishes the app. This is source-available, not open source in the OSI sense ([Product Plan §9.1](docs/02-product-plan.md#91-source-code-and-funding)). The name, icon, and logo are not licensed with the code — [TRADEMARKS](TRADEMARKS.md). Third-party code carries its own licenses — [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
 
-## Участь
+## Contributing
 
-[CONTRIBUTING](CONTRIBUTING.md) (внески — з ліцензійним грантом автору) · [Code of Conduct](CODE_OF_CONDUCT.md) · [вразливості — приватно](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)
+[CONTRIBUTING](CONTRIBUTING.md) (contributions include a license grant to the author) · [Code of Conduct](CODE_OF_CONDUCT.md) · [report vulnerabilities privately](SECURITY.md) · [issues](https://github.com/dutchakdev/lidarka/issues)

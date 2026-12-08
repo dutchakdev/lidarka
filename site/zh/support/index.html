@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>支持 · Lidarka</title>
+<meta name="description" content="Lidarka 帮助中心：哪些设备支持扫描、扫描文件存放在哪里、如何导出模型，以及如何报告问题。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F8F8F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F0F0F" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<link rel="alternate" hreflang="en" href="../../support/">
+<link rel="alternate" hreflang="uk" href="../../uk/support/">
+<link rel="alternate" hreflang="es" href="../../es/support/">
+<link rel="alternate" hreflang="zh-Hans" href="./">
+<link rel="alternate" hreflang="x-default" href="../../support/">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="icon" href="../../assets/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">跳至正文</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../../assets/favicon-32.png" srcset="../../assets/favicon-32.png 1x, ../../assets/apple-touch-icon.png 2x" width="32" height="32" alt="">Lidarka</a>
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        <li><a href="../">首页</a></li>
+        <li><a href="../privacy/">隐私</a></li>
+        <li><a href="./" aria-current="page">支持</a></li>
+        <li class="lang-item">
+          <details class="lang-menu">
+            <summary class="lang" aria-label="语言：简体中文"><span aria-hidden="true">中文</span></summary>
+            <ul class="lang-list">
+              <li><a href="../../support/" hreflang="en" lang="en">English</a></li>
+              <li><a href="../../uk/support/" hreflang="uk" lang="uk">Українська</a></li>
+              <li><a href="../../es/support/" hreflang="es" lang="es">Español</a></li>
+              <li><a href="./" hreflang="zh-Hans" lang="zh-Hans" aria-current="true">简体中文</a></li>
+            </ul>
+          </details>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<h1>支持</h1>
+<p class="lead">常见问题解答。还有其他疑问？欢迎前往 <a href="https://github.com/dutchakdev/lidarka/issues">GitHub</a> 提问。</p>
+
+<details open>
+  <summary>哪些设备支持扫描？</summary>
+  <p>3D 扫描需要配备 LiDAR 扫描仪的设备：</p>
+  <ul>
+    <li>iPhone 12 Pro、12 Pro Max 及之后所有 Pro 和 Pro Max 机型；</li>
+    <li>2020 款起发布的 iPad Pro 11 英寸（第 2 代）与 12.9 英寸（第 4 代）及之后所有 iPad Pro。</li>
+  </ul>
+  <p>Lidarka 需要 iOS 或 iPadOS 26 及以上版本。在其他 iPhone 与 iPad 上，应用将以受限模式运行：你可以查看、导入和导出模型，也可以通过 AR 将模型放入房间预览，但无法进行扫描。</p>
+</details>
+
+<details>
+  <summary>我的扫描文件存放在哪里？</summary>
+  <p>位于设备本地的“文件” App 中：<strong>我的 iPhone</strong>（或<strong>我的 iPad</strong>）› <strong>Lidarka</strong>。每次扫描都以独立文件夹保存在 <code>Scans</code> 目录内，包含成品模型与原始数据，并会随设备备份一同保存。</p>
+  <p>删除应用会一并删除其中的扫描文件。请务必先导出需要保留的模型。</p>
+</details>
+
+<details>
+  <summary>如何导出模型？</summary>
+  <p>打开任意扫描，轻点<strong>导出</strong>，然后选择预设（3D 打印、AR 与网页、游戏与 3D、原始数据）或具体格式：USDZ、OBJ、STL、GLB、PLY 或 3MF。随后可保存至“文件”、通过隔空投送（AirDrop）发送或分享给其他应用。保存前界面会显示预估文件大小。</p>
+</details>
+
+<details>
+  <summary>Lidarka 会上传我的扫描数据吗？</summary>
+  <p>不会。Lidarka 没有服务器、无需账号，也没有任何数据分析。只有当你主动导出或分享时，扫描文件才会离开你的设备。详见<a href="../privacy/">隐私政策</a>。</p>
+</details>
+
+<details>
+  <summary>如何拍出高质量扫描？</summary>
+  <ul>
+    <li>保持光线均匀柔和，避免生硬阴影。</li>
+    <li>表面哑光且带有纹理的物体效果最佳；反光、透明或极深色的表面对所有扫描仪而言都颇具挑战。</li>
+    <li>缓慢匀速移动，跟随屏幕提示完成各轮采集，直至覆盖完整。</li>
+  </ul>
+</details>
+
+<details id="support-lidarka">
+  <summary>Lidarka 是免费的吗？如何支持项目？</summary>
+  <p>是的，且没有任何限制：所有扫描模式、全部导出格式以及无限次建模均向所有人免费开放，没有广告、无需登录，也没有强制订阅。如果 Lidarka 对你有所帮助，可以通过应用内可选的一次性购买来支持开发：点击扫描库的 <strong>…</strong> 菜单 › <strong>支持项目</strong>，或在<strong>设置</strong>顶部找到入口。你的支持有助于项目持续成长。作为答谢，支持者会在扫描库中看到一枚小巧的 SUPPORTER ♥ 徽章，以及包含开发路线图和“功能建议”的“支持者专区”，并在实验性功能推出时抢先体验。我们不靠售卖功能收费，而是以此向支持者表达感谢。</p>
+</details>
+
+<details>
+  <summary>如何报告问题？</summary>
+  <p>请前往 <a href="https://github.com/dutchakdev/lidarka/issues/new/choose">GitHub 提交 Issue</a>，并尽量附上以下信息：</p>
+  <ul>
+    <li>你的设备型号（例如 iPhone 15 Pro）；</li>
+    <li>iOS 或 iPadOS 版本（设置 › 通用 › 关于本机）；</li>
+    <li>Lidarka 版本号与构建号：在应用内打开<strong>设置 › 关于</strong>（轻点构建号即可复制）；</li>
+    <li>你的操作步骤、预期结果与实际表现；如能附上截图或录屏会更有帮助；</li>
+    <li>如有条件，请附上简短技术报告：打开<strong>设置 › 向开发者报告 › 复制简短报告</strong>并粘贴到问题描述中（不包含任何扫描名称或个人数据；完整报告可通过私密方式发送）。</li>
+  </ul>
+  <p>Issue 为公开页面，请勿包含任何私人信息。如涉及安全漏洞，请按<a href="https://github.com/dutchakdev/lidarka/security/policy">安全政策</a>中的说明进行私密报告。</p>
+</details>
+
+<h2>联系方式</h2>
+<p>Lidarka 由独立开发者打造，源代码对外公开。提问、缺陷反馈与新想法请前往 <a href="https://github.com/dutchakdev/lidarka/issues">GitHub Issues</a>。</p>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <nav aria-label="页脚导航">
+      <ul>
+        <li><a href="../privacy/">隐私</a></li>
+        <li><a href="./" aria-current="page">支持</a></li>
+        <li><a href="https://github.com/dutchakdev/lidarka">GitHub</a></li>
+        <li><a href="https://github.com/dutchakdev/lidarka/blob/main/LICENSE">许可协议：PolyForm Perimeter</a></li>
+      </ul>
+    </nav>
+    <p>免费使用。源代码依据 PolyForm Perimeter 许可协议公开：你可以自行编译使用，但仅作者有权发布该应用。“Lidarka”名称、图标与标识不包含在代码许可范围内：请参阅<a href="https://github.com/dutchakdev/lidarka/blob/main/TRADEMARKS.md">商标政策</a>。</p>
+  </div>
+</footer>
+</body>
+</html>
