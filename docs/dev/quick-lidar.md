@@ -1,430 +1,430 @@
-# Швидкий LiDAR (`App/Capture/QuickLidar`, `FusionCore`)
+# Quick LiDAR (`App/Capture/QuickLidar`, `FusionCore`)
 
-Режим S12: живий меш із глибини LiDAR, текстурована модель за кілька секунд після «Стоп», сирі дані для переобробки й експорту. Рішення й контракт — у спеці [2026-12-05-quick-lidar](../specs/2026-12-05-quick-lidar.md). Дизайн — аркуш 11 [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf). Світчер режимів, паузи й пакет скану спільні з рештою зйомки: [capture](capture.md). Протокол перевірки на пристрої — [спайк S2](../spikes/s2-metal-tsdf.md).
+Mode S12: a live mesh from LiDAR depth, a textured model a few seconds after “Stop”, and raw data for reprocessing and export. Decisions and contract are in spec [2026-12-05-quick-lidar](../specs/2026-12-05-quick-lidar.md). Design: sheet 11 of [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf). The mode switcher, pauses, and scan bundle are shared with the rest of capture: [capture](capture.md). On-device verification protocol: [spike S2](../spikes/s2-metal-tsdf.md).
 
-## Конвеєр
+## Pipeline
 
 ```mermaid
 flowchart LR
-  subgraph Device["ARKit (пристрій)"]
-    AR["ARKitLidarSession<br/>sceneDepth 256×192 + confidence<br/>поза · інтринсики · кадр камери"]
+  subgraph Device["ARKit (device)"]
+    AR["ARKitLidarSession<br/>sceneDepth 256×192 + confidence<br/>pose · intrinsics · camera frame"]
   end
-  subgraph Worker["QuickLidarPipeline (послідовна черга, найновіший кадр)"]
-    M["рух · відстань · фокус<br/>(чипи)"]
-    G["PoseJumpGate<br/>після стрибка пози — пауза"]
-    F["злиття ≤ 30 Гц<br/>(15 у нагріві)"]
+  subgraph Worker["QuickLidarPipeline (serial queue, newest frame)"]
+    M["motion · distance · focus<br/>(chips)"]
+    G["PoseJumpGate<br/>pause after a pose jump"]
+    F["fusion ≤ 30 Hz<br/>(15 under heat)"]
     K["KeyframeSelector<br/>→ capture/images/kf-*.jpg"]
-    W["DepthRecordingThrottle ≤ 10 Гц<br/>→ LidarCaptureWriter"]
+    W["DepthRecordingThrottle ≤ 10 Hz<br/>→ LidarCaptureWriter"]
   end
   subgraph GPU["Metal"]
-    E["MetalFusionEngine<br/>integrate: TSDF у пулі half2"]
-    P["extractPreview: marching cubes<br/>кожні 0,1 с, крок 1 · 2 · 4"]
+    E["MetalFusionEngine<br/>integrate: TSDF in half2 pool"]
+    P["extractPreview: marching cubes<br/>every 0.1 s, stride 1 · 2 · 4"]
   end
   AR --> M --> G --> F --> E
   M --> K
   M --> W
-  E --> P --> L["QuickLidarPreview<br/>LowLevelMesh: знято · частково"]
-  AR -.-> H["CoverageHatch<br/>пост-процес: немає"]
-  E -->|"«Стоп»: field()"| FIN["QuickLidarModelWriter<br/>MC з кроком під бюджет пам'яті → очищення →<br/>дзеркала → спрощення → точність →<br/>атлас з ключових кадрів → колір → дифузія → USDZWriter"]
+  E --> P --> L["QuickLidarPreview<br/>LowLevelMesh: captured · partly"]
+  AR -.-> H["CoverageHatch<br/>post-process: missing"]
+  E -->|"“Stop”: field()"| FIN["QuickLidarModelWriter<br/>MC with stride under memory budget → cleanup →<br/>mirrors → simplification → accuracy →<br/>atlas from keyframes → color → diffusion → USDZWriter"]
   FIN --> U[("models/on-device.usdz")]
   W --> RAW[("capture/lidar")]
   K --> IMG[("capture/images")]
-  RAW --> REP["LidarReplayEngine<br/>«Переобробити», CPU"] --> FIN
-  RAW --> EXP["«Сирі дані»<br/>COLMAP · Nerfstudio"]
+  RAW --> REP["LidarReplayEngine<br/>“Reprocess”, CPU"] --> FIN
+  RAW --> EXP["“Raw data”<br/>COLMAP · Nerfstudio"]
   IMG --> EXP
 ```
 
-Кадри приходять від ARKit на його черзі. Конвеєр тримає один слот: якщо злиття не встигає, проміжні кадри пропускаються, а не стають у чергу. Цифри для HUD (відстань, розмір сцени, кількість блоків, частоти) публікуються раз на 0,1 с часу кадрів і йдуть на main actor. Модель (`QuickLidarModel`) поверх них керує кроками, паузами, чипами й пакетом.
+Frames arrive from ARKit on its own queue. The pipeline holds a single slot: if fusion falls behind, intermediate frames are dropped rather than queued. HUD figures (distance, scene size, block count, rates) are published once every 0.1 s of frame time and sent to the main actor. On top of them, the model (`QuickLidarModel`) drives steps, pauses, chips, and the bundle.
 
-## Живий меш
+## Live mesh
 
-Раз на 0,1 с (`QuickLidarModel.startTicker`) `extractPreview` проходить marching cubes по всьому пулу з кроком 1, 2 або 4 вокселі ([Крок](#крок)) й пише незварені трикутники в один буфер `LowLevelMesh` на `previewTriangleCapacity` (400 тис.) слотів. «Знято» заповнює його з початку, «частково» — з кінця. Частини мешу — це два діапазони цього буфера.
+Every 0.1 s (`QuickLidarModel.startTicker`), `extractPreview` runs marching cubes across the entire pool at stride 1, 2, or 4 voxels ([Stride](#stride)) and writes unwelded triangles into a single `LowLevelMesh` buffer with `previewTriangleCapacity` (400k) slots. “Captured” fills it from the front, “partly” from the back. The mesh parts are two ranges of this buffer.
 
 ```
-слоти   0 ……………… знято ……………→   вільні, нулі   ←…………… частково …………… 400k
-лічильники: [0] знято · [1] частково · [2] усі трикутники об'єму
+slots     0 ……………… captured ……………→   free, zeros   ←…………… partly …………… 400k
+counters: [0] captured · [1] partly · [2] all volume triangles
 ```
 
-- **Місткість спільна.** Куб спершу резервує свої трикутники в загальному лічильнику `[2]` і лише потім бере слоти зі свого кінця. Тому знято + частково ≤ 400 тис., і кінці ніколи не сходяться. Якби кожен кінець звірявся з місткістю окремо, у великій сцені вони б зійшлися, і в один слот писали б два трикутники з різних кінців сцени: довгі тонкі смуги через кадр (так було в 0.6.0).
-- **Буфер повний.** Довше за одне оновлення (стрибок сцени, напр. зняли «Обмежити») — лише тоді, коли сцена не влазить навіть із кроком 4 (~16× місткості, ≈ 5,8 млн трикутників із кроком 1). Куби, яким не вистачило місця, наживо не видно. Які саме, вирішує порядок потоків GPU, тож дірки можуть мінятися від оновлення до оновлення. У фінальній моделі є все: вона береться з пулу, а не з цього буфера. Діагностика показує `tri 400k / 400k ·4 FULL +212k` (скільки не влізло).
-- **Частота.** Таймер іде з фіксованою частотою (`ContinuousClock`): кожен тік призначено на 0,1 с після попереднього призначеного, а не після кінця роботи. Сон 0,1 с після роботи давав 8,6–8,9 Гц (звіт власника, `preview_hz_avg` 8,4). Тік, що запізнився, пропускає пропущені, а не наздоганяє їх пачкою. Допуск сну — 5 мс. Ядра Metal компілюються один раз на процес, коли відкривається екран (`FusionKernels.warmUp`, подія `ql_kernels` з `compile_s`), а не на кожен «Запис».
-- **Оновлення.** Нові вершини RealityKit показує, щойно GPU закінчив, а нові діапазони частин — на один перехід на main actor пізніше. У проміжку старі діапазони накривають цілі слоти нового буфера: цілий трикутник (можливо, кольору іншої частини) або нульовий, вироджений. Смуг від цього не буває.
+- **Shared capacity.** A cube first reserves its triangles in the total counter `[2]` and only then takes slots from its end. Thus captured + partly ≤ 400k, and the two ends never meet. If each end checked against capacity separately, in a large scene they would collide and two triangles from opposite ends of the scene would write into the same slot: long thin streaks across the frame (this happened in 0.6.0).
+- **Buffer full.** Lasts longer than a single update (a sudden scene jump, e.g., turning off “Limit”) only when the scene does not fit even at stride 4 (~16× capacity, ≈ 5.8 million triangles at stride 1). Cubes that ran out of space are not visible live. Which ones are omitted depends on GPU thread execution order, so holes may shift from update to update. Everything is present in the final model: it is built from the pool, not from this buffer. Diagnostics shows `tri 400k / 400k ·4 FULL +212k` (how many did not fit).
+- **Rate.** The timer runs at a fixed rate (`ContinuousClock`): each tick is scheduled 0.1 s after the previous scheduled time, not after the work finishes. Sleeping 0.1 s after work yielded 8.6–8.9 Hz (owner's report, `preview_hz_avg` 8.4). A late tick skips missed ticks instead of catching up in a burst. Sleep tolerance is 5 ms. Metal kernels are compiled once per process when the screen opens (`FusionKernels.warmUp`, event `ql_kernels` with `compile_s`), not on every “Record”.
+- **Updates.** RealityKit shows new vertices as soon as the GPU finishes, while the new part ranges follow one main-actor hop later. In between, the old ranges cover whole slots of the new buffer: either an intact triangle (possibly in the other part's color) or a zero, degenerate triangle. This never causes streaks.
 
-### Крок
+### Stride
 
-Із кроком `s` комірка marching cubes має `s` вокселів у ребрі, а її кути стоять на кожному `s`-му вокселі. Трикутників приблизно в `s²` разів менше, тож кімната влазить у буфер цілою, лише грубіше. Крок обирає `QuickLidarPolicy.previewStride` після кожного оновлення з `wanted` (лічильник `[2]`: скільки трикутників хотів об'єм при поточному кроці):
+At stride `s`, a marching cubes cell has `s` voxels along each edge, and its corners sit on every `s`-th voxel. There are roughly `s²` times fewer triangles, so a room fits in the buffer whole, just coarser. The stride is chosen by `QuickLidarPolicy.previewStride` after each update from `wanted` (counter `[2]`: how many triangles the volume wanted at the current stride):
 
 ```mermaid
 stateDiagram-v2
   direction LR
-  s1: крок 1
-  s2: крок 2
-  s4: крок 4
-  s1 --> s2: wanted понад 90 %
-  s2 --> s4: wanted понад 90 %
-  s1 --> s4: і на кроці 2 понад 90 %
-  s2 --> s1: wanted × 4 нижче 60 %
-  s4 --> s2: wanted × 4 нижче 60 %
-  s4 --> s1: wanted × 16 нижче 60 %
+  s1: stride 1
+  s2: stride 2
+  s4: stride 4
+  s1 --> s2: wanted over 90%
+  s2 --> s4: wanted over 90%
+  s1 --> s4: over 90% at stride 2 as well
+  s2 --> s1: wanted × 4 below 60%
+  s4 --> s2: wanted × 4 below 60%
+  s4 --> s1: wanted × 16 below 60%
 ```
 
-- **Грубше,** щойно `wanted` > 90 % місткості: найдрібніший крок, на якому оцінка `wanted · (s / крок)²` влазить у ці 90 %, інакше 4.
-- **Дрібніше** лише тоді, коли оцінка для дрібнішого кроку < 60 %. Проміжок між 90 % і 60 % не дає кроку стрибати туди-сюди: після переходу на грубший оцінка для попереднього ≈ `wanted` до переходу, тобто > 90 %.
-- **Кроки 1, 2, 4** ділять бік блоку (8), тож кути комірки лежать у її блоці або сусідах +x/+y/+z, як і з кроком 1. Крок змінюється для всього мешу відразу: на межах рівнів щілин немає (змішаного LOD за відстанню немає).
-- **Кут комірки** — його воксель, якщо той спостережений. Інакше — середнє спостережених вокселів найменшого куба `[g − k, g + k]³`, `k < s`, навколо кута, у якому вони є. Одного вокселя мало: злиття пише лише 2 вокселі за поверхнею (`behindVoxels`, на косих поглядах — менше), тож груба комірка на похилій стіні часто має глибший кут, ніколи не бачений, і була б діркою (на синтетичній похилій площині крок 2 губив третину площі, крок 4 — майже всю). Так само кут може лежати в блоці, якого злиття не виділило (підлога під низьким кутом не виділяє блок на 4 вокселі над собою): його куб дотягується до вокселів блоку комірки. Куб сягає до 3 вокселів у будь-який бік, тож рушій тримає для кожного блоку всіх 26 сусідів (`around`, 108 байт на блок пулу: ≤ 21 МБ при пулі 384 МБ).
-- **Вершина** — перший перетин нуля між двома спостереженими вокселями на ребрі комірки (як дає крок 1), інакше — інтерполяція між кутами. Кут залежить лише від свого вокселя, вершина — лише від свого ребра, тож сусідні комірки збігаються на спільних гранях: щілин немає.
-- **Два проходи GPU.** Із кроком > 1 `previewSamples` спершу рахує кути виділених блоків у буфер `Live mesh samples` (`блоки · (8 / s)³ · 4` байти, росте з об'ємом), потім `extractPreview` іде по комірках; кути в невиділених блоках він рахує сам. Потоків у `s³` разів менше, ніж із кроком 1.
-- **Трикутників** зазвичай у `s²` разів менше. Де крок 1 плямистий (далека підлога під низьким кутом), грубі кути заповнюють дірки, і трикутників буває до ~1,7 × `wanted / s²`; правило від цього не стрибає: дрібніший крок оцінюється з більшого `wanted`, тож повертатись іще важче.
-- CPU-еталон — `FusionCore/PreviewStride.swift` (`PreviewExtraction`); ядра звіряються з ним у `QuickLidarMetalTests`. Фінальна модель кроку не має: її marching cubes проходять кожен воксель.
+- **Coarser** as soon as `wanted` > 90% of capacity: the finest candidate stride where the estimate `wanted · (s / stride)²` fits within that 90%, otherwise 4.
+- **Finer** only when the estimate for the finer stride is < 60%. The gap between 90% and 60% prevents the stride from oscillating back and forth: after switching coarser, the estimate for the previous stride is ≈ `wanted` before the switch, i.e., > 90%.
+- **Strides 1, 2, 4** divide the block side (8), so a cell's corners lie in its own block or its +x/+y/+z neighbors, just like stride 1. The stride changes for the entire mesh at once: there are no cracks at level boundaries (no distance-based mixed LOD).
+- **Cell corner** is its voxel if that voxel was observed. Otherwise it is the average of observed voxels in the smallest cube `[g − k, g + k]³`, `k < s`, around the corner that contains any. A single voxel is not enough: fusion writes only 2 voxels behind the surface (`behindVoxels`, fewer at grazing angles), so a coarse cell on a slanted wall often has a deeper corner that was never seen and would become a hole (on a synthetic slanted plane, stride 2 lost a third of the area and stride 4 lost almost all of it). Likewise, a corner can lie in a block that fusion never allocated (a floor at a low angle does not allocate a block 4 voxels above itself): its cube reaches into the cell block's voxels. Because the cube reaches up to 3 voxels in any direction, the engine keeps all 26 neighbors for every block (`around`, 108 bytes per pool block: ≤ 21 MB for a 384 MB pool).
+- **Vertex** is the first zero crossing between two observed voxels along the cell edge (as stride 1 produces), otherwise linear interpolation between the corners. A corner depends only on its own voxel and a vertex only on its own edge, so adjacent cells agree on shared faces: no cracks.
+- **Two GPU passes.** At stride > 1, `previewSamples` first computes corners for allocated blocks into the `Live mesh samples` buffer (`blocks · (8 / s)³ · 4` bytes, growing with the volume), then `extractPreview` iterates over cells; corners in unallocated blocks are computed on the fly. There are `s³` times fewer threads than at stride 1.
+- **Triangle count** is typically `s²` times smaller. Where stride 1 is patchy (a distant floor at a low angle), coarse corners fill holes and triangle count can reach up to ~1.7 × `wanted / s²`; the policy does not oscillate from this: the finer stride is estimated from the larger `wanted`, making it even harder to step back down.
+- The CPU reference is `FusionCore/PreviewStride.swift` (`PreviewExtraction`); the GPU kernels are verified against it in `QuickLidarMetalTests`. The final model does not use preview stride: its marching cubes walk every voxel.
 
-Приклад із журналу власника: ванна ~3 × 3 м, вокселі 15 мм. Раніше останні 10 с буфер був повний (`tri_wanted` до 559 142, тобто до 159 тис. трикутників наживо не видно). Тепер після першого ж оновлення понад 360 тис. меш переходить на крок 2: ~140–240 тис. трикутників (35–60 % буфера), нічого не випадає, комірки по 3 см. Назад на крок 1 — лише коли об'єм упаде нижче ~240 тис. трикутників кроку 1.
+Example from the owner's journal: a ~3 × 3 m bathroom, 15 mm voxels. Previously, the buffer was full for the last 10 s (`tri_wanted` up to 559,142, meaning up to 159k triangles were not visible live). Now, right after the first update above 360k, the mesh switches to stride 2: ~140–240k triangles (35–60% of the buffer), nothing drops out, 3 cm cells. It steps back to stride 1 only once the volume drops below ~240k stride-1 triangles.
 
-## Де що лежить
+## Where everything lives
 
-| Файл | Що робить |
+| File | Responsibility |
 |---|---|
-| `FusionCore/TSDFVolume.swift`, `VoxelBlockMap.swift` | CPU-еталон злиття: блоки 8³, проєктивна SDF, ваги впевненості, задня смуга |
-| `FusionCore/MarchingCubes.swift`, `MeshCleanup.swift` | поверхня з вокселів, зварена; прибирання сміття |
-| `FusionCore/PreviewStride.swift` | крок живого мешу: правило (`previewStride`) і CPU-еталон грубих комірок (`PreviewExtraction`) |
-| `FusionCore/QuickLidarReconstruction.swift` | фінальна геометрія: MC → очищення → дзеркала → спрощення (meshoptimizer) → нормалі |
-| `FusionCore/FinalExtraction.swift` | бюджет пам'яті фіналізації, прогноз трикутників, вибір кроку, лічильник буферів ([Пам'ять фіналізації](#память-фіналізації)) |
-| `FusionCore/PoseJump.swift` | стрибки пози: детектор і пауза злиття після них ([Стрибки пози](#стрибки-пози)) |
-| `FusionCore/MirrorFilter.swift` | дзеркала: стіни, відображення через площину, видалення «кімнати за дзеркалом» ([Дзеркала](#дзеркала)) |
-| `FusionCore/TextureAtlas.swift`, `RGBAImage+Atlas.swift` | атлас ([Текстура](#текстура)): що бачить кожен кадр, вибір кадрів за покриттям, запасний прохід, менше швів, запікання, дифузія кольору на невидиме |
-| `FusionCore/TextureColour.swift` | колір атласу ([Колір](#колір-експозиція-баланс-білого-шви)): підсилення кадрів (експозиція, баланс білого), зсуви чартів, вирівнювання швів, метрики швів і перекриттів |
-| `FusionCore/QuickLidarTexturing.swift` | які ключові кадри фіналізація оцінює і з якими опціями: спільне для застосунку й `lidarka-replay` |
-| `FusionCore/DepthAgreement.swift` | точність моделі: медіана \|модель − LiDAR\| по записаних кадрах глибини ([Точність](#точність)) |
-| `FusionCore/Keyframes.swift` | оцінка руху, вибір ключових кадрів із бюджетом, що розкидає їх по скану ([Ключові кадри](#ключові-кадри)), троттлінг запису глибини |
-| `FusionCore/KeyframeOrientation.swift` | як повернути ключовий кадр для мініатюри: верх із пози |
-| `FusionCore/LidarCaptureFormat.swift`, `QuickLidarReplay.swift` | формат сирих даних (запис, читання), злиття з них наново |
-| `FusionCore/CameraExport.swift` | камери ключових кадрів для Nerfstudio і COLMAP |
-| `FusionCore/SceneMeshFormat.swift` | класифікована сітка ARKit у сирих даних (internal, [нижче](#класифікована-сітка-arkit-internal-s-ai-3)) |
-| `FusionCore/SpaceCleanup.swift`, `SpacePlanes.swift`, `SpaceHoles.swift`, `SceneLabelTransfer.swift` | «AI-обробка» кімнати: люди, площини, дірки, сміття ([спайк S-AI-3](../spikes/s-ai-3-space-cleanup.md)) |
-| `FusionCore/QuickLidarPolicy.swift` | усі числа режиму: воксель, пам'ять, бюджети, частоти, підказка відстані, «Повільніше» |
-| `App/Capture/QuickLidar/FusionShaders.swift` | Metal-ядра `integrate`, `previewSamples` і `extractPreview` (рядок MSL, компілюється під час запуску, один раз на процес: `FusionKernels`) |
-| `App/Capture/QuickLidar/MetalFusionEngine.swift` | пул вокселів, хеш блоків на CPU, «Обмежити», `field()` для фіналізації |
-| `App/Capture/QuickLidar/QuickLidarPreview.swift` | живий меш у `LowLevelMesh`, двобічний PBR-матеріал |
-| `App/Capture/QuickLidar/ARKitLidarSession.swift` | `ARSession` + `ARView`, кадри, релокалізація, штрихування «немає». Лише для пристрою |
-| `App/Capture/QuickLidar/QuickLidarSession.swift` | протокол камери (`QuickLidarSessionDriving`), кадр, події, доступність |
-| `App/Capture/QuickLidar/QuickLidarPipeline.swift` | робоча черга: злиття, запис, ключові кадри, цифри HUD |
-| `App/Capture/QuickLidar/QuickLidarModel.swift` | кроки S12, паузи, чипи, пакет, фіналізація (`@MainActor @Observable`) |
-| `App/Capture/QuickLidar/QuickLidarModelWriter.swift` | фіналізація у файл (пози камери з `frames.jsonl` для дзеркал); мініатюра |
-| `App/Capture/QuickLidar/QuickLidarScreen.swift` | S12: верхня панель, чипи, легенда, «Звичайна · Висока», «Обмежити», затвор, екрани пауз |
-| `App/Processing/LidarReplayEngine.swift` | рушій черги обробки для `quickLidar`: сирі дані → модель |
-| `App/Export/ExportPipeline.swift` | «Сирі дані» з камерами |
-| `App/Internal/QuickLidarDiagnostics.swift` | цифри спайку S2 поверх S12 (лише Debug і TestFlight) |
-| `App/Internal/SpaceCleanupLab.swift` | AI space lab: перемикач запису сітки ARKit, прогін очищення кімнати (лише Debug і TestFlight) |
+| `FusionCore/TSDFVolume.swift`, `VoxelBlockMap.swift` | CPU reference fusion: 8³ blocks, projective SDF, confidence weights, rear band |
+| `FusionCore/MarchingCubes.swift`, `MeshCleanup.swift` | surface extraction from voxels, welded; debris cleanup |
+| `FusionCore/PreviewStride.swift` | live mesh stride: policy (`previewStride`) and CPU reference for coarse cells (`PreviewExtraction`) |
+| `FusionCore/QuickLidarReconstruction.swift` | final geometry: MC → cleanup → mirrors → simplification (meshoptimizer) → normals |
+| `FusionCore/FinalExtraction.swift` | finalization memory budget, triangle prediction, stride selection, buffer ledger ([Finalization memory](#finalization-memory)) |
+| `FusionCore/PoseJump.swift` | pose jumps: detector and post-jump fusion hold ([Pose jumps](#pose-jumps)) |
+| `FusionCore/MirrorFilter.swift` | mirrors: walls, reflection across the plane, removal of the “room behind the mirror” ([Mirrors](#mirrors)) |
+| `FusionCore/TextureAtlas.swift`, `RGBAImage+Atlas.swift` | atlas ([Texture](#texture)): per-frame visibility, coverage-based frame selection, fallback pass, fewer seams, baking, color diffusion onto unseen areas |
+| `FusionCore/TextureColour.swift` | atlas color ([Color](#color-exposure-white-balance-seams)): frame gains (exposure, white balance), chart offsets, seam leveling, seam and overlap metrics |
+| `FusionCore/QuickLidarTexturing.swift` | which keyframes finalization evaluates and with what options: shared by the app and `lidarka-replay` |
+| `FusionCore/DepthAgreement.swift` | model accuracy: median \|model − LiDAR\| over recorded depth frames ([Accuracy](#accuracy)) |
+| `FusionCore/Keyframes.swift` | motion estimation, budgeted keyframe selection that spreads frames across the scan ([Keyframes](#keyframes)), depth recording throttle |
+| `FusionCore/KeyframeOrientation.swift` | how to rotate a keyframe for the thumbnail: “up” from pose |
+| `FusionCore/LidarCaptureFormat.swift`, `QuickLidarReplay.swift` | raw data format (read/write), re-fusion from raw data |
+| `FusionCore/CameraExport.swift` | keyframe cameras for Nerfstudio and COLMAP |
+| `FusionCore/SceneMeshFormat.swift` | ARKit classified mesh in raw data (internal, [below](#arkit-classified-mesh-internal-s-ai-3)) |
+| `FusionCore/SpaceCleanup.swift`, `SpacePlanes.swift`, `SpaceHoles.swift`, `SceneLabelTransfer.swift` | room “AI cleanup”: people, planes, holes, debris ([spike S-AI-3](../spikes/s-ai-3-space-cleanup.md)) |
+| `FusionCore/QuickLidarPolicy.swift` | all mode constants: voxel size, memory, budgets, rates, distance hint, “Slow down” |
+| `App/Capture/QuickLidar/FusionShaders.swift` | Metal kernels `integrate`, `previewSamples`, and `extractPreview` (MSL string, compiled at runtime once per process: `FusionKernels`) |
+| `App/Capture/QuickLidar/MetalFusionEngine.swift` | voxel pool, CPU block hash map, “Limit”, `field()` for finalization |
+| `App/Capture/QuickLidar/QuickLidarPreview.swift` | live mesh in `LowLevelMesh`, two-sided PBR material |
+| `App/Capture/QuickLidar/ARKitLidarSession.swift` | `ARSession` + `ARView`, frames, relocalization, “missing” hatching. Device only |
+| `App/Capture/QuickLidar/QuickLidarSession.swift` | camera protocol (`QuickLidarSessionDriving`), frame, events, availability |
+| `App/Capture/QuickLidar/QuickLidarPipeline.swift` | worker queue: fusion, recording, keyframes, HUD numbers |
+| `App/Capture/QuickLidar/QuickLidarModel.swift` | S12 steps, pauses, chips, bundle, finalization (`@MainActor @Observable`) |
+| `App/Capture/QuickLidar/QuickLidarModelWriter.swift` | finalization to disk (camera poses from `frames.jsonl` for mirrors); thumbnail |
+| `App/Capture/QuickLidar/QuickLidarScreen.swift` | S12: top bar, chips, legend, “Normal · High”, “Limit”, shutter, pause screens |
+| `App/Processing/LidarReplayEngine.swift` | processing queue engine for `quickLidar`: raw data → model |
+| `App/Export/ExportPipeline.swift` | “Raw data” with cameras |
+| `App/Internal/QuickLidarDiagnostics.swift` | spike S2 numbers overlaid on S12 (Debug and TestFlight only) |
+| `App/Internal/SpaceCleanupLab.swift` | AI space lab: toggle for recording ARKit's mesh, room cleanup run (Debug and TestFlight only) |
 
-## Стрибки пози
+## Pose jumps
 
-ARKit іноді перестрибує позу: релокалізація, корекція дрейфу, збій трекінгу. Кадр, злитий з хибною позою, кладе поверхню не туди, і вона там лишається. TSDF оновлює лише блоки біля виміряної поверхні, тож копію в блоках, куди справжня поверхня не дістає, ніщо не перезапише. Найпевніше це копія за стіною: промені зупиняються на стіні. Так виходять подвійні стіни й смуги.
+ARKit occasionally jumps pose: relocalization, drift correction, tracking glitch. A frame fused with a bogus pose places a surface in the wrong spot, and it stays there. TSDF only updates blocks near the measured surface, so nothing ever overwrites a ghost copy in blocks that the real surface does not reach. Most often it is a copy behind a wall: rays stop at the wall. That produces double walls and streaks.
 
-- **Детектор** (`PoseJumpDetector`): крок між сусідніми кадрами — стрибок, якщо зсув більший за max(5 см, 1,5 м/с · Δt) або поворот більший за max(10°, 240°/с · Δt). Проміжки понад 0,5 с не судяться.
-- **Правило** (`PoseJumpGate`): після стрибка кадри не зливаються, доки пози не стабілізуються. Потрібна серія з ≥ 3 кроків без стрибка, з трекінгом normal, завдовжки ≥ 0,5 с. Стрибок або кадр із limited трекінгом посеред серії починає її спочатку. Конвеєр судить кожен кадр камери (60 Гц), злитий він чи ні.
+- **Detector** (`PoseJumpDetector`): a step between consecutive frames is a jump if translation exceeds max(5 cm, 1.5 m/s · Δt) or rotation exceeds max(10°, 240°/s · Δt). Gaps longer than 0.5 s are not judged.
+- **Policy** (`PoseJumpGate`): after a jump, frames are not fused until poses stabilize. It requires a streak of ≥ 3 consecutive non-jump steps with `normal` tracking spanning ≥ 0.5 s. A jump or a frame with `limited` tracking mid-streak resets it from scratch. The pipeline evaluates every camera frame (60 Hz), whether fused or not.
 
 ```mermaid
 stateDiagram-v2
   direction LR
-  fuse: злиття
-  hold: пауза («Тримай нерухомо…»)
-  fuse --> hold: стрибок пози
-  hold --> hold: ще стрибок або limited — серія спочатку
-  hold --> fuse: ≥ 3 кроки й ≥ 0,5 с без стрибка
+  fuse: fusing
+  hold: hold (“Hold still…”)
+  fuse --> hold: pose jump
+  hold --> hold: another jump or limited — streak resets
+  hold --> fuse: ≥ 3 steps and ≥ 0.5 s without a jump
 ```
 
-Чому 0,5 с і 3 кроки:
+Why 0.5 s and 3 steps:
 
-- **0,5 с** — горизонт самого детектора (`maxInterval`). Наступна корекція в цих межах ще судиться як крок і перезапускає паузу, тож злиття вертається лише після цілого горизонту без неї. ARKit рідко стрибає один раз: після корекції він доточнює позу ще кілька кадрів, а збій стрибає «туди й назад». Ціна — ~15 незлитих кадрів при 30 Гц. Ручний скан і так проходить ту саму поверхню багато разів.
-- **3 кроки** — щоб вердикт не спирався на одне-два порівняння, коли кадрів мало: переобробка судить записані кадри (≤ 10 Гц), а зайнята черга пропускає живі.
+- **0.5 s** is the detector's own horizon (`maxInterval`). Any follow-up correction within that window is still judged as a step and restarts the hold, so fusion only resumes after a full clean horizon. ARKit rarely jumps just once: after a correction it keeps refining the pose for several frames, and a glitch jumps “there and back”. The cost is ~15 unfused frames at 30 Hz. A handheld scan passes over the same surface many times anyway.
+- **3 steps** ensures the verdict does not rest on one or two comparisons when frames are sparse: replay evaluates recorded frames (≤ 10 Hz), and a busy queue drops live frames.
 
-Пауза не виправляє стрибок, після якого ARKit лишається в новій позі назавжди. Через 0,5 с злиття піде далі з нової пози. Пауза прибирає перехідні кадри.
+Holding does not fix a jump after which ARKit permanently stays in the new pose. After 0.5 s, fusion continues from the new pose. The hold removes transient frames.
 
-- **Що бачить людина:** чип «Тримай нерухомо…» (`hand.raised`, warning) на місці чипа проблеми, поки триває пауза. Порядок чипів: «Наведи на поверхню» → «Повернись туди, де зупинився» → «Тримай нерухомо…» → «Межа сцени» → «Повільніше».
-- **Сирі дані:** кадри, записані під час паузи, мають `"skipFusion": "pose_jump"` (формат 2). Ключовими вони не стають, а фільтр дзеркал їхніх поз не бере. Переобробка (`QuickLidarReplay.heldRecords`, `LidarReplayEngine`, `lidarka-replay`) пропускає рівно їх. Захоплення формату 1 міток не має: тоді те саме правило проганяється по записаних позах. Але при ≤ 10 Гц поріг детектора ширший (1,5 м/с · 0,1 с = 15 см), і дрібний збій там не видно. Тому мітки й пишуться. `lidarka-replay --no-pose-gate` зливає все, як було до паузи.
-- **Журнал:** `ql_pose_jump` має `holds`; `ql_tick` — `holds`, `hold_s`, `holding`; `ql_summary` — `jump_holds`, `jump_hold_s`; `lidar_replay_finalize` — `held_frames`.
+- **What the user sees:** the “Hold still…” chip (`hand.raised`, warning) in the issue chip slot while the hold lasts. Chip priority order: “Aim at a surface” → “Go back to where you stopped” → “Hold still…” → “Scene limit reached” → “Slow down”.
+- **Raw data:** frames recorded during a hold carry `"skipFusion": "pose_jump"` (format 2). They never become keyframes, and the mirror filter ignores their poses. Reprocessing (`QuickLidarReplay.heldRecords`, `LidarReplayEngine`, `lidarka-replay`) skips exactly those frames. Format 1 captures have no tags: in that case the same rule is run over the recorded poses. However, at ≤ 10 Hz the detector threshold is wider (1.5 m/s · 0.1 s = 15 cm), so a small glitch is invisible there — which is why the tags are written. `lidarka-replay --no-pose-gate` fuses everything, matching pre-gate behavior.
+- **Journal:** `ql_pose_jump` logs `holds`; `ql_tick` logs `holds`, `hold_s`, `holding`; `ql_summary` logs `jump_holds`, `jump_hold_s`; `lidar_replay_finalize` logs `held_frames`.
 
-**Тест на Linux** (`PoseJumpGateTests`). Стіна за 1 м, панорама 2,5 с при 60 Гц, 0,2 м/с убік. З 1,0 до 1,3 с поза ARKit на 12 см ближча до стіни, ніж камера, потім повертається. Глибина — та, що сенсор бачив зі справжньої точки. Меш — marching cubes, як живий:
+**Linux test** (`PoseJumpGateTests`). A wall 1 m away, 2.5 s pan at 60 Hz, 0.2 m/s sideways. From 1.0 to 1.3 s, the ARKit pose is 12 cm closer to the wall than the camera, then returns. Depth is what the sensor saw from the true position. Mesh is marching cubes, same as live:
 
-| Прогін | Площа стіни | Сторонні поверхні (> 3 см від стіни) | Товщина стіни |
+| Run | Wall area | Extraneous surfaces (> 3 cm from wall) | Wall thickness |
 |---|---|---|---|
-| без збою | 1,504 м² | 0 | 0 см |
-| збій, з паузою: наживо, 30 Гц (тримано 48 кадрів) | 1,504 м² | 0 | 0 см |
-| збій без паузи: наживо | 1,504 м² | 1,112 м² | 12 см |
-| переобробка 24 записаних кадрів з мітками (7 пропущено) | 1,504 м² | 0 | 0 см |
-| переобробка без паузи (`--no-pose-gate`) | 1,504 м² | 1,086 м² | 12 см |
+| no glitch | 1.504 m² | 0 | 0 cm |
+| glitch, with hold: live, 30 Hz (48 frames held) | 1.504 m² | 0 | 0 cm |
+| glitch without hold: live | 1.504 m² | 1.112 m² | 12 cm |
+| replay of 24 recorded frames with tags (7 skipped) | 1.504 m² | 0 | 0 cm |
+| replay without hold (`--no-pose-gate`) | 1.504 m² | 1.086 m² | 12 cm |
 
-## Дзеркала
+## Mirrors
 
-LiDAR міряє довжину шляху променя. Через дзеркало він бачить кімнату, а відстань записує до дзеркала й далі: у мешу дзеркало стає діркою в стіні, а за нею — віддзеркалена копія кімнати («кімната за дзеркалом»). Вона однакова з будь-якої точки, тож злиття вважає її поверхнею. Фіналізація прибирає її (`MirrorFilter`) після очищення, до спрощення. Той самий крок проходять «Стоп» і «Обробити знову»: обидва йдуть через `QuickLidarModelWriter`, а він читає пози камери з `lidar/frames.jsonl`.
+LiDAR measures ray path length. Through a mirror it sees the room and records the distance to the mirror and beyond: in the mesh, the mirror becomes a hole in the wall, and behind it sits a reflected copy of the room (the “room behind the mirror”). It is consistent from every viewpoint, so fusion treats it as a real surface. Finalization removes it (`MirrorFilter`) after cleanup and before simplification. Both “Stop” and “Reprocess” run the exact same step: both go through `QuickLidarModelWriter`, which reads camera poses from `lidar/frames.jsonl`.
 
-Двері в іншу кімнату з одного ракурсу виглядають так само. Відрізняє їх те, що кімната за дзеркалом — це **ця сама кімната, віддзеркалена**:
+From a single viewpoint, a doorway into another room looks identical. What sets them apart is that the room behind a mirror is **this same room, reflected**:
 
-1. **Стіни.** Великі пласкі ділянки мешу: гістограма нормалей, потім зсувів уздовж кожної нормалі. Беруться ≥ 0,3 м², лише вертикальні (≤ 30° від вертикалі), до 16 найбільших.
-2. **Що за стіною.** Трикутники далі ніж 2 вокселі позаду стіни (з боку, протилежного камері), розбиті на зв'язні шматки. Якщо камера стояла за стіною в її межах (+0,5 м), стіну не перевіряють: туди заходили, отже це справжня кімната. Шматок, у коробці якого (+0,5 м) була камера, теж справжній.
-3. **Площина дзеркала.** Стіна, зсунута вздовж нормалі на −2…+8 вокселів (скло стоїть трохи над стіною) і доточена ICP (нахил ≤ 6°).
-4. **Відображення.** Кожен трикутник шматка дзеркалиться через цю площину й шукає поверхню поруч: ≤ max(3 вокселі, 5 см), нормаль у межах 60°. Доказом є лише трикутник, який відображення зсуває далеко від нього самого. Підлога, стеля й бічні стіни відбиваються самі в себе, тож нічого не доводять.
-5. **Рішення.** Шматок — відображення, якщо збіглося ≥ 50 % його доказів (і їх ≥ 0,02 м²). Стіна — дзеркало, якщо відображення, видимі **крізь** стіну, збіглися на ≥ 0,1 м². Видимість перевіряється так: лінія від камер, що бачили шматок, перетинає площину стіни в її межах (+0,1 м) хоча б у половині випадків. Шматки з таким самим збігом, видимі повз край стіни (дзеркало до кінця стіни), тоді теж ідуть.
-6. **Видалення.** Відображення; слабші шматки (≥ 30 % збігу або без доказів) у їхній коробці (+0,15 м); смуга між ними й дзеркалом. Далі повторне очищення (те, що трималося лише за відображення, стає сміттям) і спрощення.
+1. **Walls.** Large flat regions of the mesh: a histogram of normals, then offsets along each normal. Takes regions ≥ 0.3 m², vertical only (≤ 30° from vertical), up to the 16 largest.
+2. **What is behind the wall.** Triangles more than 2 voxels behind the wall (on the side opposite the camera), split into connected components. If the camera ever stood behind the wall within its bounds (+0.5 m), the wall is skipped: someone walked in there, so it is a real room. A component whose bounding box (+0.5 m) contained the camera is likewise real.
+3. **Mirror plane.** The wall shifted along its normal by −2…+8 voxels (glass sits slightly proud of the wall) and refined with ICP (tilt ≤ 6°).
+4. **Reflection.** Each triangle in a component is reflected across that plane and looks for an existing surface nearby: ≤ max(3 voxels, 5 cm), normal within 60°. Only triangles that reflection moves far from themselves count as evidence. The floor, ceiling, and side walls reflect onto themselves and prove nothing.
+5. **Decision.** A component is a reflection if ≥ 50% of its evidence matches (and evidence area is ≥ 0.02 m²). A wall is a mirror if reflections visible **through** the wall match over ≥ 0.1 m². Visibility check: the line from cameras that saw the component intersects the wall plane within its bounds (+0.1 m) in at least half of cases. Components with the same match rate that are seen past the wall edge (a mirror running to the edge of the wall) are then removed too.
+6. **Removal.** Reflections; weaker components (≥ 30% match or no evidence) inside their bounding box (+0.15 m); the strip between them and the mirror. Followed by a second cleanup pass (anything attached only to the reflection becomes debris) and simplification.
 
-Усі числа — у `MirrorPolicy` (`QuickLidarPolicy.mirrors`). Довжини задано у вокселях, тож вони масштабуються з деталізацією. На реальному скані кімнати фільтр займає ~0,2 с (Linux, release; ~0,06 с з них — пошук стін), тобто в межах бюджету фіналізації 5 с.
+All constants live in `MirrorPolicy` (`QuickLidarPolicy.mirrors`). Lengths are specified in voxels, so they scale with detail level. On a real room scan, the filter takes ~0.2 s (Linux, release; ~0.06 s of that is wall detection), well within the 5 s finalization budget.
 
-**Обмеження.** Фільтр не прибере:
+**Limitations.** The filter will not remove:
 
-- **Вигнуті дзеркала** (опуклі, кулясті): відображення не пласке, і збігу немає.
-- **Скло** (вікна, скляні двері, вітрини): за ним справжній простір, і він лишається. Часткові відблиски скла фільтр не ловить. Для них — «Обмежити» на записі або обрізка в Переглядачі.
-- **Дзеркало без стіни навколо** (на всю стіну, від кута до кута, на ніжці, дзеркальна шафа посеред кімнати): немає площини, яку можна знайти.
-- **Дзеркало в стіні, за яку заходили:** стіну не перевіряють (див. крок 2).
-- **Дзеркало на стелі, підлозі чи столі:** перевіряються лише вертикальні стіни. Інакше стільниця бачила б підлогу й стелю як відображення одна одної.
-- **Віддзеркалене, але не зняте напряму:** немає з чим зіставити, тож лишається.
-- **Мале дзеркало:** менше ніж 0,1 м² збігу.
+- **Curved mirrors** (convex, spherical): the reflection is not planar, so there is no match.
+- **Glass** (windows, glass doors, display cases): there is real space behind it, which stays. Partial reflections on glass are not caught. For those, use “Limit” during recording or crop in the Viewer.
+- **A mirror with no surrounding wall** (wall-to-wall, corner-to-corner, freestanding on a stand, a mirrored wardrobe in the middle of a room): there is no wall plane to detect.
+- **A mirror on a wall you walked behind:** that wall is skipped (see step 2).
+- **A mirror on the ceiling, floor, or a table:** only vertical walls are checked. Otherwise a tabletop would treat the floor and ceiling as reflections of each other.
+- **Reflected but never scanned directly:** there is nothing to match against, so it stays.
+- **A small mirror:** less than 0.1 m² of matched area.
 
-Хибне спрацювання можливе там, де справжня кімната за стіною — дзеркальна копія цієї. Від нього захищають правила камер (кроки 2 і 5). Справжні кімнати за стінами на тестових і реальних сканах збігаються з відображенням на 3–9 % (поріг — 50 %).
+A false positive is possible if a real room behind a wall happens to be a mirror copy of the current room. The camera rules (steps 2 and 5) guard against this. Real rooms behind walls on test and real scans match a reflection by 3–9% (the threshold is 50%).
 
-Людині те саме каже порада «Дзеркала й скло» в «?» S12.
+The user gets the same guidance in the “Mirrors and glass” tip under “?” on S12.
 
-## Ключові кадри
+## Keyframes
 
-Ключовий кадр — повний кадр камери (JPEG) з позою. З них текстура моделі, мініатюра й «Сирі дані». `KeyframeSelector` бере кадр, коли трекінг `normal`, від попереднього минуло ≥ 0,35 с, камера рухається повільно (≤ 35°/с і ≤ 0,35 м/с, тобто кадр різкий) і кадр новий: ≥ 8 см або ≥ 10° від кожного вже взятого.
+A keyframe is a full camera image (JPEG) with its pose. They supply the model's texture, thumbnail, and “Raw data”. `KeyframeSelector` picks a frame when tracking is `normal`, ≥ 0.35 s has elapsed since the previous one, the camera is moving slowly (≤ 35°/s and ≤ 0.35 m/s, so the frame is sharp), and the viewpoint is novel: ≥ 8 cm or ≥ 10° from every frame already taken.
 
-**Бюджет — 120 кадрів одночасно** (місце на диску, оцінювання на фіналізації). У 0.12 і раніше після 120-го кадру нові не бралися, і довгий скан кімнати мав текстуру лише з першої хвилини. Тепер повний бюджет **заміняє**:
+**Budget: 120 frames at a time** (disk space and finalization evaluation cost). In 0.12 and earlier, no new frames were taken after the 120th, so a long room scan only had texture from the first minute. Now a full budget **replaces**:
 
-- *Розкид* кадру — відстань до найближчого сусіда в позиції й напрямку погляду (0,5 м або 30° — одна одиниця), помножена на вагу різкості 0,5 + 0,5 · різкість. Розмитий кадр важить менше і йде першим.
-- Новий кадр заміняє найслабший (найменший розкид; при рівності — той, у кого ближчий другий сусід, тобто середину скупчення, а не його край), якщо його власний розкид більший на 10 %. Запас не дає кадрам мінятися туди-сюди.
-- Майже дублікат (ближче ніж 0,5 одиниці до сусіда) заміняє саме цього сусіда, і лише тоді, коли він різкіший на 0,25.
+- A frame's *spread* is the distance to its nearest neighbor in position and view direction (0.5 m or 30° = one unit), multiplied by the sharpness weight `0.5 + 0.5 · sharpness`. A blurry frame weighs less and gets evicted first.
+- A new frame replaces the weakest one (smallest spread; on ties, the one with the closer second neighbor — i.e., the middle of a cluster rather than its edge) if its own spread is at least 10% larger. The margin prevents frames from thrashing back and forth.
+- A near-duplicate (closer than 0.5 units to a neighbor) replaces only that neighbor, and only when it is sharper by at least 0.25.
 
-Замінений кадр зникає з диска, а у `frames.jsonl` дописується рядок-маркер ([Сирі дані](#сирі-дані)). Глибину цього кадру злиття й переобробка використовують і далі.
+A replaced frame is deleted from disk, and a marker line is appended to `frames.jsonl` ([Raw data](#raw-data)). Fusion and reprocessing continue to use that frame's depth.
 
-Синтетичний 4-хвилинний обхід кімнати, два кола (`KeyframesTests`): без бюджету — 436 кадрів, 120-й на 64,9 с. Частка кожної стіни, яку бачать перші 120 кадрів: 1,0 · 1,0 · 0,69 · 0,09. З бюджетом: 1,0 · 1,0 · 1,0 · 0,99. Було 176 замін, 68 зі 120 кадрів — з другого кола.
+Synthetic 4-minute room walk, two laps (`KeyframesTests`): without a budget — 436 frames, the 120th at 64.9 s. Share of each wall seen by the first 120 frames: `1.0 · 1.0 · 0.69 · 0.09`. With the budget: `1.0 · 1.0 · 1.0 · 0.99`. There were 176 replacements, and 68 of the 120 frames came from the second lap.
 
-## Текстура
+## Texture
 
 ```mermaid
 flowchart LR
-  KF["≤ 160 ключових кадрів<br/>(рівномірно з capture)"] --> S["Огляд: кадр × трикутник<br/>строгий і запасний прохід<br/>(паралельно)"]
-  S --> C["Вибір ≤ 120 / 96 кадрів<br/>жадібне покриття"]
-  C --> A["Призначення: найкращий кадр,<br/>строгий перед запасним,<br/>менше швів"]
-  A --> CH["Чарти → полиці атласу"]
-  CH --> B["Запікання:<br/>по одному кадру<br/>+ кольори спільних трикутників"]
-  B --> CO["Колір: підсилення кадрів →<br/>зсуви чартів → вирівнювання швів"]
-  CO --> D["Дифузія:<br/>колір сусідів на невидиме"]
+  KF["≤ 160 keyframes<br/>(evenly from capture)"] --> S["Visibility: frame × triangle<br/>strict and fallback pass<br/>(in parallel)"]
+  S --> C["Selection ≤ 120 / 96 frames<br/>greedy coverage"]
+  C --> A["Assignment: best frame,<br/>strict before fallback,<br/>fewer seams"]
+  A --> CH["Charts → atlas shelves"]
+  CH --> B["Baking:<br/>one frame at a time<br/>+ colors of shared triangles"]
+  B --> CO["Color: frame gains →<br/>chart offsets → seam leveling"]
+  CO --> D["Diffusion:<br/>neighbor color onto unseen"]
   D --> U[("USDZ")]
 ```
 
-1. **Огляд** (`TextureAtlas.sight`). Строгий прохід: трикутник цілком у кадрі, видно спереду (косинус кута до нормалі ≥ 0,25), не заслонений (глибина кадру ближча не більше ніж на 3 см + 2 % відстані). Запасний прохід бере те, що строгий пропустив: трикутник під дуже гострим кутом (косинус ≥ 0,05) або обрізаний краєм кадру (центр у кадрі, кути виходять не далі ніж на половину сторони кадру; UV притискаються до краю). Заслонене не бере жоден прохід: інакше на поверхню лягла б картинка того, що перед нею.
-2. **Вибір кадрів** (`TextureAtlas.choose`). Кадри обираються не рівномірно за часом, а жадібним покриттям (lazy greedy). Спершу йдуть кадри, що додають найбільше нової площі (м²) у строгому проході, далі в запасному. Потім ті, що найбільше покращують якість (площа × cos² / відстань), поки приріст ≥ 0,2 % від уже набраного. Бюджет — 120 кадрів для «Звичайна» і 96 для «Висока» (`QuickLidarPolicy.maxTextureKeyframes`). Оцінюється до 160 кадрів capture; старі записи, де кадрів більше, проріджуються рівномірно ще до читання глибини. Кадри, які злиття тримало після стрибка пози, ключовими не бувають (у записі формату 1 їх знаходить той самий `PoseJumpGate`, і текстура їх пропускає).
-3. **Призначення й чарти.** Кожен трикутник бере найкращий обраний кадр (строгий перед запасним). Сусіди підтягуються до кадру більшості, щоб було менше швів. Зв'язні трикутники одного кадру утворюють чарт, а чарти лягають полицями в атлас зі спільним масштабом і полем 2 px справжнього зображення.
-4. **Колір** (`TextureAtlas.harmonize`, після запікання). Кадри вирівнюються за експозицією й балансом білого, сходинки на швах прибираються ([нижче](#колір-експозиція-баланс-білого-шви)).
-5. **Дифузія** (`TextureAtlas.fill`, після запікання). Трикутники без жодного кадру беруть колір текстурованих сусідів: шарами від межі (середнє вже пофарбованих сусідів), потім 4 згладжування, щоб не було смуг. Кольори лягають у палітру — квадрати 4×4 текселі в атласі (≤ 1024 кольори; якщо більше, квантування грубішає). Такі трикутники отримують власні вершини з UV у свій квадрат, тож UV текстурованих не змінюються. Нейтральний сірий лишається тільки там, куди не дотягується жоден текстурований трикутник (окремий шматок, якого не бачив жоден кадр).
+1. **Visibility** (`TextureAtlas.sight`). Strict pass: the triangle lies wholly inside the frame, faces the camera (cosine of angle to normal ≥ 0.25), and is not occluded (frame depth is closer by no more than 3 cm + 2% of distance). The fallback pass picks up what the strict pass missed: a triangle at a very grazing angle (cosine ≥ 0.05) or clipped by the frame edge (centroid inside the frame, corners extend no further than half a frame side outside; UVs are clamped to the edge). Neither pass accepts occluded triangles: otherwise the image of whatever sits in front would be projected onto the background surface.
+2. **Frame selection** (`TextureAtlas.choose`). Frames are chosen not evenly in time, but by lazy greedy coverage. First come the frames adding the most new area (m²) in the strict pass, then in the fallback pass. Next come frames that most improve quality (area × cos² / distance), as long as the gain is ≥ 0.2% of what has already been accumulated. The budget is 120 frames for “Normal” and 96 for “High” (`QuickLidarPolicy.maxTextureKeyframes`). Up to 160 capture frames are evaluated; older captures with more frames are thinned evenly before reading depth. Frames held by fusion after a pose jump never become keyframes (in format 1 captures, the same `PoseJumpGate` finds them and texturing skips them).
+3. **Assignment and charts.** Each triangle takes the best selected frame (strict over fallback). Neighbors are pulled toward the majority frame to reduce seams. Connected triangles from the same frame form a chart, and charts are shelf-packed into the atlas at a shared scale with a 2 px margin of real image content.
+4. **Color** (`TextureAtlas.harmonize`, after baking). Frames are matched in exposure and white balance, and steps along seams are removed ([below](#color-exposure-white-balance-seams)).
+5. **Diffusion** (`TextureAtlas.fill`, after baking). Triangles with no observing frame take the color of textured neighbors: layer by layer from the boundary (average of already-colored neighbors), followed by 4 smoothing passes to prevent banding. Colors go into a palette — 4×4-texel swatches in the atlas (≤ 1024 colors; if more, quantization coarsens). These triangles get their own vertices with UVs in their swatch, leaving textured triangles' UVs untouched. Neutral grey remains only where no textured triangle can reach (a disconnected component never seen by any frame).
 
-| Бюджет | Значення | Чому |
+| Budget | Value | Why |
 |---|---|---|
-| Диск | ≤ 120 JPEG одночасно (~0,5–1 МБ кожен) | розкид по всьому скану замість «перших 120» |
-| Оцінювання | ≤ 160 кадрів; ~8 Б на пару «кадр — трикутник, який він бачить» | скан кімнати (150 тис. трикутників, 78 кадрів) — ~6 МБ. Предмет, який кожен кадр бачить наполовину, при 160 кадрах — до ~100 МБ: перевірити на пристрої |
-| Запікання | ≤ 120 / 96 кадрів, декодується по одному | ~14 мс на кадр 1280 px на iPhone 18 Pro Max: 120 ≈ 1,7 с. 1920 px — ~2,25× пікселів: 96 ≈ 3 с. У межах 5 с фіналізації; жадібний вибір зазвичай зупиняється раніше |
-| Колір | ~0,09 с на 150 тис. трикутників і атлас 2048 (Linux, release); у запіканні — середні кольори ≤ 10 000 трикутників у кадрах, де їх уже декодовано | без копій кадрів і атласу: вибірки, шви й зсуви вершин — ~15 МБ на мить ([нижче](#колір-експозиція-баланс-білого-шви)) |
-| Дифузія | ~0,02 с на 150 тис. трикутників (Linux, release) | лише проходи по сусідах і палітра |
+| Disk | ≤ 120 JPEGs at a time (~0.5–1 MB each) | spread across the whole scan instead of “the first 120” |
+| Evaluation | ≤ 160 frames; ~8 B per “frame — visible triangle” pair | a room scan (150k triangles, 78 frames) is ~6 MB. An object half-visible in every frame at 160 frames is up to ~100 MB: verify on device |
+| Baking | ≤ 120 / 96 frames, decoded one at a time | ~14 ms per 1280 px frame on iPhone 18 Pro Max: 120 ≈ 1.7 s. 1920 px has ~2.25× pixels: 96 ≈ 3 s. Fits the 5 s finalization budget; greedy selection usually stops earlier |
+| Color | ~0.09 s for 150k triangles and a 2048 atlas (Linux, release); during baking, mean colors of ≤ 10,000 triangles in frames already decoded | no extra copies of frames or atlas: samples, seams, and vertex offsets peak briefly at ~15 MB ([below](#color-exposure-white-balance-seams)) |
+| Diffusion | ~0.02 s for 150k triangles (Linux, release) | only neighbor passes and the palette |
 
-**Що це дало.** Переграш реального скану кімнати на Linux (`lidarka-replay`, «Звичайна», з фільтром дзеркал): раніше без власної картинки лишалося 33,3 % трикутників (48 кадрів рівномірно), тепер 22,7 % (78 кадрів), і всі вони отримують колір дифузією (нейтральних — 6). Ще 6,4 % текстурує запасний прохід. Планування — 0,49 → 0,09 с. Межа для цього запису — 12,7 %, навіть якби ключовим був кожен записаний кадр (`--every-frame`): решту жоден кадр не бачить спереду (задні сторони артефактів TSDF, закутки). Її дає лише зйомка з інших ракурсів.
+**What this achieved.** Replaying a real room scan on Linux (`lidarka-replay`, “Normal”, with mirror filter): previously 33.3% of triangles had no image of their own (48 evenly spaced frames); now 22.7% (78 frames), and all of them receive color via diffusion (only 6 remain neutral). Another 6.4% are textured by the fallback pass. Planning dropped from 0.49 → 0.09 s. The floor for this capture is 12.7%, even if every recorded frame were a keyframe (`--every-frame`): the rest is never seen front-on by any frame (back sides of TSDF artifacts, nooks). Only capturing from additional angles can cover those.
 
-### Колір: експозиція, баланс білого, шви
+### Color: exposure, white balance, seams
 
-Кожен ключовий кадр знято зі своєю експозицією й балансом білого, і камера ще й тонує кожну картинку за її вмістом. Без корекції чарти різних кадрів лягають латками різної яскравості й відтінку, а на швах видно сходинки. `TextureAtlas.harmonize` (`TextureColour.swift`) прибирає це трьома кроками. Кожен наступний бере те, що лишив попередній.
+Each keyframe is captured with its own exposure and white balance, and the camera also applies content-dependent tone mapping to every shot. Without correction, charts from different frames land as patches of mismatched brightness and tint, with visible steps at seams. `TextureAtlas.harmonize` (`TextureColour.swift`) fixes this in three stages, each taking what the previous one left behind.
 
 ```mermaid
 flowchart LR
-  P["План: ≤ 10 000 трикутників,<br/>які строго бачать ≥ 2 кадри<br/>(≤ 6 кадрів на трикутник)"] --> S["Запікання кадру k:<br/>середній колір трикутника<br/>у вже декодованому кадрі"]
-  S --> G["1. Підсилення g_k (RGB):<br/>МНК у логарифмах,<br/>робастно, обмежено"]
-  G --> O["2. Зсув кожного чарту (RGB):<br/>МНК по сходинках на швах"]
-  O --> L["3. Вирівнювання швів:<br/>залишок сходинки → вершини шва,<br/>згасає за 8 кілець"]
-  L --> T["Тексели чарту:<br/>× g_k + зсув + вирівнювання"]
-  T --> D["Дифузія"]
+  P["Plan: ≤ 10,000 triangles<br/>strictly seen by ≥ 2 frames<br/>(≤ 6 frames per triangle)"] --> S["Baking frame k:<br/>mean triangle color<br/>in the already-decoded frame"]
+  S --> G["1. Gains g_k (RGB):<br/>least squares in log space,<br/>robust, clamped"]
+  G --> O["2. Per-chart offset (RGB):<br/>least squares on seam steps"]
+  O --> L["3. Seam leveling:<br/>remaining step → seam vertices,<br/>decays over 8 rings"]
+  L --> T["Chart texels:<br/>× g_k + offset + leveling"]
+  T --> D["Diffusion"]
 ```
 
-1. **Підсилення кадрів.** Модель: колір трикутника в кадрі k = його справжній колір / g_k, окремо для R, G, B. У логарифмах це лінійні рівняння. Справжні кольори виключаються з системи (доповнення Шура), лишається K×K по кадрах, і її розв'язує Холеський. Регуляризація тягне log g_k до 0 з вагою 8 вибірок. Через це середнє геометричне підсилень дорівнює 1 (загальна яскравість не пливе), а кадр, у якого мало спільних трикутників з іншими, майже не змінюється. Робастність: 4 розв'язки з вагами Хубера (1,5 σ, σ = 1,4826 · MAD) і відкиданням понад 4 σ. Так відблиск, заслона, яку огляд не помітив, чи похибка пози в одному кадрі не тягнуть підсилення. Пересвічені (канал ≥ 250) і майже чорні вибірки не беруться. Обмеження: яскравість ×½…×2, відтінок (канал відносно середнього трьох) ±25 %. Якщо спільних вибірок < 16 або система погано обумовлена, усі підсилення 1, і атлас лишається як був.
-2. **Зсуви чартів.** Одне підсилення на кадр не прибирає того, що змінюється всередині кадру: віньєтування, локальне тонування камери. На кожному ребрі меша, де сходяться чарти різних кадрів, береться 4 точки, і в кожній колір по обидва боки (хрест 5 текселів проти шуму). Різниця після підсилень — це сходинка. Кожен чарт отримує адитивний зсув RGB (≤ 96 рівнів): МНК по всіх сходинках зі слабким тяжінням до 0, вага — довжина ребра, великі сходинки важать менше. Розв'язують спряжені градієнти по графу чартів.
-3. **Вирівнювання швів.** Залишок сходинки ділиться навпіл: кожна копія вершини шва отримує половину різниці до другого боку (≤ 40 рівнів). Цей зсув згладжується вздовж шва й лінійно згасає за 8 кілець вершин у глиб чарту. Тексел бере зсув інтерполяцією по вершинах свого трикутника. Поле 2,5 текселя за краєм чарту теж, щоб білінійна вибірка й міпмапи на краю не тягнули старий колір.
+1. **Frame gains.** Model: a triangle's color in frame k = its true color / g_k, separately for R, G, B. In log space this is a linear system. The true colors are eliminated (Schur complement), leaving a K×K system over frames solved by Cholesky. Regularization pulls log g_k toward 0 with a weight of 8 samples. This keeps the geometric mean of gains equal to 1 (overall brightness does not drift) and leaves a frame with few shared triangles almost unchanged. Robustness: 4 iterations with Huber weights (1.5 σ, σ = 1.4826 · MAD) and outlier rejection above 4 σ. That stops specular glare, an occlusion missed by visibility, or a pose error in one frame from skewing the gains. Blown-out (channel ≥ 250) and near-black samples are ignored. Clamps: luminance ×½…×2, tint (channel relative to the three-channel mean) ±25%. If there are < 16 shared samples or the system is ill-conditioned, all gains stay 1 and the atlas is left untouched.
+2. **Chart offsets.** A single gain per frame cannot fix variation within a frame: vignetting or local camera tone mapping. On every mesh edge where charts from different frames meet, 4 points are sampled on both sides (a 5-texel cross to reduce noise). The difference after gains is the step. Each chart gets an additive RGB offset (≤ 96 levels): least squares across all steps with weak regularization toward 0, weighted by edge length, with large steps down-weighted. Solved with conjugate gradients over the chart graph.
+3. **Seam leveling.** The remaining step is split in half: each copy of a seam vertex receives half the difference toward the other side (≤ 40 levels). That offset is smoothed along the seam and decays linearly over 8 vertex rings into the chart interior. Each texel interpolates its offset from its triangle's vertices. A 2.5-texel margin outside the chart boundary receives it too, so bilinear filtering and mipmaps along the edge do not pull in the old color.
 
-Сходинка понад 160 рівнів або пересвічений бік — це не світло, а картинка (кадри не згодні щодо самого вмісту: зсув пози, рух у кадрі). Таку сходинку не вирівнюємо.
+A step larger than 160 levels or a blown-out side is not a lighting mismatch, it is a content mismatch (frames disagree on what is actually there: pose drift, motion in the scene). Such steps are not leveled.
 
-**Чому вирівнювання, а не змішування (feathering).** Щоб змішати два кадри біля шва, потрібні обидва одночасно, а запікання тримає по одному кадру, щоб не тримати 120 декодованих. До того ж при неточній позі змішування дає подвоєння й розмиває деталі. Вирівнювання додає лише плавний зсув кольору: кожен тексел лишається пікселем одного кадру, тож різкість не страждає й подвоєнь немає. Ціна: вирівнюється яскравість і відтінок, а не вміст. Текстура, зсунута похибкою пози, на шві лишається видно.
+**Why leveling rather than feathering.** Blending two frames near a seam requires both frames in memory at once, whereas baking holds one frame at a time to avoid keeping 120 decoded images around. Moreover, with slight pose error, blending produces ghosting and blurs detail. Leveling only adds a smooth color shift: every texel remains a pixel from a single frame, so sharpness stays intact and there is no ghosting. The trade-off: brightness and tint are matched, not content. Texture misaligned by pose error remains visible at the seam.
 
-**Чому не записуємо експозицію кадрів.** Витримка й ISO нічого не кажуть про баланс білого, а локальне тонування iPhone робить яскравість нелінійною й різною в різних частинах кадру. Як апріорі це слабко, розв'язок по картинках потрібен однаково. Він працює й на старих записах, тому `frames.jsonl` не змінено.
+**Why we do not record per-frame exposure.** Shutter speed and ISO say nothing about white balance, and the iPhone's local tone mapping makes brightness nonlinear and spatially varying across the frame. As a prior it is weak, so solving from the images is needed anyway. It also works on older captures, so `frames.jsonl` did not change.
 
-**Що це дало.** Метрика — середня |Δ| кольору в рівнях 0–255 (середнє трьох каналів). На швах — між боками кожної з 4 точок кожного ребра шва, зважена довжиною ребра. На перекриттях — між середніми кольорами того самого трикутника у двох кадрах. Альбедо — відхилення атласу від справжнього кольору (лише в синтетиці).
+**What this achieved.** The metric is mean color |Δ| in 0–255 levels (averaged over the three channels). On seams: between the two sides of each of the 4 points on every seam edge, weighted by edge length. On overlaps: between the mean colors of the same triangle in two frames. Albedo: deviation of the atlas from ground-truth color (synthetic only).
 
-| Сцена | Перекриття | Шви: як запечено → підсилення → зсуви чартів → вирівнювання | Альбедо |
+| Scene | Overlaps | Seams: as baked → gains → chart offsets → leveling | Albedo |
 |---|---|---|---|
-| Синтетика (`TextureColourTests`): 12 кадрів, експозиція ×0,67…×1,49, баланс білого ±8 % | 31,8 → 2,2 (−93 %) | 29,7 → 1,5 → 1,5 → 1,5 (−95 %) | 26,8 → 0,4 |
-| Синтетика: кожен кадр ще на ±15 % яскравіший з одного боку | — | 29,5 → 3,8 → 2,3 → 1,6 (−94 %) | 26,6 → 2,7 |
-| Реальний запис 1 (`lidarka-replay --pictures`) | 18,3 → 13,2 (−28 %) | 21,0 → 16,7 → 10,3 → 7,2 (−66 %) | — |
-| Реальний запис 2 | 27,9 → 21,1 (−24 %) | 30,8 → 25,1 → 15,1 → 11,1 (−64 %) | — |
+| Synthetic (`TextureColourTests`): 12 frames, exposure ×0.67…×1.49, white balance ±8% | 31.8 → 2.2 (−93%) | 29.7 → 1.5 → 1.5 → 1.5 (−95%) | 26.8 → 0.4 |
+| Synthetic: each frame also ±15% brighter on one side | — | 29.5 → 3.8 → 2.3 → 1.6 (−94%) | 26.6 → 2.7 |
+| Real capture 1 (`lidarka-replay --pictures`) | 18.3 → 13.2 (−28%) | 21.0 → 16.7 → 10.3 → 7.2 (−66%) | — |
+| Real capture 2 | 27.9 → 21.1 (−24%) | 30.8 → 25.1 → 15.1 → 11.1 (−64%) | — |
 
-На реальних записах перекриття падає менше: там лишається розбіжність самого вмісту (поза, відблиски, які залежать від ракурсу), а її жодне підсилення не прибере. Час кроку — 0,09–0,1 с на Linux (release) для 150 тис. трикутників, 78–98 кадрів і атласу 2048. Вибірка кольорів у запіканні — 300–500 трикутників на кадр по 4 точки, менше за шум вимірювання (запікання-замінник 0,27 → 0,25 с і 0,32 → 0,37 с). На пристрої запікання впирається в декодування JPEG, тож бюджет 1,7 с на 120 кадрів не змінюється. Піковий RSS усього прогону — ±3 МБ від ~170 МБ: пік фіналізації — у геометрії, а не тут.
+On real captures, overlap error drops less because actual content differences remain (pose error, view-dependent specular highlights), which no gain can remove. Runtime is 0.09–0.1 s on Linux (release) for 150k triangles, 78–98 frames, and a 2048 atlas. Color sampling during baking touches 300–500 triangles per frame at 4 points each — below measurement noise (proxy bake 0.27 → 0.25 s and 0.32 → 0.37 s). On device, baking is bottlenecked by JPEG decoding, so the 1.7 s budget for 120 frames is unchanged. Peak RSS of the whole run is ±3 MB around ~170 MB: the finalization peak is in geometry, not here.
 
-## Точність
+## Accuracy
 
-`DepthAgreement` рендерить готову модель (після очищення, дзеркал і спрощення) у камеру глибини 12 записаних кадрів, рівномірно від першого до останнього, без кадрів, які злиття тримало після стрибка пози ([Стрибки пози](#стрибки-пози)): їхні пози можуть бути хибні. Далі бере медіану |модель − LiDAR| по пікселях високої впевненості, де є і модель, і вимір. Результат іде в `ModelEntry.accuracyMillimetres` і після «Стоп», і після «Обробити знову» (рушій передає його подією `ReconstructionUpdate.measured`). На Linux це займає ~0,01 с.
+`DepthAgreement` renders the finished model (after cleanup, mirrors, and simplification) into the depth camera of 12 recorded frames, spaced evenly from first to last, excluding frames held by fusion after a pose jump ([Pose jumps](#pose-jumps)) since their poses may be wrong. It then takes the median |model − LiDAR| over high-confidence pixels where both the model and a measurement exist. The result goes into `ModelEntry.accuracyMillimetres` after both “Stop” and “Reprocess” (the engine reports it via `ReconstructionUpdate.measured`). On Linux this takes ~0.01 s.
 
-**Що означає це число.** Це узгодженість моделі з сенсором: наскільки поверхня відійшла від глибини, з якої її зроблено (воксель, згладжування TSDF, спрощення, розбіжність поз між проходами). Це **не** точність проти рулетки: похибка, спільна для всіх кадрів (масштаб LiDAR, викривлений трек пози), сюди не входить. Для порівняння: синтетична сфера з шумом глибини 2 мм — < 3 мм; та сама модель, збільшена на 5 % (1 см на сфері), — > 6 мм; реальний скан кімнати з вокселем 15 мм — близько половини вокселя. Те саме вимірювання очищення предмета використовує, щоб перевірити, що модель належить своєму запису. В інтерфейсі воно так і читається: «Відповідність LiDAR ±N мм», а не «Точність» ([app-structure](app-structure.md#відповідність-lidar)).
+**What this number means.** It is agreement between the model and the sensor: how far the surface drifted from the depth used to build it (voxel size, TSDF smoothing, simplification, pose discrepancy between passes). It is **not** accuracy against a tape measure: any error common to all frames (LiDAR scale bias, a warped pose track) does not show up here. For comparison: a synthetic sphere with 2 mm depth noise measures < 3 mm; the same model scaled up by 5% (1 cm on the sphere) measures > 6 mm; a real room scan with 15 mm voxels measures around half a voxel. Object cleanup uses the same measurement to verify that a model matches its capture. The UI labels it accordingly: “Matches LiDAR ±N mm”, not “Accuracy” ([app-structure](app-structure.md#matches-lidar)).
 
-## Сирі дані
+## Raw data
 
-Усе лежить у `capture/` пакета скану. Цього досить, щоб злити скан наново й віддати його настільним інструментам. Формат має версію (`formatVersion`, зараз 2). Версія 2 додала мітку `skipFusion`. Читачі беруть обидві: застосунок, `lidarka-replay`, `tools/ml`.
+Everything lives inside `capture/` in the scan bundle. That is enough to re-fuse the scan from scratch and hand it to desktop tools. The format is versioned (`formatVersion`, currently 2). Version 2 added the `skipFusion` tag. All readers accept both versions: the app, `lidarka-replay`, and `tools/ml`.
 
-| Файл | Вміст |
+| File | Contents |
 |---|---|
-| `images/kf-000001.jpg …` | ключові кадри: JPEG 0,85, повна роздільність камери (зазвичай 1920×1440), **орієнтація сенсора** (альбомна, як інтринсики) |
-| `lidar/session.json` | `formatVersion`, `depthWidth`/`depthHeight` (256×192), `imageWidth`/`imageHeight`, `voxelSize` (м), `detail` (`normal` / `high`), `bounds` (`{min, max}` у метрах, якщо було «Обмежити») |
-| `lidar/frames.jsonl` | рядок на кожен записаний кадр: `index` (1, 2, 3…), `time` (с, годинник ARKit), `pose` (16 чисел, камера → світ, column-major, осі камери ARKit: +x праворуч, +y вгору, +z назад; світ ARKit: +y вгору, метри), `intrinsics` (`fx, fy, cx, cy` у пікселях кадру камери), `depthOffset` (зсув у `depth.bin`), `keyframe` (`images/kf-….jpg`, якщо кадр став ключовим), `skipFusion` (`pose_jump`, якщо злиття тримало кадр після стрибка пози, [Стрибки пози](#стрибки-пози); формат 2; такий кадр ніколи не ключовий). Рядок `{"dropped":"images/kf-….jpg"}` означає, що бюджет [замінив](#ключові-кадри) цей ключовий кадр: файлу вже немає, а його кадр читається як звичайний кадр глибини. Імена кадрів не повторюються. Версії формату цей рядок не змінює: старіший читач його пропускає |
-| `lidar/depth.bin` | записи підряд, по `w·h·3` байти: спершу глибина (`w·h` × UInt16 LE, міліметри, 0 — немає виміру), потім впевненість (`w·h` × UInt8: 0 низька, 1 середня, 2 висока). Рядки зверху вниз |
+| `images/kf-000001.jpg …` | keyframes: JPEG 0.85, full camera resolution (typically 1920×1440), **sensor orientation** (landscape, matching intrinsics) |
+| `lidar/session.json` | `formatVersion`, `depthWidth`/`depthHeight` (256×192), `imageWidth`/`imageHeight`, `voxelSize` (m), `detail` (`normal` / `high`), `bounds` (`{min, max}` in meters, if “Limit” was active) |
+| `lidar/frames.jsonl` | one line per recorded frame: `index` (1, 2, 3…), `time` (s, ARKit clock), `pose` (16 floats, camera → world, column-major, ARKit camera axes: +x right, +y up, +z back; ARKit world: +y up, meters), `intrinsics` (`fx, fy, cx, cy` in camera frame pixels), `depthOffset` (offset in `depth.bin`), `keyframe` (`images/kf-….jpg` if the frame became a keyframe), `skipFusion` (`pose_jump` if fusion held the frame after a pose jump, [Pose jumps](#pose-jumps); format 2; such a frame is never a keyframe). A line `{"dropped":"images/kf-….jpg"}` means the budget [replaced](#keyframes) that keyframe: the image file is gone, while its record is still read as a regular depth frame. Frame names are never reused. This line does not bump the format version: an older reader skips it |
+| `lidar/depth.bin` | packed records, `w·h·3` bytes each: depth first (`w·h` × UInt16 LE, millimeters, 0 = no measurement), then confidence (`w·h` × UInt8: 0 low, 1 medium, 2 high). Rows top to bottom |
 
-Інтринсики глибини — це інтринсики кадру камери, масштабовані до 256×192. Рядок і запис дописуються так, що креш посеред запису нічого не ламає: читач пропускає недописаний рядок і запис, якому бракує байтів.
+Depth intrinsics are the camera frame intrinsics scaled to 256×192. Each line and record are appended so that a crash mid-write breaks nothing: the reader skips any truncated line or record missing bytes.
 
-**Мініатюра** — четвертий ключовий кадр, повернутий так, щоб угорі був край, куди в осях камери показує +y світу (проти гравітації): вона рівна в будь-якій орієнтації iPad, з блокуванням повороту і на iPhone боком (`KeyframeOrientation`). Якщо камера дивиться в межах 25° від вертикалі, верх береться з найближчого ключового кадру, де він ясний (спершу раніший), а без такого — портрет. Формат не змінився: пози вже є в `frames.jsonl`.
+**Thumbnail** is the fourth keyframe, rotated so that whichever edge world +y (opposite gravity) points toward in camera axes is at the top: it stays upright in any iPad orientation, with rotation lock enabled, and on a sideways iPhone (`KeyframeOrientation`). If the camera points within 25° of vertical, “up” is taken from the nearest keyframe where it is clear (earlier first), falling back to portrait if none exists. The format did not change: poses are already in `frames.jsonl`.
 
-**«Сирі дані»** в експорті (S20) пакують для такого скану ZIP:
+**“Raw data”** in export (S20) packs a ZIP for this scan:
 
 ```
-<назва>-frames/images/kf-*.jpg        ключові кадри
-<назва>-frames/transforms.json        Nerfstudio: transform_matrix = камера → світ (осі OpenGL = осі ARKit), PINHOLE
-<назва>-frames/sparse/0/cameras.txt   COLMAP: PINHOLE на кожен кадр
-<назва>-frames/sparse/0/images.txt    COLMAP: світ → камера (осі CV), кватерніон qw qx qy qz
-<назва>-frames/sparse/0/points3D.txt  порожній: точки дає point_triangulator з цими позами
-<назва>-frames/lidar/…                сирі глибини, як вище
+<name>-frames/images/kf-*.jpg        keyframes
+<name>-frames/transforms.json        Nerfstudio: transform_matrix = camera → world (OpenGL axes = ARKit axes), PINHOLE
+<name>-frames/sparse/0/cameras.txt   COLMAP: PINHOLE per frame
+<name>-frames/sparse/0/images.txt    COLMAP: world → camera (CV axes), quaternion qw qx qy qz
+<name>-frames/sparse/0/points3D.txt  empty: points are generated by point_triangulator from these poses
+<name>-frames/lidar/…                raw depth files, as above
 ```
 
-Nerfstudio читає теку з `transforms.json` напряму (`ns-train nerfacto --data <назва>-frames`). `sparse/0` — текстова модель COLMAP з відомими позами й без точок: її дають `point_triangulator` після `feature_extractor` і матчингу по `images/`. Lens distortion не записується: ARKit віддає майже неспотворений кадр. На реальному скані з пристрою ці файли в Nerfstudio і COLMAP ще не відкривали (формат перевірено тестами `CameraExportTests` і `ViewerExportTests`).
+Nerfstudio reads the folder with `transforms.json` directly (`ns-train nerfacto --data <name>-frames`). `sparse/0` is a COLMAP text model with known poses and no 3D points: pass it to `point_triangulator` after `feature_extractor` and matching over `images/`. Lens distortion is not written: ARKit delivers an almost undistorted frame. These files have not yet been opened in Nerfstudio and COLMAP on a real device scan (format verified by `CameraExportTests` and `ViewerExportTests`).
 
-### Класифікована сітка ARKit (internal, S-AI-3)
+### ARKit classified mesh (internal, S-AI-3)
 
-Для «AI-обробки» кімнати ([спайк S-AI-3](../spikes/s-ai-3-space-cleanup.md)) Швидкий LiDAR може записати ще й сітку ARKit з класом на кожному трикутнику: стіна, підлога, стеля, стіл, сидіння, вікно, двері. Це вбудована модель Apple, вона працює на пристрої й нічого не завантажує.
+For room “AI cleanup” ([spike S-AI-3](../spikes/s-ai-3-space-cleanup.md)), Quick LiDAR can also record ARKit's mesh with a per-triangle class label: wall, floor, ceiling, table, seat, window, door. This is Apple's built-in model; it runs on device and downloads nothing.
 
-- **Лише internal.** Перемикач «Record ARKit's classified mesh» у **Internal › AI space lab** (UserDefaults `internal.quickLidar.sceneMesh`). Він є лише в Debug і TestFlight (`DEBUG || LIDARKA_INTERNAL`). В App Store-збірці й з вимкненим перемикачем Швидкий LiDAR працює точно так, як раніше.
-- **Як.** Конфігурація ARKit отримує `sceneReconstruction = .meshWithClassification`, якщо пристрій це підтримує. `ARView` сітку не малює й не використовує для перекриття. Делегат тримає найновішу версію кожного `ARMeshAnchor`, а також останню версію тих, що ARKit прибрав за час зйомки («retired»): ARKit зливає й перебудовує якорі, тож без них частина кімнати зникла б. Під час зйомки нічого не копіюється. На «Стоп» знімок якорів копіюється з буферів Metal і пишеться у файли до фіналізації моделі. Якщо фіналізація впаде, сітка вже лежить у сирих даних. Помилка запису сітки йде в журнал (`ql_scene_mesh_failed`) і скан не ламає.
-- **Ціна** йде в журнал ([diagnostics](diagnostics.md#категорії-й-події)): `ar_hz` (кадри камери на секунду), `skipped` (кадри, які черга злиття пропустила, бо була зайнята), `mesh_anchors`/`mesh_retired`/`mesh_faces` у `ql_tick`; середнє й мінімум у `ql_summary`; розмір і час запису — у `ql_scene_mesh`.
+- **Internal only.** Toggle “Record ARKit's classified mesh” in **Internal › AI space lab** (UserDefaults `internal.quickLidar.sceneMesh`). Available only in Debug and TestFlight (`DEBUG || LIDARKA_INTERNAL`). In an App Store build and when the toggle is off, Quick LiDAR behaves identically to before.
+- **How.** The ARKit configuration sets `sceneReconstruction = .meshWithClassification` when the device supports it. `ARView` neither renders the mesh nor uses it for occlusion. The delegate retains the latest version of every `ARMeshAnchor`, plus the last version of any anchor ARKit removed during capture (“retired”): ARKit merges and rebuilds anchors, so without retired ones part of the room would disappear. Nothing is copied during capture. On “Stop”, a snapshot of the anchors is copied out of Metal buffers and written to disk before model finalization. If finalization fails, the mesh is already saved in raw data. A write failure is logged (`ql_scene_mesh_failed`) and does not fail the scan.
+- **Cost** is logged to the journal ([diagnostics](diagnostics.md#categories-and-events)): `ar_hz` (camera frames per second), `skipped` (frames dropped by the fusion queue because it was busy), `mesh_anchors`/`mesh_retired`/`mesh_faces` in `ql_tick`; average and minimum in `ql_summary`; size and write time in `ql_scene_mesh`.
 
-| Файл | Вміст |
+| File | Contents |
 |---|---|
-| `lidar/scene-mesh.json` | `format_version` (1), `time` (годинник ARKit на «Стоп»), `classes` (назви за номером: `none`, `wall`, `floor`, `ceiling`, `table`, `seat`, `window`, `door`), `bytes`, і на кожен якір: `id`, `transform` (16 чисел, якір → світ, column-major), `vertex_count`, `face_count`, `classified`, `retired`, `offset` (зсув у `scene-mesh.bin`) |
-| `lidar/scene-mesh.bin` | на кожен якір від його `offset`: вершини (`vertex_count` × 3 Float32 LE, у системі якоря), трикутники (`face_count` × 3 UInt32 LE), класи (`face_count` × UInt8, якщо `classified`) |
+| `lidar/scene-mesh.json` | `format_version` (1), `time` (ARKit clock at “Stop”), `classes` (names by index: `none`, `wall`, `floor`, `ceiling`, `table`, `seat`, `window`, `door`), `bytes`, and per anchor: `id`, `transform` (16 floats, anchor → world, column-major), `vertex_count`, `face_count`, `classified`, `retired`, `offset` (offset in `scene-mesh.bin`) |
+| `lidar/scene-mesh.bin` | per anchor starting at its `offset`: vertices (`vertex_count` × 3 Float32 LE, in anchor space), triangles (`face_count` × 3 UInt32 LE), classes (`face_count` × UInt8, if `classified`) |
 
-Спершу пишеться `.bin`, потім індекс, тож наявний індекс означає повну пару. Читач (`SceneMeshFormat.read`) відмовляє на невідомій версії (`unsupportedVersion`) і на битих зсувах (`corrupt`). Сітка ARKit груба (трикутники в кілька сантиметрів). Очищення бере з неї лише **класи** й переносить їх на трикутники моделі (`SceneLabelTransfer`), а геометрію моделі не змінює. «Сирі дані» в експорті й «Звіт для розробника» везуть ці файли разом з рештою `lidar/`.
+The `.bin` file is written first and the index second, so a present index guarantees a complete pair. The reader (`SceneMeshFormat.read`) rejects an unknown version (`unsupportedVersion`) and corrupt offsets (`corrupt`). ARKit's mesh is coarse (triangles several centimeters across). Cleanup takes only the **classes** from it and transfers them onto the model's triangles (`SceneLabelTransfer`) without altering the model's geometry. Export “Raw data” and “Report for the developer” carry these files along with the rest of `lidar/`.
 
-## Пам'ять, нагрів, місце
+## Memory, thermals, storage
 
-| Що | Як поводиться режим |
+| Aspect | Mode behavior |
 |---|---|
-| Пул вокселів | ¼ від `os_proc_available_memory` на момент «Запис», від 16 до 384 МБ. 6 ГБ → ~150–190 тис. блоків: сотні м² поверхні при 1 см |
-| Пул заповнено | на 95 % — чип «Межа сцени», warning-гаптика й оголошення VoiceOver. На 100 % нові блоки не виділяються, а вже зняте лишається й доточнюється |
-| Живий меш | до 400 тис. трикутників у буфері GPU, знято й частково разом ([Живий меш](#живий-меш)). Велика сцена йде з кроком 2 або 4 і влазить цілою; що не влізло й так, не видно наживо, але у фінальній моделі воно є |
-| Фіналізація | читає пул без копії (`field()` над спільним буфером). Поверхня — з кроком 1, 2 або 4 під бюджет пам'яті ([нижче](#память-фіналізації)). Атлас 2048² (16 МБ) або 4096² (64 МБ), ключові кадри декодуються по одному, до 1280 / 1920 px. Оцінювання ≤ 160 кадрів — ~8 Б на пару «кадр — видимий трикутник» ([Текстура](#текстура)) |
-| Пам'ять закінчується | на попередженні системи (`didReceiveMemoryWarningNotification`) або коли `os_proc_available_memory` < 300 МБ (перевірка 10 разів на секунду) запис зупиняється сам, як на «Стоп». Модель будується з уже знятого (`ql_memory_stop`) |
-| Ліміт процесу | `com.apple.developer.kernel.increased-memory-limit` підіймає ліміт jetsam, де пристрій це вміє ([processing § Entitlement](processing.md#entitlement-фонового-gpu)). Бюджети все одно беруться з `os_proc_available_memory` |
-| Нагрів `.serious` | злиття 15 Гц замість 30, меш раз на 0,2 с, банер «Пристрій нагрівся» |
-| Нагрів `.critical` | пауза «Дай пристрою охолонути», продовжує сама на `.fair` |
-| Місце | на «Запис» потрібно ≥ 300 МБ, інакше «Замало місця». Сирі дані ростуть до ~1,5 МБ/с глибини (≤ 10 кадрів/с по 147 КБ) плюс ключові кадри (JPEG ~0,5–1 МБ, не частіше ніж раз на 0,35 с, не більше 120 одночасно: далі новий кадр заміняє найзайвіший, а файл старого видаляється). < 1 ГБ — банер «Мало місця»; < 300 МБ під час запису — «Стоп» сам, модель будується з уже знятого |
-| Заряд ≤ 10 % без кабелю | банер із «Завершити» (= «Стоп») |
-| Трекінг `limited` | кадри не зливаються, чип «Повернись туди, де зупинився»; ARKit пробує релокалізуватись |
-| Дзвінок, згортання, камера зайнята | пауза як у [capture § Переривання](capture.md#переривання-s29) |
+| Voxel pool | ¼ of `os_proc_available_memory` at “Record”, clamped to 16–384 MB. 6 GB → ~150–190k blocks: hundreds of m² of surface at 1 cm |
+| Pool full | at 95% — “Scene limit reached” chip, warning haptic, and VoiceOver announcement. At 100%, no new blocks are allocated, while already-captured surface stays and keeps refining |
+| Live mesh | up to 400k triangles in the GPU buffer, captured and partly combined ([Live mesh](#live-mesh)). Large scenes step to stride 2 or 4 and fit whole; anything that still overflows is not shown live, but is present in the final model |
+| Finalization | reads the pool zero-copy (`field()` over the shared buffer). Surface extracted at stride 1, 2, or 4 within the memory budget ([below](#finalization-memory)). 2048² (16 MB) or 4096² (64 MB) atlas, keyframes decoded one at a time up to 1280 / 1920 px. Evaluating ≤ 160 frames takes ~8 B per “frame — visible triangle” pair ([Texture](#texture)) |
+| Running out of memory | on system memory warning (`didReceiveMemoryWarningNotification`) or when `os_proc_available_memory` < 300 MB (checked 10 times per second), recording stops automatically as if “Stop” was tapped. The model is built from what was captured (`ql_memory_stop`) |
+| Process limit | `com.apple.developer.kernel.increased-memory-limit` raises the jetsam limit where the device supports it ([processing § Entitlement](processing.md#background-gpu-entitlement)). Budgets are still derived from `os_proc_available_memory` |
+| Thermal `.serious` | fusion at 15 Hz instead of 30, mesh every 0.2 s, “Device is hot” banner |
+| Thermal `.critical` | “Let the device cool down” pause screen, resumes automatically at `.fair` |
+| Storage | requires ≥ 300 MB free at “Record”, otherwise “Not enough space”. Raw data grows up to ~1.5 MB/s of depth (≤ 10 frames/s at 147 KB) plus keyframes (JPEG ~0.5–1 MB, at most once every 0.35 s, at most 120 at a time: after that, a new frame replaces the most redundant one and the old file is deleted). < 1 GB — “Low storage” banner; < 300 MB while recording — automatic “Stop”, model built from what was captured |
+| Battery ≤ 10% unplugged | banner with “Finish” (= “Stop”) |
+| Tracking `limited` | frames are not fused, “Go back to where you stopped” chip; ARKit attempts to relocalize |
+| Phone call, backgrounding, camera busy | paused as in [capture § Interruptions](capture.md#interruptions-s29) |
 
-### Пам'ять фіналізації
+### Finalization memory
 
-Marching cubes по кожному вокселю повного пулу дають мільйони трикутників. Очищення, фільтр дзеркал і спрощення тримають ще кілька їхніх копій, і все це поверх самого пулу. Тому етап геометрії (`QuickLidarReconstruction.geometry`) спершу прогнозує трикутники й бере найдрібніший крок, що влазить у бюджет. Решта етапу не змінилась.
+Running marching cubes on every voxel of a full pool yields millions of triangles. Cleanup, mirror filtering, and simplification hold several additional copies, all on top of the pool itself. Therefore the geometry stage (`QuickLidarReconstruction.geometry`) first predicts triangle count and picks the finest stride that fits the budget. The rest of the stage is unchanged.
 
 ```mermaid
 flowchart LR
-  B["бюджет: ½ os_proc_available_memory,<br/>96–768 МБ"] --> C["стеля = бюджет / 200 Б"]
-  S["2048 блоків пулу"] --> P["прогноз трикутників<br/>на кроці 1"]
-  C --> K{"прогноз / s² ≤ 0,8 стелі?<br/>s = 1, 2, 4"}
+  B["budget: ½ os_proc_available_memory,<br/>96–768 MB"] --> C["ceiling = budget / 200 B"]
+  S["2048 pool blocks"] --> P["predicted triangles<br/>at stride 1"]
+  C --> K{"prediction / s² ≤ 0.8 ceiling?<br/>s = 1, 2, 4"}
   P --> K
-  K -->|"найменший такий s"| X["marching cubes<br/>з кроком s до стелі"]
-  X -->|"перейшов стелю"| N["наступний крок"] --> X
-  X -->|"і на кроці 4"| T["поверхня обрізана"]
+  K -->|"smallest such s"| X["marching cubes<br/>at stride s up to ceiling"]
+  X -->|"hit ceiling"| N["next stride"] --> X
+  X -->|"even at stride 4"| T["surface truncated"]
 ```
 
-- **200 байтів на трикутник.** Стільки етап геометрії тримає на піку на кожен витягнутий трикутник. Виміряно на Linux: піковий RSS `geometry` (release) — 160–165 Б на трикутник на синтетичних пулах 0,3–6,3 млн трикутників (підлоги й стіни однаково), плюс 25 % на алокатор Darwin і реальні скани. Сам витяг на тих пулах:
+- **200 bytes per triangle.** That is the peak memory the geometry stage holds per extracted triangle. Measured on Linux: peak RSS of `geometry` (release) is 160–165 B per triangle on synthetic pools of 0.3–6.3 million triangles (floors and walls alike), plus 25% headroom for Darwin's allocator and real scans. Extraction alone on those pools:
 
-  | Крок | Буфери витягу (лічильник) | RSS витягу | Трикутників |
+  | Stride | Extraction buffers (ledger) | Extraction RSS | Triangles |
   |---|---|---|---|
-  | 1 | 168 МБ | 139 МБ | 3,35 млн |
-  | 2 | 44 МБ | 42 МБ | 839 тис. |
-  | 4 | 12 МБ | 13 МБ | 212 тис. |
+  | 1 | 168 MB | 139 MB | 3.35M |
+  | 2 | 44 MB | 42 MB | 839k |
+  | 4 | 12 MB | 13 MB | 212k |
 
-- **Бюджет** — половина того, що процес ще може виділити (`os_proc_available_memory`), від 96 до 768 МБ. 768 МБ розраховано на найслабший пристрій (6 ГБ, план §5): поруч іще пул (≤ 384 МБ), ARKit і застосунок. Де ліміту немає (Linux, macOS, Simulator), бюджет — 768 МБ. 768 МБ / 200 Б ≈ 4,0 млн трикутників.
-- **Прогноз.** Точний підрахунок кубів (`MarchingCubes.countTriangles`, ті самі правила, що в `extract`) по 2048 блоках, помножений на всі блоки. Пул ділиться на 2048 рівних відрізків, і з кожного береться один блок, псевдовипадковий (з фіксованим зерном). Так вибірка покриває весь скан, і жоден візерунок у порядку блоків (стовпчик блоків, рядки кадру) з нею не збігається. Крок обирається, якщо прогноз / s² ≤ 0,8 стелі. Запас покриває похибку вибірки й грубі комірки, які на плямистих підлогах дають до ~1,7 × прогноз / s² ([Крок](#крок)).
-- **Повний пул 6 ГБ:** 196 608 блоків × ~62 трикутники на блок реальної кімнати ≈ 12,2 млн. Це крок 2: ~3 млн трикутників, ~610 МБ за оцінкою.
-- **Стеля — запобіжник.** Якщо прогноз схибив, витяг зупиняється на блоці, що перейшов стелю, і починається знову з грубшим кроком (`extract_attempts` > 1). Якщо не влазить навіть крок 4, поверхня обрізана (`extract_truncated`), а процес живий.
-- **Лічильник** (`ExtractionLedger`) після кожного блоку рахує місткість буферів витягу: вершини, індекси, мапа ребер, кеш кутів грубих комірок. Буфер, що виріс, на мить тримав і стару копію — її половина теж рахується. Кеш кутів на кроках 2 і 4 скидається між блоками, щойно в ньому понад 65 536 записів. Поверхня від цього не змінюється.
-- Фільтр дзеркал на кроці > 1 міряє свої відстані в комірках, а не у вокселях.
-- «Стоп» і «Обробити знову» (`LidarReplayEngine`) мають той самий бюджет: обидва йдуть через `GeometryOptions.for(detail)`. `lidarka-replay` друкує рядок `extraction:`.
-- **Журнал:** `ql_finalize` і `lidar_replay_finalize` мають `extract_stride`, `extract_predicted_tri` (проти фактичного `extracted_tri`), `extract_predicted_full_tri` (на кроці 1), `extract_budget_mb`, `extract_predicted_mb`, `extract_peak_mb` (буфери витягу), `extract_attempts`, `extract_truncated`.
+- **Budget** is half of what the process can still allocate (`os_proc_available_memory`), clamped to 96–768 MB. The 768 MB cap targets the lowest-memory device (6 GB, plan §5): the pool (≤ 384 MB), ARKit, and the app sit alongside it. Where no limit exists (Linux, macOS, Simulator), the budget is 768 MB. 768 MB / 200 B ≈ 4.0 million triangles.
+- **Prediction.** Exact cube count (`MarchingCubes.countTriangles`, same rules as `extract`) over 2048 sampled blocks, scaled up to all blocks. The pool is split into 2048 equal segments, and one pseudo-random block (fixed seed) is drawn from each. This covers the whole scan while avoiding resonance with any pattern in block order (block columns, frame rows). A stride is chosen if `prediction / s² ≤ 0.8 × ceiling`. The margin covers sampling error and coarse cells, which on patchy floors can reach up to ~1.7 × `prediction / s²` ([Stride](#stride)).
+- **Full 6 GB pool:** 196,608 blocks × ~62 triangles per block in a real room ≈ 12.2M. That selects stride 2: ~3M triangles, ~610 MB estimated.
+- **Ceiling as safety net.** If the prediction underestimates, extraction stops at the block that breaches the ceiling and restarts at the next coarser stride (`extract_attempts` > 1). If even stride 4 does not fit, the surface is truncated (`extract_truncated`) and the process stays alive.
+- **Ledger** (`ExtractionLedger`) tallies extraction buffer capacities after each block: vertices, indices, edge map, and coarse-cell corner cache. When a buffer grows, it briefly holds the old copy too — half of that is counted as well. On strides 2 and 4, the corner cache is cleared between blocks once it exceeds 65,536 entries. This does not alter the surface.
+- At stride > 1, the mirror filter measures its distances in cells rather than voxels.
+- “Stop” and “Reprocess” (`LidarReplayEngine`) share the same budget: both go through `GeometryOptions.for(detail)`. `lidarka-replay` prints an `extraction:` line.
+- **Journal:** `ql_finalize` and `lidar_replay_finalize` log `extract_stride`, `extract_predicted_tri` (against actual `extracted_tri`), `extract_predicted_full_tri` (at stride 1), `extract_budget_mb`, `extract_predicted_mb`, `extract_peak_mb` (extraction buffers), `extract_attempts`, and `extract_truncated`.
 
-**Тест на Linux** (`FinalExtractionTests`). Пул на 4096 блоків, заповнений на 95 % (3891 блок хвилястої підлоги). Кожен воксель дає 157 396 трикутників, а бюджет — половина того, що їм треба: 15,7 МБ, стеля 78 698 трикутників. Прогноз 156 368 → крок 2. На кроці 2 прогноз 39 092, фактично 39 628 (−1,4 %). Буфери витягу на піку 3,8 МБ проти 6,8 МБ без бюджету. Меш валідний (скінченні вершини, жодного виродженого індексу), площа в межах 5 % від кроку 1. Хибний прогноз (вибірка з одного порожнього блоку): 2 спроби, крок 2, пік 3,5 МБ при бюджеті 8,1 МБ. Бюджет, замалий навіть для кроку 4, обрізає поверхню на стелі.
+**Linux test** (`FinalExtractionTests`). A 4096-block pool filled to 95% (3891 blocks of wavy floor). Every voxel yields 157,396 triangles, while the budget is half of what they need: 15.7 MB, ceiling 78,698 triangles. Prediction 156,368 → stride 2. At stride 2, prediction is 39,092, actual 39,628 (−1.4%). Extraction buffers peak at 3.8 MB vs 6.8 MB without a budget. The mesh is valid (finite vertices, no degenerate indices), area within 5% of stride 1. Misprediction (sampling a single empty block): 2 attempts, stride 2, peak 3.5 MB under an 8.1 MB budget. A budget too small even for stride 4 truncates the surface at the ceiling.
 
-## Обмеження
+## Limitations
 
-- **Simulator** не має ARKit-глибини: режим там прихований, а Metal-ядра, модель і фіналізація тестуються на синтетичних кадрах.
-- **Розмір вокселя фіксується на «Запис».** Щоб змінити деталізацію, потрібен новий запис.
-- **«Обмежити»** — це фіксований куб 2 м навколо точки в центрі кадру, без рамки й ручок. Те, що вже злито поза кубом, лишається в пулі, але зникає з живого мешу й моделі.
-- **Переобробка** зливає лише записані кадри (≤ 10 Гц), а живий запис — до 30 Гц. Тому переоброблена модель може трохи відрізнятися від тієї, що вийшла на пристрої.
-- **Штрихування «немає»** вимагає depth-текстуру RealityKit типу 2D `depth32Float`. Якщо рендер дасть інший формат, штрихування не буде, а знято / частково лишаться.
-- **Під тиском пам'яті** запис зупиняється сам: модель буде з того, що встигли зняти. А фінальний меш великої сцени на пристрої з 6 ГБ виходить із кроком 2 (комірки 2 вокселі), а не з кожного вокселя ([Пам'ять фіналізації](#память-фіналізації)).
-- **Стрибок пози** коштує ~0,5 с незлитих кадрів. Стрибок, після якого ARKit лишається в новій позі назавжди, пауза не виправляє ([Стрибки пози](#стрибки-пози)).
-- **Модель** — один меш з однією текстурою. Без кольору вершин наживо, без LOD.
-- **Дзеркала** прибираються лише пласкі й на стіні; скло — ні ([Дзеркала](#дзеркала)).
-- **Дифузія вигадує колір.** Те, чого не бачив жоден кадр, фарбується кольором сусідів: невидима сторона предмета буде гладкою й однотонною, а не справжньою ([Текстура](#текстура)).
-- **Колір вирівнюється лише по зв'язках.** Чарт без шва з чартами інших кадрів (окремий шматок меша, тонка деталь) отримує лише підсилення свого кадру, без зсуву й вирівнювання: якщо камера освітлила саме цю частину кадру інакше, так і лишиться. Сходинка понад 160 рівнів і пересвічене не вирівнюються, як і текстура, зсунута похибкою пози ([Колір](#колір-експозиція-баланс-білого-шви)).
-- **Точність** — це узгодженість із сенсором, а не з рулеткою ([Точність](#точність)).
+- **Simulator** has no ARKit depth: the mode is hidden there, while the Metal kernels, model, and finalization are tested on synthetic frames.
+- **Voxel size is locked at “Record”.** Changing detail requires a new recording.
+- **“Limit”** is a fixed 2 m cube around the point at the center of the frame, with no visible wireframe box or handles. Anything already fused outside the cube remains in the pool, but disappears from the live mesh and final model.
+- **Reprocessing** fuses only recorded frames (≤ 10 Hz), whereas live capture runs up to 30 Hz. A reprocessed model can therefore differ slightly from the one built on device.
+- **“Missing” hatching** requires a RealityKit 2D `depth32Float` depth texture. If the renderer supplies a different format, hatching is omitted while captured / partly remain.
+- **Under memory pressure**, recording stops automatically and the model is built from what was captured so far. On a 6 GB device, the final mesh of a large scene is extracted at stride 2 (2-voxel cells) rather than per voxel ([Finalization memory](#finalization-memory)).
+- **A pose jump** costs ~0.5 s of unfused frames. A jump where ARKit permanently stays in the new pose is not corrected by the hold ([Pose jumps](#pose-jumps)).
+- **The model** is a single mesh with a single texture. No live vertex colors, no LOD.
+- **Mirrors** are removed only when flat and on a wall; glass is not removed ([Mirrors](#mirrors)).
+- **Diffusion invents color.** Anything never seen by any frame is painted from its neighbors: the unseen back of an object will be smooth and flat-colored rather than true ([Texture](#texture)).
+- **Color is matched only across connections.** A chart with no seam touching other frames' charts (a disconnected mesh component, a thin part) receives only its own frame's gain, with no offset or leveling: if the camera lit that region differently, it stays that way. Steps over 160 levels and blown-out regions are not leveled, nor is texture misaligned by pose error ([Color](#color-exposure-white-balance-seams)).
+- **Accuracy** measures agreement with the sensor, not with a tape measure ([Accuracy](#accuracy)).
 
-## Перевірка
+## Verification
 
-- `scripts/swift-linux.sh test`. Набори FusionCore:
-  - точність синтетичних сканів (сфера, шумний куб, куб на широкій підлозі після спрощення);
-  - TSDF і блоки, marching cubes, очищення;
-  - ключові кадри (`KeyframesTests`): новизна, різкість, трекінг, інтервал; повний бюджет заміняє найскупченіший кадр; різкіший дублікат заміняє розмитий; 4-хвилинний обхід кімнати тримає кадри всіх стін;
-  - атлас (`TextureAtlasTests`): без перекриттів; бюджет за покриттям текстурує більше, ніж рівномірний за часом; числа (`TextureStats`) сходяться; запасний прохід текстурує пологу підлогу і притискає обрізаний краєм кадру трикутник до кадру; дифузія фарбує невидиме кольорами текстурованих сусідів і не чіпає їхні UV; без дифузії — нейтральний колір; заслонений кадр не береться;
-  - колір атласу (`TextureColourTests`, коробка зі справжнім кольором, 12 кадрів з випадковою експозицією й балансом білого): підсилення й вирівнювання зводять перекриття й шви до < 20 % і < 35 % від початкових, а атлас — до справжнього кольору; кадри, яскравіші з одного боку, — зсуви чартів і вирівнювання беруть те, чого не бере одне підсилення; один кадр — атлас не змінюється; кадри без спільних трикутників — підсилення 1; дика експозиція обмежується, відблиск стає викидом; дифузія й вирізаний предмет (`CutOutTexture`) беруть виправлені кольори; Холеський і обмеження ([цифри](#колір-експозиція-баланс-білого-шви));
-  - орієнтація мініатюри з пози: чотири орієнтації, погляд згори;
-  - формат сирих даних: запис, читання, креш посеред запису, переобробка; замінений ключовий кадр втрачає картинку, але не глибину; формат 2 з триманим і заміненим кадрами разом: текстура не бере жодного з них, точність — лише триманий; точність моделі проти LiDAR (своя модель < 3 мм, збільшена на 5 % — > 6 мм); медіана без сортування;
-  - класифікована сітка ARKit (`SpaceCleanupTests`): запис і читання, невідома версія; очищення кімнати ([S-AI-3](../spikes/s-ai-3-space-cleanup.md));
-  - дзеркала (`MirrorFilterTests`, синтетична сцена, де дзеркало відбиває промені й глибина — повний шлях):
-    - кімната з дзеркалом на стіні: фантом прибрано, справжні стіни цілі;
-    - двері в іншу, несиметричну кімнату: нічого не прибрано;
-    - дзеркало під кутом, видиме частково;
-    - кімната, куди заходили: лишається;
-    - фінальна геометрія й переобробка сирих даних;
-  - експорт камер;
-  - політика;
-  - стрибки пози (`PoseJumpGateTests`): правило паузи (0,5 с і 3 кроки, збій «туди й назад», limited трекінг, рідкі кадри, пауза запису); стіна зі збоєм пози наживо й у переобробці, з паузою й без ([цифри](#стрибки-пози)); мітки формату 2; захоплення формату 1;
-  - пам'ять фіналізації (`FinalExtractionTests`): бюджет і вибір кроку, лічильник, прогноз проти точного підрахунку, пул на 95 % з кроком 2 у межах бюджету, хибний прогноз, обрізання, без бюджету — як раніше ([цифри](#память-фіналізації));
-  - крок живого мешу (`PreviewStrideTests`): гістерезис без перемикань туди-сюди, межі; кроки 2 і 4 дають замкнену сферу без щілин, похилу стіну з короткою задньою смугою цілою (площа ±3 %), підлогу без блоків над нею (±1 %), злиту кулю з тією ж площею (±3 %), вершинами в межах 1 мм і в s² разів меншою кількістю трикутників.
-- `bash scripts/remote-xcode/remote-xcode.sh run test`. Набори застосунку:
-  - `QuickLidarMetalTests` — паритет Metal ↔ CPU: ті самі блоки, ≤ 0,1 % вокселів з різною TSDF (більше ніж на 0,01), середня різниця < 0,002; живий меш має стільки ж трикутників, скільки MC на CPU (±2 %), вершини на сцені з точністю до 1 см; переповнений буфер (64 і 256 слотів) малює лише цілі трикутники зі своєї частини, ребра ≤ √3 вокселя, знято + частково = місткість; кроки 2 і 4: лише цілі трикутники з ребрами ≤ √3 · s вокселя, кожен один раз, частини не перетинаються, площа підлоги навколо куба ±3 % від кроку 1, трикутників щонайменше в s²/2 разів менше, кількість як у `PreviewExtraction` (±2 %); переповнений `QuickLidarPreview` переходить на крок 2 і там лишається; «Обмежити» ріже меш (і з кроком 2) і поле;
-  - `QuickLidarModelTests` — модель на фейковій камері: готовність, запис → готовий скан з моделлю, сирими даними й мініатюрою (і сіткою ARKit, коли камера її дала; без неї файлів сітки немає); скасування; hand-off; деталізація; «Обмежити»; нагрів; дзвінок; місце; пам'ять (попередження й поріг зупиняють запис і зберігають скан); стрибок пози (чип «Тримай нерухомо…», мітки в `frames.jsonl`); нічого не злито; збій камери;
-  - `QuickLidarThumbnailTests` — кадр стає верхом догори в усіх чотирьох орієнтаціях; рівна камера лишає альбомну мініатюру; без ключових кадрів мініатюри немає;
-  - `LidarReplayEngineTests` — сирі дані → USDZ з текстурою 2048, який читає Model I/O; точність іде раннеру (`.measured`); фільтр дзеркал отримує пози камери; поля текстури, кольору й точності фіналізації; відмова без кадрів;
-  - `QuickLidarScreenTests` — тир B, hand-off з Object Capture, рендер кроків до `accessibility5`, рядки як на аркуші, рядок `tri` діагностики (з кроком `·2`);
-  - `CaptureScreenTests` — поради «?» S12 (чотири, з «Дзеркала й скло») рендеряться, символи існують;
-  - `ViewerExportTests` — ZIP «Сирі дані» з камерами;
-  - `ProcessingRunnerTests` — `quickLidar` іде в `LidarReplayEngine`.
-- **На пристрої** — протокол [спайку S2](../spikes/s2-metal-tsdf.md): частоти, час фіналізації, похибка розміру, пам'ять, тир B.
+- `scripts/swift-linux.sh test`. FusionCore suites:
+  - accuracy of synthetic scans (sphere, noisy cube, cube on a wide floor after simplification);
+  - TSDF and blocks, marching cubes, cleanup;
+  - keyframes (`KeyframesTests`): novelty, sharpness, tracking, interval; full budget replaces the most crowded frame; sharper duplicate replaces a blurry one; 4-minute room walk keeps frames of all walls;
+  - atlas (`TextureAtlasTests`): no overlaps; coverage budget textures more than uniform-in-time; stats (`TextureStats`) reconcile; fallback pass textures a shallow-angle floor and clamps frame-clipped triangles to the frame; diffusion paints unseen triangles from textured neighbors without touching their UVs; without diffusion — neutral color; occluded frame is rejected;
+  - atlas color (`TextureColourTests`, ground-truth colored box, 12 frames with random exposure and white balance): gains and leveling reduce overlap and seam error to < 20% and < 35% of initial values, and bring the atlas back to true color; frames brighter on one side — chart offsets and leveling catch what per-frame gain alone misses; single frame — atlas unchanged; frames with no shared triangles — gains of 1; extreme exposure is clamped, glare becomes an outlier; diffusion and cut-out object (`CutOutTexture`) pick up corrected colors; Cholesky and clamps ([numbers](#color-exposure-white-balance-seams));
+  - thumbnail orientation from pose: all four orientations, top-down view;
+  - raw data format: write, read, mid-write crash, replay; replaced keyframe loses its image but keeps its depth; format 2 with held and replaced frames together: texturing skips both, accuracy skips only the held one; model accuracy vs LiDAR (matching model < 3 mm, scaled +5% → > 6 mm); selection median without sorting;
+  - ARKit classified mesh (`SpaceCleanupTests`): write and read, unknown version; room cleanup ([S-AI-3](../spikes/s-ai-3-space-cleanup.md));
+  - mirrors (`MirrorFilterTests`, synthetic scene where a mirror reflects rays and depth records full path length):
+    - room with a mirror on a wall: phantom removed, real walls intact;
+    - doorway into another, asymmetric room: nothing removed;
+    - angled mirror, partially visible;
+    - room that was walked into: kept;
+    - final geometry and raw data replay;
+  - camera export;
+  - policy;
+  - pose jumps (`PoseJumpGateTests`): hold rule (0.5 s and 3 steps, there-and-back glitch, limited tracking, sparse frames, recording pause); wall with a pose glitch live and in replay, with and without hold ([numbers](#pose-jumps)); format 2 tags; format 1 capture;
+  - finalization memory (`FinalExtractionTests`): budget and stride selection, ledger, prediction vs exact count, 95% pool at stride 2 within budget, misprediction, truncation, no budget — same as before ([numbers](#finalization-memory));
+  - live mesh stride (`PreviewStrideTests`): hysteresis without oscillation, thresholds; strides 2 and 4 yield a closed sphere with no cracks, a slanted wall with a short rear band intact (area ±3%), a floor with no blocks above it (±1%), a fused ball with the same area (±3%), vertices within 1 mm, and `s²` times fewer triangles.
+- `bash scripts/remote-xcode/remote-xcode.sh run test`. App suites:
+  - `QuickLidarMetalTests` — Metal ↔ CPU parity: identical blocks, ≤ 0.1% of voxels differing in TSDF by more than 0.01, mean difference < 0.002; live mesh has the same triangle count as CPU MC (±2%), vertices on the scene within 1 cm; overflowing buffer (64 and 256 slots) emits only intact triangles from their own part, edges ≤ √3 voxels, captured + partly = capacity; strides 2 and 4: only intact triangles with edges ≤ √3 · s voxels, each once, parts do not overlap, floor area around cube within ±3% of stride 1, at least `s²/2` times fewer triangles, count matches `PreviewExtraction` (±2%); overflowing `QuickLidarPreview` switches to stride 2 and stays there; “Limit” clips both the mesh (including at stride 2) and the field;
+  - `QuickLidarModelTests` — model on a fake camera: ready, record → finished scan with model, raw data, and thumbnail (plus ARKit mesh when provided by the camera; no mesh files without it); cancel; hand-off; detail; “Limit”; thermals; call; storage; memory (warning and threshold stop recording and save the scan); pose jump (“Hold still…” chip, tags in `frames.jsonl`); nothing fused; camera failure;
+  - `QuickLidarThumbnailTests` — frame rotates upright in all four orientations; level camera keeps landscape thumbnail; no keyframes means no thumbnail;
+  - `LidarReplayEngineTests` — raw data → USDZ with a 2048 texture readable by Model I/O; accuracy reported to runner (`.measured`); mirror filter receives camera poses; texture, color, and accuracy finalization fields; failure with no frames;
+  - `QuickLidarScreenTests` — tier B, hand-off from Object Capture, rendering steps up to `accessibility5`, strings matching the design sheet, diagnostics `tri` line (with stride `·2`);
+  - `CaptureScreenTests` — S12 “?” tips (all four, including “Mirrors and glass”) render and SF Symbols exist;
+  - `ViewerExportTests` — “Raw data” ZIP with cameras;
+  - `ProcessingRunnerTests` — `quickLidar` routes to `LidarReplayEngine`.
+- **On device** — [spike S2](../spikes/s2-metal-tsdf.md) protocol: rates, finalization time, dimensional error, memory, tier B.
 
-## Відхилення від дизайну
+## Deviations from the design
 
-S12 зібрано за аркушем 11, а стан до запису — за аркушем 7 (S06): ті самі елементи, позиції й тексти (uk з PDF, en поруч). Нижче — усе, що відрізняється, і чому.
+S12 is built from sheet 11, and its pre-recording state from sheet 7 (S06): the same controls, positions, and copy (uk from the PDF, en alongside). Below is everything that differs and why.
 
-| Екран (аркуш PDF) | Відхилення | Чому |
+| Screen (PDF sheet) | Deviation | Why |
 |---|---|---|
-| S12 запис (11) | На живому меші немає білих ліній сітки: поверхня суцільна, у кольорах легенди «знято» / «частково» | на аркуші — велика рівна сітка, а трикутники marching cubes мають 1–2 см і в каркасі злились би в шум. Каркас був би ще одним проходом рендеру того самого мешу на кожне оновлення 10 Гц. Легенда й кольори як на аркуші |
-| S12 запис (11) | «Немає» — штрихування пост-процесом там, де LiDAR бачить поверхню, а мешу немає, а не штриховані клітинки мешу | неопрацьованої поверхні в мешу немає за визначенням; штрихувати можна лише екран. Працює тільки з depth-текстурою `depth32Float` (див. «Обмеження») |
-| S12 запис (11) | Чип розміру сцени «4,2 × 3,1 × 2,6 м» з'являється після першого злитого блоку | до того розміру немає |
-| S12 запис (11) | Чип проблеми («Повільніше», «Повернись туди…», «Тримай нерухомо…», «Межа сцени», «Наведи на поверхню») — по центру під другим рядом чипів | на аркуші стану з проблемою немає; ТЗ S12 вимагає підказок про швидкий рух і втрату трекінгу. Під верхніми чипами він не перекриває меш у центрі |
-| S12 запис (11) | «Звичайна · Висока» видно під час запису, але перемикач вимкнено (підказка «Обирається до запису») | розмір вокселя фіксується на «Запис»: пул під інший розмір — це інша сцена |
-| S12 запис (11) | «Обмежити» — перемикач куба 2 м навколо центру кадру. Рамку не намальовано, меш поза кубом просто зникає | рамки з ручками немає в MVP. Без поверхні в центрі чип просить «Наведи на поверхню» |
-| S12 запис (11) | Кнопки паузи немає, як і на аркуші. Паузи бувають лише від переривань, Magic Tap — запис / стоп | у S09 пауза є, у S12 її немає; так і лишили |
-| S12 запис (11) | Чип відстані стає помаранчевим (warning), коли «1,8 м · добре» змінюється на «… · відійди» / «… · ближче» або «Немає глибини» | на аркуші лише стан «добре» |
-| S12 до запису (7 + 11) | Стан «готово» складено з S06 (світчер «Об'єкт · Швидкий LiDAR · Ділянка», картка режиму, затвор) і елементів S12 (чип відстані, «Звичайна · Висока», «Обмежити»). Чип проблеми стоїть у центрі верхньої панелі, де під час запису таймер. Живого мешу до «Запис» немає | окремого аркуша для S12 до запису немає; пул вокселів виділяється на «Запис», коли відомі деталізація й відстань |
-| S12 до запису (7) | Ліворуч і праворуч від затвора порожньо: немає мініатюри останнього скану й «Авто / Ручна» | мініатюри немає і в S06 ([capture](capture.md#відхилення-від-дизайну)); «Авто / Ручна» стосується лише кадрів Object Capture |
-| S12 фіналізація | Після «Стоп» — кільце прогресу й «Будую модель…» поверх камери, потім одразу Переглядач | аркуша для фіналізації немає; ТЗ: «Стоп → фіналізація → одразу Переглядач» |
-| S12 (Debug / TestFlight) | Рядок діагностики «fuse · mesh · blocks · kf · last finalize» над кнопками | внутрішній інструмент спайку S2, в App Store-збірці його немає |
-| S20 «Сирі дані» (15) | Для скану Швидкого LiDAR картка має текст аркуша «Кадри + пози · COLMAP, Nerfstudio». Для Object Capture лишається «Кадри · ZIP, поки без поз камер» | пози записує лише Швидкий LiDAR |
+| S12 recording (11) | No white wireframe lines on the live mesh: the surface is solid, in the “captured” / “partly” legend colors | the sheet shows a large regular grid, whereas marching cubes triangles are 1–2 cm and would turn into wireframe noise. A wireframe would also require a second render pass over the same mesh at every 10 Hz update. Legend and colors match the sheet |
+| S12 recording (11) | “Missing” is a post-process hatch wherever LiDAR sees a surface with no mesh, rather than hatched mesh cells | unscanned surface is not in the mesh by definition; hatching can only happen in screen space. Works only with a `depth32Float` depth texture (see “Limitations”) |
+| S12 recording (11) | The scene size chip “4.2 × 3.1 × 2.6 m” appears after the first fused block | there is no extent before that |
+| S12 recording (11) | The issue chip (“Slow down”, “Go back to where you stopped”, “Hold still…”, “Scene limit reached”, “Aim at a surface”) sits centered below the second row of chips | the sheet has no issue state; the S12 spec requires prompts for fast motion and tracking loss. Placing it under the top chips avoids covering the mesh in the center |
+| S12 recording (11) | “Normal · High” remains visible during recording, but the control is disabled (hint “Chosen before recording”) | voxel size is fixed at “Record”: a pool for another size is a different scene |
+| S12 recording (11) | “Limit” toggles a 2 m cube around the frame center. No wireframe box is drawn; mesh outside the cube simply disappears | a box with drag handles is out of scope for MVP. With no surface at center, the chip prompts “Aim at a surface” |
+| S12 recording (11) | No pause button, matching the sheet. Pauses happen only on interruptions; Magic Tap toggles record / stop | S09 has a pause button, S12 does not; kept as designed |
+| S12 recording (11) | The distance chip turns orange (warning) when “1.8 m · good” changes to “… · move back” / “… · move closer” or “No depth here” | the sheet only illustrates the “good” state |
+| S12 pre-recording (7 + 11) | The “ready” state combines S06 (switcher “Object · Quick LiDAR · Area”, mode card, shutter) with S12 controls (distance chip, “Normal · High”, “Limit”). The issue chip sits in the center of the top bar where the timer appears during recording. No live mesh before “Record” | there is no separate sheet for S12 before recording; the voxel pool is allocated at “Record” once detail and distance are known |
+| S12 pre-recording (7) | Left and right of the shutter are empty: no last-scan thumbnail and no “Auto / Manual” | there is no thumbnail in S06 either ([capture](capture.md#deviations-from-the-design)); “Auto / Manual” only applies to Object Capture shots |
+| S12 finalizing | After “Stop”, a progress ring and “Building the model…” appear over the camera, then straight into the Viewer | no sheet for finalization; spec states “Stop → finalization → straight into Viewer” |
+| S12 (Debug / TestFlight) | Diagnostics line “fuse · mesh · blocks · kf · last finalize” above the buttons | internal tool for spike S2, absent in App Store builds |
+| S20 “Raw data” (15) | For a Quick LiDAR scan, the card shows the sheet's copy “Frames + poses · COLMAP, Nerfstudio”. For Object Capture it stays “Frames · ZIP, no camera poses yet” | only Quick LiDAR records poses |

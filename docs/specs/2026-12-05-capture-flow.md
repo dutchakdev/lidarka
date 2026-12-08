@@ -1,41 +1,41 @@
-# Spec · Крок 3 MVP: зйомка об'єкта й ділянки
+# Spec · MVP Step 3: Object and Area Capture
 
-> 2026-12-05 · дизайн: [03 §7 F2, §8 S03, S06–S11, S29, §10.8](../03-design-brief.md), [05 · правка 1](../05-design-review.md), [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf) арк. 2, 7–10, 17 · API: [спайк S1](../spikes/s1-object-capture.md) · довідка для розробника: [`docs/dev/capture.md`](../dev/capture.md).
+> 2026-12-05 · design: [03 §7 F2, §8 S03, S06–S11, S29, §10.8](../03-design-brief.md), [05 · edit 1](../05-design-review.md), [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf) sheets 2, 7–10, 17 · API: [Spike S1](../spikes/s1-object-capture.md) · developer reference: [`docs/dev/capture.md`](../dev/capture.md).
 
-**Мета.** Продакшн-флоу зйомки на `ObjectCaptureSession`: від кнопки «Сканувати» до пакета скану, який переживає креш і який підхоплює обробка (крок 4). Режими — **Об'єкт** і **Ділянка**. Швидкий LiDAR і Приміщення з'являться пізніше, тизерів немає.
+**Goal.** Production capture flow built on `ObjectCaptureSession`: from the "Scan" button to a scan bundle that survives a crash and is picked up by processing (step 4). Supported modes are **Object** and **Area**. Quick LiDAR and Room will come later, with no teasers.
 
-## Що будуємо
+## What We Are Building
 
-| Екран | Зміст |
+| Screen | Contents |
 |---|---|
-| S03 | пре-промпт камери перед системним запитом; стан «відмовлено» → Налаштування / До бібліотеки |
-| S06 | камера; світчер лише доступних зараз режимів (`DeviceCapabilities.availability == .available` серед Об'єкт · Ділянка); картка «для чого режим» при першому вході; Авто/Ручна; «?» → S07 |
-| S07 | 4 поради: фон, світло, рух, переворот. Перший раз — самі, далі за «?»; «Більше не показувати» |
-| S08 | рамка: «Підлаштуй рамку», «Без рамки — це ділянка» → режим Ділянка, «Почати зйомку» |
-| S09 | HUD: один чип за пріоритетом, «Прохід N з 3», «84 / max», Авто/Ручна (ручна — затвор `requestImageCapture()`), пауза, прогрес, «Завершити»; гаптика §10.8 з налаштуванням |
-| S10 | після проходу: Перевернути (рекомендовано, ще N) / Не перевертається (коло вище) / Завершити; `objectNotFlippable` глушить «Перевернути» |
-| S11 | огляд до `finish()`: хмара точок (`ObjectCapturePointCloudView`), кадри/проходи, «На пристрої» → `.processing`, «Пізніше» → `.captured`, назва, Доснімати / Обробити |
-| S29 | один патерн переривань: згортання й дзвінок, нагрів `.serious` / `.critical` (без таймера), заряд ≤ 10 %, місце < 1 ГБ / < 300 МБ, камера зайнята, трекінг втрачено, збій сесії |
+| S03 | Camera pre-prompt before the system permission dialog; "denied" state → Settings / Back to Library |
+| S06 | Camera; switcher showing only currently available modes (`DeviceCapabilities.availability == .available` among Object · Area); "what this mode is for" card on first visit; Auto/Manual; "?" → S07 |
+| S07 | 4 tips: background, lighting, movement, flipping. Shown automatically on first entry, then via "?"; "Don't show again" |
+| S08 | Bounding box: "Adjust the box", "No box — it's an area" → Area mode, "Start capture" |
+| S09 | HUD: single chip chosen by priority, "Pass N of 3", "84 / max", Auto/Manual (manual uses shutter `requestImageCapture()`), pause, progress, "Finish"; §10.8 haptics with a setting |
+| S10 | After a pass: Flip (recommended, N more) / Can't be flipped (lap from higher up) / Finish; `objectNotFlippable` dims "Flip" |
+| S11 | Capture review before `finish()`: point cloud (`ObjectCapturePointCloudView`), frames/passes, "On device" → `.processing`, "Later" → `.captured`, name, Add shots / Process |
+| S29 | Single interruption pattern: backgrounding and phone call, thermal `.serious` / `.critical` (no timer), battery ≤ 10%, storage < 1 GB / < 300 MB, camera in use, tracking lost, session failure |
 
-**Дані.** Пакет `<UUID>.scan` створюється, коли стартує сесія камери (`status = .capturing`); кадри й checkpoint пишуться всередину. Під час зйомки `capture` оновлюється (креш лишає відновлюваний пакет). Наприкінці: `capture`, назва, `thumbnail.jpg` 512 px, фінальний статус, `onClose(id)`. Скасування — з підтвердженням, пакет видаляється, `onClose(nil)`.
+**Data.** The `<UUID>.scan` bundle is created when the camera session starts (`status = .capturing`); frames and checkpoint are written inside. `capture` is updated during capture (a crash leaves a recoverable bundle). At the end: `capture`, name, 512 px `thumbnail.jpg`, final status, `onClose(id)`. Canceling asks for confirmation, deletes the bundle, and calls `onClose(nil)`.
 
-**Не робимо.** «Максимум на Mac» (компаньйона ще немає), покриття у % і «мало кадрів знизу» (API цього не віддає), аудіо-тони покриття (немає сигналу покриття), попередження «ділянка > 2 м» (немає розміру сцени), мініатюру останнього скану в S06.
+**Out of scope.** "Maximum on Mac" (companion does not exist yet), coverage percentage and "too few frames from below" (not exposed by the API), coverage audio tones (no coverage signal), "area > 2 m" warning (no scene size), thumbnail of the last scan in S06.
 
-## Приймання
+## Acceptance Criteria
 
-1. `scripts/swift-linux.sh test` і `remote-xcode run test` — зелені; `run build` — exit 0.
-2. Уся логіка рішень — у чистих типах із тестами: пріоритет чипів, проходи й переворот, пороги місця/заряду/нагріву, паузи, назви, переходи статусу, вибір кадру для мініатюри. Флоу (`CaptureModel`) тестується на симуляторі з фейковою сесією: пакет, статуси, скасування, збій, переривання.
-3. На симуляторі флоу показує стан «Зйомка недоступна» без крешу (тест).
-4. Рядки — String Catalog `App/Capture/Capture.xcstrings`, source `en`, `uk` з PDF; тест покриття.
-5. VoiceOver оголошує чипи, проходи й прогрес по 25 %; HUD — до XXXL; Reduce Motion без пружин.
-6. `docs/dev/capture.md`: діаграма станів, таблиця переривань, контракт даних, чекліст для пристрою.
+1. `scripts/swift-linux.sh test` and `remote-xcode run test` are green; `run build` exits 0.
+2. All decision logic lives in pure, tested types: chip priority, passes and flipping, storage/battery/thermal thresholds, pauses, naming, status transitions, thumbnail frame selection. The flow (`CaptureModel`) is tested in Simulator with a fake session: bundle, statuses, cancel, failure, interruptions.
+3. In Simulator, the flow shows the "Capture unavailable" state without crashing (tested).
+4. Strings live in String Catalog `App/Capture/Capture.xcstrings`, source `en`, `uk` from the PDF; coverage test included.
+5. VoiceOver announces chips, passes, and progress in 25% steps; HUD scales up to XXXL; Reduce Motion disables springs.
+6. `docs/dev/capture.md`: state diagram, interruption table, data contract, on-device checklist.
 
-## План
+## Plan
 
-1. **ScanCore `Capture*.swift` + Linux-тести:** `CaptureIssue`/`CaptureFeedback`/`CaptureFeedbackFilter` (пріоритет, утримання чипа ≥ 1 с, гаптика ≤ 1 / 2 с); `CapturePasses` (проходи, переворот, план S10, оцінка прогресу); `CaptureLimits`/`CapturePauses` (пороги й паузи); `CaptureNaming`; `CaptureReviewChoice` + переходи `ScanManifest` (`newCapture`, `recordCaptureProgress`, `finishCapture`); `CaptureFrames` (кадри на диску, кадр для мініатюри, порожні залишки); `CaptureModeMenu`.
-2. **LidarkaUI (адитивно):** `InterruptState` з власним змістом (збій, «недоступно», «місце закінчилось»); публічний `captureGlass`.
-3. **App/Capture:** протокол `CaptureSessionDriving` (адаптер `ObjectCaptureSession` лише для пристрою, фейк у тестах) → `CaptureModel` (кроки, паузи, чипи, пакет) → монітори (нагрів, заряд, місце, дзвінки, переривання камери) → екрани S03–S11, S29 → рядки й доступність.
-4. **AppTests `Capture*`:** модель з фейковою сесією, рядки, рендер екранів, стан «недоступно» на симуляторі.
-5. **Документація** й перевірка: Linux-тести, `run build`, `run test`.
+1. **ScanCore `Capture*.swift` + Linux tests:** `CaptureIssue`/`CaptureFeedback`/`CaptureFeedbackFilter` (priority, chip hold ≥ 1 s, haptics ≤ 1 / 2 s); `CapturePasses` (passes, flipping, S10 plan, progress estimate); `CaptureLimits`/`CapturePauses` (thresholds and pauses); `CaptureNaming`; `CaptureReviewChoice` + `ScanManifest` transitions (`newCapture`, `recordCaptureProgress`, `finishCapture`); `CaptureFrames` (frames on disk, thumbnail frame, empty leftovers); `CaptureModeMenu`.
+2. **LidarkaUI (additive):** `InterruptState` with custom content (failure, "unavailable", "out of storage"); public `captureGlass`.
+3. **App/Capture:** `CaptureSessionDriving` protocol (device-only `ObjectCaptureSession` adapter, fake in tests) → `CaptureModel` (steps, pauses, chips, bundle) → monitors (thermal, battery, storage, calls, camera interruptions) → screens S03–S11, S29 → strings and accessibility.
+4. **AppTests `Capture*`:** model with fake session, strings, screen rendering, "unavailable" state in Simulator.
+5. **Documentation** and verification: Linux tests, `run build`, `run test`.
 
-API звірено з документацією Apple (JSON-документація `developer.apple.com/tutorials/data/documentation/…`), 2026-12-05: `pause()` / `resume()` / `isPaused` (iOS 17), `isAutoCaptureEnabled` і `shouldPlayHaptics` (iOS 18), `requestImageCapture()` + `canRequestImageCapture`, `ObjectCapturePointCloudView` («review the captured 3D model before finishing»), `ObjectCaptureView` можна прибрати й створити знову з тієї ж сесії, `beginNewScanPass*` — лише в режимі об'єкта.
+API verified against Apple documentation (JSON docs `developer.apple.com/tutorials/data/documentation/…`), 2026-12-05: `pause()` / `resume()` / `isPaused` (iOS 17), `isAutoCaptureEnabled` and `shouldPlayHaptics` (iOS 18), `requestImageCapture()` + `canRequestImageCapture`, `ObjectCapturePointCloudView` ("review the captured 3D model before finishing"), `ObjectCaptureView` can be removed and recreated with the same session, `beginNewScanPass*` is only available in Object mode.

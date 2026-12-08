@@ -1,153 +1,153 @@
-# Скріншоти: фікстура, маршрути, задача `screens`
+# Screenshots: fixture, routes, and the `screens` task
 
-Один пайплайн робить скріншоти для App Store і для звірки з дизайном ([PDF](../../design/lidarka-design-v1.pdf), карта сторінок — у [05 · Дизайн v1](../05-design-review.md)). Застосунок запускається в **режимі скріншотів**: засіває фіксовану бібліотеку й одразу відкриває потрібний екран. UI-тести знімають кожен екран у двох мовах і двох темах, на iPhone і на iPad.
+A single pipeline captures screenshots both for the App Store and for design review ([PDF](../../design/lidarka-design-v1.pdf), page map in [05 · Design v1](../05-design-review.md)). The app launches in **screenshot mode**: it seeds a fixed library and opens the requested screen directly. UI tests capture every screen in two languages and two appearances, on iPhone and iPad.
 
 ```mermaid
 flowchart LR
-  D["remote-xcode.sh run screens<br/>(Linux)"] -- push + ssh --> R["runner на Mac<br/>scripts/ci/screens.sh"]
-  R --> B["build-for-testing<br/>схема LidarkaScreenshots"]
+  D["remote-xcode.sh run screens<br/>(Linux)"] -- push + ssh --> R["runner on Mac<br/>scripts/ci/screens.sh"]
+  R --> B["build-for-testing<br/>scheme LidarkaScreenshots"]
   B --> I["test-without-building<br/>LK iPhone 18 Pro Max"]
   B --> P["test-without-building<br/>LK iPad Pro 13-inch"]
   I & P --> X["xcresulttool export attachments<br/>→ &lt;name&gt;.png, sizes.tsv"]
   X --> M[("~/lk-build/screens/&lt;run-id&gt;")]
-  M -- "ssh fetch screens &lt;run-id&gt; (tar)" --> L[("build/screens/&lt;run-id&gt;/<br/>на Linux, git-ignored")]
+  M -- "ssh fetch screens &lt;run-id&gt; (tar)" --> L[("build/screens/&lt;run-id&gt;/<br/>on Linux, git-ignored")]
 ```
 
-## Як запустити
+## How to run
 
 ```sh
-bash scripts/remote-xcode/remote-xcode.sh run screens          # з Linux: PNG прийдуть у build/screens/<run-id>/
-bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>  # забрати ще раз (якщо fetch не вдався)
-bash scripts/ci/screens.sh                                       # прямо на Mac: build/screens/<UTC>/
+bash scripts/remote-xcode/remote-xcode.sh run screens          # from Linux: PNGs land in build/screens/<run-id>/
+bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>  # fetch again (if the fetch failed)
+bash scripts/ci/screens.sh                                       # directly on Mac: build/screens/<UTC>/
 ```
 
-Задача триває ~50 хв на build-Mac (M2, 8 ГБ): 190 запусків застосунку по ~11 с плюс збірка й завантаження симуляторів. Задача `test` UI-тестів не запускає: вони лише у власній схемі `LidarkaScreenshots`. Деталі диспетчера — у [віддалених збірках](remote-builds.md).
+The job takes ~50 min on the build Mac (M2, 8 GB): 190 app launches at ~11 s each, plus building and booting the simulators. The `test` job does not run UI tests: they live exclusively in their own `LidarkaScreenshots` scheme. Dispatcher details are in [remote builds](remote-builds.md).
 
-В Xcode: схема **LidarkaScreenshots** → Test, або запустіть застосунок з аргументами (Edit Scheme → Arguments):
+In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with arguments (Edit Scheme → Arguments):
 
 ```
--LKScreenshotFixture light        # або dark; без нього застосунок працює як завжди
--LKScreenshotRoute viewer         # екран (таблиця нижче); без нього — бібліотека
--LKScreenshotSupporter yes        # підтримувач: бейдж SUPPORTER ♥, «Для підтримувачів»; без нього — ще не підтримав
--LKScreenshotAI no                # варіант 1.0 без AI-обробки (нижче); без нього — як у білді
+-LKScreenshotFixture light        # or dark; without it, the app behaves normally
+-LKScreenshotRoute viewer         # target screen (table below); without it — Library
+-LKScreenshotSupporter yes        # supporter state: SUPPORTER ♥ badge, "For supporters"; without it — non-supporter
+-LKScreenshotAI no                # 1.0 variant without AI cleanup (below); without it — as configured in the build
 -AppleLanguages (uk) -AppleLocale uk_UA
 ```
 
-### Імена й кількість
+### File names and counts
 
-`<device>-<locale>-<appearance>-<screen>.png`, наприклад `ipad13-uk-dark-export.png`. Кадри підтримувача мають суфікс `-supporter`: `iphone69-en-dark-library-supporter.png`; кадри варіанта без AI — `-noai`: `iphone69-en-light-support-supporter-noai.png`.
+`<device>-<locale>-<appearance>-<screen>.png`, for example `ipad13-uk-dark-export.png`. Supporter shots carry the `-supporter` suffix: `iphone69-en-dark-library-supporter.png`; shots for the no-AI variant carry `-noai`: `iphone69-en-light-support-supporter-noai.png`.
 
-| `<device>` | Симулятор | Кадр | Знімків |
+| `<device>` | Simulator | Resolution | Shots |
 |---|---|---|---|
-| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (12 екранів + 4 підтримувача + 2 AI) × uk/en × light/dark = 72, і 7 `-noai` × uk/en = 14: разом 86 |
+| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (12 screens + 4 supporter + 2 AI) × uk/en × light/dark = 72, plus 7 `-noai` × uk/en = 14: 86 total |
 | `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 86 |
-| `ipad13-landscape` | той самий iPad у ландшафті | 2752 × 2064 | 18 (лише uk, light, без `-noai`: для рев'ю верстки) |
+| `ipad13-landscape` | same iPad in landscape | 2752 × 2064 | 18 (uk, light only, without `-noai`: for layout review) |
 
-`screens.sh` перевіряє розмір кожного PNG (з заголовка) і кількість (кадри AI — усі або жодного: білд без AI-обробки їх пропускає); `sizes.tsv` у теці запуску. Невідповідність — exit 1, але PNG лишаються для перегляду. Статус-бар закріплено: 9:41, Wi-Fi і зв'язок повні, батарея 100 %.
+`screens.sh` checks each PNG's dimensions (from its header) and total count (AI shots are all-or-nothing: a build without AI cleanup skips them); `sizes.tsv` is written to the run folder. Any mismatch exits with code 1, while keeping the PNGs for inspection. The status bar is pinned: 9:41, full Wi-Fi and cellular bars, 100% battery.
 
-## Маршрути (`-LKScreenshotRoute`)
+## Routes (`-LKScreenshotRoute`)
 
-| Маршрут | Екран (PDF) | Що видно |
+| Route | Screen (PDF) | What is shown |
 |---|---|---|
-| `library` | S04 бібліотека (с. 3–5) | 8 сканів: обробка 42 %, готові, «Тільки сирі дані», помилка, імпорт; банер обробки |
-| `details` | S05 деталі (с. 6) | лист деталей керамічної вази поверх бібліотеки |
-| `viewer` | S16 переглядач (с. 13) | ваза, без обертання (кадр нерухомий) |
-| `export` | S20 експорт (с. 15) | лист експорту поверх переглядача вази |
-| `settings` | S23 налаштування (с. 16) | |
-| `about` | S25 про застосунок (с. 16) | |
-| `support` | «Підтримати проєкт» (з налаштувань) | пропозиція для того, хто ще не підтримав: кнопка «Підтримати · 4,99 $» / «Support · $4.99». Це review screenshot покупки в App Store Connect |
-| `roadmap` | «Родмап» (налаштування › «Для підтримувачів») | лише з `-LKScreenshotSupporter yes`: «Зараз / Далі / Пізніше» з `App/Support/Roadmap.json` |
-| `processing` | S15 черга обробки (с. 12) | пішак на «Реконструкції», 42 %, «~3 хв» |
-| `onboarding1`…`onboarding3` | S02 онбординг (с. 1) | картки 1–3 |
-| `limited` | S27 обмежений режим (с. 5) | бібліотека пристрою без LiDAR: демо-ваза й імпорт |
-| `ai` | «AI-обробка» в переглядачі ([AI-обробка](ai-cleanup.md)) | переглядач «Синього дивана» з аркушем AI-обробки; з `-LKScreenshotSupporter yes` — готовий результат: «Предмет вирізано», що прибрано, нова версія |
-| `versions` | S05 деталі, «Версії моделі» | деталі дивана, прокручені до моделі: розміри, «Відповідність LiDAR ±6 мм», під ними «Версії моделі» — «Оригінал» і «AI: вирізаний предмет» (поточна) |
+| `library` | S04 Library (pp. 3–5) | 8 scans: processing 42%, ready, "Raw data only", error, imported; processing banner |
+| `details` | S05 Details (p. 6) | Details sheet for the ceramic vase over Library |
+| `viewer` | S16 Viewer (p. 13) | ceramic vase, stationary (no turntable rotation) |
+| `export` | S20 Export (p. 15) | Export sheet over the ceramic vase viewer |
+| `settings` | S23 Settings (p. 16) | |
+| `about` | S25 About (p. 16) | |
+| `support` | "Support the project" (from Settings) | offer for someone who hasn't supported yet: "Support · $4.99" / "Підтримати · 4,99 $" button. This is the in-app purchase review screenshot in App Store Connect |
+| `roadmap` | "Roadmap" (Settings › "For supporters") | only with `-LKScreenshotSupporter yes`: "Now / Next / Later" from `App/Support/Roadmap.json` |
+| `processing` | S15 Processing queue (p. 12) | chess pawn at "Reconstruction", 42%, "~3 min" |
+| `onboarding1`…`onboarding3` | S02 Onboarding (p. 1) | cards 1–3 |
+| `limited` | S27 Limited mode (p. 5) | library on a device without LiDAR: demo vase and imported model |
+| `ai` | "AI cleanup" in Viewer ([AI cleanup](ai-cleanup.md)) | "Blue sofa" viewer with the AI cleanup sheet; with `-LKScreenshotSupporter yes` — finished result: "Object cut out", what was removed, new version |
+| `versions` | S05 Details, "Model versions" | Details for the sofa, scrolled to the model section: dimensions, "Matches LiDAR within ±6 mm", followed by "Model versions" — "Original" and "AI: object cut out" (current) |
 
-**Підтримувач** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — ті самі маршрути в стані людини, яка купила «Підтримати проєкт». Задача знімає шість із них ([Для підтримувачів](support-purchase.md#для-підтримувачів)):
+**Supporter** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — the same routes for someone who purchased "Support the project". The job captures six of them ([For supporters](support-purchase.md#for-supporters)):
 
-| Кадр | Що видно |
+| Shot | What is shown |
 |---|---|
-| `library-supporter` | бейдж **SUPPORTER ♥** під «Скани»; UI-тест падає, якщо бейджа немає |
-| `settings-supporter` | перша секція «SUPPORTER ♥ · Дякуємо за підтримку» |
-| `support-supporter` | «Для підтримувачів» замість покупки (сюди веде тап по бейджу): подяка, «Експериментальні функції з'являтимуться тут», «Запропонувати функцію», «Родмап»; UI-тест падає, якщо немає «Запропонувати функцію» |
-| `roadmap-supporter` | «Родмап» |
-| `ai-supporter` | аркуш AI-обробки з готовим результатом; UI-тест чекає «Object cut out» / «Предмет вирізано» до 60 с |
-| `versions-supporter` | «Версії моделі» дивана; UI-тест чекає «AI: вирізаний предмет» |
+| `library-supporter` | **SUPPORTER ♥** badge under "Scans"; the UI test fails if the badge is missing |
+| `settings-supporter` | first section "SUPPORTER ♥ · Thank you for your support" |
+| `support-supporter` | "For supporters" instead of the purchase screen (where tapping the badge leads): thank-you message, "Experimental features will appear here", "Suggest a feature", "Roadmap"; the UI test fails if "Suggest a feature" is missing |
+| `roadmap-supporter` | "Roadmap" |
+| `ai-supporter` | AI cleanup sheet with a finished result; the UI test waits for "Object cut out" / "Предмет вирізано" for up to 60 s |
+| `versions-supporter` | "Model versions" for the sofa; the UI test waits for "AI: object cut out" / "AI: вирізаний предмет" |
 
-Перші чотири — для рев'ю дизайну. `ai-supporter` і `versions-supporter` ідуть у набір App Store варіанта «з AI»: AI-обробка — ранній доступ для підтримувачів, тож показати її можна лише в їхньому стані. Решта набору для стору — стан людини, яка ще не підтримала.
+The first four are for design review. `ai-supporter` and `versions-supporter` go into the "with AI" App Store set: AI cleanup is early access for supporters, so it can only be shown in the supporter state. The rest of the store set uses the non-supporter state.
 
-Захоплення (S06–S12) у симуляторі не знімається: немає камери й LiDAR. Його перевіряємо на пристрої ([захоплення](capture.md)).
+Capture screens (S06–S12) cannot be taken in the simulator: there is no camera or LiDAR. Those are verified on a real device ([capture](capture.md)).
 
-Банер-підказку підтримки в бібліотеці фікстура вимикає (`support.prompt.dismissals` = 2), щоб він не потрапляв на кадри.
+The fixture suppresses the support prompt banner in Library (`support.prompt.dismissals` = 2) so it never appears in screenshots.
 
-**Ціна на `support` — з фікстури, не зі StoreKit.** UI-тест запускає застосунок через XCUITest, а `xcodebuild` не передає такому застосунку StoreKit-конфігурацію: ні `run.storeKitConfiguration` схеми, ні `storeKitConfiguration` тест-плану. Перевірено 2026-12-06 (Xcode 27.2, iOS 27.2, чистий iPad-симулятор): на кадрі була «Підтримка зараз недоступна». На iPhone-симуляторі ціна при цьому була, але лише тому, що там лишилась конфігурація від `SKTestSession` з задачі `test`: на це не покладаємось. Тому в режимі скріншотів `SupportStore` StoreKit не викликає зовсім (`showScreenshotOffer` замість `start()`): людина ще не підтримувач, а кнопка має ціну `ScreenshotFixture.supporterPriceCents` (499 центів, як у `App/Lidarka.storekit`), відформатовану так, як StoreKit показує ціну в USD мовою застосунку: «$4.99» (en), «4,99 $» (uk). Продукту немає, тож кнопка нічого не купує. Тест `ScreenshotSupportOfferTests` звіряє ціну з `Lidarka.storekit`. UI-тест падає, якщо кнопки з ціною на екрані немає (чекає до 20 с).
+**The price on `support` comes from the fixture, not StoreKit.** UI tests launch the app through XCUITest, and `xcodebuild` does not pass a StoreKit configuration to the app under test: neither the scheme's `run.storeKitConfiguration` nor a test plan's `storeKitConfiguration`. Verified on 2026-12-06 (Xcode 27.2, iOS 27.2, clean iPad simulator): the shot showed "Support isn't available right now". The iPhone simulator happened to display a price only because configuration state from `SKTestSession` in the `test` job was left over — we do not rely on that. Therefore, in screenshot mode `SupportStore` does not call StoreKit at all (`showScreenshotOffer` instead of `start()`): the user is not yet a supporter, and the button displays `ScreenshotFixture.supporterPriceCents` (499 cents, matching `App/Lidarka.storekit`), formatted the way StoreKit renders a USD price in the app's language: `"$4.99"` (en), `"4,99 $"` (uk). There is no underlying product, so tapping the button buys nothing. `ScreenshotSupportOfferTests` verifies that the price matches `Lidarka.storekit`. The UI test fails if the priced button does not appear on screen (waits up to 20 s).
 
-## Два варіанти: з AI і без AI
+## Two variants: with AI and without AI
 
-Чи буде AI-обробка в 1.0, вирішує гейт G2 ([план 1.0](../release/1.0-plan.md)), а кадри для обох варіантів потрібні заздалегідь. Тому один запуск `screens` знімає обидва:
+Whether AI cleanup ships in 1.0 is decided by gate G2 ([1.0 release plan](../release/1.0-plan.md)), and screenshots for both variants are needed ahead of time. One `screens` run therefore captures both:
 
-| Варіант | Як знято | Кадри |
+| Variant | How it is captured | Shots |
 |---|---|---|
-| як у білді (зараз — з AI) | без аргументу | усі маршрути, uk/en, light/dark; `ai-supporter` і `versions-supporter` лише якщо білд має AI-обробку |
-| без AI | `-LKScreenshotAI no`, суфікс `-noai` | набір для стору і покупки: `library`, `viewer`, `export`, `details`, `processing`, `support`, `support-supporter`; uk/en, лише light і портрет |
+| as configured in the build (currently with AI) | no argument | all routes, uk/en, light/dark; `ai-supporter` and `versions-supporter` only when the build includes AI cleanup |
+| without AI | `-LKScreenshotAI no`, suffix `-noai` | store and purchase set: `library`, `viewer`, `export`, `details`, `processing`, `support`, `support-supporter`; uk/en, light and portrait only |
 
-`-LKScreenshotAI no` вимикає `ReleaseScope.aiProcessing` для цього запуску: `ReleaseScope.current` читає аргументи процесу (`screenshotVariant`), тож кожен екран бачить білд без AI, як після вимкнення перемикача релізу. Діє лише разом з `-LKScreenshotFixture` і лише в Debug-збірці (`#if DEBUG` у ScanCore): у TestFlight і App Store цього перемикача немає, увімкнути AI він не може. `roadmap` у варіант без AI не входить: родмап і без AI-обробки називає AI серед планів (`"without": "aiProcessing"` у `App/Support/Roadmap.json`), і це задумано. UI-тест падає, якщо на кадрі `-noai` є «AI cleanup» / «AI-обробк», «early access» / «ранній доступ», «Neural Engine» чи «AI: ».
+`-LKScreenshotAI no` disables `ReleaseScope.aiProcessing` for that launch: `ReleaseScope.current` reads the process arguments (`screenshotVariant`), so every screen sees a no-AI build just as it would after flipping the release switch off. It only takes effect alongside `-LKScreenshotFixture` and only in Debug builds (`#if DEBUG` in ScanCore): in TestFlight and App Store builds the switch does not exist, and it can never turn AI on. `roadmap` is not part of the no-AI variant: even without AI cleanup, the roadmap still lists AI among upcoming plans (`"without": "aiProcessing"` in `App/Support/Roadmap.json`), which is intentional. The UI test fails if any `-noai` shot contains `"AI cleanup"` / `"AI-обробк"`, `"early access"` / `"ранній доступ"`, `"Neural Engine"`, or `"AI: "`.
 
-## Фікстура
+## Fixture
 
-Лише внутрішні збірки: увесь код у `App/Internal` під `#if DEBUG || LIDARKA_INTERNAL`. Збірка для App Store прибирає `LIDARKA_INTERNAL`, тож ні аргументи, ні фікстура туди не потрапляють. У продакшн-коді лишаються тільки `AppStart` (з чого стартує застосунок, за замовчуванням — бібліотека) і `AppClock` (поточний час, у режимі скріншотів — фіксований). `SupportStore.showScreenshotOffer` лежить у продакшн-файлі, але під тим самим `#if`, і викликає його лише `ScreenshotFixture.launch` після аргументу `-LKScreenshotFixture`.
+Internal builds only: all code in `App/Internal` is wrapped in `#if DEBUG || LIDARKA_INTERNAL`. App Store builds strip `LIDARKA_INTERNAL`, so neither the launch arguments nor the fixture enter shipping binaries. Production code keeps only `AppStart` (where the app starts; defaults to Library) and `AppClock` (current time; pinned in screenshot mode). `SupportStore.showScreenshotOffer` lives in a production file, but under the same `#if`, and is called only by `ScreenshotFixture.launch` when `-LKScreenshotFixture` is passed.
 
-| Файл | Що робить |
+| File | Responsibility |
 |---|---|
-| `App/Internal/ScreenshotFixture.swift` | аргументи, маршрути → `AppStart`, налаштування, час, ціна підтримки |
-| `App/Internal/FixtureLibrary.swift` | скани фікстури, запис бандлів, кеш моделей і мініатюр |
-| `App/Internal/FixtureRenderer.swift` | об'єкти в коді (токарні тіла, бокси) і рендер мініатюр |
-| `App/Internal/FixtureProcessing.swift` | черга обробки зі «застиглим» двигуном |
-| `App/Internal/FixtureAICleanup.swift` | «Синій диван» для маршрутів `ai` і `versions`: скан, AI-версія і результат аркуша |
-| `ScreenshotTests/ScreenshotTests.swift` | UI-тести: запуск, очікування стабільного кадру, вкладення |
+| `App/Internal/ScreenshotFixture.swift` | launch arguments, routes → `AppStart`, settings, clock, support price |
+| `App/Internal/FixtureLibrary.swift` | fixture scans, writing bundles, model and thumbnail cache |
+| `App/Internal/FixtureRenderer.swift` | procedural objects (lathe bodies, boxes) and thumbnail rendering |
+| `App/Internal/FixtureProcessing.swift` | processing queue with a "frozen" engine |
+| `App/Internal/FixtureAICleanup.swift` | "Blue sofa" for the `ai` and `versions` routes: scan, AI version, and sheet result |
+| `ScreenshotTests/ScreenshotTests.swift` | UI tests: launch, waiting for a stable frame, attachments |
 
-**Що закріплено при кожному запуску:**
-- **Бібліотека** — в окремій теці `tmp/ScreenshotFixture/Scans`, яка стирається й пишеться заново. Справжня бібліотека (`Documents/Scans`) не читається й не змінюється.
-- **Час:** «зараз» = 5 грудня 2026, 16:30 за Києвом; часовий пояс Europe/Kyiv для всіх форматерів. Дати сканів відраховуються від цього моменту.
-- **Налаштування:** домен UserDefaults скидається до дефолтів; тема (light/dark) — з аргументу; онбординг пройдено (крім маршрутів онбордингу); дозвіл на сповіщення не питається.
-- **Тулбар:** без меню внутрішніх інструментів (ключ), як у збірці з App Store.
-- **Підтримка:** StoreKit не викликається, пропозиція з ціною фікстури (вище) або, з `-LKScreenshotSupporter yes`, стан підтримувача; банер-підказка закритий.
-- **Пристрій:** справжня модель і версія iOS симулятора, але з LiDAR, Object Capture і RoomPlan (у симуляторі їх немає), крім `limited`. RoomPlan нічого не відкриває: режиму «Приміщення» в цьому релізі немає (`ReleaseScope`, [структура застосунку](app-structure.md)), і кадри його не показують. Сховище: 256 ГБ, вільно 118,4 ГБ.
-- **Обробка:** справжній `ProcessingRunner` зі стенд-ін двигуном, що доходить до 42 % на «Реконструкції» й чекає. Фонова можливість — як на справжньому пристрої: iPad — з GPU, iPhone — лише CPU.
-- **Тести:** розмір шрифту L (`-UIPreferredContentSizeCategoryName`), портрет (ландшафт — окремим проходом на iPad; симулятор віддає його портретними пікселями з EXIF-поворотом, тест перемальовує кадр у справжні 2752 × 2064), знімок береться, коли два кадри поспіль однакові (максимум 10 с після мінімальної паузи для екрана).
+**What is pinned on every launch:**
+- **Library** — lives in a dedicated `tmp/ScreenshotFixture/Scans` folder that is wiped and recreated on each launch. The real library (`Documents/Scans`) is never read or modified.
+- **Time:** "now" = December 5, 2026, 16:30 Kyiv time; time zone `Europe/Kyiv` for all formatters. Scan dates are computed relative to this instant.
+- **Settings:** the UserDefaults domain is reset to defaults; appearance (light/dark) comes from the launch argument; onboarding is marked completed (except on onboarding routes); notification permission is not requested.
+- **Toolbar:** no internal tools menu (wrench icon), matching an App Store build.
+- **Support:** StoreKit is not called; shows the fixture offer price (above) or, with `-LKScreenshotSupporter yes`, the supporter state; the support prompt banner is dismissed.
+- **Device:** the simulator's real model and iOS version, but reporting LiDAR, Object Capture, and RoomPlan as available (simulators lack them), except on `limited`. RoomPlan opens nothing: Room mode is not in this release (`ReleaseScope`, [app structure](app-structure.md)), and the screenshots do not show it. Storage: 256 GB total, 118.4 GB free.
+- **Processing:** the real `ProcessingRunner` with a stand-in engine that reaches 42% at "Reconstruction" and waits. Background capability matches real hardware: GPU on iPad, CPU-only on iPhone.
+- **Tests:** font size L (`-UIPreferredContentSizeCategoryName`), portrait orientation (landscape runs in a separate pass on iPad; the simulator returns portrait pixels with EXIF rotation, so the test redraws the image into true 2752 × 2064 pixels); a shot is taken once two consecutive frames are identical (up to 10 s after each screen's minimum settle delay).
 
-**Скани** (назви — мовою застосунку, від найновішого):
+**Scans** (names are localized to the app language, newest first):
 
-| Скан | Режим | Стан | Що показує |
+| Scan | Mode | State | What it shows |
 |---|---|---|---|
-| Шаховий пішак | об'єкт | обробка 42 % | 186 кадрів, 2,1 ГБ; мініатюра «точками» |
-| Керамічна ваза | об'єкт | готовий | демо-ваза, текстура, без «±N мм» (Object Capture нічого не вимірює); цільовий скан для деталей, переглядача й експорту |
-| Настільна лампа | об'єкт | готовий | 7 днів тому |
-| Вітальня | швидкий LiDAR | готовий | меш кімнати з кута згори, 640 МБ глибини; не план, бо режиму «Приміщення» в 1.0 немає |
-| Керамічна миска | об'єкт | тільки сирі дані | 1,4 ГБ кадрів |
-| Чашка | об'єкт | помилка | «замало кадрів» (24) |
-| Стіл у саду | швидкий LiDAR | готовий | 182 МБ глибини, «Відповідність LiDAR ±8 мм» (єдиний скан основної фікстури з цим числом) |
-| candlestick_brass | об'єкт | імпорт | GLB, 7,2 МБ |
-| Синій диван | швидкий LiDAR | готовий, поточна версія — AI | лише на маршрутах `ai` і `versions`, у бібліотеці одразу після пішака: 64 кадри, 236 МБ глибини, «Відповідність LiDAR ±6 мм», версії «Оригінал» і «AI: вирізаний предмет» (6 хв тому) |
+| Chess pawn | Object | processing 42% | 186 frames, 2.1 GB; dotted point-cloud thumbnail |
+| Ceramic vase | Object | ready | demo vase, textured, no "±N mm" (Object Capture does not measure it); target scan for Details, Viewer, and Export |
+| Table lamp | Object | ready | 7 days ago |
+| Living room | Quick LiDAR | ready | room mesh viewed from an upper corner, 640 MB depth; not a floor plan because Room mode is not in 1.0 |
+| Ceramic bowl | Object | raw data only | 1.4 GB of frames |
+| Mug | Object | error | "not enough frames" (24) |
+| Garden table | Quick LiDAR | ready | 182 MB depth, "Matches LiDAR within ±8 mm" (the only scan in the base fixture with this value) |
+| candlestick_brass | Object | imported | GLB, 7.2 MB |
+| Blue sofa | Quick LiDAR | ready, current version is AI | only on the `ai` and `versions` routes, right after the chess pawn in Library: 64 frames, 236 MB depth, "Matches LiDAR within ±6 mm", versions "Original" and "AI: object cut out" (6 min ago) |
 
-Кадри — розріджені файли: розміри в інтерфейсі гігабайтні, а на диску майже нічого. Моделі — справжні USDZ (`USDZWriter`), мініатюри — 720 px JPEG, які малює `FixtureRenderer` (простий z-buffer-растеризатор на Swift: ті самі пікселі на будь-якому Mac). UI-тест передає токен запуску (`LK_SCREENSHOT_CACHE`), тож моделі й мініатюри рахуються один раз на запуск задачі, а не на кожен знімок. Файлові дати для цього не читаються: нових required-reason API режим не додає.
+Frames are sparse files: sizes appear in gigabytes in the UI while taking almost no disk space. Models are real USDZ files (`USDZWriter`), and thumbnails are 720 px JPEGs rendered by `FixtureRenderer` (a simple Swift z-buffer rasterizer producing identical pixels on any Mac). The UI test passes a run token (`LK_SCREENSHOT_CACHE`), so models and thumbnails are generated once per job run rather than on every shot. No file dates are read for this, so screenshot mode adds no new required-reason APIs.
 
-**Диван — справжній прогін AI-обробки, не намальований результат.** Сцена — та сама синтетична кімната, на якій тестується сама обробка (`SyntheticTabletop`, `.sofa`: диван під стіною, стіл, кімната). Скан — трикутники сцени, які бачили 24 кадри Швидкого LiDAR (`objectScan`); AI-версія — `ObjectCleanup.clean` на ньому, з маршрутом, який обрав би застосунок (`AIProcessingKind.decide`: предмет). Підмінено лише Vision (у симуляторі його немає): маски екземплярів беруться зі сцени. Тож числа на аркуші (`AICleanupSummary`: частка прибраного, стіл, кімната) — числа цього прогону. Аркуш відкривається тим самим шляхом, що й у застосунку (кнопка в переглядачі), а готовий стан підставляє `AICleanupModel.showFinished` (лише внутрішні збірки). Аркуш займає половину екрана, тож диван повернуто й піднято над ним, як це зробила б людина пальцями (`OrbitCamera.orbit`, `zoom`, `raise`). Текстура — процедурна блакитна тканина, мініатюра — `FixtureRenderer`. Без `-LKScreenshotSupporter yes` аркуш показує ранній доступ для підтримувачів.
+**The sofa is a real AI cleanup run, not a mocked result.** The scene is the same synthetic room used to test the cleanup itself (`SyntheticTabletop`, `.sofa`: a sofa against a wall, a table, and a room). The scan contains the scene triangles seen by 24 Quick LiDAR frames (`objectScan`); the AI version is `ObjectCleanup.clean` run on it using the route the app itself would pick (`AIProcessingKind.decide`: object). Only Vision is substituted (it is unavailable in the simulator): instance masks come directly from the scene. Consequently, the numbers shown in the sheet (`AICleanupSummary`: fraction removed, table, room) are the real numbers from that run. The sheet opens through the same path as in the app (the button in Viewer), and `AICleanupModel.showFinished` populates the finished state (internal builds only). Because the sheet covers half the screen, the sofa is orbited and raised above it just as a user would with touch gestures (`OrbitCamera.orbit`, `zoom`, `raise`). The texture is procedural blue fabric, and the thumbnail comes from `FixtureRenderer`. Without `-LKScreenshotSupporter yes`, the sheet shows the early-access state for supporters.
 
-## Як додати екран
+## How to add a screen
 
-1. `ScreenshotFixture.Route`: новий case (його назва — остання частина імені файлу).
-2. `ScreenshotFixture.start(for:)`: як туди потрапити. Якщо екран відкривається не шляхом навігації, додайте поле в `AppStart` і прочитайте його там, де екран відкривається (як `details` чи `export`).
-3. `ScreenshotTests`: метод `testX() { shoot(.x) }`; якщо екрану треба більше часу (завантаження, анімація) — `settle`.
-4. `scripts/ci/screens.sh`: очікувана кількість (`expected`: +4 на iPhone, +5 на iPad). Той самий екран у стані підтримувача — метод `shoot(.x, supporter: true)`, теж +4 / +5. Екран набору для стору — ще й у варіанті без AI: `shoot(.x, variant: .withoutAI)`, +2 / +2. Екран, якого без AI-обробки немає, — з `try Self.requireAICleanup()` і в `expectedAI`.
-5. Таблиця маршрутів вище і, якщо екран іде в App Store, — [набір для стору](../release/app-store.md#скріншоти).
-6. Тест маршруту в `AppTests/ScreenshotFixtureTests.swift`.
+1. `ScreenshotFixture.Route`: add a new case (its name becomes the last component of the filename).
+2. `ScreenshotFixture.start(for:)`: define how to reach it. If the screen is not opened via navigation, add a field to `AppStart` and read it where the screen is presented (as `details` and `export` do).
+3. `ScreenshotTests`: add a `testX() { shoot(.x) }` method; if the screen needs extra time (loading, animation), specify `settle`.
+4. `scripts/ci/screens.sh`: update the expected count (`expected`: +4 on iPhone, +5 on iPad). Capturing the same screen in the supporter state uses `shoot(.x, supporter: true)`, also +4 / +5. A screen in the store set also needs a no-AI capture: `shoot(.x, variant: .withoutAI)`, +2 / +2. A screen that does not exist without AI cleanup uses `try Self.requireAICleanup()` and goes into `expectedAI`.
+5. Update the routes table above and, if the screen goes to the App Store, the [App Store set](../release/app-store.md#screenshots).
+6. Add a route test in `AppTests/ScreenshotFixtureTests.swift`.
 
 ## App Store
 
-| Набір | Розмір (портрет) | Звідки |
+| Set | Size (portrait) | Source |
 |---|---|---|
 | iPhone 6.9″ | 1320 × 2868 | `iphone69-*.png` |
-| iPad 13″ | 2064 × 2752 | `ipad13-*.png` (не `ipad13-landscape`) |
+| iPad 13″ | 2064 × 2752 | `ipad13-*.png` (not `ipad13-landscape`) |
 
-Менші дисплеї App Store Connect масштабує сам. Який набір кожного варіанта (з AI — кадри без суфікса, без AI — `-noai`) і в якому порядку іде в стор — у [релізі в App Store](../release/app-store.md#скріншоти). PNG не комітимо: `build/screens/` git-ignored.
+App Store Connect scales smaller display sizes automatically. Which shots belong to each variant (with AI — unsuffixed shots, without AI — `-noai`) and their exact order are documented in the [App Store release guide](../release/app-store.md#screenshots). PNGs are never committed: `build/screens/` is git-ignored.

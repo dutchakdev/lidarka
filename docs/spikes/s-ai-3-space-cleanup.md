@@ -1,223 +1,223 @@
-# Спайк S-AI-3 · AI-обробка кімнати: люди, стіни, дірки, сміття
+# Spike S-AI-3 · Room AI cleanup: people, walls, holes, floaters
 
-> 2026-12-06 · план продукту: [02 · AI на пристрої](../02-product-plan.md#ai-на-пристрої) · режим: [Швидкий LiDAR](../dev/quick-lidar.md) · гілка «об'єкт»: [S-AI-2](s-ai-2-object-cleanup.md) · журнал і повтор: [diagnostics](../dev/diagnostics.md#ai-space-lab-повтор-прогону-на-linux).
-> **Статус:** алгоритм, запис класифікованої сітки ARKit, лабораторія на пристрої й повтор на Linux готові. Перевірено на синтетиці (Linux і Mac). **Вердикт: так, як гілка «простір» експериментальної «AI-обробки» в 1.0. Класи ARKit — коли пристрій покаже, що їх запис нічого не гальмує.** Без них очищення працює на геометрії майже так само добре. Чого бракує: прогонів на iPhone на 3–5 кімнатах і виміру ціни запису сітки ([нижче](#вердикт)).
+> 2026-12-06 · product plan: [02 · On-device AI](../02-product-plan.md#on-device-ai) · mode: [Quick LiDAR](../dev/quick-lidar.md) · "object" branch: [S-AI-2](s-ai-2-object-cleanup.md) · journal and replay: [diagnostics](../dev/diagnostics.md#ai-space-lab-replaying-a-run-on-linux).
+> **Status:** the algorithm, recording of the ARKit classified mesh, the on-device lab, and Linux replay are ready. Verified on synthetic scenes (Linux and Mac). **Verdict: yes, as the "space" branch of experimental "AI cleanup" in 1.0. Enable ARKit labels once on-device testing confirms recording them does not slow capture down.** Without them, cleanup works nearly as well from geometry alone. What is missing: iPhone runs on 3–5 real rooms and measuring the cost of recording the mesh ([below](#verdict)).
 
-## Питання
+## Question
 
-Скан кімнати Швидким LiDAR — це хвилясті стіни (шум і зсув LiDAR ±5 мм), дрібні дірки там, куди LiDAR не дістав, «привиди» людей, що стояли чи пройшли, і уламки в повітрі. Чи можна одним натиском прибрати людей і те, що рухалось, вирівняти стіни, підлогу й стелю, закрити дрібні дірки в них і викинути сміття? Так, щоб справжні меблі, плінтуси, рами й дверні прорізи лишились. Без завантаження ваг, на пристрої, як друга гілка тієї самої «AI-обробки», що й «Вирізати предмет» (S-AI-2).
+A Quick LiDAR room scan has wavy walls (LiDAR noise and ±5 mm systematic bias), small holes where LiDAR got no return, "ghosts" of people who stood or walked through, and floating debris in mid-air. Can a single tap remove people and moving objects, straighten walls, floors, and ceilings, fill small holes in them, and drop floaters — while keeping real furniture, baseboards, frames, and doorways intact? Without downloading weights, on device, as the second branch of the same "AI cleanup" action as "Cut out object" (S-AI-2).
 
-## Метод
+## Method
 
-Ідея: для людей у iOS є вбудована сегментація Vision (`VNGeneratePersonSegmentationRequest`), а для стін, підлоги й стелі є вбудована класифікація сцени ARKit (`.meshWithClassification`: стіна, підлога, стеля, стіл, сидіння, вікно, двері). Обидві моделі — Apple, на пристрої, без ваг у застосунку. Решту робить геометрія.
+Idea: for people, iOS has built-in Vision segmentation (`VNGeneratePersonSegmentationRequest`), and for walls, floors, and ceilings it has built-in ARKit scene classification (`.meshWithClassification`: wall, floor, ceiling, table, seat, window, door). Both models are Apple's, run on device, and add no weights to the app. Geometry handles the rest.
 
 ```mermaid
 flowchart LR
-  subgraph capture ["Зйомка"]
-    Q["Швидкий LiDAR"] --> R[("сирі дані<br/>кадри · пози · LiDAR")]
-    Q -.->|internal-перемикач| S[("lidar/scene-mesh.*<br/>сітка ARKit з класами")]
+  subgraph capture ["Capture"]
+    Q["Quick LiDAR"] --> R[("raw data<br/>frames · poses · LiDAR")]
+    Q -.->|internal toggle| S[("lidar/scene-mesh.*<br/>ARKit classified mesh")]
   end
-  M[("модель скану")] --> T
-  S --> T["класи → трикутники моделі<br/>SceneLabelTransfer"]
-  R --> V["Vision: люди<br/>на кожному ключовому кадрі"]
-  T --> P["площини: стіни · підлога · стеля<br/>(без класів — з геометрії)"]
-  P --> F["вирівняти в межах 1 см<br/>рельєф лишається"]
-  V --> X["голоси: людина · рухоме<br/>(LiDAR бачить крізь нього)"]
+  M[("scan model")] --> T
+  S --> T["labels → model triangles<br/>SceneLabelTransfer"]
+  R --> V["Vision: people<br/>on every keyframe"]
+  T --> P["planes: walls · floor · ceiling<br/>(without labels — from geometry)"]
+  P --> F["flatten within 1 cm<br/>relief stays"]
+  V --> X["votes: person · moving<br/>(LiDAR sees through it)"]
   P --> X
-  F & X --> D["сміття → дірки в площинах"]
-  D --> N["нова версія +ai-space<br/>оригінал лишається"]
+  F & X --> D["floaters → holes in planes"]
+  D --> N["new version +ai-space<br/>original stays"]
 ```
 
-`SpaceCleanup` (`FusionCore`, без Apple-фреймворків, тести на Linux) іде такими кроками:
+`SpaceCleanup` (`FusionCore`, no Apple frameworks, tested on Linux) runs in seven steps:
 
-1. **Класи.** Якщо скан записав сітку ARKit, кожен трикутник моделі бере клас найближчого трикутника ARKit у межах 6 см зі схожою нормаллю (косинус ≥ 0,5). Потім два раунди згладжування більшістю сусідів і до 6 шарів заповнення того, що лишилось без класу (`SceneLabelTransfer`). Сітка ARKit груба, тож від неї береться лише клас, а геометрія моделі лишається своя.
-2. **Площини.** З класами: трикутники «стіна», «підлога», «стеля» групуються гістограмою відстаней (`WallFinder` із фільтра дзеркал), і кожна площина уточнюється робастною регресією (IRLS, біваг Тьюкі, 5 ітерацій). Без класів (**запасний шлях**): підлога — найнижча горизонтальна площина ≥ 1 м², стеля — найвища, що дивиться вниз, стіни — вертикальні ≥ 0,5 м², заввишки ≥ 1 м (5–95 % висоти, зважено за площею). Ця перевірка не пускає в стіни спинку дивана. Площини, ближчі за 5° і 2τ, зливаються.
-3. **Рельєф.** Біля площини (смуга 2τ, кут ≤ 35°) трикутники діляться на регіони. Сусіди в одному регіоні, лише коли їхні відстані до площини різняться не більше ніж на τ/3. Шум і хвилі регіонів не рвуть, а сходинка плінтуса чи рами рве. Регіон «на площині», коли його середня відстань ≤ τ/2. Інакше це **рельєф**, і він лишається як є.
-4. **Вирівнювання.** Вершини регіонів «на площині» в межах τ проєктуються на площину, нормаль стає нормаллю площини. На ребрі двох площин вершина йде на лінію перетину, у куті трьох — на точку. Між τ і 2τ зсув спадає плавно до нуля (`2(|d| − τ)`), тож терас на межі немає.
-5. **Люди й рухоме.** Кожен трикутник проєктується в кожен ключовий кадр, де його видно (z-буфер мешу й кадр LiDAR, як у S-AI-2). Маска людей голосує білінійно. **Людина** — щонайменше 2 кадри, ≥ 1,5 голоса й ≥ 50 % «за». Якщо ARKit каже «стіл», «сидіння», «вікно» чи «двері», треба 80 %. **Рухоме** — у ≥ 2 кадрах і ≥ 35 % тих, де трикутник у полі зору, LiDAR бачить крізь нього, далі на 5 см + 2 %. Так ловиться людина, що пішла, навіть без маски. Конструкція (регіон «на площині» або прямий клас ARKit «стіна/підлога/стеля» з правильною орієнтацією) захищена від обох. Від видаленого видалення росте на сусідів, яких бачили замало (до 6 шарів), але не на конструкцію й не на меблі. Шматки «людини», менші за 0,02 м², де LiDAR нічого не бачив крізь них, повертаються: це поодинокі хибні маски.
-6. **Сміття.** Зв'язні шматки без жодного трикутника конструкції, до 0,05 м², не меблі за класом ARKit.
-7. **Дірки.** Межові петлі лишеного мешу (на «зварених» вершинах, тож шви UV дірками не вважаються). Петля закривається, коли щонайменше половина її вершин лежить на одній площині і всі в межах 2τ від неї, коли вона дірка, а не зовнішній край (знак площі в осях площини), коли не більша за 0,25 м² і 0,8 м упоперек, і коли менше ніж 20 % її краю — вікно чи двері за ARKit. Латка — розрізання на вуха без нових вершин. UV латки з її краю: якщо одне афінне відображення пояснює UV усього краю (один кадр атласу), латка бере текстуру звідти, інакше — колір першої вершини. Пропуски мають причину: `degenerate`, `too_large`, `not_planar`, `outer_border`, `window_or_door`, `not_triangulated`.
+1. **Labels.** If the scan recorded the ARKit classified mesh, each triangle of our model takes the class of the nearest ARKit triangle within 6 cm with a similar normal (cosine ≥ 0.5). Next come two rounds of majority smoothing across neighbors and up to 6 layers of filling for triangles left unlabeled (`SceneLabelTransfer`). ARKit's mesh is coarse, so we take only the class labels from it while keeping our own model geometry.
+2. **Planes.** With labels: triangles classified as "wall", "floor", or "ceiling" are grouped via a distance histogram (`WallFinder` from the mirror filter), and each plane is refined by robust regression (IRLS, Tukey biweight, 5 iterations). Without labels (**fallback path**): the floor is the lowest horizontal plane ≥ 1 m², the ceiling is the highest downward-facing plane, and walls are vertical planes ≥ 0.5 m² that are at least 1 m tall (area-weighted 5th–95th height percentile). That height check prevents a sofa back from being treated as a wall. Planes within 5° and 2τ are merged.
+3. **Relief.** Near each plane (band 2τ, angle ≤ 35°), triangles are split into regions. Two neighbors belong to the same region only if their distances to the plane differ by no more than τ/3. Noise and gentle waves do not break regions, whereas the step of a baseboard or frame does. A region is "on the plane" if its mean distance is ≤ τ/2; otherwise it is **relief** and stays untouched.
+4. **Flattening.** Vertices of "on the plane" regions within τ are projected onto the plane, and their normals become the plane normal. Along the edge of two planes a vertex snaps to their intersection line; at the corner of three, to their intersection point. Between τ and 2τ, the displacement blends smoothly to zero (`2(|d| − τ)`), avoiding steps at the boundary.
+5. **People and moving objects.** Each triangle is projected into every keyframe where it is visible (mesh z-buffer and LiDAR frame, as in S-AI-2). The person mask votes bilinearly. **Person** requires at least 2 frames, ≥ 1.5 votes, and ≥ 50% "person". If ARKit labels the triangle as "table", "seat", "window", or "door", the threshold rises to 80%. **Moving (transient)** means that in ≥ 2 frames and ≥ 35% of frames where the triangle is in view, LiDAR sees through it by more than 5 cm + 2%. This catches someone who walked away even without a person mask. Structure (any "on the plane" region, or a direct ARKit "wall/floor/ceiling" label with matching orientation) is protected from both. Removal grows outward from deleted triangles onto under-observed neighbors (up to 6 layers), never crossing into structure or furniture. "Person" pieces smaller than 0.02 m² where LiDAR never saw through them are restored: these are stray false masks.
+6. **Floaters.** Connected pieces containing no structure triangles, up to 0.05 m², and not labeled furniture by ARKit.
+7. **Holes.** Boundary loops of the remaining mesh (computed on welded vertices so UV seams do not count as holes). A loop is filled when at least half of its vertices lie on one plane and all are within 2τ of it, when it is an interior hole rather than an outer border (area sign in plane coordinates), when it is no larger than 0.25 m² and 0.8 m across, and when less than 20% of its rim is labeled window or door by ARKit. The patch uses ear clipping with no new vertices. Patch UVs come from its rim: if a single affine mapping explains the entire rim's UVs (one atlas chart), the patch samples texture from it; otherwise it uses the first vertex's color. Skipped loops record a reason: `degenerate`, `too_large`, `not_planar`, `outer_border`, `window_or_door`, `not_triangulated`.
 
-Результат — нова версія моделі `…+ai-space`; оригінал не змінюється. Звіт (`SpaceCleanup.Report`, рядки `summaryLines`) пише кожен крок: звідки класи, площини з RMS до й після, скільки вершин на ребрах і кутах, люди, рухоме, наросле, захищене, дірки й причини пропусків, сміття, час кроків і `outcome` (`cleaned` · `no_structure` · `unchanged`).
+The output is a new model version `…+ai-space`; the original stays unchanged. The report (`SpaceCleanup.Report`, `summaryLines`) logs every stage: label source, planes with RMS before and after, vertices snapped to edges and corners, people, transient geometry, grown removal, protected triangles, filled holes and skip reasons, floaters, per-step timings, and `outcome` (`cleaned` · `no_structure` · `unchanged`).
 
-### Допуск τ = 1 см
+### Tolerance τ = 1 cm
 
-τ — найбільша відстань до площини, яку очищення вважає шумом. Чому 1 см:
+τ is the maximum distance from a plane that cleanup treats as noise. Why 1 cm:
 
-- **Шум.** На синтетичних стінах (шум LiDAR + повільна хвиля зсуву) RMS до площини 5–6 мм. У межах 1 см лежить 93–97 % вершин (рядки `within τ` нижче): майже весь шум, а решту м'яко підтягує смуга τ…2τ.
-- **Справжній рельєф.** Плінтус виступає на 10–20 мм, рама дверей — на 20–25 мм. З τ = 1 см 15-мм плінтус лишається (15,3 → 14,7 мм), бо його середня відстань більша за τ/2 = 5 мм. З τ = 1,5 см той самий плінтус сплющується до 4,4 мм (вокселі 2 см) і 4,3 мм (1,5 см): RMS трохи кращий (0,6 проти 0,7 мм), але справжній край зникає. Рама 25 мм лишається з обома.
-- **Межа.** Рельєф, менший за ~5 мм (τ/2), вважається шумом і вирівнюється. Це рівень, де LiDAR і сам не відрізнить рельєф від шуму.
+- **Noise.** On synthetic walls (LiDAR noise + slow systematic wave), RMS error to the true plane is 5–6 mm. 93–97% of vertices lie within 1 cm (`within τ` below): almost all noise, while the τ…2τ band gently pulls in the rest.
+- **Real relief.** A baseboard protrudes 10–20 mm, a door frame 20–25 mm. With τ = 1 cm, a 15 mm baseboard survives (15.3 → 14.7 mm) because its mean offset exceeds τ/2 = 5 mm. With τ = 1.5 cm, the same baseboard gets flattened down to 4.4 mm (2 cm voxels) and 4.3 mm (1.5 cm voxels): RMS improves slightly (0.6 vs. 0.7 mm), but a real architectural edge disappears. A 25 mm frame survives under both.
+- **Limit.** Relief smaller than ~5 mm (τ/2) is treated as noise and flattened. That is also the threshold where LiDAR itself cannot tell relief from noise.
 
-### Запасний шлях: без класів ARKit
+### Fallback path: without ARKit labels
 
-Без сітки ARKit (так записані всі скани, поки перемикач вимкнено) класів немає, і площини шукаються з геометрії (п. 2). На синтетичній кімнаті він знаходить ті самі 6 площин і ще стіну коридору за дверним прорізом, і результат такий самий (таблиця нижче). Різниця одна, з хибними масками людей: без класу «стіл» чи «сидіння» поріг для меблів не піднімається до 80 %. Тому коли Vision помиляється на меблях у частині кадрів, без класів іде частина столу ([нижче](#результати)).
+Without the ARKit classified mesh (how all scans are recorded while the toggle is off), there are no semantic labels and planes are detected from geometry alone (step 2). On the synthetic room, it finds the exact same 6 planes plus the hallway wall beyond the doorway, yielding the same overall quality (table below). The one difference appears with false person masks: without "table" or "seat" labels, the threshold for furniture does not rise to 80%. As a result, when Vision misfires on furniture in some frames, part of the table gets removed without labels ([below](#results)).
 
-### Ліцензії й моделі
+### Licenses and models
 
-Класи стін і підлоги з картинки потребують моделі семантичної сегментації. Перевірено за першоджерелами (2026-12-06):
+Getting wall and floor labels from RGB images requires a semantic segmentation model. Checked against primary sources (2026-12-06):
 
-| Кандидат | Ліцензія коду / ваг | Дані | Вердикт |
+| Candidate | Code / weights license | Data | Verdict |
 |---|---|---|---|
-| **ARKit `.meshWithClassification`** (iOS 13.4+, LiDAR) | системний фреймворк | — | **Обрано**: стіна, підлога, стеля, стіл, сидіння, вікно, двері; на пристрої, без ваг |
-| **Vision `VNGeneratePersonSegmentationRequest`** (iOS 15+) | системний фреймворк | — | **Обрано**: люди |
-| ARKit `ARPlaneAnchor.Classification` (iOS 12+) | системний | — | ок, але лише пласкі якорі; сітка повніша |
-| RoomPlan (iOS 16+; `RoomCaptureSession(arSession:)` з iOS 17) | системний | — | ок: стіни, двері, вікна, 16 типів меблів, підлога з iOS 17. Своя сесія зйомки — інший режим, не Швидкий LiDAR. Кандидат для режиму «Приміщення» після 1.0 |
-| NVIDIA SegFormer (ADE20K) | NVIDIA Source Code License: лише «research or evaluation» | ADE20K | **Відхилено**: некомерційна |
-| Mask2Former | код MIT, ваги CC BY-NC 4.0 | ADE20K | **Відхилено**: некомерційна (CC-BY-NC) |
-| Apple ml-cvnets MobileViT / `apple/deeplabv3-mobilevit-*` | з лютого 2025 AMLR: «use in any commercial product» виключено | ADE20K | **Відхилено** |
-| TF DeepLab MobileNetV2 ADE20K | код Apache-2.0, ваги без своєї ліцензії | ADE20K: «non-commercial research and educational purposes» | **Ризик**: умови даних; і слабка (32,0 mIoU), 24,8 МБ |
-| OneFormer | код MIT, ваги з тегом MIT | ADE20K | **Ризик**: дані; 203 МБ і більше |
-| Apple DeepLabV3 (галерея моделей) | Apache-2.0 | PASCAL VOC | **Відхилено**: немає стін, підлоги, стелі, дверей |
-| ScanNet | — | «only for non-commercial research» | **Відхилено** |
-| ESANet-R34-NBt1D на Hypersim (TUI-NICR) | код і ваги BSD-3 / Apache-2.0 | Hypersim CC BY-SA 3.0 | **Найкращий запасний**, якщо класів ARKit колись забракне: RGB-D, класи NYU40. Потрібна юридична перевірка: чи ваги — «адаптація» під ShareAlike, і чи пункт CC 3.0 про DRM сумісний з FairPlay App Store |
+| **ARKit `.meshWithClassification`** (iOS 13.4+, LiDAR) | system framework | — | **Selected**: wall, floor, ceiling, table, seat, window, door; on device, zero weights |
+| **Vision `VNGeneratePersonSegmentationRequest`** (iOS 15+) | system framework | — | **Selected**: people |
+| ARKit `ARPlaneAnchor.Classification` (iOS 12+) | system | — | ok, but flat anchors only; the mesh is more complete |
+| RoomPlan (iOS 16+; `RoomCaptureSession(arSession:)` from iOS 17) | system | — | ok: walls, doors, windows, 16 furniture types, floor from iOS 17. Uses its own capture session — a separate mode, not Quick LiDAR. Candidate for "Room" mode after 1.0 |
+| NVIDIA SegFormer (ADE20K) | NVIDIA Source Code License: "research or evaluation" only | ADE20K | **Rejected**: non-commercial |
+| Mask2Former | MIT code, CC BY-NC 4.0 weights | ADE20K | **Rejected**: non-commercial (CC-BY-NC) |
+| Apple ml-cvnets MobileViT / `apple/deeplabv3-mobilevit-*` | since Feb 2025 AMLR: "use in any commercial product" excluded | ADE20K | **Rejected** |
+| TF DeepLab MobileNetV2 ADE20K | Apache-2.0 code, weights have no separate license | ADE20K: "non-commercial research and educational purposes" | **Risk**: dataset terms; also weak (32.0 mIoU), 24.8 MB |
+| OneFormer | MIT code, weights tagged MIT | ADE20K | **Risk**: dataset; 203 MB+ |
+| Apple DeepLabV3 (model gallery) | Apache-2.0 | PASCAL VOC | **Rejected**: no wall, floor, ceiling, or door classes |
+| ScanNet | — | "only for non-commercial research" | **Rejected** |
+| ESANet-R34-NBt1D on Hypersim (TUI-NICR) | BSD-3 / Apache-2.0 code and weights | Hypersim CC BY-SA 3.0 | **Best fallback** if ARKit labels ever prove insufficient: RGB-D, NYU40 classes. Needs legal review: whether weights count as an "adaptation" under ShareAlike, and whether CC 3.0's anti-DRM clause conflicts with App Store FairPlay |
 
-Висновок: **класи ARKit + маски людей Vision** дають усе потрібне без ваг і без ліцензійного ризику на всіх пристроях з LiDAR. Окрема модель не потрібна. Якщо пристрій покаже, що запис сітки ARKit занадто дорогий, запасний шлях на геометрії вже працює. Модель зображення (ESANet/Hypersim) варта уваги лише після юридичної перевірки CC BY-SA.
+Conclusion: **ARKit labels + Vision person masks** provide everything needed with zero bundled weights and zero licensing risk on every LiDAR device. No external model is needed. If on-device tests show recording the ARKit mesh is too costly, the geometry fallback already works. An image model (ESANet/Hypersim) is only worth revisiting after a legal review of CC BY-SA.
 
-### Запис сітки ARKit і його ціна
+### Recording ARKit's classified mesh and its cost
 
-Перемикач «Record ARKit's classified mesh» в **Internal › AI space lab** вмикає `sceneReconstruction = .meshWithClassification` у сесії Швидкого LiDAR ([формат і деталі](../dev/quick-lidar.md#класифікована-сітка-arkit-internal-s-ai-3)). Під час зйомки делегат лише тримає посилання на якорі ARKit, без копій. Копія й запис — на «Стоп», до моделі. Синтетична кімната (19 якорів, 60,9 тис. трикутників) займає 2,8 МБ `scene-mesh.bin` + 9 КБ індексу. Справжня кімната — орієнтовно 1–5 МБ (≈ 25–45 байт на трикутник).
+The "Record ARKit's classified mesh" toggle in **Internal › AI space lab** enables `sceneReconstruction = .meshWithClassification` in the Quick LiDAR session ([format and details](../dev/quick-lidar.md#arkit-classified-mesh-internal-s-ai-3)). During capture, the delegate only holds references to ARKit anchors without copying buffers. Copying and writing happen on "Stop", alongside the model. The synthetic room (19 anchors, 60.9k triangles) takes 2.8 MB in `scene-mesh.bin` + 9 KB for the index. A real room is roughly 1–5 MB (≈ 25–45 bytes per triangle).
 
-Чого запис може коштувати на пристрої, і як це видно в журналі:
+What recording might cost on device, and how it shows up in the journal:
 
-| Ризик | Поле журналу |
+| Risk | Journal field |
 |---|---|
-| ARKit віддає кадри рідше (реконструкція на GPU/Neural Engine) | `ar_hz` у `ql_tick`, `ar_hz_avg`/`ar_hz_min` у `ql_summary` |
-| Черга злиття не встигає, кадри пропускаються | `skipped`, `fuse_hz`, `fuse_hz_avg`/`fuse_hz_min` |
-| Нагрів | `thermal`, `thermal_max` |
-| Пам'ять (якорі ростуть з кімнатою) | `mem_mb`, `mem_min_mb`, `mesh_faces`, `mesh_faces_max` |
-| Затримка на «Стоп» | `ql_scene_mesh`: `convert_s`, `write_s`, `size_mb`; `ql_finalize`: `total_s` |
+| ARKit delivers frames less often (reconstruction on GPU/Neural Engine) | `ar_hz` in `ql_tick`, `ar_hz_avg`/`ar_hz_min` in `ql_summary` |
+| Fusion queue falls behind and drops frames | `skipped`, `fuse_hz`, `fuse_hz_avg`/`fuse_hz_min` |
+| Thermal load | `thermal`, `thermal_max` |
+| Memory (anchors grow with the room) | `mem_mb`, `mem_min_mb`, `mesh_faces`, `mesh_faces_max` |
+| Delay on "Stop" | `ql_scene_mesh`: `convert_s`, `write_s`, `size_mb`; `ql_finalize`: `total_s` |
 
-На пристрої це ще не міряно: Simulator ARKit-глибини не має. Протокол — у [наступних кроках](#наступні-кроки).
+This has not been measured on device yet: the Simulator has no ARKit depth. The test protocol is in [next steps](#next-steps).
 
-### Лабораторія на пристрої
+### On-device lab
 
-`App/Internal/SpaceCleanupLab.swift`, лише `DEBUG || LIDARKA_INTERNAL`. Шлях: бібліотека → ключ угорі праворуч → **AI space lab**. Угорі перемикач запису сітки ARKit. Нижче перемикачі «Person segmentation» і «ARKit's labels» (вимкнути — побачити запасний шлях на тому самому скані). Під кожним сканом Швидкого LiDAR із сирими даними написано, чи є в ньому сітка ARKit. Натиск проганяє повний шлях на телефоні на оригінальній моделі скану й показує текст, який можна виділити: сітку ARKit, кадри з людьми, час на кадр (декодування, поворот, люди), час очищення, модель проти LiDAR і звіт очищення рядок за рядком.
+`App/Internal/SpaceCleanupLab.swift`, `DEBUG || LIDARKA_INTERNAL` only. Path: Library → wrench icon at the top right → **AI space lab**. At the top sits the toggle to record ARKit's classified mesh. Below it are toggles for "Person segmentation" and "ARKit's labels" (turn it off to compare the geometry fallback on the exact same scan). Each Quick LiDAR scan with raw data indicates whether it contains an ARKit mesh. Tapping runs the full pipeline on the phone on the scan's original model and displays selectable text: ARKit mesh info, frames with people, per-frame timings (decode, rotate, people), cleanup time, model vs. LiDAR agreement, and the line-by-line cleanup report.
 
-Якщо очищення щось змінило (`cleaned`), результат зберігається як нова версія `…+ai-space`. **Кожен прогін** записується в `capture/ai-lab/<час UTC>-space/` (`run.json`, маски людей, меш) і їде у «Звіт для розробника» з «Додати сирі дані скану». У журнал іде `ai_space_run`. Повтор на Linux: `scripts/diag/ai-lab.sh <звіт> <прогін>` ([diagnostics](../dev/diagnostics.md#ai-space-lab-повтор-прогону-на-linux)).
+If cleanup changed anything (`cleaned`), the result is saved as a new version `…+ai-space`. **Every run** is saved to `capture/ai-lab/<UTC timestamp>-space/` (`run.json`, person masks, mesh) and travels with "Report for the developer" when "Add raw scan data" is enabled. The journal records `ai_space_run`. Replay on Linux: `scripts/diag/ai-lab.sh <report> <run>` ([diagnostics](../dev/diagnostics.md#ai-space-lab-replaying-a-run-on-linux)).
 
-Інструменти:
+Tools:
 
-- `swift test` ядра на Linux: `scripts/swift-linux.sh test --filter SpaceCleanupTests` (12 тестів, рядки `S-AI-3 …`).
-- `lidarka-cleanup --space --synthetic [--no-labels] [--walk-away] [--no-masks] [--voxel 0.01] [--triangles 150000] [--tolerance 0.015] [--lab-run-out <тека>]` — синтетична кімната з частками по частинах сцени й правдою (RMS до справжніх площин, дірки, плінтус). `lidarka-cleanup --space <capture> --mesh in.ply` — справжній скан. `lidarka-cleanup --lab-run <capture>/ai-lab/<прогін>-space` — повтор прогону лабораторії.
-- `Packages/LidarkaAI`: `PersonSegmenter`, `SpaceCleanupRunner`, тест `SpaceCleanupVisionTests` (Vision на відрендерених кадрах кімнати; `swift test` на Mac і схема в Simulator).
+- Core `swift test` on Linux: `scripts/swift-linux.sh test --filter SpaceCleanupTests` (12 tests, lines `S-AI-3 …`).
+- `lidarka-cleanup --space --synthetic [--no-labels] [--walk-away] [--no-masks] [--voxel 0.01] [--triangles 150000] [--tolerance 0.015] [--lab-run-out <dir>]` — synthetic room with per-part shares and ground-truth metrics (RMS to true planes, holes, baseboard). `lidarka-cleanup --space <capture> --mesh in.ply` runs on a real capture. `lidarka-cleanup --lab-run <capture>/ai-lab/<run>-space` replays a lab run.
+- `Packages/LidarkaAI`: `PersonSegmenter`, `SpaceCleanupRunner`, test `SpaceCleanupVisionTests` (Vision on rendered frames of the room; `swift test` on Mac and scheme in Simulator).
 
-## Результати
+## Results
 
-Сцена — `SyntheticRoom`: кімната 3,6 × 2,5 × 3,0 м. Стіни, підлога й стеля з шумом і повільною хвилею зсуву, як у LiDAR. Дверний проріз 0,9 × 2,05 м з укосами й коридором за ним. Вікно на стіні (ARKit бачить його як «вікно», дірки там немає). Плінтус, що виступає на 15 мм, рама на 25 мм. Стіл на ніжках, коробка, диван. Людина-манекен у кімнаті. Три дірки: у підлозі (r = 22 см), стіні (14 см) і стелі (17 см). Уламки в повітрі. Ключові кадри — кільця поглядів по кімнаті, як при зйомці. Сцена дає глибину LiDAR, ідеальні маски людей, кольорові кадри для Vision і сітку ARKit з класами (з шумом класів і позицій). «Правда» міряє все за справжньою геометрією сцени (`SpaceCleanupTruth`).
+The scene is `SyntheticRoom`: a 3.6 × 2.5 × 3.0 m room. Walls, floor, and ceiling carry LiDAR-like noise and a slow systematic wave. There is a 0.9 × 2.05 m doorway with jambs leading to a corridor, a window on one wall (ARKit sees it as "window"; there is no hole there), a baseboard protruding 15 mm, a 25 mm picture frame, a four-legged table, a box, a sofa, a mannequin person standing in the room, three holes (floor r = 22 cm, wall 14 cm, ceiling 17 cm), and floating debris in mid-air. Keyframes sweep rings around the room like a real scan. The scene produces LiDAR depth, ideal person masks, color frames for Vision, and a classified ARKit mesh (with noisy labels and vertex positions). Ground truth evaluates everything against the true scene geometry (`SpaceCleanupTruth`).
 
-### Синтетична кімната (Linux, release, i5-12400F, 12 потоків)
+### Synthetic room (Linux, release, i5-12400F, 12 threads)
 
-96 ключових кадрів, злиття з вокселем 2 см до 60 тис. трикутників (як «Звичайна» на телефоні), маски 256×192, τ = 1 см. Відсотки — частка площі частини, яку прибрано.
+96 keyframes, fused at 2 cm voxels to 60k triangles (matching "Normal" on phone), 256×192 masks, τ = 1 cm. Percentages show the share of each part's area removed.
 
-| Сценарій | Людину прибрано | Сміття | Меблі прибрано помилково | Конструкцію помилково | RMS до справжніх площин | Дірки | Плінтус 15 мм | Очищення |
+| Scenario | Person removed | Floaters | Furniture falsely removed | Structure falsely removed | RMS to true planes | Holes | 15 mm baseboard | Cleanup |
 |---|---|---|---|---|---|---|---|---|
-| класи ARKit, людина стоїть, маски людей | **99,0 %** | 100 % | 0,0 % | 0,0 % | **4,9 → 0,7 мм** | 3 / 3 | 15,3 → 14,7 мм | 0,40 с |
-| без класів (запасний шлях) | 99,2 % | 100 % | 0,0 % | 0,0 % | 4,9 → 0,7 мм | 3 / 3 | 15,3 → 14,7 мм | 0,10 с |
-| людина пішла після першого кола, маски | 98,2 % | 100 % | 0,0 % | 0,0 % | 4,9 → 0,7 мм | 3 / 3 | 15,3 → 14,7 мм | 0,39 с |
-| людина пішла, **без масок** (лише LiDAR) | 56,0 % | 100 % | 0,0 % | 0,0 % | 4,9 → 0,7 мм | 3 / 3 | 15,3 → 14,7 мм | 0,38 с |
-| людина стоїть, **без масок** | 0,0 % | 100 % | 0,0 % | 0,0 % | 4,9 → 0,7 мм | 3 / 3 | 15,3 → 14,7 мм | 0,42 с |
-| воксель 1 см, 150 тис. трикутників | 99,2 % | 100 % | 0,0 % | 0,0 % | 4,9 → 0,8 мм | 3 / 3 | 14,6 → 14,6 мм | 0,87 с |
-| τ = 1,5 см | 99,0 % | 100 % | 0,0 % | 0,0 % | 4,9 → 0,6 мм | 3 / 3 | 15,3 → **4,4 мм** | 0,40 с |
-| τ = 1,5 см, воксель 1,5 см | 98,9 % | 100 % | 0,0 % | 0,0 % | 5,0 → 0,6 мм | 3 / 3 | 15,1 → **4,3 мм** | 0,39 с |
+| ARKit labels, person standing, person masks | **99.0%** | 100% | 0.0% | 0.0% | **4.9 → 0.7 mm** | 3 / 3 | 15.3 → 14.7 mm | 0.40 s |
+| without labels (fallback path) | 99.2% | 100% | 0.0% | 0.0% | 4.9 → 0.7 mm | 3 / 3 | 15.3 → 14.7 mm | 0.10 s |
+| person left after first sweep, masks | 98.2% | 100% | 0.0% | 0.0% | 4.9 → 0.7 mm | 3 / 3 | 15.3 → 14.7 mm | 0.39 s |
+| person left, **no masks** (LiDAR only) | 56.0% | 100% | 0.0% | 0.0% | 4.9 → 0.7 mm | 3 / 3 | 15.3 → 14.7 mm | 0.38 s |
+| person standing, **no masks** | 0.0% | 100% | 0.0% | 0.0% | 4.9 → 0.7 mm | 3 / 3 | 15.3 → 14.7 mm | 0.42 s |
+| 1 cm voxel, 150k triangles | 99.2% | 100% | 0.0% | 0.0% | 4.9 → 0.8 mm | 3 / 3 | 14.6 → 14.6 mm | 0.87 s |
+| τ = 1.5 cm | 99.0% | 100% | 0.0% | 0.0% | 4.9 → 0.6 mm | 3 / 3 | 15.3 → **4.4 mm** | 0.40 s |
+| τ = 1.5 cm, 1.5 cm voxel | 98.9% | 100% | 0.0% | 0.0% | 5.0 → 0.6 mm | 3 / 3 | 15.1 → **4.3 mm** | 0.39 s |
 
-В усіх сценаріях вікно й дверний проріз лишились відкритими, рама — 24,6 → 24,5 мм. Латки дірок лежать на справжній площині з RMS 1,6–2,0 мм (2,9 мм при 1 см), у коридор не потрапило нічого. Крім трьох справжніх дірок, закриваються й дрібні щілини злиття (51 латка, 0,66 м² разом з трьома дірками). Не закрито: до 2 петель біля вікна й дверей (`window_or_door`), одна завелика (`too_large`), одна — зовнішній край мешу (`outer_border`), 36–47 — не на одній площині (`not_planar`: межі меблів, кути).
+In every scenario, the window and doorway stayed open, and the frame went from 24.6 → 24.5 mm. Hole patches lie on the true plane with 1.6–2.0 mm RMS (2.9 mm at 1 cm voxels), with nothing spilling into the corridor. Beyond the three true holes, tiny fusion pinholes also close (51 patches, 0.66 m² total including the three holes). Left unfilled: up to 2 loops near the window and door (`window_or_door`), one over size (`too_large`), one outer mesh border (`outer_border`), and 36–47 non-planar loops (`not_planar`: furniture boundaries, corners).
 
-На площинах (RMS до знайденої площини, зважено за площею): 5,4 → 0,9 мм з класами, 5,1 → 1,0 мм без класів. На стіні 93–97 % вершин у межах τ, на стелі й підлозі 94–95 %. Вирівняно 22 тис. вершин (19 на ребрах і кутах, ~1000 у плавній смузі), найбільший зсув 13,4 мм.
+On the detected planes (area-weighted RMS to the fitted plane): 5.4 → 0.9 mm with labels, 5.1 → 1.0 mm without labels. On walls, 93–97% of vertices sit within τ; on the ceiling and floor, 94–95%. 22k vertices were flattened (19 on edges and corners, ~1,000 in the smooth transition band), with a maximum shift of 13.4 mm.
 
-**Час.** Очищення на 60 тис. трикутників — 0,4 с, з них 0,3 с — перенесення класів ARKit. Без класів — 0,1 с. На 150 тис. — 0,9 с. На телефоні орієнтовно 1–2 с (не міряно). Решта часу — Vision на кадрах.
+**Runtime.** Cleanup on 60k triangles takes 0.4 s, of which 0.3 s is ARKit label transfer. Without labels it takes 0.1 s. At 150k triangles it takes 0.9 s. On phone, roughly 1–2 s (not measured). The remaining time goes to Vision across keyframes.
 
-**Людина без масок.** LiDAR бачить крізь те, що рухалось. Тому людина, яка пішла, частково зникає й без Vision (56 %), але та, що стояла весь час, без Vision лишається. Маски людей — основний шлях, LiDAR лише допомагає.
+**Person without masks.** LiDAR sees through whatever moved. That is why a person who walked away partially disappears even without Vision (56%), whereas someone standing still the whole time stays without Vision. Person masks are the primary mechanism; LiDAR only assists.
 
-### Тести на Linux (debug)
+### Linux tests (debug)
 
-`SpaceCleanupTests` (12 тестів): 48 ключових кадрів, злиття 2 см до 40 тис. трикутників.
+`SpaceCleanupTests` (12 tests): 48 keyframes, 2 cm fusion to 40k triangles.
 
-| Тест | Що перевіряє | Результат |
+| Test | What it verifies | Result |
 |---|---|---|
-| `labelsReachTheFusedMesh` | класи ARKit на злитій моделі | 98,6 % площі з правильним класом, конструкція — 98,8 % |
-| `cleansTheRoomWithARKitLabels` | усе разом з класами | людина 99,0 %, RMS 5,3 → 1,0 мм, дірки 3 / 3, меблі й конструкція 0 % |
-| `fallsBackToGeometryWithoutLabels` | запасний шлях | 5 стін (з коридором), не спинка дивана; людина 99,4 %, RMS 5,3 → 0,9 мм |
-| `removesAPersonWhoWalkedAway` | людина пішла | лише LiDAR — 56,9 %, з масками — 98,5 % |
-| `aStillPersonNeedsThePersonMasks` | людина стоїть, без масок | 0 % (нічого не вигадує) |
-| `aFewFalsePersonMasksDoNotTakeFurniture` | хибна маска людей на дивані й столі в кожному п'ятому кадрі | з класами: диван 0,0 %, стіл 0,0 %; **без класів: диван 1,3 %, стіл 11,5 %**; людина 99,0 / 99,4 % |
-| `flattensFillsAndDropsOnATexturedMesh` | текстурована коробка-кімната (шви UV) | 6 площин, RMS 2,8 → 0,0 мм, 1 дірка закрита з UV і нормалями, 1 уламок прибрано |
-| `nothingFlatIsNotASpace` | скан предмета | `no_structure`, нічого не змінено |
-| `earClippingCoversAConcavePolygon`, `theSceneMeshRoundTrips`, `optionsReadLeniently`, `theLabRunRoundTripsAndReplays` | розрізання на вуха; формат сітки ARKit (і невідома версія); опції; прогін лабораторії з повтором | ок |
+| `labelsReachTheFusedMesh` | ARKit labels on fused model | 98.6% of area correctly labeled, structure 98.8% |
+| `cleansTheRoomWithARKitLabels` | full pipeline with labels | person 99.0%, RMS 5.3 → 1.0 mm, holes 3 / 3, furniture & structure 0% |
+| `fallsBackToGeometryWithoutLabels` | fallback path | 5 walls (including corridor), not sofa back; person 99.4%, RMS 5.3 → 0.9 mm |
+| `removesAPersonWhoWalkedAway` | person walked away | LiDAR only 56.9%, with masks 98.5% |
+| `aStillPersonNeedsThePersonMasks` | person standing, no masks | 0% (invents nothing) |
+| `aFewFalsePersonMasksDoNotTakeFurniture` | false person mask on sofa and table in every fifth frame | with labels: sofa 0.0%, table 0.0%; **without labels: sofa 1.3%, table 11.5%**; person 99.0 / 99.4% |
+| `flattensFillsAndDropsOnATexturedMesh` | textured box room (UV seams) | 6 planes, RMS 2.8 → 0.0 mm, 1 hole filled with UVs and normals, 1 floater dropped |
+| `nothingFlatIsNotASpace` | object scan | `no_structure`, nothing changed |
+| `earClippingCoversAConcavePolygon`, `theSceneMeshRoundTrips`, `optionsReadLeniently`, `theLabRunRoundTripsAndReplays` | ear clipping; ARKit mesh format (and unknown version); options; lab run round-trip and replay | pass |
 
-**Хибні маски без класів** — відоме обмеження запасного шляху. Стіл бачать з усіх боків, тож хибна маска в кожному п'ятому кадрі набирає на кришці 50 % «за» там, де кришку видно рідко. З класом ARKit «стіл» поріг 80 %, і стіл лишається цілим. Без класів лишається поріг 50 % і фільтр дрібних шматків (< 0,02 м²).
+**False masks without labels** are a known limitation of the fallback path. The table is viewed from all sides, so a false mask in every fifth frame reaches 50% "person" on parts of the tabletop that are rarely seen. With ARKit's "table" label, the threshold jumps to 80% and the table stays intact. Without labels, the threshold remains 50% plus the small-piece filter (< 0.02 m²).
 
-### Vision (Mac і Simulator)
+### Vision (Mac and Simulator)
 
-Тест `SpaceCleanupVisionTests` (`swift test` пакета `LidarkaAI` на build Mac, debug, Mac спільний з іншими збірками). Рендеряться 48 кольорових кадрів 640×480 синтетичної кімнати, Vision отримує їх «верхом догори», як у S-AI-2. Еталон — ідеальна маска людини з рендера на сітці 256×192.
+Test `SpaceCleanupVisionTests` (`swift test` on package `LidarkaAI` on the build Mac, debug; Mac shared with other builds). Renders 48 color frames at 640×480 of the synthetic room; Vision receives them rotated upright as in S-AI-2. Ground truth is the ideal rendered person mask on the 256×192 grid.
 
-| Що | Результат |
+| Metric | Result |
 |---|---|
-| людина в кадрі (16 кадрів) | Vision знайшов її в 9; IoU середнє 23,7 %, мін 0 % |
-| кадри без людини (32) | 72 002 хибні пікселі разом (~4,6 % кадру в середньому) |
-| час на кадр | поворот 0 мс, люди 17 мс |
-| очищення з масками Vision, класи ARKit | людина −47,9 %, меблі −0,0 %, конструкція −0,0 %, сміття −100 %; RMS 5,3 → 0,9 мм; дірки 3 / 3 |
-| те саме без класів | людина −48,2 %, меблі −0,0 %, конструкція −0,0 %, сміття −100 %; RMS 5,3 → 0,9 мм; дірки 3 / 3 |
+| person in frame (16 frames) | Vision found them in 9; mean IoU 23.7%, min 0% |
+| frames without person (32) | 72,002 false pixels total (~4.6% of frame on average) |
+| time per frame | rotate 0 ms, people 17 ms |
+| cleanup with Vision masks, ARKit labels | person −47.9%, furniture −0.0%, structure −0.0%, floaters −100%; RMS 5.3 → 0.9 mm; holes 3 / 3 |
+| same without labels | person −48.2%, furniture −0.0%, structure −0.0%, floaters −100%; RMS 5.3 → 0.9 mm; holes 3 / 3 |
 
-- **Манекен — не людина для Vision.** Синтетична «людина» — це капсули й кулі з пласким освітленням. Vision упізнає її лише в половині кадрів і з низьким IoU, тож прибрано половину. На справжніх фото людей Vision навчений, і очікувано він бачить їх набагато краще. Але це перевіряє лише телефон (C і D у [наступних кроках](#наступні-кроки)). Синтетика тут перевіряє інше: що хибні маски Vision меблів і стін не чіпають.
-- **Хибні пікселі не шкодять.** 72 тис. хибних пікселів у кадрах без людини не забрали ні меблів, ні конструкції: поодинокий хибний кадр голосування не перемагає.
-- **Час.** 17 мс на кадр на Mac. На 96 кадрах це ~2 с плюс декодування JPEG, тобто орієнтовно 3–6 с на телефоні.
-- **Simulator.** Як і в S-AI-2, `VNGeneratePersonSegmentationRequest` у Simulator не працює, тож тест у схемі зупиняється на помилці Vision. Цифри дає Mac.
+- **A mannequin does not look human to Vision.** The synthetic "person" is made of flat-shaded capsules and spheres. Vision recognizes it in only half the frames and with low IoU, removing half of it. On real photos of people, Vision is trained for the job and expected to perform far better — though only a physical phone can confirm that (C and D in [next steps](#next-steps)). Synthetics test something else here: that Vision's false masks do not touch furniture or walls.
+- **False pixels cause no damage.** 72k false pixels across frames with no person removed neither furniture nor structure: an isolated bad frame cannot win the vote.
+- **Runtime.** 17 ms per frame on Mac. Across 96 frames that is ~2 s plus JPEG decoding, roughly 3–6 s on phone.
+- **Simulator.** As in S-AI-2, `VNGeneratePersonSegmentationRequest` fails in the Simulator, so the scheme test stops at the Vision error. Measurements come from Mac.
 
-### Додаток (`swift test` і схема на Mac)
+### App (`swift test` and Mac scheme)
 
-Задача `test` на build Mac: `test: 830/830 scheme tests passed`. Пакети на macOS: `LidarkaCore` — 204 + 185 + 12 + 133 + 17 тестів, `LidarkaAI` — 3 (разом з `SpaceCleanupVisionTests`), усі пройшли. У схемі `QuickLidarModelTests` перевіряє, що на «Стоп» сітка ARKit з фейкової камери записується в `lidar/scene-mesh.*` і читається назад та сама, а без неї (як у всіх користувачів) файлів немає.
+`test` task on the build Mac: `test: 830/830 scheme tests passed`. Packages on macOS: `LidarkaCore` — 204 + 185 + 12 + 133 + 17 tests, `LidarkaAI` — 3 (including `SpaceCleanupVisionTests`), all passed. In the scheme, `QuickLidarModelTests` verifies that on "Stop" the ARKit mesh from a fake camera is written to `lidar/scene-mesh.*` and reads back identically, and that without it (as for regular users) no files are written.
 
-Один сценарій дав на Mac інше число, ніж на Linux: хибні маски людей без класів забрали 0,0 % столу (Linux — 11,5 %). Синтетика на macOS і Linux зливається в трохи різні меші (40 285 проти 40 279 трикутників), тож цей випадок на межі порогу 50 %. Тест дозволяє до 15 % і пояснює чому.
+One scenario gave a different number on Mac than on Linux: false person masks without labels removed 0.0% of the table on Mac (vs. 11.5% on Linux). The synthetic scene fuses into slightly different meshes on macOS and Linux (40,285 vs. 40,279 triangles), placing that case right on the 50% boundary. The test allows up to 15% and explains why.
 
-## Вердикт
+## Verdict
 
-**Так: гілка «простір» може йти в 1.0 як частина експериментальної «AI-обробки» для тих, хто підтримав проєкт.** Сценарій такий: скан кімнати → «AI-обробка» → без людей, рівні стіни, без дрібних дірок і сміття → нова версія. Класи ARKit лишаються за internal-перемикачем, доки пристрій не покаже ціну їх запису. Чому:
+**Yes: the "space" branch can ship in 1.0 as part of experimental "AI cleanup" for supporters.** The flow: room scan → "AI cleanup" → people gone, straight walls, small holes and floaters cleaned up → new model version. ARKit labels stay behind the internal toggle until device measurements prove recording them is cheap. Why:
 
-- **Якість на синтетиці.** З ідеальними масками людину прибрано на 98–99 %, сміття на 100 %, меблі й конструкцію — 0 %; хибні маски Vision меблів і стін не чіпають. Стіни рівні (RMS до справжніх площин 4,9 → 0,7 мм), плінтус і рама цілі, вікно й двері відкриті, усі три дірки закриті.
-- **Не залежить від класів ARKit.** Запасний шлях на геометрії дає ті самі цифри. Отже, скани без сітки ARKit (усі нинішні) теж чистяться, а запис сітки можна вмикати для всіх лише тоді, коли пристрій покаже, що він дешевий.
-- **Нічого не додає до застосунку.** Vision і ARKit вбудовані: ваг немає, ліцензійних питань немає, нічого не йде з пристрою.
-- **Час.** Очищення — частки секунди. Vision на кадрах — 17 мс на кадр на Mac, орієнтовно 3–6 с на 48–96 кадрів на телефоні (лише люди, без об'єктів).
-- **Без ризику для даних.** Нова версія моделі; оригінал не змінюється.
+- **Quality on synthetics.** With ideal masks, 98–99% of the person and 100% of floaters are removed, while 0% of furniture and structure are touched; Vision's false masks do not harm furniture or walls. Walls are straight (RMS to true planes 4.9 → 0.7 mm), baseboard and frame survive, window and doorway remain open, and all three holes are closed.
+- **Does not depend on ARKit labels.** The geometry fallback yields the same numbers. Existing scans without an ARKit mesh still get cleaned, and recording the classified mesh can be enabled for everyone only once on-device data shows it is cheap.
+- **Zero app-size overhead.** Vision and ARKit are built in: no weights, no licensing questions, nothing leaves the device.
+- **Speed.** Cleanup takes fractions of a second. Vision takes 17 ms/frame on Mac, roughly 3–6 s for 48–96 frames on phone (person segmentation only, no foreground instances).
+- **No risk to user data.** New model version; original stays untouched.
 
-Чого ще не знаємо (тому «експериментальна»):
+What we still do not know (hence "experimental"):
 
-- **Ціна запису сітки ARKit** на пристрої: частота кадрів і злиття, нагрів, пам'ять, затримка на «Стоп».
-- **Справжні люди на Vision телефона.** Синтетичного манекена Vision упізнає лише в половині кадрів (прибрано 48 %), тож якість на людях покаже лише телефон.
-- **Справжні кімнати.** Шум LiDAR на темних і блискучих поверхнях, справжні класи ARKit (чи не плутає шафу зі стіною), дзеркала разом з фільтром дзеркал.
-- **Хибні маски без класів** можуть з'їсти частину столу (на синтетиці 11,5 % на Linux, 0 % на Mac). Якщо на справжніх сканах так буде, вирішує або запис класів ARKit, або вищий поріг для великих горизонтальних поверхонь.
+- **Cost of recording the ARKit classified mesh** on device: capture and fusion frame rates, thermals, memory, and delay on "Stop".
+- **Real people with on-device Vision.** Vision only detects the synthetic mannequin in half the frames (48% removed), so real-person quality can only be evaluated on a phone.
+- **Real rooms.** LiDAR noise on dark and glossy surfaces, real ARKit classifications (whether a wardrobe gets confused with a wall), and mirrors interacting with the mirror filter.
+- **False masks without labels** can bite into a table (11.5% on Linux synthetics, 0% on Mac). If that happens on real scans, it is solved either by recording ARKit labels or by raising the threshold for large horizontal surfaces.
 
-Чого бракує до 1.0:
+What is still needed for 1.0:
 
-1. Прогони лабораторії на iPhone на 3–5 кімнатах (з людиною й без, з перемикачем і без) — [наступні кроки](#наступні-кроки).
-2. Автоматичний вибір гілки «об'єкт» / «простір» в одній дії «AI-обробка». Його робить паралельна задача (S-AI-2): `outcome` `no_structure` тут і `no_single_subject` там — природні сигнали.
-3. Інтеграція в S17, як для «Вирізати предмет»: правка-версія, прогрес і скасування, рядки `uk`/`en`, позначка в «Деталях», що версію зроблено AI.
+1. On-device lab runs on iPhone across 3–5 rooms (with and without a person, with and without the ARKit mesh toggle) — [next steps](#next-steps).
+2. Automatic routing between the "object" and "space" branches under a single "AI cleanup" action. Handled by the parallel task (S-AI-2): `outcome` `no_structure` here and `no_single_subject` there are natural signals.
+3. S17 integration matching "Cut out object": edit-as-version, progress and cancellation, `uk`/`en` strings, and an AI-created version indicator in "Details".
 
-## Режими відмов
+## Failure modes
 
-| Випадок | Що буде | Що робити |
+| Case | What happens | Mitigation |
 |---|---|---|
-| Людина стоїть увесь скан, Vision її не бачить (спина, темрява, частина в кадрі) | лишається: LiDAR крізь неї не бачить | маска людей; повторний скан |
-| Людина пройшла | маска + LiDAR «крізь» (98 %); без маски — частково (56 %) | — |
-| Хибна маска людей на меблях | з класами ARKit — нічого; без класів — до ~12 % кришки столу | класи ARKit; поріг для великих меблів |
-| Шафа або стелаж уздовж стіни (запасний шлях) | високий плаский фасад може стати «стіною»: вирівнюється в межах 1 см, малі дірки закриваються | класи ARKit розрізняють; шкоди мало, бо фасад і так плаский |
-| Рельєф, менший за ~5 мм (шпалери, тонкий молдинг) | вирівнюється як шум | τ менше — гірше вирівнювання; лишити як є |
-| Дірка більша за 0,25 м² або 0,8 м | не закривається (`too_large`) | доснімати; ліміт свідомий: велика дірка — це те, чого не знято |
-| Дірка на межі двох площин або біля меблів | не закривається (`not_planar`) | — |
-| Вікно, дверний проріз | лишаються відкритими (у синтетиці — з класами й без): петля біля вікна чи дверей за ARKit не закривається (`window_or_door`), а без класів вікно більше за ліміт | — |
-| Дзеркало | «кімнату за дзеркалом» прибирає фільтр дзеркал під час фіналізації; дірка на місці дзеркала може бути більшою за ліміт | — |
-| Скан предмета, не кімнати | `no_structure`, нічого не змінено | гілка «об'єкт» (S-AI-2) |
-| Модель не відповідає кадрам (масштаб, імпорт) | `misaligned`, нічого не змінено | брати оригінальну модель |
-| Скан без сирих даних | дія недоступна | — |
+| Person stands still for the entire scan and Vision misses them (back turned, dark room, partial view) | stays: LiDAR cannot see through them | person mask; rescan |
+| Person walks through | mask + LiDAR see-through (98%); without mask — partial (56%) | — |
+| False person mask on furniture | with ARKit labels — nothing; without labels — up to ~12% of a tabletop | ARKit labels; higher threshold for large furniture |
+| Wardrobe or shelving along a wall (fallback path) | a tall flat front may be treated as a "wall": flattened within 1 cm, small holes filled | ARKit labels tell them apart; little harm since the front is flat anyway |
+| Relief smaller than ~5 mm (wallpaper, thin molding) | flattened as noise | lowering τ hurts flattening; leave as is |
+| Hole larger than 0.25 m² or 0.8 m | not filled (`too_large`) | scan the missing area; limit is intentional: a large hole is genuinely unscanned space |
+| Hole spanning two planes or bordering furniture | not filled (`not_planar`) | — |
+| Window, doorway | stay open (in synthetics, both with and without labels): loops bordering an ARKit window/door are skipped (`window_or_door`), and without labels a window exceeds the size limit | — |
+| Mirror | the "room behind the mirror" is stripped by the mirror filter during finalization; the hole where the mirror was may exceed the fill limit | — |
+| Object scan, not a room | `no_structure`, nothing changed | "object" branch (S-AI-2) |
+| Model does not align with frames (scaled, imported) | `misaligned`, nothing changed | use the original model |
+| Scan without raw data | action unavailable | — |
 
-## Наступні кроки
+## Next steps
 
-1. **Лабораторія на iPhone** (internal-збірка, TestFlight), одна кімната, Швидкий LiDAR «Звичайна», ~60 с, той самий шлях обходу:
-   1. **A — без сітки (база):** перемикач «Record ARKit's classified mesh» вимкнено; скан кімнати без людей.
-   2. **B — з сіткою:** перемикач увімкнено; той самий обхід. A/B порівнюються за `ql_summary`: `fuse_hz_avg`/`min`, `ar_hz_avg`/`min`, `skipped`, `preview_hz_avg`, `thermal_max`, `mem_min_mb`; і `ql_scene_mesh` (`size_mb`, `convert_s`, `write_s`) та `ql_finalize` `total_s`. Прийнятно, якщо частоти падають не більше ніж на 10 %, нагрів не вищий і «Стоп» довший не більше ніж на 1 с.
-   3. **C — людина стоїть** у кімнаті весь скан (з сіткою).
-   4. **D — людина проходить** через кадр і виходить (з сіткою).
-   5. Для B, C, D: **AI space lab** → натиснути скан → дочекатись тексту → відкрити версію `+ai-space` у переглядачі. Для C ще раз з вимкненим «ARKit's labels» (запасний шлях).
-   6. Надіслати «Звіт для розробника» з «Додати сирі дані скану» для C і D (прогони лабораторії й сітка їдуть із сирими даними; журнал A і B — у кожному звіті). Цифри й опис — сюди, без зображень і розмірів зі сканів.
-2. **Якщо ціна запису мала** — вмикати сітку ARKit для всіх сканів Швидкого LiDAR (у 1.0 або 1.1) і прибрати перемикач.
-3. **Інтеграція** разом з «Вирізати предмет»: одна дія «AI-обробка», вибір гілки, правка-версія, прогрес і скасування, рядки.
-4. **Після 1.0:** перепекти атлас на закритих дірках (зараз латка бере текстуру з краю), більші дірки — з сирих даних; RoomPlan як джерело структури для режиму «Приміщення».
+1. **On-device lab on iPhone** (internal build, TestFlight), one room, Quick LiDAR "Normal", ~60 s, repeating the same walk path:
+   1. **A — without mesh (baseline):** "Record ARKit's classified mesh" off; room scan with no people.
+   2. **B — with mesh:** toggle on; same path. Compare A vs. B via `ql_summary`: `fuse_hz_avg`/`min`, `ar_hz_avg`/`min`, `skipped`, `preview_hz_avg`, `thermal_max`, `mem_min_mb`; plus `ql_scene_mesh` (`size_mb`, `convert_s`, `write_s`) and `ql_finalize` `total_s`. Acceptable if frame rates drop by ≤ 10%, thermal state is no worse, and "Stop" is ≤ 1 s slower.
+   3. **C — person standing** in the room for the whole scan (with mesh).
+   4. **D — person walking** through the frame and leaving (with mesh).
+   5. For B, C, D: **AI space lab** → tap the scan → wait for the report → open the `+ai-space` version in the viewer. Run C a second time with "ARKit's labels" turned off (fallback path).
+   6. Send "Report for the developer" with "Add raw scan data" for C and D (the lab runs and ARKit mesh travel inside raw data; the journals for A and B are in every report). Record numbers and observations here without including images or dimensions from personal scans.
+2. **If recording cost is low** — enable the ARKit classified mesh for all Quick LiDAR scans (in 1.0 or 1.1) and remove the toggle.
+3. **Integration** alongside "Cut out object": single "AI cleanup" action, automatic branch routing, edit-as-version, progress and cancellation, localized strings.
+4. **After 1.0:** rebake the texture atlas over filled holes (currently patches inherit rim UVs/color), fill larger holes from raw data, and use RoomPlan as a structure source for "Room" mode.

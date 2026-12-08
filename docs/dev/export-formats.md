@@ -1,80 +1,80 @@
-# Експорт: формати, одиниці, пресети (`MeshCore`)
+# Export: formats, units, presets (`MeshCore`)
 
-Портабельне ядро експорту живе в `Packages/LidarkaCore/Sources/MeshCore`. Воно залежить лише від Foundation і вендореного meshoptimizer, тому збирається й тестується на Linux (`scripts/swift-linux.sh test`). Apple-шар (крок 5, аркуш 15 дизайну, екран S20) робить три речі: завантажує USDZ скану в `TriangleMesh`, за потреби зменшує текстуру, викликає `MeshExporter.export` і віддає файли в share sheet або Files. Усі шість форматів, зокрема USDZ, пише MeshCore, тож вихід однаковий на iOS 26 і 27 і перевіряється на Linux. Редагування меша перед експортом (обрізка, зріз підлоги, масштаб) описане в [mesh-editing.md](mesh-editing.md).
+The portable export core lives in `Packages/LidarkaCore/Sources/MeshCore`. It depends only on Foundation and vendored meshoptimizer, so it builds and tests on Linux (`scripts/swift-linux.sh test`). The Apple layer (step 5, design sheet 15, screen S20) does three things: loads the scan's USDZ into a `TriangleMesh`, downscales the texture if needed, calls `MeshExporter.export`, and hands the files to the share sheet or Files. MeshCore writes all six formats, including USDZ, so output is identical on iOS 26 and 27 and verified on Linux. Mesh editing before export (crop, floor cut, scale) is documented in [mesh-editing.md](mesh-editing.md).
 
 ```mermaid
 flowchart LR
-  U["model.usdz скану"] -->|"Apple-шар: Model I/O"| M["TriangleMesh<br/>метри · Y вгору<br/>normals · UV · MeshMaterial"]
-  M -->|"MeshSimplifier.welded"| W["зварений меш"]
+  U["scan model.usdz"] -->|"Apple layer: Model I/O"| M["TriangleMesh<br/>meters · Y-up<br/>normals · UV · MeshMaterial"]
+  M -->|"MeshSimplifier.welded"| W["welded mesh"]
   W --> E["MeshExporter.export"]
   E -->|"targetTriangleCount"| S["MeshSimplifier<br/>(meshoptimizer)"]
-  S --> T["ExportTransform<br/>центр → вісь → одиниці"]
-  E -->|"без спрощення"| T
+  S --> T["ExportTransform<br/>center → axis → units"]
+  E -->|"no decimation"| T
   T --> F["OBJ · PLY · GLB · 3MF · STL · USDZ"]
-  F --> X["[ExportFile]: ім'я + байти"]
-  X -->|"Apple-шар"| SH["Поділитися · Files · AirDrop"]
-  W -.->|"MeshStatistics"| EST["ExportSizeEstimator<br/>«120 000 ▲ · 11,2 МБ»"]
+  F --> X["[ExportFile]: name + bytes"]
+  X -->|"Apple layer"| SH["Share · Files · AirDrop"]
+  W -.->|"MeshStatistics"| EST["ExportSizeEstimator<br/>'120,000 ▲ · 11.2 MB'"]
 ```
 
-## Швидкий старт (для кроку 5)
+## Quick start (for step 5)
 
 ```swift
 import MeshCore
 
-// 1. Після завантаження USDZ один раз зварити вершини (Model I/O часто віддає їх «по кутах»).
+// 1. After loading USDZ, weld vertices once (Model I/O often returns per-corner vertices).
 let mesh = MeshSimplifier.welded(try TriangleMesh(
     positions: positions, indices: indices, normals: normals, uvs: uvs,
     material: MeshMaterial(name: "scan", baseColorTexture: try MeshTexture(encoded: jpegData))))
 
-// 2. Лист експорту: пресет → опції → живий підпис.
+// 2. Export sheet: preset → options → live readout.
 let preset = ExportPreset.print3D
-var options = preset.defaultOptions                  // мм, Z вгору, центр у нулі
-options.targetTriangleCount = 120_000                // слайдер «Деталізація»
-let stats = MeshStatistics(mesh)                     // тримати, поки рухається слайдер
+var options = preset.defaultOptions                  // mm, Z-up, centered at origin
+options.targetTriangleCount = 120_000                // "Detail" slider
+let stats = MeshStatistics(mesh)                     // retain while the slider moves
 let bytes = ExportSizeEstimator.bytes(for: stats, format: .threeMF, options: options, title: "Керамічна ваза")
 
-// 3. «Поділитися».
+// 3. "Share".
 let files = try MeshExporter.export(mesh, format: .threeMF, options: options, title: "Керамічна ваза")
-// [keramichna-vaza.3mf] — записати в тимчасову теку й віддати в UIActivityViewController
+// [keramichna-vaza.3mf] — write to a temporary directory and pass to UIActivityViewController
 ```
 
-Розмір текстури (`options.textureSize`) MeshCore не застосовує: пікселі він не декодує. Apple-шар зменшує зображення до `TextureSize.targetPixelSize(width:height:)` і кладе нові байти в `MeshMaterial` до виклику `export`.
+MeshCore does not apply texture sizing (`options.textureSize`) because it does not decode pixels. The Apple layer resizes the image to `TextureSize.targetPixelSize(width:height:)` and places the new bytes into `MeshMaterial` before calling `export`.
 
-## Система координат і одиниці
+## Coordinate system and units
 
-- **Вхід** — простір зйомки: **метри, Y вгору, правостороння система** (ARKit, USD, glTF). Трикутники йдуть проти годинникової стрілки, якщо дивитися ззовні.
-- **UV** — у конвенції OBJ/USD: (0, 0) — лівий нижній кут зображення, v росте вгору. GLB-writer сам перевертає v (`1 − v`), бо в glTF початок угорі.
-- **`ExportTransform`** застосовується в такому порядку: зсув (якщо «Центрувати в нулі», центр bbox іде в 0), поворот під вісь, масштаб в одиниці.
-- **Y → Z** — поворот на +90° навколо X: `(x, y, z) → (x, −z, y)`. Старий «верх» (+Y) стає +Z, старий «перед» (+Z, до глядача) стає −Y. Це «перед» у Blender. Поворот не змінює орієнтацію системи, тому порядок обходу трикутників і нормалі лишаються правильними без жодних перевертань.
-- **Одиниці** (`ExportUnit`, raw values як у налаштуванні `units`): `mm` ×1000, `cm` ×100, `m` ×1, `in` ×1/0.0254. Текстові формати пишуть координати з точністю ~1 мкм (м: 6 знаків, см: 4, мм: 3, дюйми: 5), без зайвих нулів у кінці. Числа форматуються однаково на всіх платформах і в усіх локалях, тож вихід детермінований до байта.
+- **Input** — capture space: **meters, Y-up, right-handed** (ARKit, USD, glTF). Triangles are wound counter-clockwise when viewed from outside.
+- **UV** — OBJ/USD convention: (0, 0) is the bottom-left corner of the image, with v increasing upward. The GLB writer flips v itself (`1 − v`), since glTF places the origin at the top.
+- **`ExportTransform`** is applied in this order: translation (if "Centre at origin" is enabled, the bbox center moves to 0), axis rotation, scaling to target units.
+- **Y → Z** — a +90° rotation around X: `(x, y, z) → (x, −z, y)`. The old "up" (+Y) becomes +Z, and the old "front" (+Z, toward the viewer) becomes −Y, which matches Blender's "front". The rotation preserves handedness, so triangle winding and normals remain valid without flipping.
+- **Units** (`ExportUnit`, raw values matching the `units` setting): `mm` ×1000, `cm` ×100, `m` ×1, `in` ×1/0.0254. Text formats write coordinates to ~1 µm precision (m: 6 digits, cm: 4, mm: 3, inches: 5) with trailing zeros stripped. Numbers are formatted identically on all platforms and in all locales, making output byte-deterministic.
 
-Деякі формати фіксують одиниці або вісь. `ExportOptions.resolved(for:)` підставляє ці значення, а UI показує їх і вимикає відповідні контроли:
+Some formats lock units or up-axis. `ExportOptions.resolved(for:)` substitutes those values, and the UI displays them while disabling the corresponding controls:
 
-| Формат | Одиниці | Вісь | Чому |
+| Format | Units | Axis | Why |
 |---|---|---|---|
-| GLB | метри | Y | так вимагає специфікація glTF 2.0 |
-| USDZ | метри | Y | AR Quick Look показує модель 1:1 |
-| 3MF | на вибір (атрибут `unit`) | Z | об'єм друку в 3MF має Z вгору |
-| OBJ · STL · PLY | на вибір | на вибір | у форматі немає метаданих одиниць чи осі |
+| GLB | meters | Y | required by the glTF 2.0 specification |
+| USDZ | meters | Y | AR Quick Look displays the model at 1:1 scale |
+| 3MF | user choice (`unit` attribute) | Z | the 3MF print volume is Z-up |
+| OBJ · STL · PLY | user choice | user choice | the format has no unit or axis metadata |
 
-## Формати
+## Formats
 
-| Формат | Файли | Що всередині | Нотатки |
+| Format | Files | Contents | Notes |
 |---|---|---|---|
-| **OBJ** | `<ім'я>.obj` + `<ім'я>.mtl` + `<ім'я>-texture.jpg/png` | `v` / `vt` / `vn`, `usemtl`, `f v/vt/vn` (спільний індекс) | MTL: дифузний матеріал (`Kd 1 1 1`, `Ks 0 0 0`, `illum 1`) із `map_Kd`. Файли посилаються один на одного відносними іменами, тому лежать поруч. Без матеріалу виходить один `.obj` |
-| **PLY** | `<ім'я>.ply` | binary little-endian 1.0: `x y z`, `nx ny nz` (якщо є), `red green blue` (хмара точок), грані `list uchar uint vertex_indices` | коментарі заголовка називають одиниці й вісь. UV і текстура не пишуться: PLY тут — формат сирої геометрії |
-| **GLB** | `<ім'я>.glb` | glTF 2.0 binary: POSITION (з min/max), NORMAL, TEXCOORD_0, індекси UInt32, `pbrMetallicRoughness` (metallic 0, roughness 1) із вбудованою `baseColorTexture`, `asset.generator = "Lidarka"` | усі bufferView вирівняні на 4 байти; JSON доповнений пробілами, BIN нулями. Ім'я вузла — назва скану (UTF-8) |
-| **3MF** | `<ім'я>.3mf` | ZIP (OPC): `[Content_Types].xml`, `_rels/.rels`, `3D/3dmodel.model` з `unit`, одним об'єктом і одним build item | core-специфікація: лише геометрія, без кольору й текстур. Перед записом вершини зварюються за позицією, тож закритий скан приходить у слайсер manifold. Трикутники з повтором вершини відкидаються (їх забороняє специфікація) |
-| **STL** | `<ім'я>.stl` | binary: 80-байтний заголовок, лічильник, 50 байт на трикутник | нормаль грані рахується з позицій. Для хмари точок недоступний |
-| **USDZ** | `<ім'я>.usdz` | ZIP зі stored-записів, дані кожного вирівняні на 64 байти: `<ім'я>.usda` (кореневий шар, перший у пакеті) + `<ім'я>-texture.png/jpg`. Шар: `metersPerUnit = 1`, `upAxis = "Y"`, `defaultPrim`; `Xform` (kind `component`) → `Mesh` (points, faceVertexCounts/Indices, normals і `primvars:st` per vertex, extent, `subdivisionScheme = "none"`) → `Materials/<матеріал>`: `UsdPreviewSurface` (metallic 0, roughness 1) ← `UsdUVTexture` (sRGB, repeat) ← `UsdPrimvarReader_float2` (`st`) | `USDZWriter`, без фреймворків Apple. Назва скану йде в `doc`, імена примів — санітизовані ідентифікатори (`keramichna_vaza`). Без текстури — сірий `diffuseColor` (0,75). Числа як в OBJ: ~1 мкм, детерміновано. Padding — extra-поле `0x1986`, як у OpenUSD |
+| **OBJ** | `<name>.obj` + `<name>.mtl` + `<name>-texture.jpg/png` | `v` / `vt` / `vn`, `usemtl`, `f v/vt/vn` (shared index) | MTL: diffuse material (`Kd 1 1 1`, `Ks 0 0 0`, `illum 1`) with `map_Kd`. Files reference each other by relative filenames, so they live side by side. Without a material, produces a single `.obj` |
+| **PLY** | `<name>.ply` | binary little-endian 1.0: `x y z`, `nx ny nz` (when present), `red green blue` (point cloud), faces `list uchar uint vertex_indices` | header comments state units and up-axis. UV and texture are omitted: PLY here is a raw geometry format |
+| **GLB** | `<name>.glb` | glTF 2.0 binary: POSITION (with min/max), NORMAL, TEXCOORD_0, UInt32 indices, `pbrMetallicRoughness` (metallic 0, roughness 1) with embedded `baseColorTexture`, `asset.generator = "Lidarka"` | every bufferView is 4-byte aligned; JSON is padded with spaces, BIN with zeros. Node name is the scan title (UTF-8) |
+| **3MF** | `<name>.3mf` | ZIP (OPC): `[Content_Types].xml`, `_rels/.rels`, `3D/3dmodel.model` with `unit`, one object, and one build item | core specification only: geometry without color or textures. Vertices are welded by position before writing so a closed scan arrives manifold in the slicer. Triangles with repeated vertices are dropped (forbidden by the spec) |
+| **STL** | `<name>.stl` | binary: 80-byte header, count, 50 bytes per triangle | face normal is computed from vertex positions. Unavailable for point clouds |
+| **USDZ** | `<name>.usdz` | ZIP of stored entries, each entry's data 64-byte aligned: `<name>.usda` (root layer, first in the package) + `<name>-texture.png/jpg`. Layer: `metersPerUnit = 1`, `upAxis = "Y"`, `defaultPrim`; `Xform` (kind `component`) → `Mesh` (points, faceVertexCounts/Indices, per-vertex normals and `primvars:st`, extent, `subdivisionScheme = "none"`) → `Materials/<material>`: `UsdPreviewSurface` (metallic 0, roughness 1) ← `UsdUVTexture` (sRGB, repeat) ← `UsdPrimvarReader_float2` (`st`) | `USDZWriter`, zero Apple frameworks. The scan title goes into `doc`; prim names are sanitized identifiers (`keramichna_vaza`). Without a texture, uses grey `diffuseColor` (0.75). Numbers match OBJ: ~1 µm, deterministic. Padding uses extra field `0x1986`, as in OpenUSD |
 
-Хмара точок (`PointCloud`: позиції, необов'язкові sRGB-кольори й нормалі) експортується лише в PLY. Для решти форматів `MeshExporter` кидає `ExportError.formatNeedsMesh(format)`, а лист експорту вимикає ці чипи й пише «STL, 3MF та інші потребують меша: хмара точок виходить у PLY».
+A point cloud (`PointCloud`: positions, optional sRGB colors and normals) exports to PLY only. For all other formats, `MeshExporter` throws `ExportError.formatNeedsMesh(format)`, and the export sheet disables those chips with a note that STL, 3MF, and other mesh formats require a mesh while point clouds export as PLY.
 
-`ZipArchive.stored(_:alignment:)` (stored-записи + CRC-32, детерміновані дати 1980-01-01; `alignment: 64` для USDZ, за замовчуванням без вирівнювання) доступний і напряму: так можна віддати OBJ+MTL+текстуру одним файлом.
+`ZipArchive.stored(_:alignment:)` (stored entries + CRC-32, deterministic timestamps 1980-01-01; `alignment: 64` for USDZ, unaligned by default) is also exposed directly so OBJ+MTL+texture can be bundled into a single file.
 
-### Типи файлів (UTI)
+### File types (UTI)
 
-| Формат | `typeIdentifier` | MIME |
+| Format | `typeIdentifier` | MIME |
 |---|---|---|
 | USDZ | `com.pixar.universal-scene-description-mobile` | `model/vnd.usdz+zip` |
 | GLB | `org.khronos.glb` * | `model/gltf-binary` |
@@ -83,180 +83,180 @@ let files = try MeshExporter.export(mesh, format: .threeMF, options: options, ti
 | 3MF | `org.3mf.3mf` * | `model/3mf` |
 | PLY | `public.polygon-file-format` | `application/octet-stream` |
 
-\* Система ці типи не оголошує, тому застосунок оголошує їх у `UTImportedTypeDeclarations` (`project.yml` → Info.plist) з такими ідентифікаторами, розширеннями й MIME. Тест `TypeIdentifierTests` (лише на Apple-платформах) перевіряє, що USDZ, OBJ, STL і PLY збігаються з системними типами. Для GLB і 3MF він лише логує, що знайшов: це залежить від встановлених застосунків. На build-Mac знайшлися `org.khronos.glb` (цей ідентифікатор ми й узяли) і `com.shapr3d.3d-manufacturing.3mf` (тип стороннього застосунку, тому лишаємо свій).
+\* The system does not declare these types, so the app declares them in `UTImportedTypeDeclarations` (`project.yml` → Info.plist) with these identifiers, extensions, and MIME types. `TypeIdentifierTests` (Apple platforms only) verifies that USDZ, OBJ, STL, and PLY match the system-declared types. For GLB and 3MF it only logs what it finds, as that depends on installed apps. On the build Mac it found `org.khronos.glb` (which we adopted) and `com.shapr3d.3d-manufacturing.3mf` (a third-party app's type, so we keep our own).
 
-## Пресети (S20)
+## Presets (S20)
 
-| `ExportPreset` | Картка | Формати (перший — за замовчуванням) | Опції за замовчуванням |
+| `ExportPreset` | Card | Formats (first is default) | Default options |
 |---|---|---|---|
-| `print3D` | 3D-друк | 3MF · STL | мм, Z, центр, текстура — не застосовується |
-| `arWeb` | AR і сайти | USDZ + GLB | м, Y, центр, текстура 2K |
-| `gameEditor` | Гра, 3D-редактор | GLB · OBJ + текстури | м, Y, центр, текстура 4K |
-| `pointCloud` | Хмара точок | PLY | м, Z, центр |
-| `rawData` | Сирі дані | — (кадри + пози, COLMAP / Nerfstudio — окремий експорт, не MeshCore) | — |
+| `print3D` | 3D printing | 3MF · STL | mm, Z, center, texture — N/A |
+| `arWeb` | AR and web | USDZ + GLB | m, Y, center, 2K texture |
+| `gameEditor` | Game, 3D editor | GLB · OBJ + textures | m, Y, center, 4K texture |
+| `pointCloud` | Point cloud | PLY | m, Z, center |
+| `rawData` | Raw data | — (frames + poses, COLMAP / Nerfstudio — separate export, not MeshCore) | — |
 
-Raw values пресетів (`print`, `ar-web`, `game`, `point-cloud`, `raw`) зберігаються в налаштуванні `export.preset`. Глобальне налаштування одиниць користувача UI може накласти поверх опцій пресета.
+Preset raw values (`print`, `ar-web`, `game`, `point-cloud`, `raw`) are stored in the `export.preset` setting. The UI may overlay the user's global units preference on top of the preset defaults.
 
-## Друк: замкнена модель (`PrintRepair`)
+## Printing: watertight model (`PrintRepair`)
 
-Слайсер (PrusaSlicer, Bambu Studio, Cura, OrcaSlicer) упевнено друкує лише **замкнену** модель. Це означає чотири речі: у поверхні немає отворів; кожне ребро спільне рівно для двох трикутників; сусідні грані дивляться в один бік, назовні; об'єм додатний.
+A slicer (PrusaSlicer, Bambu Studio, Cura, OrcaSlicer) reliably prints only a **watertight** (closed) model. That means four things: no holes in the surface; every edge is shared by exactly two triangles; adjacent faces point the same way, outward; and volume is positive.
 
-Скан таким майже ніколи не буває:
-- низ, що стояв на столі, камера не бачить;
-- «Підлога» й обрізка лишають відкритий зріз;
-- у важкодоступних місцях лишаються дірки.
+A scan is almost never watertight out of the box:
+- the bottom resting on the table is never seen by the camera;
+- "Floor" and cropping leave an open cut;
+- hard-to-reach crevices leave holes.
 
-Тому пресет «3D-друк» перед записом STL і 3MF закриває **копію** моделі. Збережений скан не змінюється: переглядач, інші формати й наступний експорт бачать його таким, як був. Одиниці й осі ті самі, що й без закриття: мм, Z вгору, 1:1.
+Therefore, the "3D printing" preset closes a **copy** of the model before writing STL or 3MF. The saved scan is untouched: the viewer, other formats, and subsequent exports see it exactly as it was. Units and axes stay the same as without closing: mm, Z-up, 1:1.
 
 ```mermaid
 flowchart LR
-  M["збережена модель"] --> W["зварити позиції<br/>(шви UV → одна вершина)"]
-  W --> C["прибрати вироджені<br/>й дубльовані трикутники"]
-  C --> O["узгодити напрямок граней"]
-  O --> H{"кожна межова петля"}
-  H -->|"пласка: «Підлога», обрізка"| CAP["пласка кришка"]
-  H -->|"кут обрізки"| CORNER["кришка на кожній грані"]
-  H -->|"мала дірка"| FILL["латка"]
-  H -->|"відкритий низ"| BOTTOM["кришка знизу"]
-  H -->|"велика або крива"| LEFT["лишається відкритою<br/>і рахується"]
-  CAP & CORNER & FILL & BOTTOM & LEFT --> OUT["грані назовні, об'єм > 0"]
-  OUT --> D["«Деталізація»: спростити<br/>й закрити ще раз"]
+  M["saved model"] --> W["weld positions<br/>(UV seams → single vertex)"]
+  W --> C["remove degenerate<br/>and duplicate triangles"]
+  C --> O["orient faces consistently"]
+  O --> H{"each boundary loop"}
+  H -->|"flat: Floor, Crop"| CAP["flat cap"]
+  H -->|"crop corner"| CORNER["cap on each face"]
+  H -->|"small hole"| FILL["patch"]
+  H -->|"open bottom"| BOTTOM["bottom cap"]
+  H -->|"large or curved"| LEFT["left open<br/>and counted"]
+  CAP & CORNER & FILL & BOTTOM & LEFT --> OUT["faces outward, volume > 0"]
+  OUT --> D["Detail: simplify<br/>and close again"]
   D --> F["3MF · STL"]
-  OUT -.-> L["рядок у листі експорту"]
+  OUT -.-> L["status line in export sheet"]
 ```
 
-### Що закривається
+### What gets closed
 
-| Отвір | Як розпізнається | Чим закривається |
+| Hole | How it is recognized | How it is closed |
 |---|---|---|
-| Зріз «Підлога» чи обрізки | петля лежить у площині: відхилення ≤ 5 мкм, а для великих петель ≤ 1e-5 їхнього розміру. Петлі однієї площини обробляються разом | пласка кришка. Петля всередині іншої стає отвором у кришці: зріз труби закривається кільцем |
-| Кут обрізки | петля лежить на двох-трьох гранях бокса обрізки | дві грані: окрема кришка на кожній, кришки стикуються по спільній лінії. Три грані: одна кришка навскіс |
-| Мала дірка | периметр ≤ 15 % діагоналі габариту моделі й ≤ 2000 ребер | латка в площині дірки. Якщо дірка в проєкції перекручується, латка будується з мінімальною площею (до 200 вершин) |
-| Відкритий низ без зрізу | петля майже горизонтальна (≤ 30°), лежить унизу моделі й відхиляється від площини ≤ max(3 мм, 3 % свого розміру) | пласка кришка донизу. Якщо в цій площині вже є шматок сітки (стіл, що лишився в скані), кришку не ставимо: вона б його подвоїла |
+| "Floor" or crop cut | the loop lies in a plane: deviation ≤ 5 µm, and for large loops ≤ 1e-5 of their span. Coplanar loops are processed together | flat cap. A loop nested inside another becomes a cutout in the cap: a sliced pipe closes as an annulus |
+| Crop corner | the loop lies on two or three faces of the crop box | two faces: a separate cap on each face meeting along the shared crease. Three faces: a single oblique cap |
+| Small hole | perimeter ≤ 15% of the model bounding-box diagonal and ≤ 2,000 edges | patch in the hole's plane. If the projected hole self-intersects, a minimum-area patch is built instead (up to 200 vertices) |
+| Uncut open bottom | loop is nearly horizontal (≤ 30°), sits at the bottom of the model, and deviates from a plane by ≤ max(3 mm, 3% of its span) | flat downward cap. If a piece of mesh already occupies that plane (a leftover table surface in the scan), no cap is added so it is not duplicated |
 
-Нові вершини не додаються, тож кришка стикується з краєм точно. Зріз через пласкі чотирикутники сітки кладе вершину на кожну діагональ, майже на одну пряму з сусідами. Трикутник на таких трьох вершинах при переведенні в міліметри може злитися в лінію, і слайсер його відкине. Тому тріангуляція бере такі вершини останніми.
+No new vertices are added, so the cap stitches cleanly to the boundary. Slicing across flat mesh quads places a vertex on every diagonal, nearly collinear with its neighbors; a triangle formed on three such vertices can collapse to a line when converted to millimeters and be rejected by a slicer. Triangulation therefore defers nearly collinear vertices until last.
 
-### Рядок у листі експорту
+### Line in the export sheet
 
-Поки копія готується, лист пише «Перевіряю модель для друку…». Потім з'являється один рядок:
+While the copy is being prepared, the sheet shows `"Checking the model for printing…"`. Afterward, a single status line appears:
 
-| Рядок | Коли |
+| Line | When |
 |---|---|
-| «Модель замкнена й готова до друку.» | модель уже була замкнена |
-| «Закрито N отворів — модель готова до друку.» | закрили все |
-| «N отворів лишилося — слайсер може не надрукувати» | щось лишилося відкритим. Підказка: якщо отвір унизу — «зріж його рівно в «Редагувати» → «Підлога»», інакше — «доскануй ці місця або виправ модель у слайсері» |
-| «Деякі ребра сходяться у трьох і більше трикутниках…» | отворів немає, але сітка має складні місця |
+| `"The model is closed and ready to print."` | the model was already watertight |
+| `"N holes closed — the model is ready to print."` | all holes were closed |
+| `"N holes left — the slicer may not print it"` | something remained open. Hint: if a hole is at the bottom — `"The bottom is open: cut it flat in Edit → Floor, and the export closes the cut."`; otherwise — `"Rescan those spots or repair the model in your slicer."` |
+| `"Some edges join three or more triangles — the slicer may not print it"` | no holes remain, but the mesh has non-manifold spots |
 
-Рядок рахується для повної деталізації. Якщо слайдер «Деталізація» спрощує модель, спрощену копію закривають ще раз, і після експорту рядок показує те, що справді записано у файл.
+The status line is computed at full detail. If the "Detail" slider decimates the model, the simplified copy is closed again, and after export the line reflects what was actually written to the file.
 
-### Якщо отвори лишилися
+### If holes remain
 
-1. **Отвір унизу.** Відкрий «Редагувати» → «Підлога» і зріж трохи вище нерівного краю. Рівний зріз експорт закриє кришкою.
-2. **Великий отвір збоку.** Доскануй це місце: латка такого розміру вгадувала б форму.
-3. **Або виправ модель у слайсері чи 3D-редакторі**: більшість має автоматичний ремонт сітки.
+1. **Hole on the bottom.** Open "Edit" → "Floor" and cut slightly above the ragged edge. Export will cap the flat cut.
+2. **Large hole on the side.** Rescan that area: patching a hole that big would be guessing the shape.
+3. **Or repair the model in a slicer or 3D editor**: most include automatic mesh repair.
 
-### Обмеження
+### Limitations
 
-- Великі (понад 15 % діагоналі) і криві отвори збоку не закриваються. Вони лишаються відкритими, і лист показує їх кількість.
-- Кришка завжди пласка. Зріз через нерівну поверхню закривається, лише якщо він підпадає під «малу дірку» або «відкритий низ».
-- Самоперетини (дві частини скану одна крізь одну) не шукаються. Слайсери зазвичай об'єднують їх самі.
-- Замкнена частина всередині іншої вважається порожниною і лишається гранями всередину. Вкладеність визначається за габаритом.
-- Товщина стінок не перевіряється: стінка скану може бути тоншою за сопло.
+- Large (over 15% of the diagonal) and curved side holes are not closed. They remain open, and the sheet reports their count.
+- Caps are always flat. A cut across an uneven surface is closed only if it qualifies as a "small hole" or an "open bottom".
+- Self-intersections (two parts of a scan passing through each other) are not detected. Slicers usually union them automatically.
+- A closed shell nested inside another is treated as an internal cavity and stays inward-facing. Nesting is determined by bounding box.
+- Wall thickness is not checked: a scanned wall may be thinner than the printer nozzle.
 
-### API і швидкодія
+### API and performance
 
 ```swift
 let report = MeshTopology.check(mesh)          // boundaryEdges, boundaryLoops, nonManifoldEdges, …, isPrintable
 let closed = PrintRepair.close(mesh)           // .mesh, .report, .cappedLoops, .filledHoles, .remainingHoles
-let written = PrintRepair.prepared(closed, targetTriangles: 120_000)  // слайдер «Деталізація»
+let written = PrintRepair.prepared(closed, targetTriangles: 120_000)  // "Detail" slider
 ```
 
-Обидва проходи лінійні: зварювання — хеш-сітка, ребра — сортування підрахунком. Кришки тріангулює ear clipping із сіткою (`PolygonTriangulation`); той самий алгоритм латає дірки в стінах у `SpaceHoles` (FusionCore).
+Both passes are linear: welding uses a spatial hash grid, edge matching uses counting sort. Caps are triangulated by grid-accelerated ear clipping (`PolygonTriangulation`); the same algorithm patches wall holes in `SpaceHoles` (FusionCore).
 
-Приклад заміру: сфера на 929 338 трикутників зі зрізом на 83 петлі (Linux, Docker, release) перевіряється за 0,09 с і закривається за 0,22 с. У debug це 1,7–2 с і 3,9–4,3 с.
+Sample measurement: a 929,338-triangle sphere with a cut producing 83 loops (Linux, Docker, release) checks in 0.09 s and closes in 0.22 s. In debug this takes 1.7–2 s and 3.9–4.3 s.
 
-Тести:
-- `MeshTopologyTests`, `PolygonTriangulationTests`, `PrintRepairTests` (Linux і Mac).
-- `printPresetFilesAreClosed` читає назад STL і 3MF на дев'яти сценах: сфера, куб, циліндр, труба й демо-ваза зі зрізом, кут обрізки, малі дірки, відкритий низ, великий отвір. Скрізь 0 межових і 0 non-manifold ребер, об'єм додатний, у файлі стільки ж трикутників, скільки в закритій копії. Великий отвір лишається й рахується.
-- `aMillionTrianglesClose` (тег `.heavy`, лише Linux).
-- У застосунку: `PrintExportTests` (пайплайн пише закриту копію, зокрема після слайдера) і `ExportStringsTests`.
+Tests:
+- `MeshTopologyTests`, `PolygonTriangulationTests`, `PrintRepairTests` (Linux and Mac).
+- `printPresetFilesAreClosed` reads back STL and 3MF across nine scenes: sphere, cube, cylinder, pipe, and demo vase with a cut, crop corner, small holes, open bottom, and large hole. Every closed case has 0 boundary and 0 non-manifold edges, positive volume, and the exact triangle count of the closed copy. The large hole stays open and is counted.
+- `aMillionTrianglesClose` (`.heavy` tag, Linux only).
+- In the app: `PrintExportTests` (the pipeline writes the closed copy, including after slider decimation) and `ExportStringsTests`.
 
-## Імена файлів
+## Filenames
 
-`ExportFileName.make(from:)` перетворює назву скану на безпечне ім'я: «Керамічна ваза» → `keramichna-vaza`.
+`ExportFileName.make(from:)` converts a scan title into a safe filename: `"Керамічна ваза"` → `keramichna-vaza`.
 
-- Українська транслітерується за офіційною таблицею (постанова КМУ № 55 від 27.01.2010). Є, Ї, Й, Ю, Я на початку слова дають Ye, Yi, Y, Yu, Ya, а в інших позиціях ie, i, i, iu, ia. «зг» → `zgh`. Ь і апостроф (`'`, `’`, `ʼ`) випадають, і апостроф не починає нового слова: «Знам'янка» → `znamianka`.
-- Літери лише російської абетки: ё → yo, ъ → —, ы → y, э → e. Решта кирилиці йде за українською таблицею (и → y).
-- Латиниця втрачає діакритику (é → e). Усе інше (пробіли, розділові знаки, емодзі) стає дефісом.
-- Результат: лише `[a-z0-9-]`, без дефісів на краях і подвійних, до 64 символів (обрізається по межі слова). Імена пристроїв Windows (`con`, `nul`, `com1`…) отримують суфікс `-scan`. Порожній результат — `scan`. Функція ідемпотентна.
-- `make(from:format:)` додає розширення: `keramichna-vaza.usdz`. Текстура OBJ має ім'я `<ім'я>-texture.<png|jpg>`.
+- Ukrainian is transliterated according to the official table (Cabinet of Ministers of Ukraine Resolution No. 55 of 2010-01-27). `Є`, `Ї`, `Й`, `Ю`, `Я` at the start of a word produce `Ye`, `Yi`, `Y`, `Yu`, `Ya`, and in other positions `ie`, `i`, `i`, `iu`, `ia`. `"зг"` → `zgh`. `Ь` and apostrophes (`'`, `’`, `ʼ`) are dropped, and an apostrophe does not start a new word: `"Знам'янка"` → `znamianka`.
+- Letters exclusive to the Russian alphabet: `ё` → `yo`, `ъ` → dropped, `ы` → `y`, `э` → `e`. All other Cyrillic letters follow the Ukrainian table (`и` → `y`).
+- Latin characters lose diacritics (`é` → `e`). Everything else (spaces, punctuation, emoji) becomes a hyphen.
+- Result: `[a-z0-9-]` only, no leading/trailing or doubled hyphens, up to 64 characters (trimmed on a word boundary). Windows reserved device names (`con`, `nul`, `com1`…) receive a `-scan` suffix. An empty result becomes `scan`. The function is idempotent.
+- `make(from:format:)` appends the extension: `keramichna-vaza.usdz`. An OBJ texture is named `<name>-texture.<png|jpg>`.
 
-## Оцінка розміру
+## Size estimation
 
-`ExportSizeEstimator.bytes(for:format:options:title:)` рахує суму байтів усіх файлів експорту для `MeshStatistics`. Ця структура легка, тож її можна тримати й перераховувати на кожен рух слайдера. Якщо задано `options.targetTriangleCount`, кількість вершин масштабується пропорційно трикутникам.
+`ExportSizeEstimator.bytes(for:format:options:title:)` sums the byte sizes of all export files from a `MeshStatistics`. The struct is lightweight, so it can be retained and recalculated on every slider tick. When `options.targetTriangleCount` is set, the vertex count scales proportionally to the triangle count.
 
-- **STL, PLY** — точний розрахунок з тих самих констант, що й у writer-ів.
-- **GLB** — точний бінарний буфер плюс наближений JSON (±сотні байтів).
-- **OBJ, 3MF, USDZ** — довжина чисел рахується з bbox у цільових одиницях: вважається, що координати рівномірно розподілені в межах bbox. Для поверхні сфери це точно (теорема Архімеда), для сканів близько до того. Для 3MF враховано зварювання за позицією (`V ≈ T/2 + 2`). Для USDZ незмінний текст шару береться з тих самих шаблонів, що й у `USDZWriter`, плюс заголовки ZIP і середній padding.
-- **Текстура** — розмір закодованого файлу. Для меншого `textureSize` він масштабується за площею.
+- **STL, PLY** — exact calculation from the same constants used by the writers.
+- **GLB** — exact binary buffer size plus an approximate JSON chunk (±a few hundred bytes).
+- **OBJ, 3MF, USDZ** — formatted number lengths are derived from the bbox in target units, assuming coordinates are uniformly distributed within the bbox. For a sphere surface this is exact (Archimedes' theorem), and scans are close to it. 3MF accounts for position welding (`V ≈ T/2 + 2`). For USDZ, the static layer boilerplate comes from the same templates as `USDZWriter`, plus ZIP headers and average alignment padding.
+- **Texture** — encoded file size; scaled by area for a smaller `textureSize`.
 
-Точність на тестовому «скані» (горбкувата сфера, 39 600 ▲, 20 301 вершина, нормалі, UV зі швом, текстура 1,5 МБ):
+Accuracy on a test "scan" (bumpy sphere, 39,600 ▲, 20,301 vertices, normals, UV with a seam, 1.5 MB texture):
 
-| Формат | повна деталізація (мм/м/дюйми, з центром і без) | 20 000 ▲ | 5 000 ▲ |
+| Format | full detail (mm/m/in, centered and uncentered) | 20,000 ▲ | 5,000 ▲ |
 |---|---|---|---|
-| STL | 0 % | 0 % | 0 % |
-| PLY | 0 % | −1 % | −6 % |
-| GLB | 0 % | −0,3 % | −0,7 % |
-| OBJ | +3,3…+3,4 % | +2,3 % | +0,1 % |
-| 3MF | −0,1…+0,2 % | +0,1 % | +0,4 % |
-| USDZ | +2,8…+3,1 % | +1,6 % | −0,3 % |
+| STL | 0% | 0% | 0% |
+| PLY | 0% | −1% | −6% |
+| GLB | 0% | −0.3% | −0.7% |
+| OBJ | +3.3…+3.4% | +2.3% | +0.1% |
+| 3MF | −0.1…+0.2% | +0.1% | +0.4% |
+| USDZ | +2.8…+3.1% | +1.6% | −0.3% |
 
-Тест вимагає ±10 %. Для PLY і GLB оцінка при сильному спрощенні трохи занижує розмір: шви UV спрощуються гірше за решту поверхні, тож вершин лишається відносно більше. 3MF цього не має, бо зварює вершини за позицією. Golden-тести проходять і на Linux x86_64, і на симуляторі iOS (arm64), тобто вихід однаковий до байта на обох платформах.
+Tests require ±10%. For PLY and GLB, heavy decimation slightly underestimates size because UV seams simplify less aggressively than interior surfaces, leaving proportionally more vertices. 3MF does not suffer from this because it welds vertices by position. Golden tests pass on both Linux x86_64 and the iOS simulator (arm64), confirming byte-for-byte identical output on both platforms.
 
-## Спрощення (слайдер «Деталізація»)
+## Decimation ("Detail" slider)
 
-`MeshSimplifier` — обгортка над **meshoptimizer** 1.3 (MIT), вендореним у `Sources/CMeshOptimizer`.
+`MeshSimplifier` wraps **meshoptimizer** 1.3 (MIT), vendored in `Sources/CMeshOptimizer`.
 
-1. `welded(_:)` зливає побітово однакові вершини (позиція + нормаль + UV) і прибирає невикористані. Без цього меш «по кутах» не має топології.
-2. `simplify(_:targetTriangles:options:)` колапсує ребра за quadric error. Нормалі (вага 0,5) і UV (вага — обернена середня UV-площа трикутника, за рекомендацією meshoptimizer) входять у метрику. **Шви UV зберігаються**: вершина шва зберігається двічі (та сама позиція, різні UV), і meshoptimizer колапсує такі вершини лише вздовж шва, ніколи поперек. Тест перевіряє, що жоден трикутник після спрощення не перетинає шов.
-3. Трикутники впорядковуються під кеш вершин GPU, невикористані вершини відкидаються.
+1. `welded(_:)` merges bitwise-identical vertices (position + normal + UV) and removes unused ones. Without this, a per-corner mesh has no connectivity.
+2. `simplify(_:targetTriangles:options:)` collapses edges by quadric error. Normals (weight 0.5) and UVs (weighted by inverse average triangle UV area, per meshoptimizer's recommendation) are part of the error metric. **UV seams are preserved**: a seam vertex is stored twice (same position, different UVs), and meshoptimizer only collapses such vertices along the seam, never across it. A unit test checks that no triangle crosses a seam after decimation.
+3. Triangles are reordered for the GPU vertex cache, and unused vertices are discarded.
 
-`Options`: `maxRelativeError` (nil означає без обмеження, бо слайдер просить кількість), `lockBorder` (не рухати краї отворів і зрізів), `pruneSmallParts` (дозволити викидати дрібні відокремлені шматки). Результат містить `relativeError` у частках розміру меша. Ціль може бути не досягнута, якщо топологія не дає колапсувати далі або спрацював ліміт похибки. `simplify(_:targetPoints:)` проріджує хмару точок за сіткою (з урахуванням кольору), тому кількість точок виходить рівною цілі або трохи меншою.
+`Options`: `maxRelativeError` (`nil` means uncapped, since the slider requests a triangle count), `lockBorder` (keep hole and cut boundaries fixed), `pruneSmallParts` (allow dropping tiny disconnected components). The result reports `relativeError` as a fraction of mesh extent. The target count may not be reached if topology prevents further collapses or the error limit triggers. `simplify(_:targetPoints:)` thins a point cloud on a spatial grid (accounting for color), so the resulting point count is at or slightly below the target.
 
-**Чому C-інтерфейс, а не Swift–C++ interop.** Таргет `CMeshOptimizer` компілюється як C++, а Swift імпортує `meshoptimizer.h` як C-модуль (у header-і є `extern "C"`). C++ interop у Swift «заразний»: кожен модуль, що імпортує MeshCore, разом із застосунком мусив би вмикати interop. Через C-інтерфейс нічого вмикати не треба. SwiftPM і Xcode самі лінкують стандартну бібліотеку C++.
+**Why a C interface instead of Swift–C++ interop.** The `CMeshOptimizer` target compiles as C++, while Swift imports `meshoptimizer.h` as a C module (the header uses `extern "C"`). Swift C++ interop is "contagious": every module importing MeshCore — including the app target — would have to enable C++ interop. Using the C interface requires no flags anywhere, and SwiftPM and Xcode link the C++ standard library automatically.
 
-## Читачі (імпорт)
+## Readers (import)
 
-Портабельні читачі для імпорту (S28) і для переглядача: вони відкривають і наш експорт, і файли з інших програм. Числа повертаються такими, як у файлі. glTF за специфікацією зберігає метри й Y вгору, а STL, PLY і OBJ одиниць не мають, тож масштаб вирішує застосунок. USDZ і OBJ читає Apple-шар (Model I/O).
+Portable readers for import (S28) and the viewer: they open both our own exports and files from other tools. Coordinates are returned verbatim as stored in the file. glTF specifies meters and Y-up, whereas STL, PLY, and OBJ carry no units, so the app decides scaling. USDZ and OBJ are read by the Apple layer (Model I/O).
 
-| API | Що читає | Що повертає |
+| API | What it reads | What it returns |
 |---|---|---|
-| `GLBReader.read(_:) -> TriangleMesh` | glTF 2.0 binary. Береться кожен трикутний примітив із дерева вузлів сцени за замовчуванням; якщо сцени немає, обхід іде від усіх кореневих вузлів. Трансформи вузлів (`matrix` або TRS, по всій ієрархії) запікаються в позиції, а в нормалі — через inverse-transpose. Дзеркальний трансформ повертає обхід трикутників проти годинникової стрілки. Режими 4 (трикутники), 5 (strip) і 6 (fan); індекси u8/u16/u32 або без індексів; `byteStride` і зсуви акесорів; `TEXCOORD_0` як float або normalized u8/u16, з v назад у конвенції OBJ. Буфери — BIN-чанк або `data:` URI (base64) | матеріал: коли всі примітиви мають один матеріал — його ім'я та base colour-текстура (PNG або JPEG з bufferView чи `data:` URI); коли матеріали різні — ім'я першого без текстури. Нормалі й UV лишаються, лише якщо вони є в усіх примітивах |
-| `STLReader.read(_:) -> TriangleMesh` | binary розпізнається за розміром (84 + 50 · n), навіть коли заголовок починається з `solid`; зайві байти після трикутників допускаються. ASCII: регістр і пробіли довільні, кілька `solid` в одному файлі, полігон із понад трьома вершинами розбивається віялом | неіндексований меш, по 3 вершини на трикутник. Нормаль грані рахується з позицій (нормалі з файлу часто нульові). Вироджені трикутники й трикутники з NaN відкидаються |
-| `PLYReader.read(_:) -> ImportedGeometry` | `ascii`, `binary_little_endian`, `binary_big_endian` 1.0; усі скалярні типи та псевдоніми (`int8`…`float64`). Вершини: `x y z`, `nx ny nz`, `red green blue` (цілі 0–255, 16-бітні масштабуються, float 0–1), UV як `s t`, `u v` або `texture_u texture_v`. Грані: список `vertex_indices` або `vertex_index` будь-яких типів, полігони розбиваються віялом. Невідомі елементи й властивості, зокрема списки, пропускаються в кожному кодуванні | є грані → `.mesh` (кольори вершин відкидаються: у `TriangleMesh` немає кольору); граней немає → `.pointCloud` з кольорами й нормалями. Точки з NaN відкидаються |
-| `ZipReader` | `entries(in:)` читає центральний каталог; EOCD шукається з кінця, тож коментар архіву не заважає. `contents(of:in:)` віддає stored або deflate і звіряє CRC-32. Для записів із data descriptor (біт 3) розміри беруться з центрального каталогу. `safeRelativePath(_:)` повертає nil для абсолютного шляху, `..`, `\`, порожніх компонентів і диска `C:` | імена декодуються як UTF-8 |
-| `Inflate.decompress(_:expectedSize:)` | raw DEFLATE (RFC 1951) без zlib: stored, fixed і dynamic Huffman. Вихід обмежено `expectedSize` (захист від zip-бомб), а без нього — 4 ГіБ | |
+| `GLBReader.read(_:) -> TriangleMesh` | glTF 2.0 binary. Reads every triangle primitive from the default scene's node tree; if no scene is specified, traverses all root nodes. Node transforms (`matrix` or TRS, down the entire hierarchy) are baked into positions, and into normals via inverse-transpose. Mirrored transforms flip winding back to counter-clockwise. Modes 4 (triangles), 5 (strip), and 6 (fan); u8/u16/u32 indices or non-indexed; `byteStride` and accessor byte offsets; `TEXCOORD_0` as float or normalized u8/u16, with v flipped back to OBJ convention. Buffers from BIN chunk or `data:` URI (base64) | material: when all primitives share one material, its name and base-color texture (PNG or JPEG from a bufferView or `data:` URI); when materials differ, the first material's name without texture. Normals and UVs are kept only if present on all primitives |
+| `STLReader.read(_:) -> TriangleMesh` | binary is recognized by file size (84 + 50 · n), even when the header starts with `solid`; trailing bytes after the triangles are tolerated. ASCII: arbitrary case and whitespace, multiple `solid` blocks in one file, polygons with more than three vertices are fan-triangulated | non-indexed mesh, 3 vertices per triangle. Face normals are recomputed from positions (normals stored in STL files are frequently zero). Degenerate triangles and triangles containing NaN are discarded |
+| `PLYReader.read(_:) -> ImportedGeometry` | `ascii`, `binary_little_endian`, `binary_big_endian` 1.0; all scalar types and aliases (`int8`…`float64`). Vertices: `x y z`, `nx ny nz`, `red green blue` (integers 0–255, 16-bit scaled down, floats 0–1), UV as `s t`, `u v`, or `texture_u texture_v`. Faces: `vertex_indices` or `vertex_index` list of any integer type, polygons fan-triangulated. Unknown elements and properties, including lists, are skipped in every encoding | has faces → `.mesh` (vertex colors are dropped: `TriangleMesh` has no vertex color); no faces → `.pointCloud` with colors and normals. Points with NaN are discarded |
+| `ZipReader` | `entries(in:)` reads the central directory; EOCD is searched from the end, so archive comments do not interfere. `contents(of:in:)` returns stored or deflate entries and verifies CRC-32. For entries with a data descriptor (bit 3), sizes come from the central directory. `safeRelativePath(_:)` returns `nil` for absolute paths, `..`, `\`, empty components, and `C:` drive prefixes | filenames decoded as UTF-8 |
+| `Inflate.decompress(_:expectedSize:)` | raw DEFLATE (RFC 1951) without zlib wrapper: stored, fixed, and dynamic Huffman blocks. Output is capped at `expectedSize` (zip-bomb defense), or 4 GiB if omitted | |
 
-**Помилки** (`ModelReadError`):
-- `unrecognizedFormat` — файл не цього формату;
-- `malformed("…")` — обрізаний або суперечливий файл; рядок — стабільна англійська причина для логів, а не текст для UI;
+**Errors** (`ModelReadError`):
+- `unrecognizedFormat` — the file is not in this format;
+- `malformed("…")` — truncated or inconsistent file; the string is a stable English reason for logs, not UI copy;
 - `unsupported("…")` — `draco`, `meshopt`, `quantization`, `sparse`, `external-buffer`, `gltf-version-1`, `points`, `lines`, `ply-encoding`, `zip64`, `zip-multi-disk`, `zip-encrypted`, `zip-method-<n>`, `too-many-vertices`;
-- `empty` — немає жодного трикутника (чи точки).
+- `empty` — contains zero triangles (or points).
 
-**Надійність.** Кожне читання перевіряє межі, тож пошкоджений файл дає помилку, а не падіння. Кількості з заголовків (вершини PLY, `count` акесорів glTF) не резервують більше пам'яті, ніж уміщує сам файл. Тести на Linux (`GLBReaderTests`, `STLReaderTests`, `PLYReaderTests`, `ZipReaderTests`, `InflateTests`) покривають:
-- round-trip наших writer-ів (GLB, STL, PLY, ZIP);
-- «чужі» файли, написані вручну: ASCII PLY з квадами, CRLF і зайвими елементами; big-endian PLY з `double` і `int`-лічильниками; ASCII STL; GLB з u16-індексами, ієрархією TRS, interleaved `byteStride` і normalized UV; Draco в `extensionsRequired`;
-- фікстури python3 `zlib` / `zipfile`: stored, fixed і dynamic блоки, збіги на відстані 32 133 байти, data descriptors, UTF-8 імена;
-- fuzz: кожен префікс валідних файлів і перевернуті байти.
+**Robustness.** Every read performs bounds checks, so corrupt files return an error instead of crashing. Header counts (PLY vertices, glTF accessor `count`) never reserve more memory than the file itself can hold. Linux tests (`GLBReaderTests`, `STLReaderTests`, `PLYReaderTests`, `ZipReaderTests`, `InflateTests`) cover:
+- round-trips of our own writers (GLB, STL, PLY, ZIP);
+- hand-crafted third-party files: ASCII PLY with quads, CRLF, and extra elements; big-endian PLY with `double` and `int` list counts; ASCII STL; GLB with u16 indices, TRS hierarchy, interleaved `byteStride`, and normalized UVs; Draco in `extensionsRequired`;
+- Python 3 `zlib` / `zipfile` fixtures: stored, fixed, and dynamic blocks, back-references at distance 32,133 bytes, data descriptors, UTF-8 filenames;
+- fuzzing: every prefix of valid files and bit-flipped bytes.
 
-Binary STL на 250 000 трикутників читається менш ніж за секунду навіть у debug-збірці.
+A 250,000-triangle binary STL reads in under one second even in a debug build.
 
-**Обмеження.** glTF: лише `TEXCOORD_0` і base colour. Не враховуються текстура з `texCoord` ≠ 0, `KHR_texture_transform`, анімації, скіни, morph targets; `.gltf` з окремими файлами не читається; WebP- і KTX2-текстури не беруться. PLY: UV на кутах граней (списки `texcoord` з MeshLab) і кольори вершин мешу не читаються. ZIP: ZIP64, шифрування й методи, крім stored і deflate, не підтримуються. Імена CP437 з не-ASCII байтами приходять із символами-замінниками; службові `__MACOSX/` відфільтровує застосунок.
+**Limitations.** glTF: `TEXCOORD_0` and base color only. Textures with `texCoord` ≠ 0, `KHR_texture_transform`, animations, skins, and morph targets are ignored; `.gltf` with external files is not read; WebP and KTX2 textures are skipped. PLY: per-corner UVs (`texcoord` lists from MeshLab) and mesh vertex colors are not read. ZIP: ZIP64, encryption, and compression methods other than stored and deflate are unsupported. CP437 filenames with non-ASCII bytes decode with replacement characters; `__MACOSX/` metadata entries are filtered out by the app layer.
 
-## Перевірка
+## Verification
 
-- **Тести MeshCore** (Swift Testing, `scripts/swift-linux.sh test`, а на Mac `remote-xcode run test`) розбирають вихід кожного writer-а незалежними читачами з `Tests/MeshCoreTests/Readers.swift`: OBJ построково; PLY — заголовок і бінарні дані; GLB — заголовок, JSON-чанк через `JSONSerialization`, BIN-чанк, min/max, вирівнювання; 3MF — центральний каталог ZIP, CRC кожного запису, XML через `XMLParser`; USDZ — порядок записів (`.usda` перший), зсув даних кожного запису кратний 64 (за локальними заголовками), CRC, приміти й атрибути шару, масиви, прочитані назад у меш, текстура є лише з UV. PNG-енкодер перевіряє власний незалежний декодер (чанки, CRC, zlib-заголовок, stored-блоки, Adler-32).
-- **Golden-файли**: куб у кожному форматі (`Tests/MeshCoreTests/Golden/`) звіряється побайтово. Якщо зміна виходу навмисна, golden-файли перегенеровують і переглядають diff:
+- **MeshCore tests** (Swift Testing, `scripts/swift-linux.sh test`, and `remote-xcode run test` on Mac) parse the output of every writer using independent readers in `Tests/MeshCoreTests/Readers.swift`: OBJ line-by-line; PLY header and binary payload; GLB header, JSON chunk via `JSONSerialization`, BIN chunk, min/max, alignment; 3MF ZIP central directory, per-entry CRC, XML via `XMLParser`; USDZ entry order (`.usda` first), 64-byte data alignment per entry (checked from local headers), CRC, layer prims and attributes, arrays read back into a mesh, texture present only with UVs. The PNG encoder is verified by an independent decoder (chunks, CRC, zlib header, stored blocks, Adler-32).
+- **Golden files**: a cube in every format (`Tests/MeshCoreTests/Golden/`) is compared byte-for-byte. When an output change is intentional, regenerate golden files and inspect the diff:
 
   ```sh
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e LK_UPDATE_GOLDEN=1 \
@@ -264,24 +264,24 @@ Binary STL на 250 000 трикутників читається менш ні�
     swift test --scratch-path /work/.build/linux --filter GoldenFileTests
   ```
 
-- **Зовнішні валідатори.** З `LK_EXPORT_SAMPLES=/work/.build/samples` тести пишуть зразки (куб, текстурована сфера, повна й спрощена до 2000 ▲, і демо-ваза) у `Packages/LidarkaCore/.build/samples`. Результати на 2026-12-05:
+- **External validators.** With `LK_EXPORT_SAMPLES=/work/.build/samples`, tests write sample files (cube, textured sphere at full detail and decimated to 2,000 ▲, and demo vase) into `Packages/LidarkaCore/.build/samples`. Results as of 2026-12-05:
 
-  | Перевірка | Результат |
+  | Check | Result |
   |---|---|
-  | Khronos glTF-Validator 2.0.0-dev.3.10 (npm `gltf-validator`) на `cube.glb`, `sphere-full.glb`, `sphere-2000.glb` | 0 помилок, 0 попереджень, 0 info, 0 hints |
-  | `unzip -t` на всіх `.3mf` | No errors |
-  | lib3mf 2.5.0, strict mode, на всіх `.3mf` | читається без попереджень; одиниці правильні; `IsManifoldAndOriented` = true |
-  | trimesh: OBJ, PLY, STL, GLB | читаються; розміри збігаються; текстура OBJ і GLB підхоплюється |
-  | Pixar `UsdUtils.ComplianceChecker(arkit=True)` (те, що запускає `usdchecker --arkit`) на `cube.usdz`, `sphere-full.usdz`, `sphere-2000.usdz`, `demo-vase.usdz` | 0 errors, 0 warnings, 0 failed checks |
-  | OpenUSD UsdValidation (usd-core 26.11): усі валідатори груп Core, Geom, Shade (зокрема `ShaderSdrCompliance`), Utils/Usdz (`UsdzPackageValidator`, `RootPackageValidator`, `FileExtensionValidator`), Skel, Lux, Media | 0 issues |
-  | `Usd.Stage.Open` + читання назад | `metersPerUnit` 1, `upAxis` Y, `kind` component, усі грані — трикутники, `extent` = обчисленому, матеріал прив'язаний, текстура розв'язується всередині пакета |
-  | Негативний контроль: той самий куб, перепакований Python `zipfile` (stored, без вирівнювання) | обидва чекери ловлять `ByteAlignment` / `ByteMisalignment` — тобто перевірка справжня |
-  | Python `zlib` на `demo-vase-texture.png` (вихід `PNGEncoder`) | CRC усіх чанків і Adler-32 збігаються; 512 × 256 RGB, 393 472 байти рядків |
+  | Khronos glTF-Validator 2.0.0-dev.3.10 (npm `gltf-validator`) on `cube.glb`, `sphere-full.glb`, `sphere-2000.glb` | 0 errors, 0 warnings, 0 info, 0 hints |
+  | `unzip -t` on all `.3mf` | No errors |
+  | lib3mf 2.5.0, strict mode, on all `.3mf` | reads with zero warnings; units match; `IsManifoldAndOriented` = true |
+  | trimesh: OBJ, PLY, STL, GLB | all load; dimensions match; OBJ and GLB textures are picked up |
+  | Pixar `UsdUtils.ComplianceChecker(arkit=True)` (same check as `usdchecker --arkit`) on `cube.usdz`, `sphere-full.usdz`, `sphere-2000.usdz`, `demo-vase.usdz` | 0 errors, 0 warnings, 0 failed checks |
+  | OpenUSD UsdValidation (usd-core 26.11): all validators in Core, Geom, Shade (including `ShaderSdrCompliance`), Utils/Usdz (`UsdzPackageValidator`, `RootPackageValidator`, `FileExtensionValidator`), Skel, Lux, Media | 0 issues |
+  | `Usd.Stage.Open` + read-back | `metersPerUnit` 1, `upAxis` Y, `kind` component, all faces are triangles, `extent` matches computed bounds, material bound, texture resolves inside the package |
+  | Negative control: the same cube repacked by Python `zipfile` (stored, unaligned) | both checkers flag `ByteAlignment` / `ByteMisalignment` — confirming the check is real |
+  | Python `zlib` on `demo-vase-texture.png` (`PNGEncoder` output) | all chunk CRCs and Adler-32 match; 512 × 256 RGB, 393,472 scanline bytes |
 
-  Як відтворити USDZ-перевірку. Колесо usd-core 24.11 ще має `ComplianceChecker`, але не має плагіна `usdShaders`, тож правило `ShaderPropertyTypeConformanceChecker` там завжди падає з «invalid shader node». У 26.11 плагін є, а `ComplianceChecker` прибрали на користь UsdValidation. Тому чекер 24.11 (чистий Python, `pxr/UsdUtils/complianceChecker.py`) запускається на бібліотеці 26.11 із двома шимами перейменувань: `Usd.ZipFile` → `Sdf.ZipFile`, `Sdr.ShaderNode.GetInputNames` / `GetInput` → `GetShaderInputNames` / `GetShaderInput`:
+  How to reproduce the USDZ check. The `usd-core` 24.11 wheel still ships `ComplianceChecker` but omits the `usdShaders` plugin, so `ShaderPropertyTypeConformanceChecker` always fails with "invalid shader node". Version 26.11 includes the plugin but removed `ComplianceChecker` in favor of UsdValidation. Running the 24.11 checker (pure Python, `pxr/UsdUtils/complianceChecker.py`) on top of 26.11 works with two rename shims (`Usd.ZipFile` → `Sdf.ZipFile`, `Sdr.ShaderNode.GetInputNames` / `GetInput` → `GetShaderInputNames` / `GetShaderInput`):
 
   ```python
-  # pip install usd-core==26.11; complianceChecker.py скопійований з usd-core==24.11
+  # pip install usd-core==26.11; complianceChecker.py copied from usd-core==24.11
   from pxr import Usd, Sdf, Sdr, UsdValidation
   Usd.ZipFile = Sdf.ZipFile
   Sdr.ShaderNode.GetInputNames = Sdr.ShaderNode.GetShaderInputNames
@@ -295,25 +295,25 @@ Binary STL на 250 000 трикутників читається менш ні�
   errors = context.Validate(Usd.Stage.Open("cube.usdz"))
   ```
 
-  Остаточна перевірка — AR Quick Look на пристрої (крок 5).
+  Final verification is AR Quick Look on a physical device (step 5).
 
-## Обмеження
+## Limitations
 
-- Один матеріал на меш і лише base colour. Normal/roughness-карти не пишуться.
-- USDZ містить текстовий шар (USDA), а не бінарний USDC: ≈ 55 Б на трикутник без текстури (демо-ваза, 31 104 ▲ → 1,7 МБ шару), за оцінкою приблизно вдвічі більше за USDC, і текст розбирається повільніше за бінарний формат. Для сканів у сотні тисяч трикутників варто спростити (слайдер) або згодом додати USDC-writer. ZIP без стиснення, як того вимагає USDZ.
-- USDZ: `doubleSided = 0` — відкриті краї (зріз без кришки) зсередини не видно. Колір без текстури — сірий 0,75; кольори вершин (хмара точок) у USDZ не пишуться.
-- 3MF — core-специфікація без розширення Materials, тож кольору й текстури немає. ZIP складається зі stored-записів без стиснення, тому 3MF приблизно в 3–5 разів більший, ніж міг би бути (≈ 65 Б на трикутник). Рішення на потім — вендорити deflate (miniz, MIT).
-- OBJ з текстурою — це три файли. Share sheet має віддати їх разом, або Apple-шар пакує їх через `ZipArchive.stored`.
-- PLY-меш не містить UV і текстури.
-- GLB, запис ZIP і весь ZIP обмежені 4 ГіБ (ZIP64 не пишеться), ZIP — до 65 535 записів (`ExportError.fileTooLarge`).
-- Порожній меш (0 трикутників після спрощення) дає `ExportError.emptyMesh`.
+- One material per mesh and base color only. Normal/roughness maps are not written.
+- USDZ embeds a text layer (USDA) rather than binary USDC: ≈ 55 B per triangle without texture (demo vase, 31,104 ▲ → 1.7 MB layer), estimated ~2× larger than USDC and slower to parse than binary. For scans with hundreds of thousands of triangles, use decimation (the slider) or add a USDC writer later. The ZIP is uncompressed, as required by USDZ.
+- USDZ: `doubleSided = 0` — open edges (an uncapped cut) are invisible from the inside. Untextured meshes get 0.75 grey; vertex colors (point clouds) are not written to USDZ.
+- 3MF uses the core specification without the Materials extension, so there is no color or texture. Its ZIP uses uncompressed stored entries, making `.3mf` files roughly 3–5× larger than necessary (≈ 65 B per triangle). Future improvement: vendor deflate (`miniz`, MIT).
+- Textured OBJ consists of three files. The share sheet must pass them together, or the Apple layer can bundle them via `ZipArchive.stored`.
+- PLY meshes do not include UVs or textures.
+- GLB, individual ZIP entries, and total ZIP size are capped at 4 GiB (no ZIP64), and ZIP archives at 65,535 entries (`ExportError.fileTooLarge`).
+- An empty mesh (0 triangles after decimation) throws `ExportError.emptyMesh`.
 
-## Сторонній код і ліцензії
+## Third-party code and licenses
 
-| Компонент | Версія | Ліцензія | Де |
+| Component | Version | License | Location |
 |---|---|---|---|
-| meshoptimizer | 1.3 (tag `v1.3`, commit `9e1f07b`) | MIT | `Packages/LidarkaCore/Sources/CMeshOptimizer/` — копія upstream `src/` без змін, `LICENSE.md`, `VENDORED.md` (джерело й кроки оновлення) |
+| meshoptimizer | 1.3 (tag `v1.3`, commit `9e1f07b`) | MIT | `Packages/LidarkaCore/Sources/CMeshOptimizer/` — unmodified copy of upstream `src/`, `LICENSE.md`, `VENDORED.md` (source and update steps) |
 
-Компілюються лише п'ять файлів, функції яких викликає `MeshSimplifier`: `allocator`, `indexgenerator`, `simplifier`, `vcacheoptimizer`, `vfetchoptimizer` (`sources:` у `Package.swift`). Решта лежить без змін, щоб оновлення зводилося до копіювання. Якщо Swift почне викликати нову функцію, її файл треба додати до `sources:` (про пропуск повідомить помилка лінкування).
+Only the five files called by `MeshSimplifier` are compiled: `allocator`, `indexgenerator`, `simplifier`, `vcacheoptimizer`, `vfetchoptimizer` (`sources:` in `Package.swift`). The remaining files stay untouched so updates are a plain copy. If Swift starts calling another function, add its file to `sources:` (a linker error will catch any omission).
 
-Повний текст ліцензії лежить у [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md). Інших залежностей немає: writer-и, ZIP і CRC-32 написані з нуля. Політика залежностей (лише MIT/BSD/Apache/zlib, без GPL/LGPL/CGAL) описана в [02 · План продукту, §9.1](../02-product-plan.md).
+The full license text lives in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md). There are no other dependencies: all writers, ZIP, and CRC-32 are written from scratch. The dependency policy (MIT/BSD/Apache/zlib only; no GPL/LGPL/CGAL) is described in [02 · Product plan, §9.1](../02-product-plan.md).

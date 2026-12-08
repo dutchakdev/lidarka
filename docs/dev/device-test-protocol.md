@@ -1,86 +1,86 @@
-# Протокол перевірки на iPhone
+# iPhone test protocol
 
-Що перевіряємо: основні флоу на справжніх сканах і поріг для AI в 1.0 ([план, §6](../02-product-plan.md)). Назви кнопок — англійською, як в інтерфейсі.
+What we are checking: the core flows on real scans and the release threshold for AI in 1.0 ([product plan, §6](../02-product-plan.md)). Button labels are in English, matching the UI.
 
-Знадобиться: збірка з TestFlight (Settings → About → версія), заряд > 50 %, рівне світло, рулетка. Перед стартом тримай телефон у кімнатній температурі, бо нагрів псує результат.
+What you need: a TestFlight build (**Settings → About → version**), battery > 50%, even lighting, and a tape measure. Keep the phone at room temperature before starting, as heat degrades results.
 
-Для блоків Б і В потрібна **AI cleanup**, а вона — для підтримувачів. Один раз: бібліотека → **…** → **Support the project** → купи (у TestFlight покупка безкоштовна). Перевір, що в **For supporters** → **Experimental features** перемикач **AI cleanup** увімкнено.
+Blocks B and C require **AI cleanup**, which is for supporters. Once: **Library → … → Support the project** → purchase (free in TestFlight). Verify that in **For supporters → Experimental features**, the **AI cleanup** toggle is enabled.
 
-## Як надіслати звіт
+## How to send a report
 
 1. **Settings → Report for the developer**.
-2. Увімкни **Add raw scan data** і вибери потрібний скан.
-3. **Share report** → AirDrop або «Зберегти у Файли» → надішли ZIP.
+2. Turn on **Add raw scan data** and select the scan you want to send.
+3. **Share report** → AirDrop or **Save to Files** → send the ZIP.
 
-В одному звіті — сирі дані одного скану. Журнал усіх сесій додається до кожного звіту.
+Each report includes the raw data of one scan. The session log across all sessions is attached to every report.
 
-## Розміри
+## Dimensions
 
-У переглядачі рядок `X × Y × Z mm`: **середнє число — висота**. Поміряй рулеткою висоту предмета або стелі й запиши обидва числа.
+In the viewer, the dimensions line reads `X × Y × Z mm`: **the middle number is height**. Measure the height of the object or ceiling with a tape measure and record both numbers.
 
-## Блок А. «Object», 5 предметів
+## Block A. Object, 5 objects
 
-Чашка, взуття, пляшка або ваза, іграшка або фігурка, сумка або рюкзак.
+A mug, a shoe, a bottle or vase, a toy or figurine, and a bag or backpack.
 
-1. Постав предмет на матову поверхню, не скло й не глянець, посередині вільного місця.
-2. **Scan → Object**. Обійди одне коло на рівні предмета, не поспішаючи.
-3. На **What next?** вибери **Another lap — more accurate model** і зроби коло згори.
-4. **Finish** → чекай обробки. Екран під час обробки не гасне, телефон не блокуй.
-5. Відкрий модель і зніми висоту.
+1. Place the object on a matte surface — not glass or glossy — in the middle of an open space.
+2. **Scan → Object**. Walk one slow lap around it at object height.
+3. On **What next?**, select **Another lap — more accurate model** and do a lap from above.
+4. **Finish** → wait for processing. The screen stays awake during processing; do not lock the phone.
+5. Open the model and record its height.
 
-Звіт надсилай лише для невдалих.
+Send a report only for failed scans.
 
-## Блок Б. «Quick LiDAR», 5 предметів, плюс AI
+## Block B. Quick LiDAR, 5 objects, plus AI
 
-Тут перевіряємо «вирізати предмет» справжньою дією **AI cleanup**.
+Here we verify **Cut out object** using the actual **AI cleanup** action.
 
-| # | Предмет | Detail | Як знімати |
+| # | Object | Detail | How to capture |
 |---|---|---|---|
-| Б1 | малий (чашка, фігурка) | High | коло з 20–40 см |
-| Б2 | середній (взуття, рюкзак на підлозі) | Normal | коло з 0,5–0,8 м |
-| Б3 | стілець посеред кімнати | Normal | коло з 1–1,5 м |
-| Б4 | диван або крісло біля стіни | Normal | дугою спереду, з 1,5–2 м |
-| Б5 | щось велике на вибір: стіл, велосипед | Normal | коло або дуга |
+| B1 | small (mug, figurine) | High | circle from 20–40 cm |
+| B2 | medium (shoe, backpack on the floor) | Normal | circle from 0.5–0.8 m |
+| B3 | chair in the middle of a room | Normal | circle from 1–1.5 m |
+| B4 | sofa or armchair against a wall | Normal | arc from the front, at 1.5–2 m |
+| B5 | something large of your choice: table, bicycle | Normal | circle or arc |
 
-Після кожного скану:
+After each scan:
 
-1. Відкрий скан → внизу **AI cleanup** → **Start**. Засічи час від **Start** до результату.
-2. Зроби скріншот результату (**Object cut out** і частка прибраного, або чому ні).
-3. **Done** → переглядач показує нову версію, у підзаголовку **AI: object**. Зроби скріншот моделі.
-4. **…** → **Details** → **Model versions**: є **Original** і **AI: object cut out**, поточна позначена **Current**.
-5. Надішли звіт для цього скану.
+1. Open the scan → at the bottom, tap **AI cleanup** → **Start**. Time it from **Start** to the result.
+2. Take a screenshot of the result (**Object cut out** and the share removed, or why it did not run).
+3. **Done** → the viewer displays the new version, with **AI: object** in the subtitle. Take a screenshot of the model.
+4. **…** → **Details** → **Model versions**: verify **Original** and **AI: object cut out** are listed, with the active one marked **Current**.
+5. Send a report for this scan.
 
-Один раз, на Б1: ще раз **AI cleanup** → **Start** і майже одразу **Cancel**. Має бути «AI cleanup cancelled. The model is untouched.», нової версії в **Model versions** немає. Потім на тому ж скані **Restore original** у **Model versions** — переглядач знову показує оригінал (закрий Деталі).
+Once, on B1: tap **AI cleanup** → **Start** again and almost immediately tap **Cancel**. It should show “AI cleanup cancelled. The model is untouched.”, with no new version added to **Model versions**. Then on the same scan, tap **Restore original** in **Model versions** — the viewer should show the original again (close Details to verify).
 
-Ще раз на Б2: експортуй AI-версію в **OBJ** або **USDZ** і відкрий текстуру (у «Файлах» чи на комп'ютері). На ній має бути лише предмет на сірому тлі, без кімнати.
+Once, on B2: export the AI version to **OBJ** or **USDZ** and open the texture image (in Files or on a computer). It should show only the object on a grey background, with nothing from the room.
 
-**Поріг:** щонайменше 4 з 5 предметів вирізано чисто, тобто без столу, підлоги, стіни й рук, за ≤ 10 с.
+**Threshold:** at least 4 of 5 objects cut out cleanly — without the table, floor, wall, or hands — in ≤ 10 s.
 
-## Блок В. «Quick LiDAR», 3 кімнати, плюс AI
+## Block C. Quick LiDAR, 3 rooms, plus AI
 
-1. Один раз: **🔧 → AI space lab** → увімкни **Record ARKit's classified mesh** (так скан записує класи стін і підлоги, які AI cleanup використовує).
-2. Знімай кожну кімнату **Detail: Normal**, **2–3 хв**: повільно по периметру, стіни, підлога, стеля, кути.
+1. Once: **🔧 → AI space lab** → turn on **Record ARKit's classified mesh** (so the scan records the wall and floor classes used by AI cleanup).
+2. Capture each room at **Detail: Normal**, for **2–3 min**: sweep slowly around the perimeter, covering walls, floor, ceiling, and corners.
 
-| # | Кімната | Особливість |
+| # | Room | Special condition |
 |---|---|---|
-| В1 | ванна | дзеркало |
-| В2 | вітальня | хтось **проходить** через кадр і виходить |
-| В3 | будь-яка з вікном | у кадрі стоїть людина весь скан |
+| C1 | bathroom | mirror |
+| C2 | living room | someone **walks through** the frame and leaves |
+| C3 | any room with a window | a person stands in frame for the entire scan |
 
-3. Після кожної кімнати: зніми висоту стелі в переглядачі, потім **AI cleanup** → **Start** → скріншот результату (**Space cleaned up** і список змін, або **Nothing to clean up**) → **Done** → скріншот моделі (підзаголовок **AI: space**).
-4. Надішли звіт для кожної кімнати.
-5. **Перевірка навантаження:** вимкни **Record ARKit's classified mesh** і повтори В1 тим самим маршрутом. Окремий звіт не потрібен, журнал прийде з наступним.
+3. After each room: record the ceiling height in the viewer, then **AI cleanup** → **Start** → screenshot the result (**Space cleaned up** with the list of changes, or **Nothing to clean up**) → **Done** → screenshot the model (subtitle **AI: space**).
+4. Send a report for each room.
+5. **Overhead check:** turn off **Record ARKit's classified mesh** and repeat C1 along the same route. No separate report is needed; the log will arrive with the next one.
 
-**Поріг:** у 3 з 3 кімнат люди й «сміття» прибрані, а меблі, двері й вікна на місці.
+**Threshold:** in 3 of 3 rooms, people and clutter are removed while furniture, doors, and windows stay intact.
 
-Якщо AI cleanup обрала не той шлях (кімнату вирізала як предмет або навпаки), напиши це в рядку скану. Лабораторії (**🔧 → AI cleanup lab** / **AI space lab**) лишаються для розбору: там маршрут можна вибрати вручну.
+If AI cleanup picked the wrong path (cut out a room as an object or vice versa), note it on that scan's line. The labs (**🔧 → AI cleanup lab** / **AI space lab**) remain available for investigation: you can select the route manually there.
 
-## Що написати мені
+## What to send back
 
-Одна строка на скан:
+One line per scan:
 
 ```
-Б3 стілець: AI чисто/ні · 6 с · висота 820/815 мм · сірі плями: мало/багато · інше: …
+B3 chair: AI clean/no · 6 s · height 820/815 mm · grey patches: few/many · other: …
 ```
 
-Для блоку А — «модель так/ні · час обробки · висота рулетка/Lidarka». Для В — «люди прибрані так/ні · меблі цілі так/ні · стіни двояться так/ні · сірого мало/багато · «Stop» займає N с · AI N с».
+For Block A — “model yes/no · processing time · height tape/Lidarka”. For Block C — “people removed yes/no · furniture intact yes/no · double walls yes/no · grey few/many · Stop takes N s · AI N s”.

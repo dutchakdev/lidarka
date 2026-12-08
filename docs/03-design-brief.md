@@ -1,731 +1,731 @@
-# 03 · ТЗ на дизайн — екрани і дизайн-система
+# 03 · Design Brief — Screens and Design System
 
-> Для дизайнера (UI/UX + бренд). Перед стартом прочитайте [01 · Конкурентний аналіз](01-competitive-analysis.md) і [02 · План продукту](02-product-plan.md). Назва — **Lidarka** (рішення 2026-12-05); бренд фіналізуємо на етапі концептів.
+> For the designer (UI/UX + brand). Before starting, read [01 · Competitive Analysis](01-competitive-analysis.md) and [02 · Product Plan](02-product-plan.md). The name is **Lidarka** (decision 2026-12-05); the brand will be finalized during the concept phase.
 
-## 0. Коротко: що треба зробити
+## 0. Summary: Deliverables
 
-1. **Бренд-концепти (3 напрями)**: назва-плейсхолдер, логотип, іконка, ключовий візуал. Обираємо один.
-2. **Дизайн-система** у Figma: змінні (light / dark / capture), типографіка, сітка, компоненти з варіантами та станами.
-3. **Екрани iPhone** для MVP і v1.0 (§8) з усіма станами: порожні, завантаження, помилки, обмеження пристрою.
-4. **Адаптація під iPad**: split view, inspector, landscape.
-5. **Mac-компаньйон**: 4 екрани + menu bar.
-6. **Системні поверхні**: іконка (Icon Composer, усі варіанти), Live Activity / Dynamic Island, віджети, Control Center control.
-7. **Клікабельний прототип** трьох ключових флоу: перший запуск, скан об'єкта, експорт для друку. Плюс юзабіліті-тест.
-8. **Маркетинг**: скриншоти App Store, README hero, social preview.
-9. **Handoff**: специфікації motion і гаптики, токени, експорт іконок.
+1. **Brand concepts (3 directions)**: placeholder name, logo, app icon, key visual. We pick one.
+2. **Design system** in Figma: variables (light / dark / capture), typography, grid, components with variants and states.
+3. **iPhone screens** for MVP and v1.0 (§8) with all states: empty, loading, errors, device limitations.
+4. **iPad adaptation**: split view, inspector, landscape.
+5. **Mac companion**: 4 screens + menu bar.
+6. **System surfaces**: app icon (Icon Composer, all variants), Live Activity / Dynamic Island, widgets, Control Center control.
+7. **Clickable prototype** of three key flows: first launch, object scan, export for printing. Plus a usability test.
+8. **Marketing**: App Store screenshots, README hero, social preview.
+9. **Handoff**: motion and haptics specs, tokens, icon exports.
 
-## 1. Контекст продукту (одним абзацом)
+## 1. Product Context (in One Paragraph)
 
-Повністю безкоштовний open-source 3D-сканер для iPhone та iPad з LiDAR. Головний сценарій — **предмет на столі → модель для 3D-друку чи AR у правильному масштабі за 5 хвилин**. Також є режими для великих об'єктів, ділянок поверхні та приміщень. Усе обробляється на пристрої, без акаунтів і реклами. Максимальну якість дає безкоштовний Mac-компаньйон. Конкуренти (Polycam, Scaniverse, KIRI, 3d Scanner App) заробляють на пейволах і підписках, тож наш дизайн має **з першого екрана** транслювати: *чесно, швидко, твоє*.
+A completely free, source-available 3D scanner for iPhone and iPad with LiDAR (public source under PolyForm Perimeter 1.0.1). The primary scenario is **an object on a table → a true-to-scale model for 3D printing or AR in 5 minutes**. It also includes modes for large objects, surface areas, and rooms. Everything is processed on-device, with no accounts and no ads. Maximum quality is delivered by the free Mac companion. Competitors (Polycam, Scaniverse, KIRI, 3d Scanner App) make money through paywalls and subscriptions, so our design must communicate **from the very first screen**: *honest, fast, yours*.
 
-## 2. Цілі дизайну і як міряємо
+## 2. Design Goals and How We Measure Them
 
-| Ціль | Метрика (юзабіліті-тест / TestFlight-опитування) |
+| Goal | Metric (usability test / TestFlight survey) |
 |---|---|
-| Новачок робить перший вдалий скан без сторонньої допомоги | ≥ 4 з 5 респондентів; час ≤ 5 хв від першого запуску |
-| Користувач розуміє, що робити під час зйомки | ≤ 1 «застрягання» на сесію; кожна підказка зрозуміла без тексту «Детальніше» |
-| Експорт під задачу без знання форматів | ≥ 4 з 5 обирають правильний пресет («Друк», «AR/Веб») з першої спроби |
-| Довіра | у відкритому питанні «чому б ви порекомендували» з'являються «безкоштовно/без реклами/приватно» |
-| Загальна юзабіліті | SUS ≥ 80 |
-| Доступність | VoiceOver-користувач завершує скан об'єкта (тест з 1–2 людьми) |
+| A beginner completes their first successful scan unassisted | ≥ 4 of 5 participants; time ≤ 5 min from first launch |
+| The user knows what to do during capture | ≤ 1 "stuck" moment per session; every prompt is clear without tapping "Learn more" |
+| Task-based export without knowing file formats | ≥ 4 of 5 pick the right preset ("Print", "AR / Web") on the first try |
+| Trust | In the open-ended question "why would you recommend it", responses mention "free / no ads / private" |
+| Overall usability | SUS ≥ 80 |
+| Accessibility | A VoiceOver user completes an object scan (tested with 1–2 participants) |
 
-## 3. Бренд
+## 3. Brand
 
-### 3.1 Атрибути
-**Точний** (інструмент, а не іграшка) · **Відкритий** (open source, прозорість) · **Спокійний** (без маркетингового галасу) · **Дружній** (зрозумілий новачку) · **Швидкий**.
+### 3.1 Attributes
+**Precise** (a tool, not a toy) · **Open** (public source, transparency) · **Calm** (no marketing noise) · **Approachable** (clear to a beginner) · **Fast**.
 
-**Ми НЕ:** «AI-магія», геймінг-неон, корпоративний CAD, «Pro»-пафос.
+**We are NOT:** "AI magic", gaming neon, corporate CAD, or "Pro" pretension.
 
-> **Рішення (2026-12-05):** дизайн v1 обрав **монохром** — чорне/біле, мотив LiDAR-точок, сріблястий предмет-герой; колір лише семантичний. Токени й правки — у [05 · Дизайн v1](05-design-review.md).
+> **Decision (2026-12-05):** Design v1 chose **monochrome** — black/white, a LiDAR dot motif, and a silver hero object; color is strictly semantic. Tokens and revisions are documented in [05 · Design v1](05-design-review.md).
 
-### 3.2 Напрями для концептів (дизайнер показує всі три, рекомендований — A; назва «Lidarka» добре лягає на A: LiDAR-точки)
+### 3.2 Concept Directions (designer presents all three; A is recommended; the name "Lidarka" fits A naturally: LiDAR dots)
 
-| Напрям | Ідея | Візуальні маркери |
+| Direction | Idea | Visual markers |
 |---|---|---|
-| **A · «Laser» (рекомендований)** | LiDAR-точки, що збираються у форму. Інструмент, який світиться | dark-first; один яскравий «лазерний» акцент (кольори в межах cyan → lime); мотив точкової хмари; чиста геометрія |
-| B · «Studio» | предметна фотостудія, галерея | світлий нейтральний фон, м'які тіні, об'єкт як герой |
-| C · «Blueprint» | технічне креслення, точність | сітка, лінії розмірів, синій технічний акцент |
+| **A · "Laser" (recommended)** | LiDAR dots assembling into a form. A tool that glows | dark-first; one vivid "laser" accent (within the cyan → lime range); point-cloud motif; clean geometry |
+| B · "Studio" | tabletop product photo studio, gallery | light neutral background, soft shadows, the object as the hero |
+| C · "Blueprint" | technical drawing, precision | grid, dimension lines, technical blue accent |
 
-**Вимоги до акценту:** контраст ≥ 3:1 до фонів у light і dark для UI-елементів. Акцент не повинен конфліктувати з семантичними кольорами (успіх / попередження / помилка) і з кольорами покриття (§10.1).
+**Accent requirements:** contrast ≥ 3:1 against backgrounds in both light and dark modes for UI elements. The accent must not clash with semantic colors (success / warning / error) or coverage colors (§10.1).
 
-### 3.3 Що здати по бренду
-- Логотип: знак + wordmark; кирилиця й латиниця, якщо назва це передбачає.
-- **Іконка застосунку**: Icon Composer `.icon` з шарами; варіанти Default / Dark / Clear / Tinted; читається на 29 pt.
-- Ключовий візуал для онбордингу та маркетингу. Бажано **3D-сцена**: живий RealityKit-рендер реального скану, а не плоска ілюстрація.
-- Міні-гайд: поля, мінімальні розміри, заборонені використання. Потрібен для trademark-політики OSS.
+### 3.3 Brand Deliverables
+- Logo: mark + wordmark; Cyrillic and Latin variants if the name calls for them.
+- **App icon**: Icon Composer `.icon` with layers; Default / Dark / Clear / Tinted variants; legible at 29 pt.
+- Key visual for onboarding and marketing. Preferably a **3D scene**: a live RealityKit render of a real scan rather than a flat illustration.
+- Mini brand guide: clear space, minimum sizes, prohibited uses. Needed for the public-source trademark policy.
 
-## 4. Принципи дизайну
+## 4. Design Principles
 
-1. **Камера — головний екран.** Під час зйомки на екрані лише те, що допомагає зняти. Решта ховається.
-2. **Одна підказка за раз.** Під час зйомки показуємо одну найважливішу проблему: «темно» важливіше за «повільніше».
-3. **Гаптика першої лінії.** Користувач дивиться на предмет, а не на екран, тому кожна важлива подія має тактильний сигнал (§10.8).
-4. **Прогресивне розкриття.** Новачок бачить «Друк / AR / Гра». Експерт розгортає формати, LOD, осі та одиниці.
-5. **Чесність даних.** Показуємо розмір файлу, кількість трикутників, точність ±мм, обмеження режиму. Ніколи не ховаємо, де лежить файл.
-6. **Нічого не продаємо.** Жодних «Pro»-бейджів, замків, тизерів, таймерів, «оцініть нас» під час роботи.
-7. **Native iOS.** Liquid Glass, системні жести, SF Symbols, Dynamic Type. Якщо Apple має патерн — беремо його.
-8. **Відновлюваність.** Будь-яка дія з даними має undo або підтвердження. Скан не губиться навіть при падінні застосунку.
+1. **The camera is the main stage.** During capture, only what helps you capture stays on screen. Everything else gets out of the way.
+2. **One prompt at a time.** During capture, show the single most important issue: "too dark" takes priority over "slow down".
+3. **Haptics on the front line.** The user is looking at the object, not the screen, so every meaningful event has tactile feedback (§10.8).
+4. **Progressive disclosure.** Beginners see "Print / AR / Game". Experts expand formats, LOD, axes, and units.
+5. **Data honesty.** Show file size, triangle count, ±mm accuracy, and mode limitations. Never hide where a file is stored.
+6. **We sell nothing.** No "Pro" badges, locks, teasers, countdown timers, or "rate us" prompts while working.
+7. **Native iOS.** Liquid Glass, system gestures, SF Symbols, Dynamic Type. If Apple has a standard pattern, use it.
+8. **Recoverability.** Every data-modifying action has undo or confirmation. A scan is never lost, even if the app crashes.
 
-## 5. Платформа і гайдлайни
+## 5. Platform and Guidelines
 
-- **iOS / iPadOS 26+, дизайн-мова Liquid Glass.** Плаваючі скляні контроли поверх камери й 3D, концентричні радіуси, системні sheets. Орієнтир — Apple HIG.
-- **Орієнтація:**
-  - iPhone: портрет. Зйомка — тільки портрет. Переглядач — портрет + landscape.
-  - iPad: усі орієнтації, Stage Manager, змінний розмір вікна.
-- **Базові фрейми (pt):**
+- **iOS / iPadOS 26+, Liquid Glass design language.** Floating glass controls over camera and 3D views, concentric radii, system sheets. Reference: Apple HIG.
+- **Orientation:**
+  - iPhone: portrait. Capture is portrait-only. Viewer supports portrait + landscape.
+  - iPad: all orientations, Stage Manager, resizable windows.
+- **Base frames (pt):**
 
-| Пристрій | Розмір | Призначення |
+| Device | Size | Purpose |
 |---|---|---|
-| iPhone 16/17 Pro | 402 × 874 | **основний фрейм** |
-| iPhone 12–14 Pro | 390 × 844 | перевірка нижньої межі LiDAR-iPhone |
-| iPhone Pro Max | 440 × 956 | перевірка великого |
-| iPhone SE (3 gen) | 375 × 667 | **обмежений режим** (пристрої без LiDAR) |
+| iPhone 16/17 Pro | 402 × 874 | **primary frame** |
+| iPhone 12–14 Pro | 390 × 844 | lower bound check for LiDAR iPhones |
+| iPhone Pro Max | 440 × 956 | large-screen check |
+| iPhone SE (3rd gen) | 375 × 667 | **limited mode** (non-LiDAR devices) |
 | iPad Pro 11″ | 834 × 1194 | iPad base |
 | iPad Pro 13″ | 1032 × 1376 | iPad large |
 
-- **Системні елементи, які ми не перемальовуємо, а вписуємо:**
-  - `ObjectCaptureView`: системна point cloud і capture dial у режимі «Об'єкт»;
+- **System elements we integrate rather than redraw:**
+  - `ObjectCaptureView`: system point cloud and capture dial in `Object` mode;
   - AR Quick Look;
-  - системні запити дозволів;
+  - system permission prompts;
   - share sheet;
   - document picker.
-  
-  Наш хром (кнопки, панелі, підказки) має виглядати з ними однією системою.
-- **Mac-компаньйон:** macOS 26+, SwiftUI, sidebar-патерн, menu bar extra.
 
-## 6. Інформаційна архітектура
+  Our chrome (buttons, panels, prompts) must feel like part of the same system.
+- **Mac companion:** macOS 26+, SwiftUI, sidebar pattern, menu bar extra.
+
+## 6. Information Architecture
 
 ```mermaid
 flowchart TD
-    L[Бібліотека — root] --> SC[Сканувати — мод-світчер камери]
-    L --> V[Переглядач моделі]
-    L --> Q[Черга обробки]
-    L --> ST[Налаштування]
-    L --> IMP[Імпорт файлу]
-    SC --> OBJ[Об'єкт]
-    SC --> LID[Швидкий LiDAR]
-    SC --> AREA[Ділянка]
-    SC --> ROOM[Приміщення]
-    OBJ & AREA --> REV[Огляд зйомки] --> Q
+    L[Library — root] --> SC[Scan — camera mode switcher]
+    L --> V[Model viewer]
+    L --> Q[Processing queue]
+    L --> ST[Settings]
+    L --> IMP[Import file]
+    SC --> OBJ[Object]
+    SC --> LID[Quick LiDAR]
+    SC --> AREA[Area]
+    SC --> ROOM[Room]
+    OBJ & AREA --> REV[Capture review] --> Q
     LID & ROOM --> V
     Q --> V
-    V --> ED[Редагування]
-    V --> ME[Вимірювання]
-    V --> PP[Підготовка до друку]
-    V --> EX[Експорт]
+    V --> ED[Edit]
+    V --> ME[Measure]
+    V --> PP[Print prep]
+    V --> EX[Export]
     V --> AR[AR Quick Look]
-    V --> DT[Деталі скану]
-    DT --> MAC[Обробити на Mac]
-    ST --> STO[Сховище]
-    ST --> MACS[Mac-компаньйон]
-    ST --> ABT[Про застосунок · Open source · Приватність]
-    ST --> HLP[Поради зі сканування]
+    V --> DT[Scan details]
+    DT --> MAC[Process on Mac]
+    ST --> STO[Storage]
+    ST --> MACS[Mac companion]
+    ST --> ABT[About · Public source · Privacy]
+    ST --> HLP[Scanning tips]
 ```
 
-**Навігаційна модель (рекомендація):**
-- **Без таб-бару.**
-- Root — Бібліотека (NavigationStack). Велика плаваюча скляна кнопка **«Сканувати»** внизу по центру.
-- У toolbar: індикатор черги обробки (видно, коли є задачі) і шестерня Налаштувань.
-- iPad: `NavigationSplitView` — sidebar з фільтрами, сітка, inspector.
-- Швидкий вхід у камеру:
-  - Action button / Control Center / Shortcut «Новий скан»;
-  - опція в Налаштуваннях «Відкривати одразу камеру».
+**Navigation model (recommendation):**
+- **No tab bar.**
+- Root is `Library` (`NavigationStack`). A large floating glass **"Scan"** button sits at the bottom center.
+- In the toolbar: processing queue indicator (visible when jobs exist) and the Settings gear.
+- iPad: `NavigationSplitView` — sidebar with filters, grid, inspector.
+- Fast entry to the camera:
+  - Action button / Control Center / "New Scan" Shortcut;
+  - option in Settings: "Open directly to camera".
 
-## 7. Ключові флоу
+## 7. Key Flows
 
-### F1 · Перший запуск
+### F1 · First Launch
 ```mermaid
 flowchart LR
-    A[Запуск] --> B[Онбординг 1: Скануй що завгодно]
-    B --> C[Онбординг 2: Безкоштовно · Без акаунта · Open source]
-    C --> D[Онбординг 3: Можливості пристрою]
-    D -->|LiDAR є| E[Бібліотека: порожній стан + демо-модель]
-    D -->|LiDAR немає| E2[Бібліотека: обмежений режим + демо-модель]
-    E --> F[Сканувати] --> G[Пре-промпт камери] --> H[Системний запит] --> I[Камера: режим Об'єкт]
-    H -->|Відмова| J[Стан «Немає доступу до камери» + Відкрити Налаштування]
+    A[Launch] --> B["Onboarding 1: Scan anything"]
+    B --> C["Onboarding 2: Free · No account · Public source"]
+    C --> D["Onboarding 3: Device capabilities"]
+    D -->|Has LiDAR| E["Library: empty state + demo model"]
+    D -->|No LiDAR| E2["Library: limited mode + demo model"]
+    E --> F[Scan] --> G[Camera pre-prompt] --> H[System prompt] --> I["Camera: Object mode"]
+    H -->|Denied| J["No camera access state + Open Settings"]
 ```
 
-### F2 · Скан об'єкта (головний флоу)
+### F2 · Object Scan (Primary Flow)
 ```mermaid
 flowchart TD
-    A[Режим Об'єкт] --> B{Перший раз?}
-    B -->|так| C[Поради: поверхня · світло · відстань]
-    B -->|ні| D
-    C --> D[Виявлення: рамка навколо предмета]
-    D --> E[Прохід 1: обійти по колу]
-    E --> F{Прохід завершено}
-    F --> G{Предмет можна перевернути?}
-    G -->|так| H[Перевернути на бік → Прохід 2 → Прохід 3]
-    G -->|ні| I[Прохід з іншої висоти]
-    H --> K[Огляд зйомки]
+    A[Object mode] --> B{First time?}
+    B -->|Yes| C["Tips: surface · light · distance"]
+    B -->|No| D
+    C --> D["Detection: bounding box around object"]
+    D --> E["Pass 1: walk around in a circle"]
+    E --> F{Pass complete}
+    F --> G{Can the object be flipped?}
+    G -->|Yes| H["Turn on its side → Pass 2 → Pass 3"]
+    G -->|No| I["Pass from a different height"]
+    H --> K[Capture review]
     I --> K
-    F -->|Завершити раніше| K
-    K --> L{Якість}
-    L -->|На пристрої| M[Обробка у фоні + Live Activity]
-    L -->|Максимум на Mac| N[Надіслати на Mac]
-    L -->|Пізніше| O[Зберегти сирі дані]
-    M & N --> P[Переглядач: модель готова]
+    F -->|Finish early| K
+    K --> L{Quality}
+    L -->|On-device| M["Background processing + Live Activity"]
+    L -->|Max on Mac| N[Send to Mac]
+    L -->|Later| O[Save raw data]
+    M & N --> P["Viewer: model ready"]
 ```
 
-### F3 · Модель → друк / експорт
+### F3 · Model → Print / Export
 ```mermaid
 flowchart LR
-    V[Переглядач] --> E1{Мета}
-    E1 -->|3D-друк| PP[Підготовка до друку: перевірки → автофікс → масштаб мм] --> X1[3MF/STL → Bambu / Prusa / Files]
-    E1 -->|AR / сайт| EX[Експорт: пресет AR-Веб] --> X2[USDZ + GLB → Share]
-    E1 -->|Інше| EX2[Експорт: Розширено — формат · LOD · текстури · осі] --> X3[Share / Files / AirDrop]
+    V[Viewer] --> E1{Goal}
+    E1 -->|3D print| PP["Print prep: checks → auto-fix → scale in mm"] --> X1["3MF/STL → Bambu / Prusa / Files"]
+    E1 -->|AR / Web| EX["Export: AR / Web preset"] --> X2["USDZ + GLB → Share"]
+    E1 -->|Other| EX2["Export: Advanced — format · LOD · textures · axes"] --> X3["Share / Files / AirDrop"]
 ```
 
-### F4 · Mac-компаньйон
+### F4 · Mac Companion
 ```mermaid
 sequenceDiagram
     participant P as iPhone
     participant M as Mac
-    P->>M: Пошук (Bonjour) — «Mac поруч»
-    M-->>P: PIN-код на екрані Mac
-    P->>M: Введений PIN → спарено (один раз)
-    P->>M: Надіслати зйомку (прогрес передачі)
-    M-->>P: Прогрес обробки (видно на обох)
-    M-->>P: Готова модель «Максимум» → бейдж у бібліотеці
+    P->>M: Discovery (Bonjour) — "Nearby Mac"
+    M-->>P: PIN code on Mac screen
+    P->>M: Enter PIN → paired (one-time)
+    P->>M: Send capture (transfer progress)
+    M-->>P: Processing progress (visible on both)
+    M-->>P: Finished "Max" model → badge in Library
 ```
 
-## 8. Специфікація екранів
+## 8. Screen Specifications
 
-Шаблон для кожного екрана: **Мета · Елементи · Стани · Взаємодії/гаптика · iPad · Edge cases**. Кожен екран малюється в light і dark. Екрани зйомки — тільки в capture-темі (§10.1). Пріоритет — **MVP**, **v1.0** або **v2** (див. план).
+Template for every screen: **Goal · Elements · States · Interactions / haptics · iPad · Edge cases**. Every screen is designed in light and dark modes. Capture screens use the capture theme only (§10.1). Priority is **MVP**, **v1.0**, or **v2** (see the product plan).
 
 ---
 
 ### S01 · Launch — MVP
-- **Мета:** миттєвий старт (≤ 1 с до готової камери).
-- **Елементи:** системний launch screen: фон + знак. Ніякої анімації-заставки.
-- **Edge cases:** холодний старт після падіння веде на банер «Відновили незавершену обробку» в Бібліотеці.
+- **Goal:** instant startup (≤ 1 s to a ready camera).
+- **Elements:** system launch screen: background + logo mark. No splash animation.
+- **Edge cases:** cold launch after a crash shows a "Restored unfinished processing" banner in `Library`.
 
-### S02 · Онбординг (3 картки) — MVP
-- **Мета:** за 15 секунд пояснити цінність і можливості саме цього пристрою.
-- **Картка 1 «Скануй що завгодно»:** живий 3D-рендер демо-скану, який повільно обертається. Під ним три пункти: предмети, великі об'єкти, приміщення.
-- **Картка 2 «Твоє — назавжди»:** «Безкоштовно. Без акаунта. Без реклами. Все на пристрої. Відкритий код». П'ять іконок-тез, кожна в одному рядку.
-- **Картка 3 «Твій пристрій»:** таблиця можливостей пристрою з ✓ / частково / —: Об'єкт, Швидкий LiDAR, Приміщення, Mac-якість. Пояснення простими словами, наприклад: «iPad Pro 2020: об'єкти знімаються тут, обробляються на Mac».
-- **Взаємодії:** свайп, «Далі» / «Почати», «Пропустити» на 1–2 картці. Онбординг не повторюється, але доступний з Налаштувань.
-- **Стани:** пристрій без LiDAR — картка 3 показує обмежений режим чесно і без драматизму.
-- **iPad:** картки по центру з максимальною шириною ~560 pt.
+### S02 · Onboarding (3 Cards) — MVP
+- **Goal:** communicate the value and exact capabilities of this device in 15 seconds.
+- **Card 1 "Scan anything":** live 3D render of a demo scan slowly rotating. Beneath it, three items: objects, large items, rooms.
+- **Card 2 "Yours — forever":** "Free. No account. No ads. Everything on-device. Public source." Five icon-backed lines, one line each.
+- **Card 3 "Your device":** device capability table with ✓ / partial / —: `Object`, `Quick LiDAR`, `Room`, Mac quality. Plain-language explanation, e.g.: "iPad Pro 2020: objects are captured here and processed on Mac."
+- **Interactions:** swipe, "Next" / "Get Started", "Skip" on cards 1–2. Onboarding does not repeat, but remains accessible from `Settings`.
+- **States:** device without LiDAR — Card 3 presents limited mode honestly and without drama.
+- **iPad:** centered cards with a maximum width of ~560 pt.
 
-### S03 · Пре-промпти дозволів — MVP
-- **Мета:** пояснити, навіщо доступ, **перед** системним запитом.
-- **Камера:** показується при першому «Сканувати». Ілюстрація + «Камера і LiDAR потрібні для зйомки. Кадри не залишають пристрій».
-- **Локальна мережа:** лише при першому спарюванні з Mac. Пояснення: «щоб знайти твій Mac поруч».
-- **Стан «відмовлено»:** порожній стан на місці камери. Пояснення + кнопка «Відкрити Налаштування».
-- **Фото:** окремий дозвіл не потрібен, використовуємо PHPicker.
+### S03 · Permission Pre-Prompts — MVP
+- **Goal:** explain why access is needed **before** the system prompt appears.
+- **Camera:** shown on the first tap of "Scan". Illustration + "Camera and LiDAR are needed for scanning. Frames never leave your device."
+- **Local network:** shown only during first-time Mac pairing. Explanation: "to find your nearby Mac".
+- **"Denied" state:** empty state in place of the camera. Explanation + "Open Settings" button.
+- **Photos:** no separate permission required; use `PHPicker`.
 
-### S04 · Бібліотека (Home) — MVP
-- **Мета:** знайти, відкрити, продовжити роботу. Відчуття «мої скани в безпеці».
-- **Елементи:**
-  - заголовок (large title);
-  - пошук;
-  - фільтр-чипи: Усі · Об'єкти · Великі · Ділянки · Приміщення;
-  - сортування: дата, назва, розмір;
-  - сітка карток (S04-card);
-  - плаваюча кнопка **«Сканувати»**;
-  - у toolbar: індикатор черги (кільце прогресу з кількістю задач) і Налаштування.
-- **Картка скану:**
-  - превʼю: живе обертання при long-press або hover на iPad;
-  - назва;
-  - дата;
-  - іконка режиму;
-  - бейджі статусу: «Обробляється 42%» / «Помилка» / «Максимум (Mac)» / «Тільки сирі дані»;
-  - розмір на диску (вторинний текст).
-- **Стани:**
-  - **порожній**: ілюстрація, «Зроби перший скан» і демо-модель «Спробуй переглядач»;
-  - **завантаження індексу** (skeleton);
-  - **мало місця**: банер зі «Звільнити місце»;
-  - **відновлено після збою**: банер;
-  - **обмежений режим**: див. S27.
-- **Взаємодії:**
-  - tap — переглядач;
-  - контекстне меню (long-press): Перейменувати, Поділитися, Експорт, Дублювати, Показати у Files, Видалити;
-  - multi-select для пакетного експорту чи видалення;
-  - pull-to-refresh не потрібен.
-- **iPad:** sidebar з фільтрами і розділом «Недавно видалені», 3–5 колонок, inspector з деталями виділеного скану, drag & drop моделі в інші застосунки.
-- **Edge cases:** 500+ сканів (продуктивність сітки, lazy-превʼю), дуже довгі назви, скан без превʼю.
+### S04 · Library (Home) — MVP
+- **Goal:** find, open, and continue work. Convey the feeling that "my scans are safe".
+- **Elements:**
+  - title (large title);
+  - search;
+  - filter chips: All · Objects · Large · Areas · Rooms;
+  - sort: date, name, size;
+  - card grid (`S04-card`);
+  - floating **"Scan"** button;
+  - toolbar: queue indicator (progress ring with job count) and `Settings`.
+- **Scan card:**
+  - preview: live rotation on long-press or hover on iPad;
+  - name;
+  - date;
+  - mode icon;
+  - status badges: "Processing 42%" / "Error" / "Max (Mac)" / "Raw data only";
+  - size on disk (secondary text).
+- **States:**
+  - **empty**: illustration, "Make your first scan", and a demo model "Try the viewer";
+  - **index loading** (skeleton);
+  - **low storage**: banner with "Free up space";
+  - **recovered after crash**: banner;
+  - **limited mode**: see S27.
+- **Interactions:**
+  - tap — open `Viewer`;
+  - context menu (long-press): Rename, Share, Export, Duplicate, Show in Files, Delete;
+  - multi-select for batch export or deletion;
+  - pull-to-refresh is not needed.
+- **iPad:** sidebar with filters and "Recently Deleted", 3–5 columns, inspector with details of the selected scan, drag & drop of models into other apps.
+- **Edge cases:** 500+ scans (grid performance, lazy previews), very long names, scan without a preview.
 
-### S05 · Деталі скану (sheet) — MVP
-- **Мета:** уся правда про скан і дії з ним.
-- **Елементи:**
-  - режим, дата, пристрій, кількість кадрів і проходів;
-  - розміри bbox;
-  - трикутники;
-  - текстури;
-  - **точність ±мм** з поясненням методу;
-  - версія пайплайну;
-  - **сховище**: модель · сирі дані · разом.
-- **Дії:**
-  - Переобробити (з вибором якості);
-  - Обробити на Mac;
-  - Видалити сирі дані (з попередженням «переобробка стане неможливою»);
-  - Експорт сирого пакета;
-  - Нотатки (текстове поле).
-- **Стани:** сирі дані видалено, тому «Переобробити» неактивна з поясненням.
+### S05 · Scan Details (Sheet) — MVP
+- **Goal:** the complete truth about a scan and all actions for it.
+- **Elements:**
+  - mode, date, device, frame and pass counts;
+  - bounding-box dimensions;
+  - triangle count;
+  - textures;
+  - **±mm accuracy** with an explanation of the method;
+  - pipeline version;
+  - **storage**: model · raw data · total.
+- **Actions:**
+  - Reprocess (with quality selector);
+  - Process on Mac;
+  - Delete raw data (with warning: "reprocessing will no longer be possible");
+  - Export raw package;
+  - Notes (text field).
+- **States:** raw data deleted — "Reprocess" is disabled with an explanation.
 
-### S06 · Камера: мод-світчер — MVP
-- **Мета:** вибір режиму звично, як у системній Камері.
-- **Елементи:**
-  - внизу горизонтальний світчер: **Об'єкт · Швидкий LiDAR · Ділянка · Приміщення**; Splat — у v2;
-  - над ним головна дія режиму;
-  - зверху: закрити, підказки «?», індикатор нагріву або батареї (лише коли критично).
-- **Стани:**
-  - режим недоступний на пристрої: показаний приглушено, tap відкриває пояснення та альтернативу;
-  - **перший вхід у режим**: компактна картка «Для чого цей режим» з прикладами.
-- **Взаємодії:** свайп по камері вліво/вправо змінює режим (selection-гаптика). Режим запам'ятовується.
+### S06 · Camera: Mode Switcher — MVP
+- **Goal:** mode selection that feels familiar, just like the system Camera app.
+- **Elements:**
+  - bottom horizontal switcher: **`Object` · `Quick LiDAR` · `Area` · `Room`**; Splat in v2;
+  - primary action for the current mode above it;
+  - top bar: close, "?" tips, thermal or battery indicator (only when critical).
+- **States:**
+  - mode unavailable on device: shown dimmed; tapping opens an explanation and alternative;
+  - **first entry into a mode**: compact "What this mode is for" card with examples.
+- **Interactions:** swipe left/right on the camera view to switch modes (selection haptic). The selected mode is remembered.
 
-### S07 · Об'єкт — Підготовка (перший раз / за «?») — MVP
-- **Мета:** закрити три головні причини поганих сканів: фон, світло, рух.
-- **Елементи:** 3–4 кроки з короткими looped-відео (≤ 3 с, HEVC) або 3D-анімаціями:
-  1. Поклади предмет на матову контрастну поверхню.
-  2. Рівне розсіяне світло, без різких тіней.
-  3. Обходь повільно, предмет не рухається.
-  4. Блискуче чи прозоре — матуй або обери інший режим.
-- **Взаємодії:** «Зрозуміло» і «Більше не показувати».
+### S07 · Object — Preparation (First Time / via "?") — MVP
+- **Goal:** eliminate the three main causes of poor scans: background, lighting, and movement.
+- **Elements:** 3–4 steps with short looped videos (≤ 3 s, HEVC) or 3D animations:
+  1. Place the object on a matte, contrasting surface.
+  2. Use even, diffused light with no harsh shadows.
+  3. Move around slowly; keep the object still.
+  4. Shiny or transparent items — apply a matte coat or choose another mode.
+- **Interactions:** "Got it" and "Don't show again".
 
-### S08 · Об'єкт — Виявлення — MVP
-- **Мета:** користувач підтверджує, що саме сканує.
-- **Елементи:**
-  - системний ретикл / рамка `ObjectCaptureView`;
-  - наша підказка: «Наведи на предмет» → «Підлаштуй рамку» → «Почати»;
-  - кнопка **«Почати зйомку»** (основна);
-  - перемикач «Без рамки — це ділянка» веде в режим Ділянка.
-- **Стани:**
-  - предмет не знайдено (`objectNotDetected`): підказка + анімація;
-  - замало світла: блокувальна підказка;
-  - занадто близько / далеко.
-- **Взаємодії:** ручки рамки тягнуться (гаптика на межах). Подвійний tap скидає рамку.
+### S08 · Object — Detection — MVP
+- **Goal:** confirm exactly what the user is about to scan.
+- **Elements:**
+  - system reticle / bounding box (`ObjectCaptureView`);
+  - our prompt: "Aim at the object" → "Adjust the box" → "Start";
+  - **"Start capture"** button (primary);
+  - toggle "No box — this is an area" leading to `Area` mode.
+- **States:**
+  - object not found (`objectNotDetected`): prompt + animation;
+  - not enough light: blocking prompt;
+  - too close / too far.
+- **Interactions:** bounding-box handles are draggable (haptics at bounds). Double-tap resets the box.
 
-### S09 · Об'єкт — Зйомка — MVP (ключовий екран)
-- **Мета:** провести користувача по колу без погляду в екран.
-- **Елементи:**
-  - системний capture dial і point cloud;
-  - **чип-підказка** — одна, згори по центру, з іконкою (§10.1): «Повільніше» · «Більше світла» · «Ближче» · «Далі» · «Повернись до предмета» · «Достатньо кадрів для цієї висоти»;
-  - лічильник кадрів «84 / 200» (моноширинні цифри);
-  - індикатор проходу «Прохід 1 з 3»;
-  - кнопки: Пауза, Завершити прохід;
-  - опційно перемикач «Автозйомка / Ручна»: у ручному режимі велика кнопка затвора.
-- **Стани:**
-  - зйомка;
-  - пауза;
-  - **нагрів `.serious`**: банер «Пристрій нагрівся — якість прев'ю знижено»;
-  - **нагрів `.critical`**: модальна пауза «Дай пристрою охолонути», з таймером і рекомендацією;
-  - **переривання**: дзвінок, згортання; повернення в той самий стан без втрати кадрів;
-  - **мало місця**: попередження за ~500 МБ;
-  - **трекінг втрачено**: «Повернись до місця, де зупинився» з візуальним маркером.
-- **Гаптика:**
-  - легкий тік на кожен кадр (вимикається);
-  - середній — на заповнений сегмент дуги;
-  - success — на завершений прохід;
-  - warning — на нову проблему (не частіше ніж раз на 2 с).
-- **Доступність:** VoiceOver оголошує прогрес раз на 25% і кожну нову проблему; опційні аудіо-тони, що змінюють висоту з покриттям.
-- **Edge cases:** ліміт кадрів пристрою досягнуто («Готово для цього пристрою; ще кадри — для Mac»), батарея < 10%.
+### S09 · Object — Capture — MVP (Key Screen)
+- **Goal:** guide the user around the object without needing to stare at the screen.
+- **Elements:**
+  - system capture dial and point cloud;
+  - **feedback chip** — single, top-center, with icon (§10.1): "Slow down" · "More light" · "Move closer" · "Move back" · "Return to the object" · "Enough frames for this height";
+  - frame counter "84 / 200" (monospaced digits);
+  - pass indicator "Pass 1 of 3";
+  - buttons: Pause, Finish pass;
+  - optional "Auto capture / Manual" toggle: manual mode displays a large shutter button.
+- **States:**
+  - capturing;
+  - paused;
+  - **thermal `.serious`**: banner "Device is warm — preview quality lowered";
+  - **thermal `.critical`**: modal pause "Let the device cool down", with a timer and guidance;
+  - **interruption**: phone call, app backgrounding; resumes in the exact same state without losing frames;
+  - **low storage**: warning at ~500 MB remaining;
+  - **tracking lost**: "Return to where you stopped" with a visual marker.
+- **Haptics:**
+  - light tick on each frame (toggleable);
+  - medium — when an arc segment fills;
+  - success — when a pass finishes;
+  - warning — on a new issue (no more than once every 2 s).
+- **Accessibility:** VoiceOver announces progress every 25% and every new issue; optional audio tones that shift in pitch with coverage.
+- **Edge cases:** device frame limit reached ("Ready for this device; extra frames are for Mac"), battery < 10%.
 
-### S10 · Об'єкт — Між проходами — MVP
-- **Мета:** пояснити перевертання, щоб у моделі було дно.
-- **Елементи:** ілюстрація або 3D «поклади на бік» та три варіанти:
-  - **«Перевернути»** (рекомендовано);
-  - «Не перевертається: знімати з іншої висоти»;
-  - «Завершити зйомку».
-  
-  Підказка: «Друкуєш? Перевертання дає закрите дно».
-- **Стани:** `objectNotFlippable` (бідна текстура) — варіант «Перевернути» приглушений, з поясненням.
+### S10 · Object — Between Passes — MVP
+- **Goal:** explain flipping so the model has a closed underside.
+- **Elements:** illustration or 3D guide "turn on its side" and three choices:
+  - **"Flip"** (recommended);
+  - "Can't flip: shoot from another height";
+  - "Finish capture".
 
-### S11 · Огляд зйомки — MVP
-- **Мета:** вирішити, що робити далі, бачачи якість зйомки.
-- **Елементи:**
-  - превʼю point cloud;
-  - статистика: кадри, проходи, покриття;
-  - попередження: «мало кадрів знизу», «розмиті кадри: 6 — буде виключено»;
-  - **вибір якості**:
-    - **На пристрої** — «~3–5 хв, до 50 тис. трикутників»;
-    - **Максимум на Mac** — «потрібен Mac поруч» (стан: не спарено → «Налаштувати»);
-    - **Пізніше** — «збережемо сирі дані»;
-  - поле назви з автоназвою «Скан 5 гру 14:32».
-- **Взаємодії:** «Обробити» (основна) або «Доснімати» (повернення в S09).
+  Hint: "3D printing? Flipping gives you a closed bottom."
+- **States:** `objectNotFlippable` (low-texture surface) — "Flip" is dimmed with an explanation.
 
-### S12 · Швидкий LiDAR — Зйомка — MVP
-- **Мета:** миттєвий меш великих об'єктів і сцен; fallback для iPad Pro 2020.
-- **Елементи:**
-  - живий меш поверх камери, розфарбований за впевненістю/покриттям (§10.1);
-  - кнопка Запис / Стоп;
-  - індикатор розміру сцени;
-  - підказка відстані до поверхні (оптимум 0.3–3 м);
-  - перемикач деталізації (Звичайна / Висока), що впливає на розмір вокселя;
-  - «Обмежити область» (бокс, опційно);
-  - лічильник часу.
-- **Стани:** запис; пауза; фіналізація (≤ 5 с, прогрес); нагрів (адаптивне зниження частоти з повідомленням); надто далеко або близько; швидкий рух.
-- **Взаємодії:** Стоп → фіналізація → одразу Переглядач.
+### S11 · Capture Review — MVP
+- **Goal:** decide the next step with full visibility into capture quality.
+- **Elements:**
+  - point cloud preview;
+  - stats: frames, passes, coverage;
+  - warnings: "few frames from underneath", "blurry frames: 6 — will be excluded";
+  - **quality choice**:
+    - **On-device** — "~3–5 min, up to 50k triangles";
+    - **Max on Mac** — "requires a nearby Mac" (unpaired state → "Set up");
+    - **Later** — "saves raw data";
+  - name field pre-filled with an auto-name such as "Scan Dec 5 14:32".
+- **Interactions:** "Process" (primary) or "Add more shots" (returns to S09).
 
-### S13 · Ділянка — Зйомка — v1.0
-Варіант S09 без рамки об'єкта. Підказка «Знімай під кількома кутами, перекриття кадрів 70%». Попередження, коли область > ~2 м: «Для великих ділянок краще Швидкий LiDAR».
+### S12 · Quick LiDAR — Capture — MVP
+- **Goal:** instant mesh of large objects and scenes; fallback for iPad Pro 2020.
+- **Elements:**
+  - live mesh over the camera, colored by confidence/coverage (§10.1);
+  - Record / Stop button;
+  - scene size indicator;
+  - surface distance prompt (optimal 0.3–3 m);
+  - detail toggle (Standard / High), adjusting voxel size;
+  - "Bound region" (optional box);
+  - elapsed timer.
+- **States:** recording; paused; finalizing (≤ 5 s, progress); thermal (adaptive rate reduction with notice); too far or too close; moving too fast.
+- **Interactions:** Stop → finalize → straight into `Viewer`.
 
-### S14 · Приміщення — Зйомка й огляд — v1.0
-- **Мета:** план і 3D кімнати.
-- **Зйомка:**
-  - коучинг RoomPlan (наш стиль або системний `RoomCaptureView`, рішення після S-спайку);
-  - живий 3D-контур (стіни, двері, вікна, меблі);
-  - список кімнат;
-  - «Додати кімнату»;
-  - «Завершити».
-- **Огляд:**
-  - вкладки **План** (2D, розміри стін, площа) і **3D** (текстурований меш або параметрика);
-  - редагування назв кімнат;
-  - **калібрування**: «Виміряй рулеткою одну стіну» → поправка масштабу;
-  - експорт: PNG / PDF / DXF плану, USDZ / OBJ.
-- **Стани:** пропущені ділянки («повернись у кут»), збій мультикімнатного об'єднання з пропозицією зберегти кімнати окремо.
+### S13 · Area — Capture — v1.0
+Variant of S09 without the object bounding box. Prompt: "Shoot from multiple angles with 70% frame overlap." Warning when the region exceeds ~2 m: "For large areas, `Quick LiDAR` works better."
 
-### S15 · Черга обробки — MVP
-- **Мета:** прозорість довгих процесів.
-- **Елементи:** список задач: превʼю, назва, **етапи** (Підготовка кадрів → Реконструкція → Текстури → Збереження), %, приблизний час; «Скасувати»; «Обробити на Mac замість цього».
-- **Стани:**
-  - у фоні: Live Activity (§13);
-  - **помилка**: людська причина + дія, наприклад «Замало кадрів з перекриттям → Доснімати / Спробувати на Mac». Сирі дані завжди лишаються;
-  - відновлено після переривання;
-  - очікує Mac.
-- **Сповіщення:** «Модель готова» з превʼю. Запит дозволу на сповіщення — після першої обробки, а не на старті.
+### S14 · Room — Capture and Review — v1.0
+- **Goal:** floor plan and 3D model of a room.
+- **Capture:**
+  - RoomPlan coaching (our style or system `RoomCaptureView`, decided after the S-spike);
+  - live 3D outline (walls, doors, windows, furniture);
+  - room list;
+  - "Add room";
+  - "Finish".
+- **Review:**
+  - **Plan** (2D, wall dimensions, area) and **3D** (textured mesh or parametric) tabs;
+  - edit room names;
+  - **calibration**: "Measure one wall with a tape measure" → scale correction;
+  - export: PNG / PDF / DXF plan, USDZ / OBJ.
+- **States:** missed areas ("turn into the corner"), multi-room merge failure offering to save rooms separately.
 
-### S16 · Переглядач моделі — MVP (ключовий екран)
-- **Мета:** «вау» від результату + швидкий шлях до мети.
-- **Елементи:**
-  - повноекранна 3D-сцена (§10.7);
-  - верхня панель: назад, назва, «…»;
-  - **нижня скляна панель дій**: Редагувати · Виміряти · Друк · AR · Експорт;
-  - перемикач відображення: Текстура · Глина (matcap) · Сітка · Точність (heatmap впевненості);
-  - оверлей-інфо (згортається): розміри Ш×Г×В в одиницях, трикутники, розмір файлу, якість (На пристрої / Максимум).
-- **Взаємодії:** обертання 1 пальцем, zoom pinch, pan 2 пальцями, подвійний tap фокусує точку, кнопка «скинути вид». При першому відкритті — плавний turntable 1 оберт, якщо не ввімкнено Reduce Motion.
-- **Стани:** завантаження (превʼю-thumbnail → модель); модель важка (LOD-перемикання непомітне); пошкоджений файл («Переобробити із сирих даних»).
-- **iPad:** inspector праворуч з деталями (S05) і параметрами відображення; клавіатурні скорочення (R — скинути, 1–4 — режими).
+### S15 · Processing Queue — MVP
+- **Goal:** transparency for long-running jobs.
+- **Elements:** task list: preview, name, **stages** (Preparing frames → Reconstruction → Textures → Saving), %, ETA; "Cancel"; "Process on Mac instead".
+- **States:**
+  - in background: Live Activity (§13);
+  - **error**: plain-language cause + action, e.g., "Not enough overlapping frames → Add more shots / Try on Mac". Raw data is always preserved;
+  - resumed after interruption;
+  - waiting for Mac.
+- **Notifications:** "Model ready" with preview. Notification permission is requested after the first processing job, not at app launch.
 
-### S17 · Редагування — MVP (базове) / v1.0 (розширене)
-- **Мета:** очистити модель за хвилину.
-- **Інструменти** (нижній скляний тулбар, по одному активному):
+### S16 · Model Viewer — MVP (Key Screen)
+- **Goal:** deliver the "wow" moment from the result + a fast path to the user's goal.
+- **Elements:**
+  - full-screen 3D scene (§10.7);
+  - top bar: back, title, "…";
+  - **bottom glass action bar**: `Edit` · `Measure` · `Print` · `AR` · `Export`;
+  - display switcher: Texture · Clay (matcap) · Wireframe · Accuracy (confidence heatmap);
+  - collapsible info overlay: W×D×H dimensions in current units, triangle count, file size, quality (On-device / Max).
+- **Interactions:** 1-finger orbit, pinch zoom, 2-finger pan, double-tap to focus a point, "reset view" button. On first open, a smooth 1-turn turntable animation plays unless Reduce Motion is enabled.
+- **States:** loading (preview thumbnail → model); heavy model (seamless LOD switching); corrupted file ("Reprocess from raw data").
+- **iPad:** right-side inspector with `Scan details` (S05) and display controls; keyboard shortcuts (`R` reset, `1–4` display modes).
 
-| Інструмент | Поведінка | Пріоритет |
+### S17 · Edit — MVP (Basic) / v1.0 (Advanced)
+- **Goal:** clean up a model in under a minute.
+- **Tools** (bottom glass toolbar, one active at a time):
+
+| Tool | Behavior | Priority |
 |---|---|---|
-| **Обрізати (бокс)** | 3D-бокс з ручками на гранях і кутах, кольори осей X/Y/Z + підписи | MVP |
-| **Зріз площиною** | площина з гізмо обертання, «залишити вище / нижче» | MVP |
-| **Прибрати підлогу** | автодетекція площини, один tap | MVP |
-| **Вирівняти** | «до землі» (авто) + вільне обертання з прив'язкою 15° | MVP |
-| **Масштаб** | «відома відстань»: 2 точки → ввести реальне значення в мм | MVP |
-| **Спростити** | слайдер трикутників з живим лічильником і розміром | v1.0 |
-| **Закрити дірки** | авто + превʼю того, що додано (інший колір) | v1.0 |
-| **Прибрати шматки** | видалити дрібні відірвані фрагменти (слайдер порогу) | v1.0 |
+| **Crop (box)** | 3D box with face and corner handles, X/Y/Z axis colors + labels | MVP |
+| **Plane slice** | plane with rotation gizmo, "keep above / below" | MVP |
+| **Remove floor** | automatic plane detection, single tap | MVP |
+| **Align** | "to ground" (auto) + free rotation with 15° snapping | MVP |
+| **Scale** | "known distance": 2 points → enter real measurement in mm | MVP |
+| **Simplify** | triangle slider with live triangle count and file size | v1.0 |
+| **Fill holes** | auto + preview of added geometry (distinct color) | v1.0 |
+| **Remove islands** | remove small detached fragments (threshold slider) | v1.0 |
 
-- **Загальне:** Undo / Redo (також жест трьома пальцями і shake за налаштуваннями ОС); «Готово» відкриває вибір «Зберегти як нову версію» (за замовчуванням) або «Перезаписати». Оригінал не губиться ніколи.
-- **Стани:** операція триває (неблокувальний прогрес); операція неможлива (пояснення).
+- **General:** Undo / Redo (also three-finger gesture and shake per OS settings); "Done" opens a choice between "Save as new version" (default) or "Overwrite". The original is never lost.
+- **States:** operation in progress (non-blocking progress); operation impossible (explanation).
 
-### S18 · Вимірювання — v1.0
-- Пін-точки на поверхні (лупа при перетягуванні, Apple Pencil на iPad), відрізки з підписами, bbox-розміри, площа (Приміщення).
-- **«Перевірити точність»**: ввести реально виміряне значення → показ похибки → «Відкалібрувати масштаб».
-- Одиниці: мм / см / м / дюйми (за локаллю, перемикач).
+### S18 · Measure — v1.0
+- Surface pin points (magnifier loupe while dragging, Apple Pencil on iPad), labeled segments, bounding-box dimensions, area (`Room`).
+- **"Check accuracy"**: enter an actually measured value → show error → "Calibrate scale".
+- Units: mm / cm / m / inches (locale default, toggleable).
 
-### S19 · Підготовка до друку — v1.0
-- **Мета:** від скану до файлу для слайсера без Meshmixer.
-- **Елементи — чекліст** (кожен пункт: статус ✓ / ⚠ / ✕ + «Виправити»):
-  1. Закритий меш (watertight);
-  2. Пласка основа: слайдер висоти зрізу + превʼю площини;
-  3. Масштаб: поле в мм для найбільшого виміру або % + прив'язка пропорцій;
-  4. Тонкі стінки: heatmap на моделі, поріг у мм;
-  5. Орієнтація на столі.
-- **Дії:** «Виправити все» (авто) → **Експорт 3MF** (основна) / STL → share sheet з рекомендованими Bambu Studio / Bambu Handy / PrusaSlicer.
-- **Стани:** не вдалося закрити меш → порада «Обробити на Mac у Максимум» або «Перезняти з перевертанням».
+### S19 · Print Prep — v1.0
+- **Goal:** go from scan to slicer-ready file without Meshmixer.
+- **Elements — checklist** (each item: status ✓ / ⚠ / ✕ + "Fix"):
+  1. Closed mesh (watertight);
+  2. Flat base: slice-height slider + plane preview;
+  3. Scale: mm input for the largest dimension or % + aspect-ratio lock;
+  4. Thin walls: heatmap on the model, threshold in mm;
+  5. Build-plate orientation.
+- **Actions:** "Fix all" (auto) → **Export 3MF** (primary) / STL → share sheet with suggested Bambu Studio / Bambu Handy / PrusaSlicer.
+- **States:** unable to close mesh → suggestion "Process on Mac in Max quality" or "Rescan with flipping".
 
-### S20 · Експорт (sheet) — MVP
-- **Мета:** правильний файл без знання форматів.
-- **Пресети** (великі картки):
-  - **3D-друк** — STL / 3MF;
-  - **AR і сайти** — USDZ + GLB;
-  - **Гра / 3D-редактор** — GLB / OBJ + текстури;
-  - **Хмара точок** — PLY;
-  - **Сирі дані** — зображення + пози (COLMAP / Nerfstudio).
-- **«Розширено»** (розгортається):
-  - формат;
-  - деталізація (слайдер з **живим** лічильником трикутників і розміром файлу);
-  - розмір текстур (1K / 2K / 4K / оригінал);
-  - одиниці;
-  - вісь «вгору» (Y / Z);
-  - центрувати в нулі;
-  - назва файлу.
-- **Куди:** Поділитися (share sheet) · Зберегти у Files · AirDrop.
-- **Стани:** генерація (прогрес); формат недоступний для цього типу скану (наприклад, STL для хмари точок) з поясненням; готово (тост + «Показати у Files»).
-- **Відсутнє за принципом:** замки, «Pro», ліміти.
+### S20 · Export (Sheet) — MVP
+- **Goal:** produce the right file without needing to know 3D formats.
+- **Presets** (large cards):
+  - **3D Printing** — STL / 3MF;
+  - **AR & Web** — USDZ + GLB;
+  - **Game / 3D Editor** — GLB / OBJ + textures;
+  - **Point Cloud** — PLY;
+  - **Raw data** — images + poses (COLMAP / Nerfstudio).
+- **"Advanced"** (expandable):
+  - format;
+  - detail level (slider with **live** triangle count and file size);
+  - texture size (1K / 2K / 4K / original);
+  - units;
+  - up axis (Y / Z);
+  - center at origin;
+  - filename.
+- **Destination:** Share (share sheet) · Save to Files · AirDrop.
+- **States:** generating (progress); format unavailable for this scan type (e.g., STL for a point cloud) with explanation; complete (toast + "Show in Files").
+- **Absent by principle:** locks, "Pro" badges, limits.
 
 ### S21 · AR — MVP
-Системний AR Quick Look (USDZ) у масштабі 1:1. Специфікуємо лише вхід (кнопка AR у S16) і повернення. Підказка на першому вході: «Модель у реальному розмірі: порівняй з оригіналом».
+System AR Quick Look (USDZ) at 1:1 scale. We only specify entry (the AR button in S16) and return. First-time hint: "Model at true size: compare it side-by-side with the original."
 
-### S22 · Спарювання з Mac (iOS) — v1.0
-- **Елементи:** список Mac поблизу (ім'я, статус), «Як встановити Mac-компаньйон» (посилання + QR для Mac), введення PIN (6 цифр, autofill), список спарених пристроїв з «Забути».
-- **Стани:** не знайдено (чекліст: та сама Wi-Fi, застосунок відкритий на Mac, дозвіл локальної мережі); з'єднання втрачено під час передачі (автодокачування); Mac зайнятий (у черзі, позиція).
+### S22 · Mac Pairing (iOS) — v1.0
+- **Elements:** list of nearby Macs (name, status), "How to install Mac Companion" (link + QR for Mac), 6-digit PIN entry (autofill), list of paired devices with "Forget".
+- **States:** not found (checklist: same Wi-Fi, app open on Mac, local network permission); connection lost during transfer (auto-resume); Mac busy (queued, position shown).
 
-### S23 · Налаштування — MVP
-- **Секції:**
-  - **Сканування**: автозйомка, гаптика кадрів, аудіо-підказки, відкривати одразу камеру;
-  - **Обробка**: якість за замовчуванням, «обробляти лише на зарядці» (опційно);
-  - **Експорт**: пресет, одиниці, вісь;
-  - **Сховище** (S24);
-  - **Mac-компаньйон** (S22);
-  - **Мова** (системний перехід у налаштування застосунку);
-  - **Допомога**: поради (S26), повідомити про проблему;
-  - **Про застосунок** (S25).
-- **Без:** акаунта, входу, «Оцініть нас».
+### S23 · Settings — MVP
+- **Sections:**
+  - **Scanning**: auto capture, frame haptics, audio prompts, open directly to camera;
+  - **Processing**: default quality, "process only while charging" (optional);
+  - **Export**: preset, units, up axis;
+  - **Storage** (S24);
+  - **Mac Companion** (S22);
+  - **Language** (system link to app settings);
+  - **Help**: tips (S26), report an issue;
+  - **About** (S25).
+- **Excluded:** account, sign-in, "Rate us".
 
-### S24 · Сховище — MVP
-Діаграма зайнятого місця (моделі / сирі дані / кеш), список сканів за розміром, пакетна дія «Видалити сирі дані старші за N днів» з попередженням, «Очистити кеш».
+### S24 · Storage — MVP
+Storage usage chart (models / raw data / cache), list of scans sorted by size, batch action "Delete raw data older than N days" with warning, "Clear cache".
 
-### S25 · Про застосунок · Open source · Приватність — MVP
-- Версія.
-- **«Відкритий код на GitHub»**.
-- Ліцензія (Apache-2.0).
-- Ліцензії сторонніх бібліотек (список).
-- Маніфест приватності людською мовою: «Ми не збираємо жодних даних. Нічого не надсилається з пристрою, крім передачі на твій Mac».
-- Контриб'ютори.
-- Посилання «Підтримати проєкт» — лише на сайт / GitHub Sponsors, без IAP.
+### S25 · About · Public Source · Privacy — MVP
+- Version.
+- **"Source on GitHub"**.
+- License (**PolyForm Perimeter 1.0.1**).
+- Third-party library licenses (list).
+- Plain-language privacy manifesto: "We collect no data at all. Nothing is sent off your device except transfers to your own Mac."
+- Contributors.
+- "Support the project" link — website / GitHub Sponsors only, no IAP.
 
-### S26 · Поради зі сканування — MVP (контент мінімальний) / v1.0
-Картки-статті: дрібні предмети, блискучі і прозорі, темні, поворотний стіл, перевертання, кімнати, світло, що робити з помилками. Формат: коротке відео або 3D + 3–5 тез. Контекстні посилання сюди з помилок і підказок.
+### S26 · Scanning Tips — MVP (Minimal Content) / v1.0
+Article cards: small objects, shiny and transparent items, dark items, turntables, flipping, rooms, lighting, troubleshooting errors. Format: short video or 3D visual + 3–5 bullet points. Contextually linked from error messages and hints.
 
-### S27 · Обмежений режим (пристрій без LiDAR) — MVP
-- **Мета:** застосунок корисний і чесний на будь-якому пристрої (обов'язково для App Review).
-- **Елементи:**
-  - Бібліотека з демо-моделлю та імпортом (Files / AirDrop / «Відкрити в»);
-  - переглядач, експорт і AR працюють повністю;
-  - замість «Сканувати» — картка «Для сканування потрібен iPhone Pro або iPad Pro з LiDAR» + список сумісних пристроїв + (v2) «Фото-режим скоро».
-- **Тон:** без звинувачень і продажу заліза.
+### S27 · Limited Mode (Device Without LiDAR) — MVP
+- **Goal:** the app stays useful and honest on every device (required for App Review).
+- **Elements:**
+  - `Library` with a demo model and file import (Files / AirDrop / "Open in");
+  - `Viewer`, `Export`, and AR work in full;
+  - in place of "Scan" — a card: "Scanning requires an iPhone Pro or iPad Pro with LiDAR" + list of compatible devices + (v2) "Photo mode coming soon".
+- **Tone:** no blame and no hardware upsell.
 
-### S28 · Імпорт — MVP
-«Відкрити в…» / share-to-app / document picker для USDZ, OBJ (+ZIP з текстурами), GLB, PLY, STL, SPZ (v2), `.scan` (наш пакет). Прогрес, помилка формату з поясненням, після імпорту відкривається переглядач.
+### S28 · Import — MVP
+"Open in…" / share-to-app / document picker for USDZ, OBJ (+ZIP with textures), GLB, PLY, STL, SPZ (v2), and `.scan` (our package). Shows progress, format errors with clear explanations, and opens `Viewer` upon completion.
 
-### S29 · Глобальні стани й переривання — MVP
-Єдиний набір патернів для: камера зайнята іншим застосунком, дзвінок, критичний нагрів, мало місця, низький заряд, втрата трекінгу, падіння під час обробки (відновлення), відсутній файл. Для кожного: іконка, заголовок ≤ 5 слів, пояснення ≤ 2 речень, **одна** основна дія.
+### S29 · Global States and Interruptions — MVP
+A unified set of patterns for: camera in use by another app, incoming phone call, critical thermal state, low storage, low battery, tracking lost, crash during processing (recovery), and missing file. For each: icon, title ≤ 5 words, explanation ≤ 2 sentences, **one** primary action.
 
 ---
 
-### Mac-компаньйон — v1.0
+### Mac Companion — v1.0
 
-| Екран | Зміст |
+| Screen | Contents |
 |---|---|
-| **M01 · Головне вікно** | sidebar: Черга · Готові · Пристрої; деталь задачі: превʼю, етапи, параметри, лог; drag & drop папки з фото (бонус для desktop-користувачів) |
-| **M02 · Спарювання** | великий PIN (6 цифр) + QR; список спарених пристроїв |
-| **M03 · Параметри задачі** | деталізація (Medium / Full / Raw / Custom: полігони, текстури до 16K), quad-mesh, **тренувати splat** (v2), «повернути на iPhone автоматично» |
-| **M04 · Налаштування** | тека результатів, обмеження ресурсів («не більше N GPU-задач»), автозапуск при вході |
-| **Menu bar extra** | стан черги, % поточної задачі, «Відкрити» |
+| **M01 · Main Window** | sidebar: Queue · Completed · Devices; task detail: preview, stages, parameters, log; drag & drop a folder of photos (bonus for desktop users) |
+| **M02 · Pairing** | large PIN (6 digits) + QR; list of paired devices |
+| **M03 · Task Settings** | detail level (Medium / Full / Raw / Custom: polygon count, textures up to 16K), quad-mesh, **train splat** (v2), "send back to iPhone automatically" |
+| **M04 · Settings** | output folder, resource limits ("at most N GPU tasks"), launch at login |
+| **Menu bar extra** | queue status, % of current job, "Open" |
 
-## 9. Інвентар компонентів
+## 9. Component Inventory
 
-Кожен компонент: варіанти, стани (default / pressed / disabled / focused / loading), light / dark / capture, Dynamic Type (до AX5, крім HUD — до XXXL), RTL-дзеркалення.
+Every component includes: variants, states (default / pressed / disabled / focused / loading), light / dark / capture themes, Dynamic Type (up to AX5, except HUD up to XXXL), and RTL mirroring.
 
-| Компонент | Нотатки |
+| Component | Notes |
 |---|---|
-| `ScanButton` (плаваюча, Бібліотека) | Liquid Glass, ≥ 64 pt, іконка + підпис |
-| `ShutterButton` (камера) | 72–80 pt; стани: idle / recording / processing / disabled |
-| `ModeSwitcher` | горизонтальний, як у Камері; недоступний режим — приглушений |
-| `FeedbackChip` | іконка + ≤ 3 слова; типи: info / warning / blocking |
-| `PassIndicator` | «Прохід 1 з 3» + міні-ілюстрація стану предмета |
-| `CaptureCounter` | моноширинні цифри, «84 / 200» |
-| `ThermalBanner` / `StorageBanner` | неблокувальні банери в HUD |
-| `ScanCard` | превʼю, назва, мета, статус-бейдж, розмір |
-| `StatusBadge` | Обробляється (з %) / Помилка / Максимум / Сирі дані / Імпорт |
-| `ProgressStages` | лінійні етапи + % + ETA |
-| `QualityPicker` | 3 картки з поясненням часу і результату |
-| `PresetCard` (Експорт) | іконка мети + формати + орієнтовний розмір |
-| `FormatRow` | назва формату, опис, розширення |
-| `LiveEstimate` | трикутники + розмір файлу, оновлюються при русі слайдера |
-| `ChecklistRow` (Друк) | статус ✓ / ⚠ / ✕ + «Виправити» |
-| `DeviceCapabilityRow` | функція + статус + пояснення |
-| `AccuracyBadge` | «±2 мм» + метод (LiDAR / калібрування / Mac) |
-| `DimensionLabel` (3D) | підписи розмірів у сцені, завжди читабельні (білборд, обводка) |
-| `Gizmo3D` | бокс, площина, обертання; кольори осей + **літери X / Y / Z** |
-| `MeasurePin` | пін, лупа при перетягуванні |
-| `StorageMeter` | сегментована смуга з легендою |
-| `EmptyState` | ілюстрація / 3D + заголовок + 1 дія |
-| `InterruptState` | для S29 |
-| `Toast` | короткі підтвердження («Збережено у Files») |
-| `TipCard` | поради зі сканування |
-| `LiveActivity` / `Widget` | див. §13 |
+| `ScanButton` (floating, Library) | Liquid Glass, ≥ 64 pt, icon + label |
+| `ShutterButton` (camera) | 72–80 pt; states: idle / recording / processing / disabled |
+| `ModeSwitcher` | horizontal, like Camera; unavailable mode is dimmed |
+| `FeedbackChip` | icon + ≤ 3 words; types: info / warning / blocking |
+| `PassIndicator` | "Pass 1 of 3" + mini illustration of object state |
+| `CaptureCounter` | monospaced digits, "84 / 200" |
+| `ThermalBanner` / `StorageBanner` | non-blocking HUD banners |
+| `ScanCard` | preview, name, metadata, status badge, size |
+| `StatusBadge` | Processing (with %) / Error / Max / Raw data / Imported |
+| `ProgressStages` | linear stages + % + ETA |
+| `QualityPicker` | 3 cards explaining time and output |
+| `PresetCard` (Export) | goal icon + formats + estimated size |
+| `FormatRow` | format name, description, extension |
+| `LiveEstimate` | triangle count + file size, updating as the slider moves |
+| `ChecklistRow` (Print) | status ✓ / ⚠ / ✕ + "Fix" |
+| `DeviceCapabilityRow` | feature + status + explanation |
+| `AccuracyBadge` | "±2 mm" + method (LiDAR / calibrated / Mac) |
+| `DimensionLabel` (3D) | in-scene dimension labels, always legible (billboard, outline) |
+| `Gizmo3D` | box, plane, rotation; axis colors + **letters X / Y / Z** |
+| `MeasurePin` | pin, magnifier loupe while dragging |
+| `StorageMeter` | segmented bar with legend |
+| `EmptyState` | illustration / 3D + title + 1 action |
+| `InterruptState` | for S29 |
+| `Toast` | brief confirmations ("Saved to Files") |
+| `TipCard` | scanning tips |
+| `LiveActivity` / `Widget` | see §13 |
 
-## 10. Візуальна система
+## 10. Visual System
 
-### 10.1 Колір — семантичні токени (значення пропонує дизайнер у концепті)
+### 10.1 Color — Semantic Tokens (values proposed by the designer in the concept)
 
-| Група | Токени | Примітки |
+| Group | Tokens | Notes |
 |---|---|---|
-| Фони | `bg.primary` · `bg.secondary` · `bg.elevated` · `bg.capture` (майже чорний) · `bg.viewer` (градієнт сцени) | |
-| Текст | `fg.primary` · `fg.secondary` · `fg.tertiary` · `fg.onAccent` | контраст AA |
-| Бренд | `accent` · `accent.pressed` · `accent.subtle` | один акцент |
-| Семантика | `state.success` · `state.warning` · `state.danger` · `state.info` | системні відтінки як база |
-| **Покриття / впевненість** | `coverage.none` · `coverage.partial` · `coverage.good` | **не червоний/зелений**; різниця і за яскравістю, і за патерном (none — штрихування або напівпрозорість) |
-| Точність (heatmap) | послідовна шкала з 5 кроків | colorblind-safe (на кшталт viridis/cividis), з легендою в мм |
-| Осі | `axis.x` · `axis.y` · `axis.z` | конвенція R / G / B + обов'язкові літери |
-| Вимірювання | `measure.line` · `measure.label.bg` | читабельно на будь-якій текстурі |
+| Backgrounds | `bg.primary` · `bg.secondary` · `bg.elevated` · `bg.capture` (near-black) · `bg.viewer` (scene gradient) | |
+| Text | `fg.primary` · `fg.secondary` · `fg.tertiary` · `fg.onAccent` | AA contrast |
+| Brand | `accent` · `accent.pressed` · `accent.subtle` | single accent |
+| Semantic | `state.success` · `state.warning` · `state.danger` · `state.info` | system hues as baseline |
+| **Coverage / confidence** | `coverage.none` · `coverage.partial` · `coverage.good` | **never red/green**; distinguish by both luminance and pattern (`none` uses hatching or translucency) |
+| Accuracy (heatmap) | 5-step sequential scale | colorblind-safe (e.g., viridis/cividis), with a legend in mm |
+| Axes | `axis.x` · `axis.y` · `axis.z` | R / G / B convention + mandatory letter labels |
+| Measurement | `measure.line` · `measure.label.bg` | legible over any texture |
 
-Теми: **Light**, **Dark**, **Capture** (завжди темна, максимальний контраст над камерою). Світла тема для Бібліотеки та Налаштувань обов'язкова; переглядач за замовчуванням темний (налаштовується).
+Themes: **Light**, **Dark**, **Capture** (always dark, maximum contrast over the camera feed). Light mode is required for `Library` and `Settings`; `Viewer` defaults to dark (configurable).
 
-### 10.2 Типографіка
-- **SF Pro** (системний) з Dynamic Type. Кастомний шрифт лише у wordmark, не в UI: потрібні продуктивність, кирилиця і доступність.
-- Числа (розміри, лічильники, %, мм) — **моноширинні цифри** (`monospacedDigit`). Для технічних значень (трикутники, формати) — SF Mono.
-- Шкала: системні text styles (Large Title … Caption 2). Без довільних кеглів.
+### 10.2 Typography
+- **SF Pro** (system) with Dynamic Type. Custom typeface is used only in the wordmark, never in the UI: performance, Cyrillic support, and accessibility are non-negotiable.
+- Numbers (dimensions, counters, %, mm) — **monospaced digits** (`monospacedDigit`). Technical values (triangle counts, formats) — SF Mono.
+- Scale: system text styles (Large Title … Caption 2). No arbitrary font sizes.
 
-### 10.3 Сітка і відступи
-- База **4 pt**; поля екрана 16 / 20 pt (iPhone), 24+ pt (iPad).
-- Тач-цілі ≥ 44 × 44 pt. У камері основні дії ≥ 56 pt.
-- Ключові дії — в нижній третині екрана (одна рука).
+### 10.3 Grid and Spacing
+- **4 pt** base grid; screen margins 16 / 20 pt (iPhone), 24+ pt (iPad).
+- Touch targets ≥ 44 × 44 pt. Primary camera actions ≥ 56 pt.
+- Key actions sit in the bottom third of the screen (one-handed reach).
 
-### 10.4 Форма і матеріали
-- Концентричні радіуси (iOS 26): картки 20–24 pt, кнопки — capsule.
-- **Liquid Glass** для плаваючих контролів над камерою та 3D. Не класти скло на скло. Над камерою перевіряти читабельність на складному тлі.
-- **Reduce Transparency** → суцільні підкладки.
+### 10.4 Shape and Materials
+- Concentric corner radii (iOS 26): cards 20–24 pt, buttons capsule.
+- **Liquid Glass** for floating controls over camera and 3D views. Never stack glass on glass. Always verify legibility over busy camera backgrounds.
+- **Reduce Transparency** → solid backdrops.
 
-### 10.5 Іконографія
-- **SF Symbols 7** як основа. Кастомні символи — лише де SF немає: режими сканування, «перевернути предмет», «watertight», формати. Робити як custom SF Symbol templates (усі weights / scales).
-- Іконки форматів файлів (USDZ / GLB / OBJ / STL / 3MF / PLY / SPZ) — єдина серія.
+### 10.5 Iconography
+- **SF Symbols 7** as the foundation. Custom symbols only where SF has no match: scanning modes, "flip object", "watertight", file formats. Deliver as custom SF Symbol templates (all weights / scales).
+- File format icons (USDZ / GLB / OBJ / STL / 3MF / PLY / SPZ) — one unified family.
 
-### 10.6 Ілюстрації
-У напрямі A — **3D-рендери і точкові хмари** замість плоских ілюстрацій. Де можливо — живий RealityKit (той самий рендер, що й у застосунку), інакше короткі HEVC-петлі ≤ 3 с. Жодних сторонніх анімаційних рантаймів.
+### 10.6 Illustrations
+In Direction A — **3D renders and point clouds** instead of flat illustrations. Use live RealityKit wherever possible (the same renderer as the app), otherwise short HEVC loops ≤ 3 s. No third-party animation runtimes.
 
-### 10.7 3D-сцена переглядача
-- Фон: м'який вертикальний градієнт (`bg.viewer`), у light і dark.
-- Освітлення: нейтральне студійне IBL + ледь помітна контактна тінь. Опційна сітка підлоги.
-- Режими: Текстура · Глина (matcap для оцінки геометрії) · Сітка · Точність.
-- Камера: орбіта навколо центру bbox, плавна інерція; первинний кадр — 3/4 зверху.
+### 10.7 3D Viewer Scene
+- Background: soft vertical gradient (`bg.viewer`), in both light and dark modes.
+- Lighting: neutral studio IBL + subtle contact shadow. Optional floor grid.
+- Modes: Texture · Clay (matcap for inspecting geometry) · Wireframe · Accuracy.
+- Camera: orbit around bounding-box center, smooth inertia; initial framing is 3/4 overhead.
 
-### 10.8 Motion і гаптика
+### 10.8 Motion and Haptics
 
-| Подія | Анімація | Гаптика |
+| Event | Animation | Haptics |
 |---|---|---|
-| Кадр знято | сегмент дуги заповнюється | light tick (опційно) |
-| Сегмент покриття завершено | пульс сегмента | medium impact |
-| Прохід завершено | кільце замикається | **success** |
-| Нова проблема | чип з'являється згори (spring) | **warning** (≤ 1 / 2 с) |
-| Помилка / блок | чип-блок + затемнення | **error** |
-| Перемикання режиму | світчер прокручується | selection |
-| Модель готова | reveal: point cloud збирається в модель, ≤ 1.2 с | success |
-| Експорт готово | тост | light |
+| Frame captured | arc segment fills | light tick (optional) |
+| Coverage segment complete | segment pulse | medium impact |
+| Pass complete | ring closes | **success** |
+| New issue | chip drops in from top (spring) | **warning** (≤ 1 / 2 s) |
+| Error / blocking state | blocking chip + dimming | **error** |
+| Mode switch | switcher scrolls | selection |
+| Model ready | reveal: point cloud assembles into model, ≤ 1.2 s | success |
+| Export complete | toast | light |
 
-Пружини — системні (`.smooth` / `.snappy`). **Reduce Motion**: reveal → crossfade, без автоповороту. Звук: опційні тони покриття (accessibility), без звуку затвора за замовчуванням, якщо його не вимагає регіон.
+Springs — system presets (`.smooth` / `.snappy`). **Reduce Motion**: reveal → crossfade, no auto-rotation. Sound: optional coverage tones (accessibility), no shutter sound by default unless required by region.
 
-## 11. Доступність (обов'язково, не «потім»)
+## 11. Accessibility (Required, Not "Later")
 
-- **VoiceOver** на всіх екранах. Під час зйомки — озвучення прогресу (кожні 25%) і проблем, з пріоритетом блокувальних. Дії зйомки доступні через rotor / Magic Tap (пауза/продовжити).
-- **Dynamic Type** до AX5 (HUD камери — до XXXL з перекомпонуванням).
-- Контраст: текст ≥ 4.5:1, UI-елементи ≥ 3:1; перевірити над камерою.
-- **Колір ніколи не єдиний носій сенсу:** покриття, точність, осі, статуси.
-- Reduce Motion, Reduce Transparency, Bold Text, Button Shapes, Increase Contrast — перевірити ключові екрани.
-- Switch Control / Full Keyboard Access на iPad.
-- Тач-цілі ≥ 44 pt, у камері ≥ 56 pt.
+- **VoiceOver** across all screens. During capture, announce progress (every 25%) and issues, prioritizing blocking ones. Capture controls are reachable via rotor / Magic Tap (pause/resume).
+- **Dynamic Type** up to AX5 (camera HUD up to XXXL with reflow).
+- Contrast: text ≥ 4.5:1, UI elements ≥ 3:1; verify over live camera footage.
+- **Color is never the sole carrier of meaning:** coverage, accuracy, axes, and statuses.
+- Reduce Motion, Reduce Transparency, Bold Text, Button Shapes, Increase Contrast — verify on all key screens.
+- Switch Control / Full Keyboard Access on iPad.
+- Touch targets ≥ 44 pt; ≥ 56 pt in camera mode.
 
-## 12. Копірайтинг і локалізація
+## 12. Copywriting and Localization
 
-- **Мови на старті:** українська, англійська. Перевіряти пседолокаль +35% довжини і RTL-дзеркалення.
-- **Тон:** коротко, на «ти», наказовий спосіб у підказках, без жаргону в основному UI. Терміни — у «Детальніше».
-- **Одиниці:** за локаллю (метрична / імперська) з перемикачем; для друку завжди мм.
+- **Launch languages:** Ukrainian and English. Verify +35% length pseudolocalization and RTL mirroring.
+- **Tone:** concise, direct ("you"), imperative phrasing for prompts, no jargon in the primary UI. Technical terms belong in "Learn more".
+- **Units:** locale-based (metric / imperial) with a manual toggle; always mm for 3D printing.
 
-**Глосарій (фіксуємо):**
+**Glossary (locked):**
 
-| UA | EN | Значення |
-|---|---|---|
-| Скан | Scan | проєкт: сирі дані + моделі |
-| Модель | Model | результат реконструкції |
-| Прохід | Pass | одне коло навколо предмета |
-| Покриття | Coverage | наскільки знято з усіх боків |
-| Обробка | Processing | реконструкція з кадрів |
-| Сирі дані | Raw data | кадри, глибина, пози |
-| Максимум (Mac) | Max (Mac) | обробка в повній якості на Mac |
-| Точність | Accuracy | оцінка похибки ±мм |
+| Term | Meaning |
+|---|---|
+| Scan | project: raw data + models |
+| Model | reconstruction output |
+| Pass | one full circle around the object |
+| Coverage | how completely all sides have been captured (`captured`, `partial`, `missing`) |
+| Processing | reconstruction from captured frames |
+| Raw data | frames, depth maps, poses |
+| Max (Mac) | full-quality processing on Mac |
+| Accuracy | error estimate (±mm) |
 
-**Приклади мікрокопі:**
+**Microcopy examples:**
 
-| Ситуація | UA | EN |
-|---|---|---|
-| Рух швидко | Повільніше | Slow down |
-| Темно | Більше світла | More light |
-| Прохід завершено | Коло є! Переверни предмет на бік | Lap done! Turn the object on its side |
-| Не перевертається | Тоді зніми ще коло вище | Then do another lap from higher up |
-| Помилка обробки | Замало кадрів з перекриттям. Доснімемо? | Not enough overlapping shots. Add more? |
-| Без LiDAR | Для сканування потрібен iPhone Pro або iPad Pro з LiDAR. Переглядати й експортувати моделі можна вже зараз | Scanning needs an iPhone Pro or iPad Pro with LiDAR. You can still view and export models |
-| Приватність | Нічого не залишає твій пристрій | Nothing leaves your device |
+| Situation | Copy |
+|---|---|
+| Moving too fast | Slow down |
+| Too dark | More light |
+| Pass complete | Lap done! Turn the object on its side |
+| Cannot be flipped | Then do another lap from higher up |
+| Processing error | Not enough overlapping shots. Add more? |
+| No LiDAR | Scanning needs an iPhone Pro or iPad Pro with LiDAR. You can still view and export models |
+| Privacy | Nothing leaves your device |
 
-## 13. Системні поверхні
+## 13. System Surfaces
 
-- **Іконка застосунку:** Icon Composer, шари, Default / Dark / Clear / Tinted; превʼю на всіх фонах і розмірах.
-- **Live Activity / Dynamic Island** (обробка):
-  - compact — кільце % + превʼю;
-  - minimal — кільце;
-  - expanded — назва, етап, ETA, «Відкрити»;
-  - Lock Screen — превʼю, етап, прогрес-бар.
-- **Віджети:** Small — «Новий скан»; Medium — 3 останні скани.
-- **Control Center / Lock Screen control і Action button:** «Новий скан» (з вибором режиму).
-- **Shortcuts / App Intents:** Новий скан (режим), Експортувати останній скан (формат), Відкрити бібліотеку.
-- **Quick Look у Files** (v1.x): стиль thumbnail для `.scan`, PLY, GLB, SPZ.
+- **App icon:** Icon Composer, layered, Default / Dark / Clear / Tinted; previewed on every background and size.
+- **Live Activity / Dynamic Island** (processing):
+  - compact — % ring + preview;
+  - minimal — ring;
+  - expanded — name, stage, ETA, "Open";
+  - Lock Screen — preview, stage, progress bar.
+- **Widgets:** Small — "New Scan"; Medium — 3 recent scans.
+- **Control Center / Lock Screen control & Action button:** "New Scan" (with mode choice).
+- **Shortcuts / App Intents:** New Scan (mode), Export Latest Scan (format), Open Library.
+- **Quick Look in Files** (v1.x): thumbnail styling for `.scan`, PLY, GLB, SPZ.
 
-## 14. Маркетинг і OSS-артефакти
+## 14. Marketing and Public-Source Artifacts
 
-- **App Store скриншоти:** iPhone 6.9″ (1320 × 2868 px) і iPad 13″ (2064 × 2752 px), 6–8 кадрів UK + EN. Меседжі:
-  1. Скануй що завгодно;
-  2. Безкоштовно назавжди, без реклами;
-  3. Готово до друку;
-  4. AR у реальному розмірі;
-  5. Всі формати;
-  6. Приватно, на пристрої;
-  7. Open source.
-- **App Preview відео** (15–30 с): сирий флоу «чашка → AR → STL».
-- **GitHub:** README hero (1600 × 600), social preview (1280 × 640), банери для релізів.
-- **Опційно:** односторінковий сайт.
+- **App Store screenshots:** iPhone 6.9″ (1320 × 2868 px) and iPad 13″ (2064 × 2752 px), 6–8 frames in UK + EN. Key messages:
+  1. Scan anything;
+  2. Free forever, no ads;
+  3. Ready to print;
+  4. True-to-scale AR;
+  5. Every format;
+  6. Private, on-device;
+  7. Source on GitHub.
+- **App Preview video** (15–30 s): raw flow "mug → AR → STL".
+- **GitHub:** README hero (1600 × 600), social preview (1280 × 640), release banners.
+- **Optional:** single-page website.
 
-## 15. Формат здачі (Figma)
+## 15. Handoff Format (Figma)
 
-**Структура файлу:**
+**File structure:**
 `00 Cover & changelog` · `01 Brand concepts` · `02 Foundations` (Variables: color [Light / Dark / Capture], spacing, radius; text styles) · `03 Icons` · `04 Components` · `05 Flows` · `06 iPhone` · `07 iPad` · `08 Mac Companion` · `09 System surfaces` · `10 Prototype` · `11 Marketing` · `12 Handoff`
 
-**Правила:**
-- Auto Layout скрізь; компоненти з variants / properties; назви компонентів = майбутні SwiftUI-назви (`ScanCard`, `FeedbackChip`), токени — `color.bg.primary`.
-- Кожен екран: light + dark (capture — лише capture), усі стани з §8 як окремі фрейми або варіанти.
-- Прототип: F1, F2, F3 з реалістичними переходами.
+**Rules:**
+- Auto Layout everywhere; components with variants / properties; component names = future SwiftUI names (`ScanCard`, `FeedbackChip`), tokens — `color.bg.primary`.
+- Every screen: light + dark (capture — capture only), all states from §8 as separate frames or variants.
+- Prototype: F1, F2, F3 with realistic transitions.
 - Handoff:
-  - motion-специфікації (тривалість, пружина, тригер);
-  - гаптика (таблиця §10.8);
-  - експорт кастомних SF Symbols (SVG-templates);
-  - іконка (`.icon`);
-  - ілюстрації (PDF / HEVC).
+  - motion specs (duration, spring, trigger);
+  - haptics (table §10.8);
+  - custom SF Symbols export (SVG templates);
+  - app icon (`.icon`);
+  - illustrations (PDF / HEVC).
 
-**Критерії приймання:**
-- [ ] Усі MVP-екрани з §8 у всіх станах, light / dark, iPhone + iPad.
-- [ ] Дизайн-система покриває 100% елементів екранів (без «відірваних» шарів).
-- [ ] Перевірка контрасту пройдена; colorblind-симуляція для покриття, heatmap і осей.
-- [ ] Екрани перевірено на Dynamic Type AX5 (не-HUD) і XXXL (HUD).
-- [ ] UK-рядки в макетах (не lorem ipsum), пседолокаль +35% без поломок.
-- [ ] Прототип F2 протестовано на 5 респондентах з реальними предметами; висновки й правки задокументовані.
-- [ ] Іконка читається на 29 pt і в усіх варіантах.
+**Acceptance criteria:**
+- [ ] All MVP screens from §8 in every state, light / dark, iPhone + iPad.
+- [ ] Design system covers 100% of screen elements (no detached layers).
+- [ ] Contrast checks passed; colorblind simulation verified for coverage, heatmap, and axes.
+- [ ] Screens verified at Dynamic Type AX5 (non-HUD) and XXXL (HUD).
+- [ ] Real UI copy in mockups (no lorem ipsum), +35% pseudolocalization without breaks.
+- [ ] F2 prototype tested with 5 participants using real objects; findings and revisions documented.
+- [ ] App icon is legible at 29 pt and across all variants.
 
-## 16. Етапи і контрольні точки
+## 16. Milestones and Checkpoints
 
-| Етап | Результат | Тривалість (орієнтир) | Рев'ю |
+| Phase | Deliverable | Duration (estimate) | Review |
 |---|---|---|---|
-| 1. Kickoff і занурення | мудборд, питання, аудит конкурентів (скріни флоу Polycam / Scaniverse / RealityScan / Qlone) | 3 дні | ✓ |
-| 2. Бренд-концепти | 3 напрями: іконка, акцент, ключовий екран у кожному | 1 тиж | **вибір напряму** |
-| 3. IA, флоу, wireframes | low-fi F1–F4, S04, S09, S16, S20 | 1 тиж | ✓ |
-| 4. Фундамент системи | змінні, типографіка, базові компоненти | 1–1.5 тиж | ✓ |
-| 5. Hi-fi MVP (iPhone) + прототип | усі MVP-екрани, прототип F1–F3 | 2 тиж | **юзабіліті-тест** |
-| 6. iPad, обмежений режим, стани, v1.0 | S13, S14, S18, S19, S22, Mac | 2 тиж | ✓ |
-| 7. Системні поверхні, маркетинг, handoff | §13–15 | 1 тиж | **приймання** |
+| 1. Kickoff & immersion | moodboard, questions, competitor audit (flow screenshots of Polycam / Scaniverse / RealityScan / Qlone) | 3 days | ✓ |
+| 2. Brand concepts | 3 directions: icon, accent, key screen in each | 1 wk | **direction choice** |
+| 3. IA, flows, wireframes | low-fi F1–F4, S04, S09, S16, S20 | 1 wk | ✓ |
+| 4. System foundation | variables, typography, core components | 1–1.5 wk | ✓ |
+| 5. Hi-fi MVP (iPhone) + prototype | all MVP screens, prototype F1–F3 | 2 wk | **usability test** |
+| 6. iPad, limited mode, states, v1.0 | S13, S14, S18, S19, S22, Mac | 2 wk | ✓ |
+| 7. System surfaces, marketing, handoff | §13–15 | 1 wk | **sign-off** |
 
-Дизайн іде паралельно з технічними спайками M0. Етапи 3–5 мають завершитися до середини M1.
+Design runs in parallel with M0 technical spikes. Phases 3–5 should wrap up by mid-M1.
 
-## 17. Референси
+## 17. References
 
-| Що дивитися | Навіщо |
+| What to study | Why |
 |---|---|
-| Apple Камера | мод-світчер, мінімалізм HUD |
-| Apple Рулетка (Measure) | вимірювання в AR, підписи розмірів |
-| Object Capture (Reality Composer / семпл Apple) | capture dial, проходи, перевертання |
-| RealityScan Mobile | point cloud непокритих зон, перегрів, focus peaking |
-| Qlone | AR-«купол» як мапа покриття |
-| Scaniverse Classic | простота «зняв → готово» |
-| Halide | професійна камера без перевантаження |
-| Bambu Handy | передача моделі на друк |
+| Apple Camera | mode switcher, HUD minimalism |
+| Apple Measure | AR measuring, dimension labels |
+| Object Capture (Reality Composer / Apple sample) | capture dial, passes, flipping |
+| RealityScan Mobile | point cloud of uncovered zones, thermal handling, focus peaking |
+| Qlone | AR "dome" as a coverage map |
+| Scaniverse Classic | "shoot → done" simplicity |
+| Halide | pro camera without clutter |
+| Bambu Handy | sending a model to print |
 
-**Анти-референси:** пейвол-екрани й таймери знижок (Qlone, 3d Scanner App), перевантажені редактори (KIRI), «Pro»-замки в експорті (Polycam Free), соцфід замість інструмента (нова версія Scaniverse).
+**Anti-references:** paywall screens and discount countdowns (Qlone, 3d Scanner App), overloaded editors (KIRI), "Pro" export locks (Polycam Free), social feed instead of a tool (newer Scaniverse).
 
-## 18. Поза обсягом цього ТЗ
-Сайт (крім опційного лендінгу) · Android · visionOS-переглядач (v2) · Splat-режим і Photo-режим (v2, окреме доповнення до ТЗ) · TrueDepth-режим.
+## 18. Out of Scope for This Brief
+Website (other than the optional landing page) · Android · visionOS viewer (v2) · Splat mode and Photo mode (v2, separate brief addendum) · TrueDepth mode.

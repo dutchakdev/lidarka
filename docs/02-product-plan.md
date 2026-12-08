@@ -1,154 +1,154 @@
-# 02 · План продукту і технічна стратегія
+# 02 · Product Plan and Technical Strategy
 
-> Назва — **Lidarka** (рішення 2026-12-05, [04 · Назва](04-naming.md)). Станом на 2026-12-05. База: [01 · Конкурентний аналіз](01-competitive-analysis.md).
+> Name — **Lidarka** (decision 2026-12-05, [04 · Naming](04-naming.md)). As of 2026-12-05. Foundation: [01 · Competitive Analysis](01-competitive-analysis.md).
 
-## 1. Бачення
+## 1. Vision
 
-**Найкращий безкоштовний 3D-сканер для iPhone та iPad.** Усі основні функції безкоштовні, усе на пристрої, без акаунтів і реклами. Знімаєш і отримуєш придатний файл: для друку, AR, гри чи CAD.
+**The best free 3D scanner for iPhone and iPad.** All core features are free, everything runs on-device, with no accounts and no ads. You capture and get a usable file: for 3D printing, AR, games, or CAD.
 
-Ми не конкуруємо ціною, бо в нас вона нульова. Хто хоче підтримати проєкт, робить це добровільною разовою покупкою (P1); на знак подяки підтримувачі отримують ранній доступ до експериментальних функцій, першою з яких буде AI на пристрої. Ми не продаємо функції, а дякуємо ними. Конкуруємо **якістю результату, швидкістю, довірою і повагою до даних**.
+We don't compete on price, because ours is zero. Anyone who wants to support the project can do so via a voluntary one-time purchase (P1); as a thank-you, supporters receive early access to experimental features, the first of which will be on-device AI. We don't sell features — we say thank you with them. We compete on **output quality, speed, trust, and respect for user data**.
 
-## 2. Принципи
+## 2. Principles
 
-| # | Принцип | Що це означає на практиці |
+| # | Principle | What It Means in Practice |
 |---|---|---|
-| P1 | **Безкоштовно без обмежень, підтримка добровільна** | Для всіх: усі режими, увесь експорт, необмежена кількість моделей. Без обов'язкових підписок, входу, реєстрації, реклами й водяних знаків. Єдина покупка — добровільна «Підтримати проєкт» (разова, lifetime, ≈ $5). На знак подяки підтримувач бачить бейдж **SUPPORTER ♥** і розділ «Для підтримувачів» (родмап, «Запропонувати функцію») і отримує **ранній доступ до експериментальних функцій**: спершу **AI на пристрої** (у 1.0 — «AI-обробка»: «Вирізати предмет» або «Очистити простір», за перемикачем релізу `ReleaseScope.aiProcessing`, [ai-cleanup](dev/ai-cleanup.md)), згодом наступні, наприклад десктопний компаньйон. **Ми не продаємо функції, а дякуємо ними.** Тексти, що виходять зі збіркою, називають лише переваги, які в ній уже є; дорожню карту можна показувати, але не як те, що купує покупка. Знайти покупку легко: меню «…» у бібліотеці й перша секція Налаштувань; плюс один банер, який можна закрити ([support-purchase](dev/support-purchase.md#для-підтримувачів)). *Змінено 2026-12-05: раніше було «ні IAP». Змінено 2026-12-06: бейдж SUPPORTER ♥, розділ «Для підтримувачів» і ранній доступ підтримувачів до експериментальних функцій.* |
-| P2 | **Публічний код** | Код на GitHub під **PolyForm Perimeter 1.0.1**: читай, збирай, міняй для себе; публікує застосунок лише автор (§9.1). Залежності — лише permissive (MIT/BSD/Apache). Збірка з вихідного коду однією командою. *Змінено 2026-12-05: раніше було Apache-2.0.* |
-| P3 | **Local-first, privacy-first** | Обробка на пристрої (або на власному Mac користувача). Без акаунта, без аналітики, у App Store мітка «Data Not Collected». |
-| P4 | **Швидкість і ефективність** | Native Swift 6 + Metal + Neural Engine. Бюджети продуктивності закріплені в CI (див. §8). |
-| P5 | **Максимальне покриття LiDAR-пристроїв** | Від iPad Pro 2020 та iPhone 12 Pro до найновіших. Де системний API недоступний — власний пайплайн. |
-| P6 | **Скан не губиться ніколи** | Сирі дані зберігаються й переобробляються. Повний експорт проєкту. Відкриті формати. |
-| P7 | **Чесність** | Показуємо реальну точність (±мм), позначаємо обмеження режимів, не перебільшуємо. |
-| P8 | **Native iOS** | Liquid Glass, SF Symbols, Dynamic Type, VoiceOver, Shortcuts. Виглядає й поводиться як застосунок від Apple. |
+| P1 | **Free without limits, voluntary support** | For everyone: all modes, all exports, unlimited models. No mandatory subscriptions, sign-in, registration, ads, or watermarks. The only purchase is a voluntary "Support the project" contribution (one-time, lifetime, ≈ $5). As a thank-you, supporters see the **SUPPORTER ♥** badge and the "For supporters" section (roadmap, "Suggest a feature") and receive **early access to experimental features**: first **on-device AI** (in 1.0 — "AI cleanup": "Cut out object" or "Clean up space", gated by the release switch `ReleaseScope.aiProcessing`, [ai-cleanup](dev/ai-cleanup.md)), followed later by others such as the desktop companion. **We don't sell features — we say thank you with them.** Copy shipping in a build only mentions benefits already present in that build; the roadmap can be shown, but never as what the purchase buys. The purchase is easy to find: the "…" menu in the library and the first section of Settings, plus one dismissible banner ([support-purchase](dev/support-purchase.md#for-supporters)). *Changed 2026-12-05: previously "no IAP". Changed 2026-12-06: SUPPORTER ♥ badge, "For supporters" section, and supporter early access to experimental features.* |
+| P2 | **Public source** | Source on GitHub under **PolyForm Perimeter 1.0.1**: read, build, and modify for yourself; only the author publishes the app (§9.1). Dependencies are permissive only (MIT/BSD/Apache). Single-command build from source. *Changed 2026-12-05: previously Apache-2.0.* |
+| P3 | **Local-first, privacy-first** | Processing happens on-device (or on the user's own Mac). No account, no analytics, App Store label "Data Not Collected". |
+| P4 | **Speed and efficiency** | Native Swift 6 + Metal + Neural Engine. Performance budgets enforced in CI (see §8). |
+| P5 | **Maximum LiDAR device coverage** | From iPad Pro 2020 and iPhone 12 Pro through the latest models. Where a system API is unavailable, our own pipeline takes over. |
+| P6 | **A scan is never lost** | Raw data is preserved and can be reprocessed. Full project export. Open formats. |
+| P7 | **Honesty** | We display real accuracy (±mm), clearly note mode limitations, and never overpromise. |
+| P8 | **Native iOS** | Liquid Glass, SF Symbols, Dynamic Type, VoiceOver, Shortcuts. Looks and behaves like an Apple app. |
 
-## 3. Користувачі та сценарії
+## 3. Users and Scenarios
 
-| Персона | Що сканує | Що потрібно на виході | Пріоритет |
+| Persona | What They Scan | What They Need Out | Priority |
 |---|---|---|---|
-| **Мейкер / 3D-друк** | запчастини, кріплення, фігурки, репліки | watertight STL/3MF, правильний масштаб у мм, пласка основа | **P0** |
-| **Продавець / малий бізнес** | товари для сайту чи маркетплейсу | USDZ/GLB для AR і веб, чистий фон, легкий файл | **P0** |
-| **Колекціонер / спадщина / освіта** | статуетки, артефакти, рослини, скам'янілості | текстурований меш, архівний формат, нотатки | P1 |
-| **DIY / ремонт** | кімнати, меблі, ніші | план, розміри, OBJ/USDZ кімнати | P1 |
-| **Креатор / геймдев / VFX** | реквізит, поверхні, сцени | GLB/FBX-сумісний меш, splat, сирі дані для desktop | P1 |
-| **Дослідник / ентузіаст** | будь-що | сирі RGB-D + пози (COLMAP/Nerfstudio) | P2 |
+| **Maker / 3D printing** | spare parts, brackets, figurines, replicas | watertight STL/3MF, accurate scale in mm, flat base | **P0** |
+| **Seller / small business** | products for a website or marketplace | USDZ/GLB for AR and web, clean background, lightweight file | **P0** |
+| **Collector / heritage / education** | statuettes, artifacts, plants, fossils | textured mesh, archival format, notes | P1 |
+| **DIY / renovation** | rooms, furniture, alcoves | floor plan, dimensions, room OBJ/USDZ | P1 |
+| **Creator / gamedev / VFX** | props, surfaces, scenes | GLB/FBX-compatible mesh, splat, Raw data for desktop | P1 |
+| **Researcher / enthusiast** | anything | raw RGB-D + poses (COLMAP/Nerfstudio) | P2 |
 
-**Головний JTBD (north star):** *«Я поклав предмет на стіл і за 5 хвилин маю модель, яку можна надрукувати або показати в AR у правильному масштабі»*.
+**Primary JTBD (north star):** *"I put an object on the table and within 5 minutes I have a model I can 3D print or show in AR at the right scale."*
 
-## 4. Режими сканування
+## 4. Scanning Modes
 
-| Режим | Для чого | Технологія | Обробка |
+| Mode | Use Case | Technology | Processing |
 |---|---|---|---|
-| **Об'єкт** (головний) | предмети 5 см – 1 м | RealityKit Object Capture: керована зйомка, проходи з перевертанням для дна, LiDAR-масштаб | на пристрої `.reduced` → опційно Mac `.full/.raw` |
-| **Швидкий LiDAR** | великі об'єкти, меблі, люди, авто, сцени; **fallback для всіх LiDAR-пристроїв** | власний Metal-пайплайн: ARKit depth + пози → TSDF-фьюжн → меш → текстура з ключових кадрів | на пристрої, у реальному часі |
-| **Ділянка** (Area) | рельєф, стовбури, стіни, фрагменти поверхні | Object Capture area mode (без bbox) | як Об'єкт |
-| **Приміщення** | кімнати, квартира, план | RoomPlan (параметрика) + паралельний LiDAR-меш і кадри в тій самій `ARSession` | на пристрої |
-| **Splat** (v2) | фотореалістичні сцени для перегляду й шерингу | кадри + пози → тренування 3DGS (Metal) | на пристрої або на Mac |
-| **TrueDepth** (later) | обличчя, дрібні предмети зблизька | фронтальна камера глибини | на пристрої |
+| **Object** (primary) | objects 5 cm – 1 m | RealityKit Object Capture: guided capture, flip passes for the bottom, LiDAR scale | on-device `.reduced` → optionally Mac `.full/.raw` |
+| **Quick LiDAR** | large objects, furniture, people, cars, scenes; **fallback for all LiDAR devices** | custom Metal pipeline: ARKit depth + poses → TSDF fusion → mesh → texture baked from keyframes | on-device, real-time |
+| **Area** | terrain, tree trunks, walls, surface patches | Object Capture area mode (no bounding box) | same as Object |
+| **Room** | rooms, apartment, floor plan | RoomPlan (parametric) + parallel LiDAR mesh and frames in the same `ARSession` | on-device |
+| **Splat** (v2) | photorealistic scenes for viewing and sharing | frames + poses → 3DGS training (Metal) | on-device or on Mac |
+| **TrueDepth** (later) | faces, small objects up close | front-facing depth camera | on-device |
 
 ```mermaid
 flowchart LR
-    U([Користувач]) --> M{Що сканую?}
-    M -->|Предмет до 1 м| OBJ[Об'єкт]
-    M -->|Велике / людина / сцена| LID[Швидкий LiDAR]
-    M -->|Поверхня / рельєф| AREA[Ділянка]
-    M -->|Кімната / квартира| ROOM[Приміщення]
-    OBJ --> Q1{Якість}
-    Q1 -->|Швидко| DEV[На пристрої]
-    Q1 -->|Максимум| MAC[Mac-компаньйон]
+    U([User]) --> M{What am I scanning?}
+    M -->|Object up to 1 m| OBJ[Object]
+    M -->|Large / person / scene| LID[Quick LiDAR]
+    M -->|Surface / terrain| AREA[Area]
+    M -->|Room / apartment| ROOM[Room]
+    OBJ --> Q1{Quality}
+    Q1 -->|Fast| DEV[On-device]
+    Q1 -->|Maximum| MAC[Mac companion]
     LID --> DEV
     AREA --> Q1
     ROOM --> DEV
 ```
 
-## 5. Матриця пристроїв (тіри)
+## 5. Device Matrix (Tiers)
 
-Усе LiDAR-залізо підтримує iOS/iPadOS 26: iPhone 12 Pro+ і iPad Pro 2020+. iOS 27 зберіг список iPhone від iOS 26. iPadOS 27 відрізав iPad на A12/A12X; чи лишився A12Z (iPad Pro 2020), джерела розходяться — перевірити. **Мінімальна версія — iOS 26**, вона покриває 100% LiDAR-пристроїв. Фічі iOS 27 вмикаємо через `#available`.
+All LiDAR hardware supports iOS/iPadOS 26: iPhone 12 Pro+ and iPad Pro 2020+. iOS 27 kept the same iPhone lineup as iOS 26. iPadOS 27 dropped A12/A12X iPads; sources disagree on whether A12Z (iPad Pro 2020) remains supported — verify. **Minimum deployment target is iOS 26**, covering 100% of LiDAR devices. iOS 27 features are enabled via `#available`.
 
-| Тір | Пристрої | Чип / GPU | Що доступно |
+| Tier | Devices | Chip / GPU | What's Available |
 |---|---|---|---|
-| **A — повний** | iPhone 12 Pro … 18 Pro (усі Pro/Pro Max); iPad Pro 2021 (M1) … M5 | A14+ / Apple7+ | усі режими; Object Capture на пристрої; на iOS 27 — RealityKit-рендер splats |
-| **B — LiDAR без Object Capture** | iPad Pro 11″ 2 gen і 12.9″ 4 gen (2020) | A12Z / Apple5 | Швидкий LiDAR, Приміщення (перевірити у спайку); **Об'єкт — лише зйомка** (фото + глибина) → обробка на Mac; splats через MetalSplatter |
-| **C — без LiDAR** | інші iPhone/iPad (застосунок встановиться: в App Store немає ключа, який обмежує встановлення пристроями з LiDAR) | — | **Обмежений режим:** бібліотека, перегляд, імпорт, експорт, AR Quick Look, прийом сканів через AirDrop. v2: Photo/Splat-режим |
-| **Mac-компаньйон** | Mac з Apple Silicon, macOS 26+ | M1+ | обробка `.full/.raw/.custom` (до 16K текстур, quad-mesh), тренування splats (msplat), пакетна обробка |
+| **A — full** | iPhone 12 Pro … 18 Pro (all Pro/Pro Max); iPad Pro 2021 (M1) … M5 | A14+ / Apple7+ | all modes; on-device Object Capture; on iOS 27 — RealityKit splat rendering |
+| **B — LiDAR without Object Capture** | iPad Pro 11″ 2nd gen and 12.9″ 4th gen (2020) | A12Z / Apple5 | Quick LiDAR, Room (verify in a spike); **Object — capture only** (photos + depth) → processing on Mac; splats via MetalSplatter |
+| **C — no LiDAR** | other iPhones/iPads (the app will still install: the App Store has no capability key restricting installation to LiDAR devices) | — | **Limited mode:** library, Viewer, import, Export, AR Quick Look, receiving scans via AirDrop. v2: Photo/Splat mode |
+| **Mac companion** | Apple Silicon Mac, macOS 26+ | M1+ | `.full/.raw/.custom` processing (up to 16K textures, quad mesh), splat training (msplat), batch processing |
 
-**Бюджет пам'яті рахуємо під найслабший пристрій — 6 ГБ RAM** (iPhone 12–14 Pro, iPad Pro 2020). Використовуємо entitlement `increased-memory-limit`.
+**Memory budget is calculated for the lowest-spec device — 6 GB RAM** (iPhone 12–14 Pro, iPad Pro 2020). We use the `increased-memory-limit` entitlement.
 
-## 6. Обсяг робіт: MVP → v2
+## 6. Scope: MVP → v2
 
-> **Обсяг 1.0 (рішення власника 2026-12-06):** перший реліз в App Store = **MVP** нижче + **AI на пристрої** як експериментальна функція раннього доступу для підтримувачів ([AI на пристрої](#ai-на-пристрої)). AI в 1.0 — **«Вирізати предмет»** (спайк **S-AI-2**, §11): Vision на пристрої відділяє предмет від столу, кімнати й рук, і з моделі лишається тільки він. Умова — перевірка в лабораторії на iPhone на 3–5 справжніх сканах (≤ 10 с, чистий результат). Уточнення глибини (S-AI-1) відкладено: у злитій моделі виграшу немає ([звіт](spikes/s-ai-1-depth-refinement.md)). Розділ «Після 1.0» нижче раніше звався «v1.0 — App Store».
+> **1.0 Scope (owner decision 2026-12-06):** the first App Store release = **MVP** below + **On-device AI** as an experimental early-access feature for supporters ([On-device AI](#on-device-ai)). AI in 1.0 is **"Cut out object"** (Spike **S-AI-2**, §11): on-device Vision separates the object from the table, room, and hands so only the object remains in the model. Gate: lab verification on iPhone across 3–5 real scans (≤ 10 s, clean result). Depth refinement (S-AI-1) is deferred: it yields no improvement in the fused model ([report](spikes/s-ai-1-depth-refinement.md)). The "Post-1.0" section below was previously titled "v1.0 — App Store".
 >
-> **Поріг для AI в 1.0 (рішення власника 2026-12-07):** «AI-обробка» входить у 1.0, лише якщо на справжніх сканах з iPhone ([протокол](dev/device-test-protocol.md)) чисто вирізано **4 з 5 предметів за ≤ 10 с** і очищено **3 з 3 кімнат без втрати меблів**. Інакше 1.0 виходить без AI, а функція — в 1.1.
+> **Threshold for AI in 1.0 (owner decision 2026-12-07):** "AI cleanup" ships in 1.0 only if on real iPhone scans ([protocol](dev/device-test-protocol.md)) it cleanly cuts out **4 of 5 objects in ≤ 10 s** and cleans **3 of 3 rooms without losing furniture**. Otherwise, 1.0 ships without AI and the feature moves to 1.1.
 
-### MVP — «Об'єкт зроблений ідеально» (публічна TestFlight-бета)
-- **Бібліотека:** сітка сканів, пошук, сортування, розмір на диску, Files-інтеграція.
-- **Об'єкт:** повний гайдований флоу з проходами, перевертанням, підказками, маскуванням фону.
-- **Швидкий LiDAR:** реалтайм-меш з текстурою — і як режим, і як fallback для Тіру B.
-- **Обробка:** черга, прогрес, продовження у фоні (`BGContinuedProcessingTask` + Live Activity), checkpoints, переобробка.
-- **Переглядач:** орбіта, режими відображення (текстура / matcap / сітка), розміри bbox, AR Quick Look.
-- **Базове редагування:** crop-box, зріз площиною, прибрати підлогу, вирівняти до землі, масштаб за еталоном, перейменування.
-- **Експорт:** USDZ · OBJ (+MTL+текстури) · STL · GLB · PLY. Пресети «Друк / AR-Веб / Гра / Сирі дані».
-- **Сирий пакет:** зображення + глибина + пози (COLMAP / Nerfstudio `transforms.json`).
-- **Онбординг**, перевірка пристрою, обмежений режим для Тіру C.
-- **Вбудована демо-модель** (≤ 2 МБ): щоб одразу спробувати переглядач і експорт, у тому числі на пристроях без LiDAR і під час App Review.
-- **Локалізація** UK + EN. **Доступність:** VoiceOver, Dynamic Type, гаптика.
+### MVP — "Object Done Right" (Public TestFlight Beta)
+- **Library:** scan grid, search, sorting, disk usage, Files integration.
+- **Object:** complete guided flow with passes, flipping, guidance hints, and background masking.
+- **Quick LiDAR:** real-time textured mesh — both as a standalone mode and as the Tier B fallback.
+- **Processing:** job queue, progress, background continuation (`BGContinuedProcessingTask` + Live Activity), checkpoints, reprocessing.
+- **Viewer:** orbit controls, render modes (textured / matcap / wireframe), bbox dimensions, AR Quick Look.
+- **Basic editing:** crop box, plane cut, remove floor, align to ground, scale by reference, rename.
+- **Export:** USDZ · OBJ (+MTL+textures) · STL · GLB · PLY. Presets "Print / AR-Web / Game / Raw data".
+- **Raw bundle:** images + depth + poses (COLMAP / Nerfstudio `transforms.json`).
+- **Onboarding**, device capability check, limited mode for Tier C.
+- **Bundled demo model** (≤ 2 MB): so users can immediately try the Viewer and Export, including on non-LiDAR devices and during App Review.
+- **Localization:** UK + EN. **Accessibility:** VoiceOver, Dynamic Type, haptics.
 
-### Після 1.0
-- **Приміщення:** RoomPlan + текстурований меш, план поверху (PNG/PDF/DXF), розміри.
-- **Ділянка:** area mode.
-- **Print Prep:** watertight (manifold), пласка основа, товщина стінок, масштаб у мм, **3MF**, «Відкрити в Bambu Studio / PrusaSlicer» через share sheet.
-- **Вимірювання:** точка–точка, bbox, площа; **звіт точності** (±мм за впевненістю LiDAR і контрольним заміром).
-- **Mac-компаньйон** (macOS, той самий репозиторій): спарювання через Bonjour та Network.framework, передача зйомки, `.full/.raw`-обробка, повернення моделі на телефон.
-- **Shortcuts / App Intents**, Control Center control «Новий скан», Spotlight.
+### Post-1.0
+- **Room:** RoomPlan + textured mesh, floor plan (PNG/PDF/DXF), dimensions.
+- **Area:** area mode.
+- **Print Prep:** watertight (manifold), flat base, wall thickness, scale in mm, **3MF**, "Open in Bambu Studio / PrusaSlicer" via the share sheet.
+- **Measurements:** point-to-point, bbox, area; **accuracy report** (±mm based on LiDAR confidence and a reference check).
+- **Mac companion** (macOS, same repository): pairing via Bonjour and Network.framework, capture transfer, `.full/.raw` processing, returning the model to the phone.
+- **Shortcuts / App Intents**, Control Center "New scan" control, Spotlight.
 
 ### v1.x
-- Експорт FBX (дослідити permissive writer; Autodesk FBX SDK має пропрієтарну ліцензію) і LAS/E57 для point cloud.
-- Бекап і синхронізація бібліотеки через iCloud Drive (контейнер застосунку, без власного сервера).
-- Детекція відблисків і підказки («матуйте поверхню / змініть світло»).
-- Quick Look Thumbnail / Preview extension: прев'ю `.scan`, PLY, GLB, SPZ прямо у Files.
-- Action button / Camera Control як «Новий скан» або затвор (дослідити API).
-- Пакетна обробка на Mac, черга з кількох пристроїв.
+- FBX export (investigate a permissive writer; Autodesk FBX SDK has a proprietary license) and LAS/E57 for point clouds.
+- Library backup and sync via iCloud Drive (app container, no custom server).
+- Specular reflection detection and guidance hints ("matte the surface / adjust lighting").
+- Quick Look Thumbnail / Preview extension: preview `.scan`, PLY, GLB, SPZ right in Files.
+- Action button / Camera Control as "New scan" or shutter (investigate API).
+- Batch processing on Mac, queue from multiple devices.
 
 ### v2
-- **Splat-режим:** тренування 3DGS на пристрої (Metal; дослідження PocketGS показує ~4 хв на iPhone 15) і на Mac. Експорт SPZ / PLY / glTF `KHR_gaussian_splatting`.
-- **Гібрид:** splat + меш з одного проходу.
-- **Photo-режим для Тіру C** (iPhone без LiDAR): масштаб за еталоном.
-- **TrueDepth-режим.**
-- visionOS-переглядач (той самий RealityKit-код).
+- **Splat mode:** 3DGS training on-device (Metal; PocketGS research shows ~4 min on iPhone 15) and on Mac. Export to SPZ / PLY / glTF `KHR_gaussian_splatting`.
+- **Hybrid:** splat + mesh from a single pass.
+- **Photo mode for Tier C** (iPhones without LiDAR): scale by reference.
+- **TrueDepth mode.**
+- visionOS viewer (same RealityKit code).
 
-### AI на пристрої
-*Додано 2026-12-05; позиціонування й обсяг 1.0 — рішення власника 2026-12-06.*
+### On-device AI
+*Added 2026-12-05; positioning and 1.0 scope — owner decision 2026-12-06.*
 
-**Головне: AI Lidarka локальна.** Вона працює на самому iPhone чи iPad, на Neural Engine, без інтернету: скани нікуди не завантажуються, без акаунта й без хмари (P3). Назва для людей — «AI на пристрої» / "On-device AI". AI працює лише з тим, що відскановано: чистить, уточнює й доповнює скан, а не вигадує модель з нуля.
+**Core principle: Lidarka's AI is local.** It runs directly on the iPhone or iPad on the Neural Engine, offline: scans are never uploaded anywhere, with no account and no cloud (P3). User-facing name: "On-device AI" / «AI на пристрої». AI works strictly with what was scanned: it cleans, refines, and completes the scan rather than inventing a model from scratch.
 
-**Хто отримує.** Кожен AI-інструмент спершу виходить як експериментальна функція **раннього доступу для підтримувачів**: це подяка за підтримку, а не платна функція (P1). Чи і коли інструмент стає доступним усім, власник вирішує окремо. Тексти, що виходять зі збіркою, називають AI лише тоді, коли вона в цій збірці є ([правила й готові тексти](dev/support-purchase.md#коли-зявиться-ai-обробка)).
+**Who gets it.** Every AI tool launches first as an experimental **early-access feature for supporters**: it is a thank-you for supporting the project, not a paid feature (P1). Whether and when a tool opens to everyone is decided separately by the owner. Copy shipping with a build only mentions AI when AI is present in that build ([rules and ready-to-use copy](dev/support-purchase.md#when-ai-cleanup-ships)).
 
-| Етап | Інструмент | Що робить |
+| Stage | Tool | What It Does |
 |---|---|---|
-| 1.0 | **Вирізати предмет** | Vision на пристрої виділяє предмет на ключових кадрах, трикутники моделі «голосують», і лишається тільки об'єкт без столу, кімнати й рук; результат — нова версія моделі, оригінал не змінюється. Перша експериментальна функція для підтримувачів ([S-AI-2](spikes/s-ai-2-object-cleanup.md)) |
-| v1.x | **Очищення** | прибрати «плаваючі» шматки і шум поверхні |
-| відкладено | **Уточнення глибини** | модель на Neural Engine уточнює глибину LiDAR; у злитій моделі виграшу не дала ([S-AI-1](spikes/s-ai-1-depth-refinement.md)) |
-| v1.x | **Авто-підготовка** | орієнтація «вгору», центр, масштаб за відомим об'єктом; назва й теги скану для пошуку |
-| v2 | **Доповнення** | закрити діри й домалювати частини, яких не було в кадрі (дно, затінені ділянки), з урахуванням симетрії |
-| v2 | **Текстури** | прибрати відблиски й запечені тіні (delighting), домалювати текстуру там, де не було кадрів, підвищити роздільність |
+| 1.0 | **Cut out object** | On-device Vision segments the object across keyframes, model triangles "vote," and only the object remains without the table, room, or hands; the output is a new model version, leaving the original untouched. First experimental feature for supporters ([S-AI-2](spikes/s-ai-2-object-cleanup.md)) |
+| v1.x | **Cleanup** | remove floating fragments and surface noise |
+| deferred | **Depth refinement** | Neural Engine model refines LiDAR depth; produced no gain in the fused model ([S-AI-1](spikes/s-ai-1-depth-refinement.md)) |
+| v1.x | **Auto-prep** | "up" orientation, centering, scale from a known object; scan title and tags for search |
+| v2 | **Completion** | close holes and fill in parts missing from frames (bottom, occluded areas), accounting for symmetry |
+| v2 | **Textures** | remove specular highlights and baked shadows (delighting), inpaint texture where frames were missing, upscale resolution |
 
-Як це працює:
-- **Лише локально:** Core ML на Neural Engine, Apple Foundation Models для назв і тегів. Важчі моделі — на власному Mac людини (компаньйон), теж без хмари. Скани й моделі не залишають пристрій.
-- **Чесно (P6, P7):** результат AI — окрема версія моделі, як правки S17. Оригінал лишається. Згенеровані ділянки позначені, а в «Деталях» видно, що доповнено AI.
-- **Моделі** — лише з ліцензіями, що дозволяють поширення в App Store. Ваги, що не вміщуються в бюджет застосунку ≤ 50 МБ (§8), завантажуються окремо, один раз; далі все працює без інтернету. Таке завантаження — перший мережевий запит застосунку поза StoreKit: його треба відобразити в політиці приватності й нотатках для App Review ([чекліст](dev/support-purchase.md#коли-зявиться-ai-обробка)).
-- **Спайки:** **S-AI-2** — «Вирізати предмет» для 1.0, [звіт](spikes/s-ai-2-object-cleanup.md); **S-AI-1** — уточнення глибини, відкладено, [звіт](spikes/s-ai-1-depth-refinement.md); **S-AI** — доповнення для v1.x: кандидатні моделі на iPhone 12 Pro і 18 Pro Max (час, пам'ять, якість) і спосіб доставки ваг (§11). Добровільна підтримка (P1) іде насамперед на це.
-- **Стан S-AI-1 (2026-12-06):** перший кандидат — уточнення глибини LiDAR + RGB (Prompt Depth Anything) для Швидкого LiDAR. Фаза A на Linux: ліцензія дозволяє App Store, але злита модель від нього не стає кращою; фаза B на пристрої лише міряє вартість. Відкладено.
-- **Стан S-AI-3 (2026-12-06):** гілка «простір» «AI-обробки» для сканів кімнат: люди (Vision), класи стін, підлоги й стелі (ARKit `.meshWithClassification`, запис поки за internal-перемикачем) і геометрія. Ваг не треба. На синтетиці людину прибрано на 98–99 %, меблі й конструкцію не зачеплено, стіни рівні (RMS 4,9 → 0,7 мм), дірки закрито; без класів ARKit — так само. На iPhone ще не міряно: лабораторія в internal-збірці (бібліотека → ключ → AI space lab). Кандидат на 1.0 разом з S-AI-2 ([звіт](spikes/s-ai-3-space-cleanup.md)).
-- **Стан S-AI-2 (2026-12-06):** «Вирізати предмет» масками Vision. Ваг не треба (Vision вбудований в iOS), застосунок не росте. На синтетиці з масками Vision лишається 95 % об'єкта й 0 % фону; очищення — частки секунди, Vision — орієнтовно 4–8 с на скан. На iPhone ще не міряно: лабораторія в internal-збірці (бібліотека → ключ → AI cleanup lab). Це кандидат на 1.0 (§6).
-- **Одна дія «AI-обробка» (S-AI-2b, 2026-12-06):** людина не обирає інструмент. Дія сама вирішує за ключовими кадрами: скан **предмета** («Вирізати предмет») чи **простору** (чищення кімнати, S-AI-3). Предмет — коли один предмет у кадрі щонайменше в половині кадрів, тримали посередині, обійшли (≥ 30°) і камера була поза ним. На синтетиці «Вирізати предмет» працює для предметів від 5 см (з 25 см) до дивана біля стіни (з 1,7 м), а маршрут розводить скани предметів і кімнат ([звіт](spikes/s-ai-2-object-cleanup.md#s-ai-2b--малі-й-великі-предмети-маршрут-ai-обробки)). Наступне — скани власника на iPhone.
+How it works:
+- **Local only:** Core ML on the Neural Engine, Apple Foundation Models for titles and tags. Heavier models run on the user's own Mac (companion), also without any cloud. Scans and models never leave the device.
+- **Honest (P6, P7):** AI output is a separate model version, just like S17 edits. The original stays intact. Generated areas are marked, and "Scan details" shows what was completed by AI.
+- **Models** — only with licenses that permit App Store distribution. Weights that don't fit inside the ≤ 50 MB app budget (§8) are downloaded separately, once; afterward everything works offline. That download is the app's first network request outside StoreKit and must be reflected in the privacy policy and App Review notes ([checklist](dev/support-purchase.md#when-ai-cleanup-ships)).
+- **Spikes:** **S-AI-2** — "Cut out object" for 1.0, [report](spikes/s-ai-2-object-cleanup.md); **S-AI-1** — depth refinement, deferred, [report](spikes/s-ai-1-depth-refinement.md); **S-AI** — completion for v1.x: candidate models on iPhone 12 Pro and 18 Pro Max (time, memory, quality) and weight delivery method (§11). Voluntary support (P1) goes toward this first.
+- **S-AI-1 status (2026-12-06):** first candidate — LiDAR + RGB depth refinement (Prompt Depth Anything) for Quick LiDAR. Phase A on Linux: license allows App Store distribution, but the fused model does not improve; Phase B on-device only measures cost. Deferred.
+- **S-AI-3 status (2026-12-06):** the "space" branch of "AI cleanup" for room scans: people (Vision), wall/floor/ceiling classes (ARKit `.meshWithClassification`, recording currently behind an internal toggle), and geometry. No weights needed. On synthetic data, the person is removed by 98–99%, furniture and structure remain untouched, walls are flattened (RMS 4.9 → 0.7 mm), and holes are closed; without ARKit classes — the same. Not yet measured on iPhone: lab is in the internal build (library → wrench → AI space lab). Candidate for 1.0 alongside S-AI-2 ([report](spikes/s-ai-3-space-cleanup.md)).
+- **S-AI-2 status (2026-12-06):** "Cut out object" via Vision masks. No weights needed (Vision is built into iOS), app size doesn't grow. On synthetic data with Vision masks, 95% of the object remains and 0% of the background; mesh cleanup takes fractions of a second, Vision ~4–8 s per scan. Not yet measured on iPhone: lab is in the internal build (library → wrench → AI cleanup lab). Candidate for 1.0 (§6).
+- **Single "AI cleanup" action (S-AI-2b, 2026-12-06):** the user does not pick a tool. The action decides automatically from keyframes whether it's an **object** scan ("Cut out object") or a **space** scan (room cleanup, S-AI-3). It classifies as an object when a single object appears in at least half of the frames, was kept centered, was orbited (≥ 30°), and the camera stayed outside it. On synthetic data, "Cut out object" works from 5 cm items (at 25 cm distance) up to a sofa against a wall (at 1.7 m), and the router cleanly separates object and room scans ([report](spikes/s-ai-2-object-cleanup.md#s-ai-2b--small-and-large-objects-ai-cleanup-routing)). Next step: owner's real iPhone scans.
 
-### Свідомо поза обсягом
-Хмара і власний бекенд як основа продукту · акаунти · соцмережа / фід · генерація 3D з тексту чи з нуля (AI лише чистить і доповнює те, що відскановано) · AEC-формати рівня IFC/RVT (принаймні до v2).
+### Deliberately Out of Scope
+Cloud and a custom backend as the product core · user accounts · social network / feed · text-to-3D or from-scratch 3D generation (AI only cleans and completes what was scanned) · AEC-grade formats like IFC/RVT (at least until v2).
 
-## 7. Архітектура
+## 7. Architecture
 
-### 7.1 Модулі (Swift Package, локальні пакети в одному репозиторії)
+### 7.1 Modules (Swift Package, Local Packages in a Single Repository)
 
-`ScanCore` і `MeshCore` портабельні: лише Foundation і C/C++, збираються й тестуються на Linux (§9.2). Решта модулів — шари на Apple-фреймворках.
+`ScanCore` and `MeshCore` are portable: Foundation and C/C++ only, built and tested on Linux (§9.2). The remaining modules are layers on top of Apple frameworks.
 
 ```mermaid
 flowchart TB
@@ -182,19 +182,19 @@ flowchart TB
     EX --> MK
 ```
 
-### 7.2 Пайплайн даних
+### 7.2 Data Pipeline
 
 ```mermaid
 flowchart LR
     subgraph Capture
-        C1["Об'єкт / Ділянка<br/>HEIC + LiDAR depth + пози"]
-        C2["Швидкий LiDAR<br/>depth 256x192 + keyframes"]
-        C3["Приміщення<br/>RoomPlan + меш + keyframes"]
+        C1["Object / Area<br/>HEIC + LiDAR depth + poses"]
+        C2["Quick LiDAR<br/>depth 256x192 + keyframes"]
+        C3["Room<br/>RoomPlan + mesh + keyframes"]
     end
-    subgraph Bundle["ScanBundle — папка в Files"]
-        RAW["raw/ — кадри, глибина, пози, intrinsics"]
+    subgraph Bundle["ScanBundle — folder in Files"]
+        RAW["raw/ — frames, depth, poses, intrinsics"]
         MOD["models/ — model.usdz, LODs"]
-        META["scan.json — метадані, точність, версія пайплайну"]
+        META["scan.json — metadata, accuracy, pipeline version"]
     end
     subgraph Process
         P1["On-device<br/>PhotogrammetrySession .reduced"]
@@ -205,180 +205,180 @@ flowchart LR
     C2 --> P2 --> MOD
     C2 --> RAW
     C3 --> MOD
-    RAW -.->|переобробка| P3 -.-> MOD
+    RAW -.->|reprocess| P3 -.-> MOD
     MOD --> EXP["Export: USDZ · OBJ · STL · 3MF · GLB · PLY · COLMAP"]
 ```
 
-**ScanBundle** — самодостатня папка `<uuid>.scan/` у `Documents/`, яку видно у Files. У ній:
-- `scan.json` — схема з версією, щоб скан можна було переобробити новішим пайплайном;
-- `raw/` — HEIC з вбудованою глибиною, `poses.json`, intrinsics і distortion (iOS 26);
-- `models/` — канонічний USDZ і LOD-и;
+**ScanBundle** is a self-contained `<uuid>.scan/` folder in `Documents/`, visible in Files. It contains:
+- `scan.json` — versioned schema so any scan can be reprocessed by a newer pipeline;
+- `raw/` — HEIC images with embedded depth, `poses.json`, intrinsics, and distortion (iOS 26);
+- `models/` — canonical USDZ and LODs;
 - `thumb.heic`.
 
-Сирі дані займають багато місця. Тому в Налаштуваннях буде перемикач «зберігати сирі дані» (за замовчуванням: так, із показом розміру), а для старих сканів — «звільнити місце».
+Raw data takes up significant space. Therefore Settings includes a "Keep Raw data" toggle (default: on, showing storage usage), and older scans have a "Free up space" action.
 
-### 7.3 Ключові технічні рішення
+### 7.3 Key Technical Decisions
 
-| Рішення | Вибір | Чому |
+| Decision | Choice | Why |
 |---|---|---|
-| Мова / UI | Swift 6 (strict concurrency), SwiftUI, Observation | швидкість розробки, безпечна конкурентність, native look |
-| Рендер | RealityKit (меш і splats на iOS 27) + MetalSplatter (splats на iOS 26 / Тір B) | системний рендер з PBR і AR Quick Look |
-| Фьюжн LiDAR | власні Metal compute shaders (TSDF voxel hashing, marching cubes) | працює на всіх LiDAR-пристроях (A12Z+), реалтайм |
-| Сегментація фону | Vision foreground instance mask (Neural Engine) + маски Object Capture | точне відокремлення предмета без ручного кропу |
-| Меш-операції | C++ через Swift–C++ interop: **meshoptimizer** (MIT), **manifold** (Apache-2.0), **xatlas** (MIT) | швидко, permissive-ліцензії |
-| Експорт | USDZ (USDKit на iOS 27, інакше RealityKit/ModelIO) в `ExportKit`. PLY / STL / OBJ / 3MF / GLB (cgltf, MIT) — власні writers у портабельному `MeshCore` | без GPL, повний контроль, тести writers на Linux |
-| Фонова обробка | `BGContinuedProcessingTask` (iOS 26) + checkpoints | користувач може вийти із застосунку, не втрачаючи прогресу |
-| Mac-компаньйон | Network.framework (Bonjour + TLS з PIN-спарюванням), `PhotogrammetrySession` на macOS | безкоштовна максимальна якість, приватно, без хмари |
-| Сховище | файли + `scan.json`, індекс бібліотеки в SwiftData (кеш, перебудовується з файлів) | файли — джерело правди; індекс можна загубити без втрати даних |
-| Портабельне ядро | `ScanCore`, `MeshCore` — лише Foundation + C/C++, збирається на Linux | TDD на Linux без Mac (§9.2) |
-| Проєкт Xcode | XcodeGen (`project.yml`) | текстовий конфіг, зручний для рев'ю й злиття, без конфліктів у pbxproj |
-| Тести | Swift Testing; golden-file тести експорту; сирі бандли як регресійні фікстури; перф-тести в CI | якість і швидкість як контракт |
+| Language / UI | Swift 6 (strict concurrency), SwiftUI, Observation | development speed, safe concurrency, native look |
+| Rendering | RealityKit (mesh and splats on iOS 27) + MetalSplatter (splats on iOS 26 / Tier B) | system renderer with PBR and AR Quick Look |
+| LiDAR fusion | custom Metal compute shaders (TSDF voxel hashing, marching cubes) | works on all LiDAR devices (A12Z+), real-time |
+| Background segmentation | Vision foreground instance mask (Neural Engine) + Object Capture masks | accurate object isolation without manual cropping |
+| Mesh operations | C++ via Swift–C++ interop: **meshoptimizer** (MIT), **manifold** (Apache-2.0), **xatlas** (MIT) | fast, permissive licenses |
+| Export | USDZ (USDKit on iOS 27, otherwise RealityKit/ModelIO) in `ExportKit`. PLY / STL / OBJ / 3MF / GLB (cgltf, MIT) — custom writers in portable `MeshCore` | no GPL, full control, writer tests run on Linux |
+| Background processing | `BGContinuedProcessingTask` (iOS 26) + checkpoints | user can leave the app without losing progress |
+| Mac companion | Network.framework (Bonjour + TLS with PIN pairing), `PhotogrammetrySession` on macOS | free maximum quality, private, no cloud |
+| Storage | files + `scan.json`, library index in SwiftData (cache, rebuilt from files) | files are the source of truth; the index can be lost without losing data |
+| Portable core | `ScanCore`, `MeshCore` — Foundation + C/C++ only, builds on Linux | TDD on Linux without a Mac (§9.2) |
+| Xcode project | XcodeGen (`project.yml`) | text config, easy to review and merge, no `pbxproj` conflicts |
+| Testing | Swift Testing; golden-file export tests; raw bundles as regression fixtures; perf tests in CI | quality and speed as a contract |
 
-**Не беремо:** CGAL (GPL), OpenSplat (AGPL), INRIA 3DGS (некомерційна ліцензія), ваги Apple SHARP (лише для досліджень). Додатково перевірити: модулі libigl, xatlas.
+**Not using:** CGAL (GPL), OpenSplat (AGPL), INRIA 3DGS (non-commercial license), Apple SHARP weights (research-only). Still to verify: libigl modules, xatlas.
 
-### 7.4 «Максимум із заліза»
+### 7.4 "Maximum from the Hardware"
 
-Призначення кожного обчислювального блоку:
-- **GPU (Metal):** TSDF-фьюжн, marching cubes, texture bake, мапа покриття, детекція відблисків і розмиття в реальному часі, рендер.
-- **Neural Engine (Vision / Core ML):** маска предмета, класифікація якості кадру.
-- **CPU (P-cores):** меш-операції C++, кодування експорту.
+Role of each compute block:
+- **GPU (Metal):** TSDF fusion, marching cubes, texture bake, coverage map, real-time specular reflection and blur detection, rendering.
+- **Neural Engine (Vision / Core ML):** object mask, frame quality classification.
+- **CPU (P-cores):** C++ mesh operations, export encoding.
 
-Як керуємо ресурсами:
-- **Нагрів:** слухаємо `ProcessInfo.thermalState`. При `.serious` знижуємо частоту фьюжну та якість прев'ю; при `.critical` ставимо зйомку на паузу із поясненням.
-- **Пам'ять:** стримінг кадрів на диск. Жодних повних наборів кадрів у RAM. Читаємо `os_proc_available_memory()`.
-- **Дисплей:** ProMotion 120 Гц у переглядачі, 60 Гц під час зйомки, щоб звільнити GPU під фьюжн.
+Resource management:
+- **Thermals:** observe `ProcessInfo.thermalState`. At `.serious`, lower fusion rate and preview quality; at `.critical`, pause capture with an explanation.
+- **Memory:** stream frames to disk. Never keep full frame sets in RAM. Read `os_proc_available_memory()`.
+- **Display:** ProMotion 120 Hz in the Viewer, 60 Hz during capture to free up GPU headroom for fusion.
 
-## 8. Бюджети продуктивності та якості (цілі, перевіряються в CI і на девайс-лабі)
+## 8. Performance and Quality Budgets (Targets Verified in CI and Device Lab)
 
-| Метрика | Ціль |
+| Metric | Target |
 |---|---|
-| Холодний старт → готова камера | ≤ 1.0 с (iPhone 12 Pro) |
-| UI зйомки | стабільні 60 fps; затримка підказки ≤ 100 мс |
-| Швидкий LiDAR: оновлення мешу | ≥ 10 Гц; фіналізація з текстурою ≤ 5 с для об'єкта 1 м |
-| Об'єкт `.reduced` (~100 кадрів) | ≤ 5 хв на A17 Pro (уточнити в спайку S1) |
-| Відкриття моделі в переглядачі | ≤ 500 мс |
-| Експорт STL / GLB (50k трикутників) | ≤ 2 с |
-| Розмір застосунку | ≤ 50 МБ |
-| Crash-free сесії | ≥ 99.5% (TestFlight + MetricKit opt-in) |
-| Точність масштабу (Об'єкт, 10–50 см) | похибка ≤ 1% / ±2 мм на тестовому наборі |
+| Cold launch → camera ready | ≤ 1.0 s (iPhone 12 Pro) |
+| Capture UI | steady 60 fps; guidance hint latency ≤ 100 ms |
+| Quick LiDAR: mesh update | ≥ 10 Hz; textured finalization ≤ 5 s for a 1 m object |
+| Object `.reduced` (~100 frames) | ≤ 5 min on A17 Pro (refine in Spike S1) |
+| Opening a model in the Viewer | ≤ 500 ms |
+| STL / GLB export (50k triangles) | ≤ 2 s |
+| App size | ≤ 50 MB |
+| Crash-free sessions | ≥ 99.5% (TestFlight + opt-in MetricKit) |
+| Scale accuracy (Object, 10–50 cm) | error ≤ 1% / ±2 mm on the benchmark set |
 
-Аналітики немає, тому джерела зворотного зв'язку такі: TestFlight feedback, MetricKit (лише з дозволу користувача, без контенту), листи на адресу підтримки, відгуки в App Store.
+There is no analytics, so feedback comes from: TestFlight feedback, MetricKit (only with user consent, no content), support emails, and App Store reviews.
 
-## 9. Код, поширення та інфраструктура розробки
+## 9. Code, Distribution, and Development Infrastructure
 
-### 9.1 Код і фінансування
-- **Ліцензія — [PolyForm Perimeter 1.0.1](../LICENSE)** *(рішення 2026-12-05; замінює Apache-2.0)*. Будь-хто може читати, збирати, змінювати й використовувати код, крім одного: надавати іншим продукт, що конкурує з Lidarka, «навіть безкоштовно». Тому опублікувати застосунок чи похідну в App Store або іншому сторі може лише автор. Це **source-available**, а не open source у сенсі OSI, тож у лістингу й застосунку пишемо «код на GitHub», а не «open source».
-- **Бренд** (назва, іконка, лого) не ліцензується разом із кодом ([TRADEMARKS](../TRADEMARKS.md)).
-- **Внески** приймаємо з ліцензійним грантом автору ([CONTRIBUTING](../CONTRIBUTING.md)), щоб вони могли потрапити в офіційний застосунок.
-- **Публічний репозиторій GitHub:** `README`, [`CONTRIBUTING`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT`](../CODE_OF_CONDUCT.md), [`SECURITY`](../SECURITY.md), шаблони issue/PR, `docs/`, сайт на GitHub Pages ([website](dev/website.md)). Перед публікацією потрібно переписати історію: прибрати трейлери атрибуції й вирішити, що робити з email автора.
-- **Фінансування — добровільно, одним шляхом:** покупка в застосунку «Підтримати проєкт» (non-consumable, разова, ≈ $5). Усе безкоштовне без обмежень; на знак подяки підтримувач бачить бейдж SUPPORTER ♥, родмап і «Запропонувати функцію» і отримує ранній доступ до експериментальних функцій (P1). Patreon і коди підтримки прибрано *2026-12-06*: жодних інших способів оплати, тож і жодних питань anti-steering (3.1.3) чи «license key» (3.1.1). Деталі — [support-purchase](dev/support-purchase.md). Потрібні Paid Applications Agreement, банк і податкові форми в App Store Connect.
-- **Публікація** — через наявний акаунт Apple Developer ✅.
+### 9.1 Source Code and Funding
+- **License — [PolyForm Perimeter 1.0.1](../LICENSE)** *(decision 2026-12-05; replaces Apache-2.0)*. Anyone may read, build, modify, and use the code, with one restriction: offering others a product that competes with Lidarka, "even for free." Therefore only the author may publish the app or a derivative on the App Store or another store. This is **source-available**, not open source in the OSI sense, so in the store listing and the app we write "source on GitHub" rather than "open source".
+- **Brand** (name, icon, logo) is not licensed alongside the code ([TRADEMARKS](../TRADEMARKS.md)).
+- **Contributions** are accepted with a license grant to the author ([CONTRIBUTING](../CONTRIBUTING.md)) so they can be included in the official app.
+- **Public GitHub repository:** `README`, [`CONTRIBUTING`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT`](../CODE_OF_CONDUCT.md), [`SECURITY`](../SECURITY.md), issue/PR templates, `docs/`, and a GitHub Pages website ([website](dev/website.md)). Before publication, history needs to be rewritten to strip attribution trailers and decide what to do with the author's email.
+- **Funding — voluntary, single path:** an in-app purchase "Support the project" (non-consumable, one-time, ≈ $5). Everything is free without limits; as a thank-you, supporters see the SUPPORTER ♥ badge, roadmap, and "Suggest a feature," and get early access to experimental features (P1). Patreon and supporter codes were removed *2026-12-06*: no alternative payment paths means no anti-steering (3.1.3) or "license key" (3.1.1) issues. Details — [support-purchase](dev/support-purchase.md). Requires Paid Applications Agreement, banking, and tax forms in App Store Connect.
+- **Publishing** — through the existing Apple Developer account ✅.
 
-### 9.2 Інфраструктура розробки: Linux-хост + build-Mac ✅
+### 9.2 Development Infrastructure: Linux Host + build Mac ✅
 
-- **Розробка — на Linux-хості.** Там лежать репозиторій і worktrees, ганяються тести портабельного ядра, ведеться документація.
-- **Усе, що потребує Xcode, робить build-Mac** (один чи кілька, з fallback). Задачу на нього відправляє диспетчер через SSH. Які саме Mac — задає git config кожного клону, не репозиторій ([remote-builds](dev/remote-builds.md)).
-- **Ключ App Store Connect зберігається лише на Mac.** На Linux-хості і в репозиторії його немає.
+- **Development happens on a Linux host.** It holds the repository and worktrees, runs portable core tests, and hosts documentation work.
+- **Everything requiring Xcode runs on a build Mac** (one or more, with fallback). A dispatcher sends jobs over SSH. Which Macs are used is configured per clone via git config, not in the repository ([remote-builds](dev/remote-builds.md)).
+- **The App Store Connect key lives only on the Mac.** It is neither on the Linux host nor in the repository.
 
 ```mermaid
 flowchart LR
-  subgraph linux["Linux-хост розробки"]
-    A[розробка · worktrees] --> T["swift test — портабельне ядро<br/>ScanCore · MeshCore · writers"]
-    A --> D[remote-xcode диспетчер]
+  subgraph linux["Linux dev host"]
+    A[development · worktrees] --> T["swift test — portable core<br/>ScanCore · MeshCore · writers"]
+    A --> D[remote-xcode dispatcher]
   end
-  D -- "ssh: probe · git push коміту · run" --> MM["build-Mac<br/>Xcode з config/xcode-version"]
-  D -. fallback .-> MB[інший build-Mac]
-  MM --> SIM["build + test<br/>симулятори iOS"]
+  D -- "ssh: probe · git push commit · run" --> MM["build Mac<br/>Xcode from config/xcode-version"]
+  D -. fallback .-> MB[other build Mac]
+  MM --> SIM["build + test<br/>iOS simulators"]
   MM --> TF[(TestFlight)]
-  TF --> DEV["фізичні LiDAR-пристрої<br/>нижня межа + флагман"]
-  GH["GitHub Actions — для контриб'юторів<br/>macOS: build/test · Linux: ядро"] -.-> PR[(Pull requests)]
+  TF --> DEV["physical LiDAR devices<br/>baseline + flagship"]
+  GH["GitHub Actions — for contributors<br/>macOS: build/test · Linux: core"] -.-> PR[(Pull requests)]
 ```
 
-**Складники:**
+**Components:**
 
-| Елемент | Lidarka |
+| Element | Lidarka |
 |---|---|
-| Диспетчер | `scripts/remote-xcode/remote-xcode.sh`: `probe` / `choose` / `run` / `stop`, брудне дерево відхиляється, коміт доставляється через `git push` по SSH, лог у `build/remote/` |
-| На Mac | forced-command entry + LaunchAgent runner у консольній сесії, корінь `~/lk-build`, окремий build-ключ і LaunchAgent `com.dutchakdev.lidarka.build`; локи без Perl (`flock(1)` на Linux, `flock(2)` через Bun FFI на Mac). Деталі — [remote-builds](dev/remote-builds.md) |
-| Проєкт Xcode | **XcodeGen** (`project.yml` у репо, MIT) генерує `.xcodeproj` на Mac. На Linux редагується текстовий YAML, без конфліктів у `pbxproj` |
-| Задачі | `build` (iOS + macOS-компаньйон), `test` (unit + UI snapshot на симуляторах), `testflight` (archive → export → upload, номер білда резервується під lock), пізніше `device-perf` (через `devicectl`, коли пристрій спарено з Mac) |
-| Підпис | cloud-managed через ASC API key |
-| Тулчейн | Xcode закріплений у `config/xcode-version`; на Mac — XcodeGen, Node і Bun (Homebrew); на Linux — Swift 6.4.2 у Docker, та сама версія, що в Xcode |
+| Dispatcher | `scripts/remote-xcode/remote-xcode.sh`: `probe` / `choose` / `run` / `stop`, rejects dirty trees, delivers commits via `git push` over SSH, logs to `build/remote/` |
+| On Mac | forced-command entry + LaunchAgent runner in a console session, root `~/lk-build`, dedicated build key and LaunchAgent `com.dutchakdev.lidarka.build`; Perl-free locks (`flock(1)` on Linux, `flock(2)` via Bun FFI on Mac). Details — [remote-builds](dev/remote-builds.md) |
+| Xcode project | **XcodeGen** (`project.yml` in repo, MIT) generates `.xcodeproj` on the Mac. Text YAML is edited on Linux with zero `pbxproj` merge conflicts |
+| Jobs | `build` (iOS + macOS companion), `test` (unit + UI snapshot on simulators), `testflight` (archive → export → upload, build number reserved under lock), later `device-perf` (via `devicectl` once a device is paired with the Mac) |
+| Signing | cloud-managed via ASC API key |
+| Toolchain | Xcode pinned in `config/xcode-version`; on Mac — XcodeGen, Node, and Bun (Homebrew); on Linux — Swift 6.4.2 in Docker, matching the version in Xcode |
 
-**Портабельне ядро на Linux** — головна зміна архітектури під цю схему. Пакети, що залежать лише від Foundation і C/C++ бібліотек, збираються й тестуються на Linux без Mac: `scripts/swift-linux.sh test` (Docker `swift:6.4.2`; офіційний Linux-тулчейн через mise на Arch не запускається через відсутні системні бібліотеки):
-- `ScanCore`: формат ScanBundle, схема `scan.json`, міграції;
-- `MeshCore`: Swift–C++ interop з meshoptimizer, manifold, xatlas, а також writers PLY / STL / OBJ / 3MF / GLB (через cgltf).
+**Portable core on Linux** is the central architectural adaptation for this setup. Packages depending only on Foundation and C/C++ libraries build and test on Linux without a Mac via `scripts/swift-linux.sh test` (Docker `swift:6.4.2`; the official Linux toolchain via mise does not launch on Arch due to missing system libraries):
+- `ScanCore`: ScanBundle format, `scan.json` schema, migrations;
+- `MeshCore`: Swift–C++ interop with meshoptimizer, manifold, xatlas, plus PLY / STL / OBJ / 3MF / GLB writers (via cgltf).
 
-Шари на Apple-фреймворках (RealityKit, ARKit, Metal, USD) живуть в окремих пакетах і тестуються лише на Mac. TDD для більшої частини геометрії та експорту проходить без Mac — швидко і паралельно.
+Apple-framework layers (RealityKit, ARKit, Metal, USD) live in separate packages and are tested only on Mac. TDD for most geometry and export code runs without a Mac — fast and in parallel.
 
-**Обмеження й нотатки:**
-- **Пам'ять build-Mac.** 8 ГБ достатньо для збірки і симуляторів, але для тестів Mac-компаньйона (`.full/.raw` реконструкція) може бракувати: перевірити в спайку S6, за потреби ганяти на Mac з більшою пам'яттю.
-- **Спільний Mac.** Build-Mac можна ділити з іншими проєктами: Lidarka не чіпає нічого поза `~/lk-build`, а вибір хоста враховує load і memory pressure.
-- **Симулятор не має камери й LiDAR.** Зйомку і реконструкцію перевіряємо **лише на фізичних пристроях** через TestFlight (internal group). Сирі ScanBundle з реальних пристроїв стають фікстурами для регресійних тестів обробки на Mac.
-- **Конфігурація хостів** (SSH-аліаси Mac, ноутбуки серед них) — у git config клону (`lidarka.remote.hosts`, `lidarka.remote.laptops`) або env; шлях до ключа — env. Репозиторій публічний, тож інфраструктурних деталей у ньому немає.
-- **Шлях для контриб'юторів:** звичайний Xcode локально + GitHub Actions (macOS-runner для build/test, Linux-runner для ядра; для публічних репозиторіїв безкоштовно).
+**Limitations and notes:**
+- **build Mac memory.** 8 GB is enough for builds and simulators, but may fall short for Mac companion tests (`.full/.raw` reconstruction): verify in Spike S6 and run on a higher-RAM Mac if needed.
+- **Shared Mac.** A build Mac can be shared with other projects: Lidarka touches nothing outside `~/lk-build`, and host selection accounts for load and memory pressure.
+- **Simulators have no camera or LiDAR.** Capture and reconstruction are tested **only on physical devices** via TestFlight (internal group). Raw ScanBundles from real devices become fixtures for regression processing tests on Mac.
+- **Host configuration** (Mac SSH aliases, which ones are laptops) lives in clone git config (`lidarka.remote.hosts`, `lidarka.remote.laptops`) or env; key path is in env. The repository is public, so it contains no infrastructure details.
+- **Contributor workflow:** standard local Xcode + GitHub Actions (macOS runner for build/test, Linux runner for core; free for public repositories).
 
-## 10. Ризики
+## 10. Risks
 
-| Ризик | Ймов. | Вплив | Мітигація |
+| Risk | Prob. | Impact | Mitigation |
 |---|---|---|---|
-| Object Capture падає на iPhone 17 Pro (iOS 26.4–26.5, `sensorFailed`/4004) | сер. | вис. | Спайк S1 на iOS 27. Fallback на Швидкий LiDAR + «обробити на Mac». Feedback в Apple. |
-| На iOS лише `.reduced` (<50k трикутників, 2K текстури) | факт | сер. | Mac-компаньйон для `.full/.raw`. Чесна підказка в UI. Для друку дрібних предметів 50k зазвичай достатньо, перевірити у спайку. |
-| Регресії RoomPlan (−4–6″ на iOS 26.4) | сер. | сер. | Калібрування за контрольним заміром. Показ похибки. Перевірка на кожній мінорній iOS. |
-| Нагрів і пам'ять на 6 ГБ пристроях | вис. | сер. | Стримінг на диск, адаптивна якість, бюджети в CI. |
-| Розмір сирих даних (сотні МБ на скан) | вис. | сер. | Прозорий показ розміру, «звільнити місце», HEIC. |
-| Фонова обробка перервана (kill зі switcher) | сер. | сер. | Checkpoints, автоматичне відновлення при наступному запуску. |
-| Тір B (A12Z): продуктивність TSDF | сер. | низ. | Спайк S2. Адаптивний розмір вокселя. |
-| App Review: застосунок на пристроях без LiDAR | низ. | вис. | Повноцінний обмежений режим (переглядач/імпорт/експорт), чесна панель «можливості пристрою». |
-| Ресурс розробки OSS (bus factor) | сер. | вис. | Модульність, документація, «good first issue», CI як контракт. |
+| Object Capture crashes on iPhone 17 Pro (iOS 26.4–26.5, `sensorFailed`/4004) | med. | high | Spike S1 on iOS 27. Fallback to Quick LiDAR + "process on Mac". File Apple Feedback. |
+| On iOS only `.reduced` (<50k triangles, 2K textures) | fact | med. | Mac companion for `.full/.raw`. Honest UI notice. For printing small parts, 50k is usually enough — verify in spike. |
+| RoomPlan regressions (−4–6″ on iOS 26.4) | med. | med. | Calibration via reference measurement. Display accuracy margin. Re-verify on every minor iOS release. |
+| Thermals and memory on 6 GB devices | high | med. | Stream to disk, adaptive quality, budgets enforced in CI. |
+| Raw data size (hundreds of MB per scan) | high | med. | Transparent size display, "Free up space", HEIC. |
+| Background processing interrupted (killed from switcher) | med. | med. | Checkpoints, automatic resume on next launch. |
+| Tier B (A12Z): TSDF performance | med. | low | Spike S2. Adaptive voxel size. |
+| App Review: app on non-LiDAR devices | low | high | Full-featured limited mode (Viewer/import/Export), honest "device capabilities" panel. |
+| Public-source contributor capacity (bus factor) | med. | high | Modularity, documentation, "good first issue", CI as a contract. |
 
-## 11. Дорожня карта
+## 11. Roadmap
 
-Оцінка для команди з 1–2 iOS-розробників і дизайнера. Уточнюємо після спайків.
+Estimate for a team of 1–2 iOS developers and a designer. Refine after spikes.
 
 ```mermaid
 flowchart LR
-    M0["M0 · Фундамент і спайки<br/>~3 тиж"] --> D0["Дизайн: концепт,<br/>система, ключові флоу<br/>паралельно з M0"]
-    M0 --> M1["M1 · 1.0 = MVP<br/>~10 тиж<br/>TestFlight beta → App Store<br/>+ AI «Вирізати предмет» (S-AI-2)"]
+    M0["M0 · Foundation & spikes<br/>~3 wks"] --> D0["Design: concept,<br/>system, key flows<br/>in parallel with M0"]
+    M0 --> M1["M1 · 1.0 = MVP<br/>~10 wks<br/>TestFlight beta → App Store<br/>+ AI “Cut out object” (S-AI-2)"]
     D0 --> M1
-    M1 --> M2["M2 · після 1.0<br/>~8 тиж<br/>Приміщення · Print Prep · Mac"]
-    M2 --> M3["v1.x<br/>iCloud · FBX/E57 · відблиски"]
-    M3 --> M4["v2<br/>Splats · Photo-режим · TrueDepth"]
+    M1 --> M2["M2 · Post-1.0<br/>~8 wks<br/>Room · Print Prep · Mac"]
+    M2 --> M3["v1.x<br/>iCloud · FBX/E57 · reflections"]
+    M3 --> M4["v2<br/>Splats · Photo mode · TrueDepth"]
 ```
 
-### M0 — спайки (технічні відповіді до старту MVP)
+### M0 — Spikes (Technical Answers Before MVP Start)
 
-| # | Спайк | Критерій успіху |
+| # | Spike | Success Criteria |
 |---|---|---|
-| S0 | Інфраструктура: git-репо, XcodeGen-каркас, диспетчер `remote-xcode` + встановлення на build-Mac, Swift на Linux, перший TestFlight-білд | `run testflight` з Linux-хоста доходить до TestFlight; тести ядра проходять на Linux. **Статус:** ✅ виконано 2026-12-05 — каркас, ядро, диспетчер на build-Mac; перший білд `202612051332` з Linux-хоста пройшов у TestFlight (VALID) |
-| S1 | Object Capture на iPhone 17/18 Pro з iOS 27 + замір часу `.reduced` на A14 / A17 / A19 | працює стабільно; час відомий |
-| S2 | Metal TSDF-фьюжн на A12Z і A14 | ≥ 10 Гц, меш об'єкта 1 м з похибкою ≤ 1 см |
-| S3 | Ланцюжок експорту USDZ → OBJ / STL / GLB / PLY / 3MF; manifold на мешах Object Capture | валідні файли відкриваються в Blender, PrusaSlicer, Bambu Studio |
-| S4 | Пам'ять: 200 кадрів зйомки на 6 ГБ пристрої | без jetsam, пік < 60% доступної |
-| S5 | Splats: RealityKit `GaussianSplatComponent` (iOS 27) vs MetalSplatter | fps і ліміт кількості splats на A14 / A17 |
-| S6 | Mac-компаньйон: P2P-передача 500 МБ, `.full` на M1 | передача ≤ 60 с по Wi-Fi, стабільне відновлення |
-| S-AI-1 | AI на пристрої для 1.0: уточнення глибини LiDAR моделлю Core ML на Neural Engine, без інтернету (кандидатні моделі, ліцензії, розмір ваг) на A14 і A19 | модель точніша й чистіша на контрольних об'єктах; обробка скану ≤ 10 с; ліцензія дозволяє App Store; ваги в бюджеті або завантажуються один раз. **Статус:** фаза A (Linux) 2026-12-06 — ліцензія ок, у злитій моделі виграшу немає; відкладено, AI в 1.0 — S-AI-2 ([звіт](spikes/s-ai-1-depth-refinement.md)) |
-| S-AI-2 | AI на пристрої для 1.0: «Вирізати предмет» — маски Vision з ключових кадрів голосують за трикутники моделі | на 3–5 справжніх сканах лишається об'єкт без столу, кімнати й рук; обробка ≤ 10 с; без ваг у застосунку. **Статус:** 2026-12-06 синтетика й Vision на Mac — 95 % об'єкта, 0 % фону; наступне — лабораторія на iPhone ([звіт](spikes/s-ai-2-object-cleanup.md)) |
-| S-AI-3 | AI на пристрої: гілка «простір» «AI-обробки» — люди, рухоме, рівні стіни, підлога й стеля, дрібні дірки й сміття на скані кімнати | на 3–5 справжніх кімнатах людей і сміття немає, стіни рівні, меблі, плінтуси, вікна й двері цілі; запис сітки ARKit забирає ≤ 10 % частоти; без ваг. **Статус:** 2026-12-06 синтетика — людина 98–99 %, меблі 0 %, RMS стін 4,9 → 0,7 мм, дірки 3 / 3; наступне — лабораторія на iPhone ([звіт](spikes/s-ai-3-space-cleanup.md)) |
-| S-AI | AI на пристрої для v1.x: сегментація об'єкта й доповнення мешу (кандидатні моделі, ліцензії, доставка ваг) на A14 і A19 | очищення ≤ 10 с без втрати деталей; ліцензія дозволяє App Store; ваги поза бюджетом застосунку |
+| S0 | Infrastructure: git repo, XcodeGen scaffold, `remote-xcode` dispatcher + build Mac setup, Swift on Linux, first TestFlight build | `run testflight` from the Linux host reaches TestFlight; core tests pass on Linux. **Status:** ✅ completed 2026-12-05 — scaffold, core, dispatcher on build Mac; first build `202612051332` from the Linux host succeeded in TestFlight (VALID) |
+| S1 | Object Capture on iPhone 17/18 Pro with iOS 27 + `.reduced` timing on A14 / A17 / A19 | runs reliably; processing time known |
+| S2 | Metal TSDF fusion on A12Z and A14 | ≥ 10 Hz, mesh of a 1 m object with error ≤ 1 cm |
+| S3 | Export chain USDZ → OBJ / STL / GLB / PLY / 3MF; manifold on Object Capture meshes | valid files open in Blender, PrusaSlicer, Bambu Studio |
+| S4 | Memory: 200 capture frames on a 6 GB device | no jetsam, peak < 60% of available |
+| S5 | Splats: RealityKit `GaussianSplatComponent` (iOS 27) vs MetalSplatter | fps and splat count limit on A14 / A17 |
+| S6 | Mac companion: 500 MB P2P transfer, `.full` on M1 | transfer ≤ 60 s over Wi-Fi, reliable resume |
+| S-AI-1 | On-device AI for 1.0: LiDAR depth refinement via Core ML model on Neural Engine, offline (candidate models, licenses, weight sizes) on A14 and A19 | model is more accurate and cleaner on reference objects; scan processing ≤ 10 s; license permits App Store; weights within budget or downloaded once. **Status:** Phase A (Linux) 2026-12-06 — license OK, no improvement in the fused model; deferred, AI for 1.0 is S-AI-2 ([report](spikes/s-ai-1-depth-refinement.md)) |
+| S-AI-2 | On-device AI for 1.0: "Cut out object" — Vision masks from keyframes vote on model triangles | across 3–5 real scans, the object remains without table, room, or hands; processing ≤ 10 s; zero weights bundled in the app. **Status:** 2026-12-06 synthetic + Vision on Mac — 95% object kept, 0% background; next — iPhone lab ([report](spikes/s-ai-2-object-cleanup.md)) |
+| S-AI-3 | On-device AI: "space" branch of "AI cleanup" — people, moving objects, flat walls/floor/ceiling, small holes and debris in room scans | across 3–5 real rooms, people and debris are gone, walls are flat, and furniture, baseboards, windows, and doors stay intact; recording ARKit mesh costs ≤ 10% frame rate; zero weights. **Status:** 2026-12-06 synthetic — person 98–99%, furniture 0%, wall RMS 4.9 → 0.7 mm, holes 3 / 3; next — iPhone lab ([report](spikes/s-ai-3-space-cleanup.md)) |
+| S-AI | On-device AI for v1.x: object segmentation and mesh completion (candidate models, licenses, weight delivery) on A14 and A19 | cleanup ≤ 10 s without losing detail; license permits App Store; weights kept outside the app bundle budget |
 
-### Процес
+### Process
 
-Великі фічі йдуть ланцюжком: **spec → план → реалізація → ревʼю → реліз**.
-- Код-ревʼю: якість коду й архітектурні рішення.
-- Security-ревʼю перед релізом, особливо для мережевого спарювання з Mac і парсерів файлів.
+Major features follow the chain: **spec → plan → implementation → review → release**.
+- Code review: code quality and architectural decisions.
+- Security review before release, especially for Mac network pairing and file parsers.
 
-## 12. Рішення
+## 12. Decisions
 
-| # | Питання | Статус |
+| # | Question | Status |
 |---|---|---|
-| D1 | Фінальна назва і бренд | ✅ **Lidarka** (запис в App Store Connect є); бренд — монохром із мотивом LiDAR-точок ([дизайн v1](05-design-review.md)); лишилось: пошук торгових марок, домен |
-| D2 | Ліцензія | ✅ *2026-12-05:* **PolyForm Perimeter 1.0.1** (код публічний, публікує лише автор) + trademark-політика бренду |
-| D3 | Акаунт розробника | ✅ є, публікуємо з наявного |
-| D4 | Mac-компаньйон | **Після 1.0**, бо це головний якісний диференціатор без хмари; може спершу вийти як експериментальна функція раннього доступу для підтримувачів (P1). *Змінено 2026-12-06: раніше було «v1.0».* |
-| D5 | Мови на старті | **UK + EN**, далі спільнота через String Catalogs (рекомендація) |
-| D6 | Обсяг MVP | Об'єкт + Швидкий LiDAR + експорт; Приміщення — після 1.0. Обсяг 1.0 = MVP + AI на пристрої «Вирізати предмет» (S-AI-2) після перевірки на iPhone (§6) |
-| D7 | Збірка й реліз | ✅ Linux-хост + диспетчер → **build-Mac** (з fallback) → TestFlight |
-| D8 | Тестові LiDAR-пристрої | ✅ флагман: **iPhone 18 Pro Max**. ⚠ Пристрою нижньої межі (iPhone 12 Pro / iPad Pro 2020) немає: тіри B і 6 ГБ-бюджет пам'яті не перевірені — дістати вживаний до публічної бети |
-| D9 | Перед відкриттям репозиторію | ✅ хости — у git config клону, не в коді; внутрішні деталі інфраструктури — у git-ignored приватній нотатці; у репо — загальний опис, [CONTRIBUTING](../CONTRIBUTING.md), [SECURITY](../SECURITY.md), [TRADEMARKS](../TRADEMARKS.md), шаблони issue/PR, [сайт](dev/website.md). Історію не переписуємо |
-| D10 | Що дає підтримка | ✅ *2026-12-06:* Lidarka безкоштовна без обмежень; підтримка — лише покупка в застосунку (Patreon і коди прибрано). Підтримувач бачить бейдж **SUPPORTER ♥** і розділ «Для підтримувачів» (родмап лише для підтримувачів, «Запропонувати функцію» листом на lidarka@aws.ci) і отримує ранній доступ до експериментальних функцій: спершу AI на пристрої (1.0: «Вирізати предмет», S-AI-2). Ми не продаємо функції, а дякуємо ними (P1, [Для підтримувачів](dev/support-purchase.md#для-підтримувачів)) |
+| D1 | Final name and brand | ✅ **Lidarka** (App Store Connect record created); brand — monochrome with a LiDAR dot motif ([design v1](05-design-review.md)); remaining: trademark search, domain |
+| D2 | License | ✅ *2026-12-05:* **PolyForm Perimeter 1.0.1** (public source, only the author publishes) + brand trademark policy |
+| D3 | Developer account | ✅ available, publishing under the existing account |
+| D4 | Mac companion | **Post-1.0**, as it is the main cloud-free quality differentiator; may first ship as an experimental early-access feature for supporters (P1). *Changed 2026-12-06: previously "v1.0".* |
+| D5 | Launch languages | **UK + EN**, then community contributions via String Catalogs (recommended) |
+| D6 | MVP scope | Object + Quick LiDAR + Export; Room — post-1.0. 1.0 scope = MVP + on-device AI "Cut out object" (S-AI-2) after iPhone verification (§6) |
+| D7 | Build and release | ✅ Linux host + dispatcher → **build Mac** (with fallback) → TestFlight |
+| D8 | Test LiDAR devices | ✅ flagship: **iPhone 18 Pro Max**. ⚠ No baseline device (iPhone 12 Pro / iPad Pro 2020) yet: Tier B and the 6 GB memory budget are unverified — acquire a used unit before public beta |
+| D9 | Before making the repo public | ✅ hosts live in clone git config, not in code; internal infrastructure details live in a git-ignored private note; repo contains a general overview, [CONTRIBUTING](../CONTRIBUTING.md), [SECURITY](../SECURITY.md), [TRADEMARKS](../TRADEMARKS.md), issue/PR templates, and [website](dev/website.md). History will not be rewritten |
+| D10 | What support gives | ✅ *2026-12-06:* Lidarka is free without limits; support is an in-app purchase only (Patreon and codes removed). Supporters see the **SUPPORTER ♥** badge and the "For supporters" section (supporter-only roadmap, "Suggest a feature" via email to lidarka@aws.ci) and get early access to experimental features: first on-device AI (1.0: "Cut out object", S-AI-2). We don't sell features — we say thank you with them (P1, [For supporters](dev/support-purchase.md#for-supporters)) |

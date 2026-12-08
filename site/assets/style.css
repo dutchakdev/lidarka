@@ -71,7 +71,7 @@
   --measure: 44rem;
   --measure-wide: 70rem;
 
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -171,24 +171,59 @@ a:hover { text-decoration-thickness: 2px; }
   font-weight: 700; font-size: 1.125rem; letter-spacing: -0.02em; text-decoration: none;
 }
 .brand img { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 1px 3px rgb(0 0 0 / 16%); }
-.site-nav ul { display: flex; align-items: center; gap: var(--x1); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.site-nav > ul { display: flex; align-items: center; gap: var(--x1); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .site-nav a {
   display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 var(--x3);
   border-radius: 999px; text-decoration: none; color: var(--fg-secondary); font-size: 0.9375rem;
 }
 .site-nav a:hover { color: var(--fg-primary); background: var(--bg-secondary); }
 .site-nav a[aria-current="page"] { color: var(--fg-primary); font-weight: 600; }
-.site-nav li + li { margin-top: 0; }
+.site-nav > ul > li + li { margin-top: 0; }
+.site-nav .lang-item { position: relative; margin-left: var(--x1); }
+.site-nav .lang-menu { position: relative; border: 0; padding: 0; margin: 0; }
+.site-nav .lang-menu > :not(summary) { margin-top: 0; }
 .site-nav .lang {
-  border: 1px solid var(--stroke-subtle); color: var(--fg-primary);
-  margin-left: var(--x1); font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--touch); padding: 0 var(--x3);
+  border-radius: 999px; border: 1px solid var(--stroke-subtle);
+  color: var(--fg-primary); font-size: 0.9375rem; font-weight: 500;
+  list-style: none; cursor: pointer; user-select: none;
 }
+.site-nav .lang::-webkit-details-marker { display: none; }
+.site-nav .lang::after {
+  content: ""; width: 0.42em; height: 0.42em;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); opacity: 0.7;
+}
+.site-nav .lang-menu[open] > .lang::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.site-nav .lang:hover,
+.site-nav .lang-menu[open] > .lang { background: var(--bg-secondary); }
+.site-nav .lang-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
+  min-width: 10.5rem; margin: 0; padding: 6px; list-style: none;
+  display: flex; flex-direction: column; gap: 2px;
+  border-radius: 16px; background: var(--bg-elevated);
+  border: 1px solid var(--separator); box-shadow: var(--floating);
+}
+.site-nav .lang-list li { margin: 0; }
+.site-nav .lang-list a {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 40px; padding: 0 12px;
+  border-radius: 10px; color: var(--fg-secondary);
+  font-size: 0.9375rem; white-space: nowrap;
+}
+.site-nav .lang-list a:hover { color: var(--fg-primary); background: var(--bg-secondary); }
+.site-nav .lang-list a[aria-current="true"] { color: var(--fg-primary); font-weight: 600; }
+.site-nav .lang-list a[aria-current="true"]::after { content: "✓"; font-size: 0.875rem; }
 
 /* Base content (Privacy, Support & shared prose) */
 main { padding: var(--x12) 0; }
 .landing main { padding: 0; }
 
 h1, h2, h3 { line-height: 1.12; letter-spacing: -0.025em; }
+:lang(zh-Hans) h1, :lang(zh-Hans) h2, :lang(zh-Hans) h3 { letter-spacing: 0; }
 h1 { font-size: clamp(2.125rem, 5vw, 3rem); margin: 0 0 var(--x4); font-weight: 700; }
 h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); margin: var(--x12) 0 var(--x3); font-weight: 700; }
 h3 { font-size: 1.125rem; margin: var(--x6) 0 var(--x2); font-weight: 600; }
@@ -250,10 +285,10 @@ code, kbd { font-size: 0.92em; }
   border-radius: 0 12px 12px 0;
 }
 
-details { border-bottom: 1px solid var(--separator); padding: var(--x3) 0; }
-details:first-of-type { border-top: 1px solid var(--separator); }
-summary { cursor: pointer; font-weight: 600; padding: var(--x2) 0; }
-details > :not(summary) { margin-top: var(--x2); }
+main details { border-bottom: 1px solid var(--separator); padding: var(--x3) 0; }
+main details:first-of-type { border-top: 1px solid var(--separator); }
+main summary { cursor: pointer; font-weight: 600; padding: var(--x2) 0; }
+main details > :not(summary) { margin-top: var(--x2); }
 
 /* ==========================================================================
    LANDING PAGE SECTIONS
@@ -596,7 +631,7 @@ details > :not(summary) { margin-top: var(--x2); }
 }
 
 
-/* 2. MANIFESTO — "Твоє — назавжди" (PDF Page 1, S02) */
+/* 2. MANIFESTO — "Yours — forever" (PDF Page 1, S02) */
 .manifesto-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -1745,7 +1780,7 @@ details > :not(summary) { margin-top: var(--x2); }
 
 /* Transitions */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .site-nav a, .pill-switcher label, .studio-picker label, .preset-tile {
+  .button, .site-nav a, .site-nav .lang, .pill-switcher label, .studio-picker label, .preset-tile {
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
   }
 }
@@ -1777,20 +1812,22 @@ details > :not(summary) { margin-top: var(--x2); }
 @media (max-width: 40rem) {
   .landing .site-header .wrap { flex-wrap: wrap; }
   .landing .site-nav { width: 100%; }
-  .landing .site-nav ul {
+  .landing .site-nav > ul {
     width: 100%;
     gap: var(--x1);
     justify-content: space-between;
   }
-  .landing .site-nav a { padding: 0 var(--x2); }
-  .landing .site-nav .lang { margin-left: 0; padding: 0 var(--x3); }
+  .landing .site-nav > ul > li > a { padding: 0 var(--x2); }
+  .landing .site-nav .lang-item { margin-left: 0; }
+  .landing .site-nav .lang { padding: 0 var(--x3); }
 }
 
 @media (max-width: 36rem) {
   .wrap, .wrap-wide { padding: 0 var(--x4); }
-  .site-nav ul { gap: 2px; }
-  .site-nav a { padding: 0 9px; font-size: 0.875rem; }
-  .site-nav .lang { padding: 0 11px; margin-left: 2px; }
+  .site-nav > ul { gap: 2px; }
+  .site-nav > ul > li > a { padding: 0 9px; font-size: 0.875rem; }
+  .site-nav .lang-item { margin-left: 2px; }
+  .site-nav .lang { padding: 0 11px; font-size: 0.875rem; }
   .hero-copy h1 { font-size: clamp(2.375rem, 11vw, 3rem); }
   .shoot-stats strong { font-size: 1rem; }
   .set-row { padding: 10px 13px; font-size: 0.8125rem; }

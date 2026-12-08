@@ -1,168 +1,168 @@
-# Реліз в App Store
+# App Store release
 
-Що потрібно, щоб Lidarka вийшла в App Store: тексти лістингу, відповіді на анкети App Store Connect (ASC), нотатки для App Review і чекліст сабміту. Білди й версії описані в [releasing](../dev/releasing.md), тут — усе, що заповнюється в ASC. План релізу з треками й воротами G1/G2 — у [1.0-plan](1.0-plan.md).
+Everything required to ship Lidarka on the App Store: listing copy, App Store Connect (ASC) questionnaire answers, App Review notes, and the submission checklist. Builds and versioning are documented in [releasing](../dev/releasing.md); this document covers everything entered in ASC. The release plan with tracks and gates G1/G2 is in [1.0-plan](1.0-plan.md).
 
-**Єдине джерело лістингу — `config/app-store/`**: `listing.json` (короткі поля, URL, категорії, вікова анкета, ціни, покупка, порядок скріншотів) і текстові файли поруч (описи, нотатки для App Review). Тексти живуть лише там; цей документ пояснює, чому вони такі, і не копіює їх. У ASC їх заливає задача [`listing`](#синхронізація-з-asc-задача-listing).
+**Single source of truth for the listing — `config/app-store/`**: `config/app-store/listing.json` (short fields, URLs, categories, age rating questionnaire, pricing, in-app purchase, screenshot order) and companion text files (descriptions, App Review notes). Copy lives only there; this document explains the rationale without duplicating it. The [`listing`](#syncing-with-asc-the-listing-task) task syncs it into ASC.
 
 ```mermaid
 flowchart LR
-  C["run testflight --appstore --check<br/>шлях App Store без upload"] --> R["release.sh major --appstore<br/>v1.0.0 + тег + білд VALID"]
-  R --> T["тест на пристроях<br/>протокол, G1 і G2"]
-  L["run listing apply<br/>лістинг, анкети, покупка, скріншоти"] --> M
-  T --> M["ASC вручну: App Privacy, угода,<br/>контакт App Review, білд, покупка у версії"]
-  M --> S["Submit for Review<br/>(вручну, власник)"]
-  S --> P["Manual release<br/>після Approve"]
+  C["run testflight --appstore --check<br/>App Store path without upload"] --> R["release.sh major --appstore<br/>v1.0.0 + tag + VALID build"]
+  R --> T["device testing<br/>protocol, G1 and G2"]
+  L["run listing apply<br/>listing, questionnaires, IAP, screenshots"] --> M
+  T --> M["ASC manually: App Privacy, agreement,<br/>App Review contact, build, IAP on version"]
+  M --> S["Submit for Review<br/>(manual, owner)"]
+  S --> P["Manual release<br/>after approval"]
 ```
 
-Сабміт і реліз робить лише власник, у веб-інтерфейсі ASC. Скрипти репозиторію нічого на рев'ю не відправляють; метадані змінює лише задача `listing`, і лише ті поля, що є в `config/app-store/`.
+Only the owner submits and releases, in the ASC web UI. Repository scripts never submit anything for review; only the `listing` task mutates metadata, and strictly for the fields defined in `config/app-store/`.
 
-## Синхронізація з ASC: задача `listing`
+## Syncing with ASC: the `listing` task
 
 ```mermaid
 flowchart LR
-  F["config/app-store/<br/>listing.json + *.txt"] --> P["run listing plan<br/>що відрізняється (лише GET)"]
-  SC["screens-запуск<br/>~/lk-build/screens/run-id"] --> P
-  P --> A["run listing apply<br/>ASC = репозиторій"]
+  F["config/app-store/<br/>listing.json + *.txt"] --> P["run listing plan<br/>diff only (GET requests only)"]
+  SC["screens run<br/>~/lk-build/screens/run-id"] --> P
+  P --> A["run listing apply<br/>ASC = repository"]
   A --> P2["run listing plan<br/>0 change(s)"]
-  A -. ніколи .-> X["Submit, Release,<br/>білд, TestFlight"]
+  A -. never .-> X["Submit, Release,<br/>build, TestFlight"]
 ```
 
 ```sh
-bash scripts/remote-xcode/remote-xcode.sh run listing plan                 # що змінилося б; нічого не пише
-bash scripts/remote-xcode/remote-xcode.sh run listing apply                # заливає; повторний запуск нічого не змінює
+bash scripts/remote-xcode/remote-xcode.sh run listing plan                 # show what would change; writes nothing
+bash scripts/remote-xcode/remote-xcode.sh run listing apply                # sync to ASC; a second run changes nothing
 bash scripts/remote-xcode/remote-xcode.sh run listing plan --variant noai --screens 20261207T203528Z-10379363
-node scripts/ci/asc-listing.cjs check [--variant ai|noai] [--screens build/screens/<run-id>]   # Linux: ліміти ASC, без мережі
-node --test scripts/ci/asc-listing.test.cjs                                # те саме + plan/apply проти фейкового ASC
+node scripts/ci/asc-listing.cjs check [--variant ai|noai] [--screens build/screens/<run-id>]   # Linux: ASC limits, offline
+node --test scripts/ci/asc-listing.test.cjs                                # same + plan/apply against a fake ASC
 ```
 
-- **Де:** на build-Mac, бо ключ ASC лише там (`~/.appstoreconnect/lidarka.env`); `scripts/ci/listing.sh` підвантажує його як `testflight.sh` і маскує в усьому виводі. Скрипт — `scripts/ci/asc-listing.cjs` (Node без залежностей, JWT-клієнт `asc.cjs`; 429/5xx/мережа — до 6 повторів, POST — лише після 429).
-- **Варіант:** `--variant ai|noai`, за замовчуванням — як у коді (`ReleaseScope.current.aiProcessing`). Один варіант на всі поля.
-- **Скріншоти:** `--screens <run-id>` — запуск `screens`, що ще лежить на тому Mac (там зберігаються три останні); без нього — найновіший у `build/screens/` цього checkout-а. Перевіряються розміри й `sizes.tsv` запуску. Набір міняється, лише коли MD5 файлів не збігаються з `sourceFileChecksum` в ASC: однакові кадри лишаються, решта видаляється, нові завантажуються (reserve → PUT частин → commit з MD5), скрипт чекає `COMPLETE` і ставить порядок. iPhone 6.9″ — `APP_IPHONE_67` (окремого `APP_IPHONE_69` API не має; 1320 × 2868 цей слот приймає, перевірено 2026-12-08), iPad 13″ — `APP_IPAD_PRO_3GEN_129`.
-- **`plan`** лише читає (кожен не-GET запит він відхиляє сам) і друкує `= …` (збігається) або `~ would …` (зміна); останній рядок `asc-listing: OK: plan, variant …: N change(s) to make`. **`apply`** робить ці зміни й закінчується `OK: apply …: N change(s) made; nothing submitted`. Після `apply` наступний `plan` має дати `0 change(s)`.
-- **Що задає:** Content Rights; App Information — категорії, Name, Subtitle і Privacy Policy URL для кожної локалі (uk — `…/uk/privacy/`), відповіді вікової анкети; версію (немає редагованої — створює: iOS, `version` з `listing.json`, Manual release) — Copyright, Description, Keywords, Promotional Text, Support і Marketing URL, нотатки App Review і «Sign-in required: No»; ціну Free і доступність у всіх територіях — **лише якщо їх ще не задано**; покупку `com.dutchakdev.lidarka.supporter` (створює, якщо немає): Reference Name, review note, Family Sharing вимкнено, Display Name і Description для кожної локалі, ціну $4.99 (USA, решта — еквіваленти Apple), усі території, review screenshot; скріншоти iPhone 6.9″ і iPad 13″ для кожної локалі в порядку з `listing.json`.
-- **Чого не робить ніколи:** Submit for Review, Release, не прикріплює білд, не чіпає TestFlight, не видаляє застосунок, версії, білди, локалі чи покупку, не пише контакт App Review (ім'я, телефон, email — їх у репозиторії немає й не буде). Усе це, і те, чого API не вміє, скрипт друкує рядками `asc-listing: owner: …`.
-- **Номер версії — `1.0.0`**, а не `1.0`: ASC приймає для версії лише білд з тим самим `CFBundleShortVersionString`, а `release.sh major` дасть `1.0.0`. Автоматично створену при записі застосунку версію «1.0» скрипт перейменовує (поки вона в Prepare for Submission).
+- **Where:** on the build Mac, because the ASC API key lives only there (`~/.appstoreconnect/lidarka.env`); `scripts/ci/listing.sh` loads it the same way `testflight.sh` does and masks it in all output. The script is `scripts/ci/asc-listing.cjs` (zero-dependency Node, JWT client `asc.cjs`; retries 429/5xx/network errors up to 6 times, retrying POST only on 429).
+- **Variant:** `--variant ai|noai`, defaulting to whatever the code enables (`ReleaseScope.current.aiProcessing`). One variant applies across all fields.
+- **Screenshots:** `--screens <run-id>` points to a `screens` run still stored on that Mac (the last three are retained); if omitted, uses the latest run in `build/screens/` of this checkout. Image dimensions and `sizes.tsv` are verified. A set is modified only when file MD5 checksums differ from ASC's `sourceFileChecksum`: matching shots stay, stale ones are deleted, new ones are uploaded (reserve → PUT chunks → commit with MD5), and the script waits for `COMPLETE` before setting the order. iPhone 6.9″ uses `APP_IPHONE_67` (the API has no separate `APP_IPHONE_69`; this slot accepts 1320 × 2868, verified 2026-12-08), and iPad 13″ uses `APP_IPAD_PRO_3GEN_129`.
+- **`plan`** is read-only (it refuses any non-GET request itself) and prints `= …` (matches) or `~ would …` (change), ending with `asc-listing: OK: plan, variant …: N change(s) to make`. **`apply`** applies those changes and ends with `OK: apply …: N change(s) made; nothing submitted`. Running `plan` right after `apply` must report `0 change(s)`.
+- **What it sets:** Content Rights; App Information — categories, Name, Subtitle, and Privacy Policy URL per locale (`uk` uses `…/uk/privacy/`), age rating questionnaire answers; version (creates one if no editable version exists: iOS, `version` from `listing.json`, Manual release) — Copyright, Description, Keywords, Promotional Text, Support and Marketing URLs, App Review notes, and "Sign-in required: No"; Free pricing and availability across all territories — **only if not already configured**; in-app purchase `com.dutchakdev.lidarka.supporter` (creates if missing): Reference Name, review note, Family Sharing off, Display Name and Description per locale, $4.99 price (USA, Apple equivalents elsewhere), all territories, review screenshot; iPhone 6.9″ and iPad 13″ screenshots per locale in the exact order from `listing.json`.
+- **What it never does:** Submit for Review, Release, attach a build, touch TestFlight, delete the app, versions, builds, locales, or purchases, or write App Review contact details (name, phone, email — these are not and will not be stored in the repository). Everything left for the owner, including actions unsupported by the API, is printed as `asc-listing: owner: …` lines.
+- **Version string is `1.0.0`**, not `1.0`: ASC only accepts a build whose `CFBundleShortVersionString` matches the version string, and `release.sh major` produces `1.0.0`. The script renames the auto-created `"1.0"` version on a fresh app record while it is in Prepare for Submission.
 
-## Два варіанти: з AI і без AI
+## Two variants: with AI and without AI
 
-Чи входить «AI-обробка» в 1.0, вирішує поріг G2 ([план продукту, §6](../02-product-plan.md#6-обсяг-робіт-mvp--v2)): після протоколу на iPhone. Тому кожен текст, який залежить від AI, тут має два варіанти. Беремо **один** варіант на всі поля, той, що відповідає білду на рев'ю (App Review 2.3: опис лише того, що є в застосунку).
+Whether "AI cleanup" ships in 1.0 is decided by gate G2 ([Product Plan, §6](../02-product-plan.md#6-scope-mvp--v2)) after running the iPhone test protocol. Every AI-dependent piece of copy therefore has two variants. Pick **one** variant across all fields, matching the build submitted for review (App Review 2.3: describe only what is in the app).
 
-| Поле | Без AI (за замовчуванням) | З AI |
+| Field | Without AI (default fallback) | With AI |
 |---|---|---|
-| Promotional text | [без AI](#лістинг) | [з AI](#лістинг) |
-| Description | [базовий текст](#description-4000) | базовий + [заміни для AI](#з-ai-заміни-в-описі) |
-| Скріншоти | [5 кадрів](#скріншоти), файли `…-noai.png` | [7 кадрів](#скріншоти): ті самі 5 без суфікса + `ai-supporter`, `versions-supporter` |
-| Покупка: Description, Review notes, review screenshot | [таблиця](#покупка-в-застосунку-підтримати-проєкт), колонка «без AI» | колонка «з AI» |
-| Нотатки для App Review | [`review-notes-noai.txt`](#нотатки-для-app-review) | [`review-notes-ai.txt`](#нотатки-для-app-review) |
-| Застосунок: екран підтримки, родмап | як зараз | тексти з [support-purchase](../dev/support-purchase.md#тексти-для-10) у тому ж релізі |
+| Promotional text | [without AI](#listing) | [with AI](#listing) |
+| Description | [base text](#description-4000) | base + [AI replacements](#with-ai-description-changes) |
+| Screenshots | [5 shots](#screenshots), files `…-noai.png` | [7 shots](#screenshots): the same 5 unsuffixed + `ai-supporter`, `versions-supporter` |
+| In-app purchase: Description, Review notes, review screenshot | [table](#in-app-purchase-support-the-project), "without AI" | "with AI" |
+| App Review notes | [`review-notes-noai.txt`](#app-review-notes) | [`review-notes-ai.txt`](#app-review-notes) |
+| App: support screen, roadmap | as-is without AI | copy from [support-purchase](../dev/support-purchase.md#copy-for-10) in the same release |
 
-## Лістинг
+## Listing
 
-Локалі: **English (U.S.)** — основна, бо `developmentLanguage: en`; **Ukrainian** (`uk`). Тексти — у `config/app-store/listing.json` › `locales`; ліміти ASC перевіряє `asc-listing.test.cjs` (і `asc-listing.cjs check`) для обох варіантів.
+Locales: **English (U.S.)** is primary because `developmentLanguage: en`; **Ukrainian** (`uk`). Texts live in `config/app-store/listing.json` › `locales`; ASC limits are checked by `asc-listing.test.cjs` (and `asc-listing.cjs check`) for both variants.
 
-| Поле (ліміт ASC) | Де | Примітка |
+| Field (ASC limit) | Location | Notes |
 |---|---|---|
-| Name (30 символів) | `locales.<l>.name` | — |
+| Name (30 chars) | `locales.<l>.name` | — |
 | Subtitle (30) | `locales.<l>.subtitle` | — |
-| Promotional text (170) | `locales.<l>.promotionalText.noai` / `.ai` | різний для варіантів |
-| Keywords (**100 байтів**) | `locales.<l>.keywords` | ASC рахує байти UTF-8: кирилиця — 2 байти на літеру |
-| Description (4000) | `config/app-store/<l>/description-noai.txt` / `description-ai.txt` | [нижче](#description-4000) |
-| Privacy Policy, Support, Marketing URL | `locales.<l>.privacyPolicyUrl`, `supportUrl`, `marketingUrl` | uk — сторінки `/uk/…` сайту |
+| Promotional text (170) | `locales.<l>.promotionalText.noai` / `.ai` | differs by variant |
+| Keywords (**100 bytes**) | `locales.<l>.keywords` | ASC counts UTF-8 bytes: Cyrillic is 2 bytes per letter |
+| Description (4000) | `config/app-store/<l>/description-noai.txt` / `description-ai.txt` | [below](#description-4000) |
+| Privacy Policy, Support, Marketing URL | `locales.<l>.privacyPolicyUrl`, `supportUrl`, `marketingUrl` | `uk` uses `/uk/…` website pages |
 
-**Українські Keywords скорочено до 96 байтів** (2026-12-08): у первісному списку було 95 символів, але 151 байт, і ASC його не прийняв би. Прибрано найменш потрібне: «сканування» (є «скан» і «сканер» з Name), «об'єкт», «хмара точок». Інший вибір — правкою `listing.json`; тест не пропустить понад 100 байтів.
+**Ukrainian Keywords were trimmed to 96 bytes** (2026-12-08): the original list was 95 characters, which came to 151 bytes and would have been rejected by ASC. The least essential terms were removed: `"сканування"` (`"скан"` is already present and `"сканер"` is in Name), `"об'єкт"`, and `"хмара точок"`. To adjust the selection, edit `listing.json`; the test rejects anything over 100 bytes.
 
-«Кімнати» в промотексті — це Швидкий LiDAR (меш кімнати), не режим «Приміщення» з планом. Слова з Name окремо в Keywords не повторюємо: App Store індексує їх і так. Keywords називають лише те, що вже є в релізі; «room», «floor plan» і «measure» додаємо разом із режимом «Приміщення» та вимірюванням.
+"Rooms" in the promotional text refers to Quick LiDAR (a room mesh), not Room mode with a floor plan. Words already in Name are not repeated in Keywords because the App Store indexes them automatically. Keywords only mention features shipping in this release; `"room"`, `"floor plan"`, and `"measure"` will be added when Room mode and measurements ship.
 
-**Категорії:** основна — **Graphics & Design**, додаткова — **Utilities**. У Graphics & Design менше застосунків, ніж у Photo & Video, і там уже стоять 3D-інструменти. **Ціна:** Free, усі території; одна добровільна покупка — нижче. **Age rating:** [анкета](#вікова-категорія) → **4+**.
+**Categories:** primary — **Graphics & Design**, secondary — **Utilities**. Graphics & Design is less crowded than Photo & Video and is where 3D tools live. **Price:** Free, all territories; one voluntary purchase below. **Age rating:** [questionnaire](#age-rating) → **4+**.
 
-**What's New:** для першої версії ASC цього поля не показує. Від 1.0.1 — коротко, що змінилось для людини, en і uk.
+**What's New:** ASC does not display this field for the first version. Starting with 1.0.1, write a brief user-facing summary in `en` and `uk`.
 
 ### Description (4000)
 
-Опис оновлюємо з кожним релізом, який додає режим. Базовий текст (`description-noai.txt`) — для обсягу 1.0 без AI: Об'єкт, Ділянка, Швидкий LiDAR, обробка на пристрої, переглядач, базове редагування, експорт, AR, імпорт. Формулювання звірено з білдом 2026-12-07: «усі основні функції безкоштовні» (не «усе»), «Відповідність LiDAR ±N мм» (не «точність»), «код на GitHub» (не «open source»), фон обробки — як є на iPhone і iPad. Тест не пропускає в лістингу «open source», «Apache», «all features» і незаповнені `<…>`.
+Update the description with every release that adds a scan mode. The base text (`description-noai.txt`) matches 1.0 without AI: Object, Area, Quick LiDAR, on-device processing, viewer, basic editing, export, AR, and import. Wording was verified against the 2026-12-07 build: "every core feature is free" (not "everything"), "Matches LiDAR within ±N mm" (not "accuracy"), "source on GitHub" (not "open source"), and background processing described honestly for iPhone and iPad. The automated test rejects `"open source"`, `"Apache"`, `"all features"`, and unfilled `<…>` placeholders anywhere in the listing.
 
-«±4 мм» — приклад формату, не обіцянка: число в застосунку своє для кожного скану. Фраза «Код застосунку — на GitHub» правдива: репозиторій публічний з 2026-12-07.
+`"±4 mm"` is a format example, not a guarantee: the app computes the figure individually per scan. The line "The source code is on GitHub" has been accurate since the repository became public on 2026-12-07.
 
-#### З AI: заміни в описі
+#### With AI: description changes
 
-Лише якщо «AI-обробка» в білді на рев'ю (G2 пройдено). `description-ai.txt` — той самий базовий текст із двома змінами: абзац «FREE, FOR REAL» / «СПРАВДІ БЕЗКОШТОВНО» розповідає про ранній доступ підтримувачів до AI на пристрої (Neural Engine, без інтернету, нічого не завантажує; «ми не продаємо функції, а дякуємо ними»), а в «VIEW, EDIT, EXPORT» / «ПЕРЕГЛЯД, РЕДАГУВАННЯ, ЕКСПОРТ» після рядка про обрізання — рядок про AI-обробку (предмет: лишає предмет без столу, кімнати й рук; кімната: прибирає людей і дрібні дірки; результат — нова версія, оригінал лишається). Міняючи один файл, перевір, чи не треба змінити й другий.
+Used only when "AI cleanup" is included in the submitted build (G2 passed). `description-ai.txt` is the same base text with two additions: the "FREE, FOR REAL" / "СПРАВДІ БЕЗКОШТОВНО" paragraph explains early access for supporters to on-device AI (Neural Engine, offline, uploads nothing; "we don't sell features; we thank supporters with them"), and "VIEW, EDIT, EXPORT" / "ПЕРЕГЛЯД, РЕДАГУВАННЯ, ЕКСПОРТ" adds a line after cropping describing AI cleanup (object: keeps the object without the table, room, or hands; room: removes people and fills small holes; saved as a new version while the original stays). Whenever you edit one description file, check whether the other needs the same edit.
 
-## Скріншоти
+## Screenshots
 
-| Набір | Розмір (портрет) | Потрібен |
+| Set | Size (portrait) | Required |
 |---|---|---|
-| iPhone 6.9″ | 1320 × 2868 | так |
-| iPad 13″ | 2064 × 2752 | так, бо `TARGETED_DEVICE_FAMILY` = iPhone + iPad |
+| iPhone 6.9″ | 1320 × 2868 | yes |
+| iPad 13″ | 2064 × 2752 | yes, because `TARGETED_DEVICE_FAMILY` = iPhone + iPad |
 
-Менші дисплеї ASC масштабує з цих.
+ASC scales smaller displays down from these sets.
 
-**Пайплайн:** `bash scripts/remote-xcode/remote-xcode.sh run screens` знімає з симуляторів iPhone 18 Pro Max і iPad Pro 13″ кожен екран фікстурної бібліотеки, uk і en, світла й темна тема, і кладе PNG у `build/screens/<run-id>/` з перевіреними розмірами ([скріншоти](../dev/screenshots.md)). **Один запуск знімає обидва варіанти:** кадри без суфікса — білд як є (з AI, поки `ReleaseScope.aiProcessing` увімкнено), кадри `-noai` — той самий білд з вимкненою AI-обробкою (аргумент лише режиму скріншотів, [як це працює](../dev/screenshots.md#два-варіанти-з-ai-і-без-ai)). Перезнімати після рішення G2 не треба.
+**Pipeline:** `bash scripts/remote-xcode/remote-xcode.sh run screens` captures every screen of the fixture library on iPhone 18 Pro Max and iPad Pro 13″ simulators in `uk` and `en`, light and dark modes, writing verified PNGs into `build/screens/<run-id>/` ([screenshots](../dev/screenshots.md)). **One run captures both variants:** unsuffixed files match the build as-is (with AI while `ReleaseScope.aiProcessing` is on), and `-noai` files capture the same build with AI cleanup switched off (a screenshot-mode-only launch argument, [how it works](../dev/screenshots.md#two-variants-with-ai-and-without-ai)). No re-shoot is needed after the G2 decision.
 
-**Фінальний набір**, однаковий для iPhone 6.9″ (`iphone69-…`) і iPad 13″ (`ipad13-…`, не `ipad13-landscape`), окремо для кожної локалі ASC (`en` → English (U.S.), `uk` → Ukrainian), світла тема, у цьому порядку:
+**Final set**, identical for iPhone 6.9″ (`iphone69-…`) and iPad 13″ (`ipad13-…`, not `ipad13-landscape`), per ASC locale (`en` → English (U.S.), `uk` → Ukrainian), light appearance, in this order:
 
-| # | Без AI | З AI | Що видно |
+| # | Without AI | With AI | What is shown |
 |---|---|---|---|
-| 1 | `<d>-<l>-light-library-noai.png` | `<d>-<l>-light-library.png` | 8 сканів: об'єкти, Швидкий LiDAR (вітальня, стіл у саду), сирі дані, помилка, імпорт GLB; банер обробки |
-| 2 | `<d>-<l>-light-viewer-noai.png` | `<d>-<l>-light-viewer.png` | текстурована керамічна ваза, розміри, AR і експорт під рукою; з AI — ще кнопка AI-обробки з позначкою раннього доступу |
-| 3 | — | `<d>-<l>-light-ai-supporter.png` | аркуш AI-обробки над переглядачем «Синього дивана»: «Предмет вирізано» / «Object cut out», що прибрано (частка, стіл і кімната), нова версія, оригінал лишився |
-| 4 | `<d>-<l>-light-export-noai.png` | `<d>-<l>-light-export.png` | пресети «Друк / AR-Веб / Гра / Сирі дані», формати |
-| 5 | `<d>-<l>-light-details-noai.png` | `<d>-<l>-light-details.png` | розміри, трикутники, текстура, обсяги на диску |
-| 6 | — | `<d>-<l>-light-versions-supporter.png` | «Деталі» дивана, «Версії моделі»: «Оригінал» і «AI: вирізаний предмет» (поточна) |
-| 7 | `<d>-<l>-light-processing-noai.png` | `<d>-<l>-light-processing.png` | черга: пішак на «Реконструкції», 42 %, «~3 хв» |
+| 1 | `<d>-<l>-light-library-noai.png` | `<d>-<l>-light-library.png` | 8 scans: Object, Quick LiDAR (living room, garden table), raw data, error, imported GLB; processing banner |
+| 2 | `<d>-<l>-light-viewer-noai.png` | `<d>-<l>-light-viewer.png` | textured ceramic vase, dimensions, AR and Export within reach; with AI, also the AI cleanup button with early-access mark |
+| 3 | — | `<d>-<l>-light-ai-supporter.png` | AI cleanup sheet over the "Blue sofa" viewer: "Object cut out" / "Предмет вирізано", what was removed (percentage, table and room), new version, original kept |
+| 4 | `<d>-<l>-light-export-noai.png` | `<d>-<l>-light-export.png` | presets "3D printing / AR and web / Game / Raw data", formats |
+| 5 | `<d>-<l>-light-details-noai.png` | `<d>-<l>-light-details.png` | dimensions, triangles, texture, disk usage |
+| 6 | — | `<d>-<l>-light-versions-supporter.png` | sofa "Details", "Model versions": "Original" and "AI: object cut out" (current) |
+| 7 | `<d>-<l>-light-processing-noai.png` | `<d>-<l>-light-processing.png` | queue: chess pawn at "Reconstruction", 42%, "~3 min" |
 
-`<d>` — `iphone69` або `ipad13`, `<l>` — `en` або `uk`. Цей порядок записано в `listing.json` › `screenshots.shots`, і саме в ньому задача `listing` кладе кадри в ASC. Кадри 1, 4, 5, 7 в обох варіантах однакові до пікселя (звірено 2026-12-07), відрізняються переглядач (кнопка AI-обробки) і екран покупки. Разом: без AI — 5 кадрів × 2 пристрої × 2 локалі = 20 файлів, з AI — 7 × 2 × 2 = 28. Завантажує їх задача `listing` (ASC › версія › Previews and Screenshots: iPhone 6.9″ Display і iPad 13″ Display, для кожної локалі свої).
+`<d>` is `iphone69` or `ipad13`, `<l>` is `en` or `uk`. This exact order is stored in `listing.json` › `screenshots.shots`, and the `listing` task uploads them in this order. Shots 1, 4, 5, and 7 are pixel-identical between variants (verified 2026-12-07); only Viewer (the AI cleanup button) and the purchase screen differ. Totals: without AI — 5 shots × 2 devices × 2 locales = 20 files; with AI — 7 × 2 × 2 = 28 files. The `listing` task uploads them (ASC › version › Previews and Screenshots: iPhone 6.9″ Display and iPad 13″ Display, per locale).
 
-**Чого на кадрах немає, перевірено в коді фікстури:** режиму «Приміщення» (жодного скану з `mode: .room`, тож і фільтра «Приміщення»; «Вітальня» й диван — Швидкий LiDAR), Mac (жодної моделі якості `.max`, тож ні «Максимум · Mac», ні «LiDAR + Mac»), внутрішніх інструментів (меню-ключ у режимі скріншотів вимкнено, `InternalTools.showsMenu`), чисел точності, крім «Відповідність LiDAR ±N мм». Кадри 1, 2, 4, 5, 7 — стан людини, яка ще не підтримала (без бейджа SUPPORTER ♥). Кадри 3 і 6 — стан підтримувача, бо AI-обробка — ранній доступ для підтримувачів; бейдж на цих екранах не видно. У кадрах `-noai` UI-тест падає, якщо на екрані є хоч слово про AI-обробку чи ранній доступ. Темні кадри (`-dark-`) є лише для варіанта «з AI» і годяться так само; беремо одну тему на весь набір.
+**Verified absent from the screenshots in fixture code:** Room mode (zero scans with `mode: .room`, so no "Room" filter chip; Living room and Blue sofa are Quick LiDAR), Mac processing (no `.max` models, so no "Maximum · Mac" or "LiDAR + Mac"), internal tools (wrench menu disabled in screenshot mode via `InternalTools.showsMenu`), and any accuracy claims other than "Matches LiDAR within ±N mm". Shots 1, 2, 4, 5, and 7 show the non-supporter state (no `SUPPORTER ♥` badge). Shots 3 and 6 use the supporter state because AI cleanup is supporter early access; the badge is not visible on those screens. On `-noai` shots, the UI test fails if any mention of AI cleanup or early access appears. Dark shots (`-dark-`) exist only for the with-AI variant and are equally valid, provided one appearance is used across the whole set.
 
-Зйомку з покриттям (S09) симулятор не знімає: немає камери й LiDAR. Її кадр, якщо потрібен, — з пристрою вручну, тим самим розміром.
+Live capture with the coverage ring (S09) cannot be captured in Simulator (no camera or LiDAR). If desired, take it manually on a physical device at the exact same resolution.
 
-## Покупка в застосунку: «Підтримати проєкт»
+## In-app purchase: "Support the project"
 
-Одна добровільна покупка, і це єдиний спосіб підтримати проєкт. Усі основні функції безкоштовні для всіх: усі режими, увесь експорт, необмежена кількість моделей (принцип P1 у [плані](../02-product-plan.md)). На знак подяки підтримувач бачить бейдж SUPPORTER ♥ і розділ «Для підтримувачів» (родмап, «Запропонувати функцію»), а з AI — ще й ранній доступ до неї; ми не продаємо функції, а дякуємо ними. Тексти, що виходять зі збіркою, називають лише ті переваги, які в ній уже є ([правила](../dev/support-purchase.md#для-підтримувачів)).
+One voluntary purchase, and it is the only way to support the project. Every core feature is free for everyone: every mode, every export, unlimited models (principle P1 in the [product plan](../02-product-plan.md)). As a thank-you, supporters see the `SUPPORTER ♥` badge and the "For supporters" section (roadmap, "Suggest a feature"), plus early access to AI cleanup in the with-AI variant; we don't sell features, we thank supporters with them. Copy shipping with a build mentions only benefits present in that build ([rules](../dev/support-purchase.md#for-supporters)).
 
-Усі поля покупки — у `listing.json` › `inAppPurchase`; задача `listing` створює й заповнює її в ASC.
+All purchase fields live in `listing.json` › `inAppPurchase`; the `listing` task creates and populates it in ASC.
 
-| Поле ASC | Де | Що |
+| ASC field | Location | Value |
 |---|---|---|
-| Type | `type` | **Non-Consumable** (разова, lifetime, відновлюється на інших пристроях) |
-| Product ID | `productId` | `<bundle id>.supporter`; тест звіряє з `config/app-ids.conf` і `App/Lidarka.storekit` |
-| Reference Name | `referenceName` | внутрішня назва в ASC |
-| Price | `price` | USD 4.99 (USA); інші країни — автоматично за курсом Apple |
-| Display Name (30) | `localizations.<l>.name` | однаковий в обох варіантах |
-| Description (45) | `localizations.<l>.description.noai` / `.ai` | з AI — про ранній доступ до AI на пристрої |
-| Family Sharing | `familySharable` | вимкнено: це підтримка від конкретної людини (увімкнене ASC вже не дає вимкнути) |
-| Availability | `allTerritories` | усі території й нові |
-| Review screenshot | `reviewScreenshot.noai` / `.ai` | `iphone69-en-light-support[-noai].png` (1320 × 2868) із запуску `screens` |
-| Review notes | `reviewNote.noai` / `.ai` | англійською, для рецензента |
+| Type | `type` | **Non-Consumable** (one-time, lifetime, restorable across devices) |
+| Product ID | `productId` | `<bundle id>.supporter`; test cross-checks `config/app-ids.conf` and `App/Lidarka.storekit` |
+| Reference Name | `referenceName` | internal name in ASC |
+| Price | `price` | USD 4.99 (USA); other countries auto-priced by Apple |
+| Display Name (30) | `localizations.<l>.name` | identical in both variants |
+| Description (45) | `localizations.<l>.description.noai` / `.ai` | with AI — mentions early access to on-device AI |
+| Family Sharing | `familySharable` | off: support is from an individual (once enabled, ASC does not allow turning it off) |
+| Availability | `allTerritories` | all territories including new ones |
+| Review screenshot | `reviewScreenshot.noai` / `.ai` | `iphone69-en-light-support[-noai].png` (1320 × 2868) from the `screens` run |
+| Review notes | `reviewNote.noai` / `.ai` | in English, for the reviewer |
 
-У `App/Lidarka.storekit` (локальний StoreKit для тестів і Xcode) — Display Name і Description варіанта, який вибирає код: зараз «з AI». Якщо G2 вирішить «без AI», в одному коміті з вимкненням `ReleaseScope.aiProcessing` замінити там `description` на `…description.noai` з `listing.json`; тест `asc-listing.test.cjs` звіряє storekit з варіантом коду, а `ScreenshotSupportOfferTests.theStoreKitProductIsTheAppStoreConnectOne` — Product ID.
+`App/Lidarka.storekit` (local StoreKit config for tests and Xcode) holds the Display Name and Description for the code's active variant — currently "with AI". If G2 decides "without AI", update `description` in `App/Lidarka.storekit` to `…description.noai` from `listing.json` in the same commit that disables `ReleaseScope.aiProcessing`; `asc-listing.test.cjs` checks StoreKit against the code's variant, and `ScreenshotSupportOfferTests.theStoreKitProductIsTheAppStoreConnectOne` checks the Product ID.
 
-**Review screenshot** знімає та сама задача `screens`, що й скріншоти стору: маршрут `support`, файли `<device>-<locale>-<appearance>-support[-noai].png` у `build/screens/<run-id>/`. На кадрі — стан людини, яка ще не підтримала: кнопка «Support · $4.99» / «Підтримати · 4,99 $», «Відновити покупки»; з AI — ще й рядок про ранній доступ до AI на пристрої, у `-noai` його немає. ASC приймає один знімок на покупку (не локалізований), тож беремо `iphone69-en-light-support.png` (з AI) або `iphone69-en-light-support-noai.png` (без AI). Текст над кнопкою (`pitch`) однаковий в обох варіантах і серед того, на що йде підтримка, називає «AI tools to clean up and complete models»: так задумано, бо це напрям, а не перевага покупки; інший текст — на розсуд власника ([тексти для 1.0](../dev/support-purchase.md#тексти-для-10)). Ціна на кадрі — з фікстури, а не зі StoreKit: UI-тести запускають застосунок без StoreKit-конфігурації ([чому](../dev/screenshots.md#маршрути--lkscreenshotroute)). Вона дорівнює ціні з таблиці; змінили ціну — змініть `ScreenshotFixture.supporterPriceCents` і `App/Lidarka.storekit` (тест `ScreenshotSupportOfferTests` звіряє їх).
+**Review screenshot** is produced by the same `screens` task as the store screenshots: route `support`, files `<device>-<locale>-<appearance>-support[-noai].png` in `build/screens/<run-id>/`. It shows the non-supporter state: `"Support · $4.99"` / `"Підтримати · 4,99 $"` button, `"Restore purchases"`; with AI, also the line about early access to on-device AI (omitted in `-noai`). ASC accepts a single non-localized review screenshot per IAP, so we upload `iphone69-en-light-support.png` (with AI) or `iphone69-en-light-support-noai.png` (without AI). The `pitch` above the button is identical in both variants and mentions `"AI tools to clean up and complete models"` as a development direction rather than a purchased entitlement; alternative copy is at the owner's discretion ([copy for 1.0](../dev/support-purchase.md#copy-for-10)). The price on the shot comes from the fixture rather than StoreKit because UI tests launch without a StoreKit configuration ([why](../dev/screenshots.md#routes--lkscreenshotroute)). It matches the table above; if you change the price, update `ScreenshotFixture.supporterPriceCents` and `App/Lidarka.storekit` (`ScreenshotSupportOfferTests` verifies they match).
 
-**Що потрібно до першого продажу:**
-- У ASC › Business підписана **Paid Applications Agreement**, заповнені банківські й податкові дані. Без цього продукт не продається, а в sandbox його може не бути видно.
-- Перша покупка йде на рев'ю **разом з версією застосунку**: на сторінці версії, у розділі «In-App Purchases», додати продукт. Це робить власник під час сабміту: API цей крок робить через review submission, а скрипт на рев'ю нічого не подає.
+**Required before the first sale:**
+- In ASC › Business, sign the **Paid Applications Agreement** and complete banking and tax information. Without this, the IAP cannot be sold and may not load in sandbox.
+- The first IAP must go into review **together with an app version**: attach the product under "In-App Purchases" on the version page. The owner does this at submission time: the API only attaches it via a review submission, and our script never submits for review.
 
-## Приватність
+## Privacy
 
-- **App Privacy (nutrition label): «Data Not Collected».** Застосунок не має власного мережевого коду, аналітики, крешрепортера чи SDK третіх сторін (тест `AppReviewTests.theAppMakesNoNetworkRequestsOfItsOwn` шукає в коді, що йде в застосунок, `URLSession`, `Network`, `WKWebView` тощо). З пристрою щось виходить лише так: покупку проводить Apple (StoreKit), застосунок лише перевіряє її на пристрої; «Запропонувати функцію» — лист із власної пошти людини (MessageUI або `mailto:`); експорт, «Поділитися» й «Звіт для розробника» — системне меню «Поділитися», куди людина сама обирає; посилання відкриває Safari. Звіти про збої, які користувач сам дозволив ділити з розробниками, збирає Apple, а не застосунок, тож у label їх не вказуємо. AI на пристрої (варіант з AI) — Vision і Neural Engine, без ваг з мережі: label не змінюється.
-- **Privacy manifest:** `App/PrivacyInfo.xcprivacy`. Tracking — ні, зібраних даних — немає. Тест `AppReviewTests.thePrivacyManifestMatchesTheCode` звіряє його з кодом: категорія задекларована тоді й лише тоді, коли код її API викликає.
+- **App Privacy (nutrition label): "Data Not Collected".** The app has no custom networking code, analytics, crash reporter, or third-party SDKs (`AppReviewTests.theAppMakesNoNetworkRequestsOfItsOwn` scans shipped code for `URLSession`, `Network`, `WKWebView`, etc.). Data leaves the device only through user-initiated system flows: Apple processes purchases via StoreKit and the app verifies them locally; "Suggest a feature" opens an email in the user's own mail app (MessageUI or `mailto:`); Export, Share, and "Report for the developer" use the system share sheet to whichever destination the user chooses; external links open in Safari. Crash reports that a user opts to share with developers are collected by Apple, not the app, so they are not declared on the nutrition label. On-device AI (with-AI variant) runs on Vision and the Neural Engine without downloading weights, so the label is unchanged.
+- **Privacy manifest:** `App/PrivacyInfo.xcprivacy`. Tracking: no; collected data: none. `AppReviewTests.thePrivacyManifestMatchesTheCode` verifies that every category is declared if and only if the code calls its APIs.
 
-  | Категорія | Причина | Де в коді |
+  | Category | Reason | Where in code |
   |---|---|---|
-  | UserDefaults | `CA92.1` | налаштування (`@AppStorage`), пам'ять підказки підтримки, сповіщення обробки |
-  | Disk space | `E174.1` | зйомка перевіряє місце перед записом кадрів (`CaptureMonitors`) |
-  | | `85F4.1` | банер «Мало місця» й Налаштування › Сховище (`LibraryLocation`) |
-  | | `7D9E.1` | технічний журнал і «Звіт для розробника», який людина бачить і надсилає сама |
-  | File timestamp, System boot time, Active keyboards | — | не викликаються (розмір файлу читається через `fileSizeKey`, час — `ContinuousClock`) |
+  | UserDefaults | `CA92.1` | settings (`@AppStorage`), support prompt state, processing notifications |
+  | Disk space | `E174.1` | capture checks available space before writing frames (`CaptureMonitors`) |
+  | | `85F4.1` | "Low storage" banner and Settings › Storage (`LibraryLocation`) |
+  | | `7D9E.1` | technical log and "Report for the developer", reviewed and sent manually by the user |
+  | File timestamp, System boot time, Active keyboards | — | unused (file size is read via `fileSizeKey`, elapsed time via `ContinuousClock`) |
 
-  Новий виклик такого API — нова причина в тій самій зміні, інакше тест упаде.
-- **Export compliance:** `ITSAppUsesNonExemptEncryption = false` в Info.plist (`project.yml`). Застосунок не шифрує нічого понад те, що робить сама iOS, тож ASC анкету не показує. `testflight.sh` перевіряє цей ключ в архіві й у `.ipa`.
-- **Privacy Policy URL** — обов'язкове поле: **`<base>/privacy/`** (`<base>` — у [website](../dev/website.md#базова-адреса)). Сторінка — `site/privacy/index.html` (і `site/uk/privacy/`), текст нижче; міняються разом.
-- **Support URL** — обов'язкове поле: **`<base>/support/`** (FAQ: пристрої, де скани, експорт, як повідомити про проблему). **Marketing URL** (необов'язкове): `<base>/`.
-- **Обидві адреси — на GitHub Pages публічного репозиторію** (з 2026-12-07). Сайт деплоїться з `main` при зміні `site/`. ASC і App Review адреси перевіряють, тож перед сабмітом відкрий обидві.
+  Any new call to a required-reason API must declare its reason in the same commit, or the test fails.
+- **Export compliance:** `ITSAppUsesNonExemptEncryption = false` in Info.plist (`project.yml`). The app performs no encryption beyond what iOS provides, so ASC skips the export compliance questionnaire. `testflight.sh` checks this key in both the archive and the `.ipa`.
+- **Privacy Policy URL** (required): **`<base>/privacy/`** (`<base>` is defined in [website](../dev/website.md#base-url)). Source pages are `site/privacy/index.html` (and `site/uk/privacy/`), matching the text below; update them together.
+- **Support URL** (required): **`<base>/support/`** (FAQ: compatible devices, scan storage, export, reporting issues). **Marketing URL** (optional): `<base>/`.
+- **Both URLs are hosted on GitHub Pages of the public repository** (since 2026-12-07). The site deploys from `main` whenever `site/` changes. ASC and App Review check these URLs, so verify both load before submitting.
 
-### Політика приватності (текст для сторінки)
+### Privacy Policy (page text)
 
 ```text
 Lidarka — Privacy Policy
@@ -198,90 +198,90 @@ Contact: lidarka@aws.ci (also for privacy questions), or GitHub issues,
 https://github.com/dutchakdev/lidarka/issues
 ```
 
-AI на пристрої політику не змінює: Vision працює на пристрої й нічого не завантажує. Якщо колись з'являться ваги з мережі, оновити абзац «the app has no servers» ([чекліст](../dev/support-purchase.md#коли-зявиться-ai-обробка)).
+On-device AI does not change this policy: Vision runs locally and uploads nothing. If downloaded model weights are ever introduced, update the `"the app has no servers"` sentence ([checklist](../dev/support-purchase.md#when-ai-cleanup-ships)).
 
-## Вікова категорія
+## Age rating
 
-Анкета ASC (App Information › Age Rating), відповіді однакові для обох варіантів:
+ASC questionnaire (App Information › Age Rating); identical answers for both variants:
 
-| Питання | Відповідь |
+| Question | Answer |
 |---|---|
 | Parental Controls, Age Assurance (In-App Controls) | No |
-| Unrestricted Web Access | No: вбудованого браузера немає, посилання відкриває Safari |
-| User-Generated Content | No: скани приватні, у застосунку їх ніхто інший не бачить |
+| Unrestricted Web Access | No: no embedded browser; links open in Safari |
+| User-Generated Content | No: scans are private and invisible to anyone else in the app |
 | Messaging and Chat | No |
 | Advertising | No |
-| Насильство, жахи, нагота й сексуальний зміст, лайка, алкоголь, тютюн і наркотики, азартні ігри й конкурси, медичні чи лікувальні теми, зрілі теми | None / No |
+| Violence, horror, nudity and sexual content, profanity, alcohol/tobacco/drugs, gambling and contests, medical/treatment topics, mature themes | None / No |
 | Loot boxes | No |
 
-Результат — **4+**. У `listing.json` › `ageRating` ці відповіді — два списки атрибутів API: `none` (частота «NONE») і `no` (false). API питає й те, чого в таблиці немає окремим рядком: зброя (`gunsOrOtherWeapons`), здоров'я (`healthOrWellnessTopics`), соцмережі, поширення геолокації, знайомства — для Lidarka це теж None / No. Питання, яке ASC додасть пізніше, скрипт не вгадує: друкує `owner: age rating: "<атрибут>" is not answered`.
+Result: **4+**. In `listing.json` › `ageRating`, these answers are stored as two API attribute lists: `none` (frequency `"NONE"`) and `no` (`false`). The API also asks questions not listed separately in the table — weapons (`gunsOrOtherWeapons`), health (`healthOrWellnessTopics`), social networking, location sharing, dating — all of which are likewise None / No for Lidarka. If ASC introduces a new question later, the script refuses to guess and prints `owner: age rating: "<attribute>" is not answered`.
 
 ## Accessibility Nutrition Labels
 
-Необов'язкові, задача `listing` їх не заповнює: жоден рядок нижче ще не перевірено на пристрої повністю. Заявляємо функцію лише тоді, коли всі основні сценарії (зйомка, обробка, переглядач, експорт, налаштування) з нею проходяться. Що перевірити може репозиторій, а що — лише людина на пристрої:
+Optional, and not populated by the `listing` task because none of the rows below have been completely verified on a real device yet. Claim a capability only once every core workflow (capture, processing, viewer, export, settings) works end-to-end with it. What the repository can verify versus what requires testing on hardware:
 
-| Функція | Що є в репозиторії | Статус |
+| Feature | Verified in repository | Status |
 |---|---|---|
-| Dark Interface | кожен екран має темний кадр у `screens`; палітра темної теми проходить WCAG AA (`PaletteTests`) | перевірено в репозиторії; власник дивиться темні кадри |
-| Sufficient Contrast | `PaletteTests`: кожна пара текст/фон, стан і кнопка — WCAG AA у світлій, темній і темі зйомки | токени перевірено; власник перевіряє екрани зйомки над камерою |
-| Larger Text | кадри `screens` на розмірі L; компоненти рендеряться на AX5 (`GalleryRenderTests`); бейдж і панель — Large Content Viewer | **власник перевіряє на пристрої** на AX-розмірах |
-| VoiceOver | підписи й підказки на кнопках і картках (`accessibilityLabel`/`Hint`), оголошення стану зйомки | **власник перевіряє на пристрої**: зйомка з VoiceOver |
-| Reduced Motion | зйомка, переглядач і кільця прогресу читають `accessibilityReduceMotion` | **власник перевіряє на пристрої** |
-| Voice Control, Differentiate Without Color Alone | не перевірялось | **власник перевіряє на пристрої** |
-| Captions, Audio Descriptions | відео й аудіо в застосунку немає | не заявляємо |
+| Dark Interface | every screen has a dark screenshot in `screens`; dark palette passes WCAG AA (`PaletteTests`) | verified in repo; owner reviews dark shots |
+| Sufficient Contrast | `PaletteTests`: every text/background pair, state, and button passes WCAG AA in light, dark, and capture themes | tokens verified; owner checks capture overlays over camera preview |
+| Larger Text | `screens` shots at size L; components render at AX5 (`GalleryRenderTests`); badge and bars use Large Content Viewer | **owner verifies on device** at AX sizes |
+| VoiceOver | labels and hints on buttons and cards (`accessibilityLabel`/`Hint`), capture status announcements | **owner verifies on device**: capture with VoiceOver |
+| Reduced Motion | capture, viewer, and progress rings respect `accessibilityReduceMotion` | **owner verifies on device** |
+| Voice Control, Differentiate Without Color Alone | not tested | **owner verifies on device** |
+| Captions, Audio Descriptions | the app contains no video or audio | do not claim |
 
-## Нотатки для App Review
+## App Review notes
 
-Поле «Notes» в App Review Information (англійською): `config/app-store/review-notes-noai.txt` і `review-notes-ai.txt`; Sign-in required: **No** (`review.demoAccountRequired`). Абзаци — рядками без жорстких переносів, бо ASC показує текст як є. Contact information (ім'я, телефон, email) заповнює власник сам: у репозиторії її немає, і задача `listing` її не пише.
+The "Notes" field in App Review Information (in English): `config/app-store/review-notes-noai.txt` and `review-notes-ai.txt`; Sign-in required: **No** (`review.demoAccountRequired`). Paragraphs are single unwrapped lines without hard line breaks because ASC renders newlines verbatim. Contact information (name, phone, email) is filled in by the owner directly in ASC; it is never stored in the repository and not written by the `listing` task.
 
-- **Без AI:** що таке покупка й що вона дає (бейдж, «For supporters»: родмап і «Suggest a feature» з власної пошти), що все працює без неї й мережевих запитів, крім StoreKit, немає; пристрої без LiDAR і обмежений режим; демо «Ceramic vase» через «Try the viewer»; як сканувати на пристрої з LiDAR.
-- **З AI:** перший абзац про ранній доступ до AI-обробки: як її переглянути (покупка в sandbox → скан «Швидкий LiDAR» з сирими даними в переглядачі → **AI cleanup** → **Start**; демо й імпорт кадрів не мають, [ai-cleanup](../dev/ai-cleanup.md#хто-бачить-і-коли-не-працює)); решта — як без AI. Текст обіцяє **запис екрана** в полі Attachment App Review Information: його додає власник (O4 у [плані](1.0-plan.md)) — рецензент без LiDAR-пристрою інакше функцію не спробує (покупка в sandbox → скан → «AI-обробка» → нова версія → повернення оригіналу).
+- **Without AI:** explains the optional purchase and what supporters receive (badge, "For supporters": roadmap and "Suggest a feature" via their own mail app), that everything works without it and no network calls occur outside StoreKit; non-LiDAR devices and limited mode; "Ceramic vase" demo via "Try the viewer"; how to scan on a LiDAR device.
+- **With AI:** opens with early access to AI cleanup and how to test it (sandbox purchase → a Quick LiDAR scan with raw data in Viewer → **AI cleanup** → **Start**; demo and imported models lack camera frames, [ai-cleanup](../dev/ai-cleanup.md#visibility-and-when-it-cannot-run)); the rest matches the no-AI notes. The notes reference a **screen recording** in App Review Information's Attachment field, which the owner attaches (O4 in the [plan](1.0-plan.md)) so a reviewer without a LiDAR device can verify the supporter flow (sandbox purchase → scan → "AI cleanup" → new version → reverting to original).
 
-## Чекліст сабміту
+## Submission checklist
 
-### Репозиторій (R3) — зроблено
+### Repository (R3) — done
 
-- [x] **Шлях App Store працює на Mac, без upload.** `run testflight --appstore --check` 2026-12-07, build-Mac, коміт `24458e5`: архів без `LIDARKA_INTERNAL`, `internal tools in Lidarka: none (0 of 8 markers)`, `.ipa` підписаний Apple Distribution, `get-task-allow: false`, `OK: … nothing uploaded`. Перший прогін знайшов помилку перевірки: рядок «Lidarka AI cleanup lab» із FusionCore відхиляв **кожну** App Store-збірку; виправлено ([релізи й версії](../dev/releasing.md#перевірка-без-завантаження)).
-- [x] **Тексти en/uk звірено з обсягом 1.0**: лістинг вище; у застосунку «усі основні функції» замість «усе» (онбординг, екран підтримки), обмежений режим називає імпорт, перегляд, редагування, експорт і AR; родмап називає справжні формати. Тести `AppReviewTests.noLineOverPromises` і `ReleaseScopeTextTests`.
-- [x] **Без LiDAR**: банер з причиною, «Сумісні пристрої», рядки режимів «Потрібен LiDAR»; демо «Керамічна ваза» (процедурна, з коду MeshCore: у застосунку не займає місця, скан ≈ 2 МБ) у порожній бібліотеці на кожному пристрої. Тести `AppReviewTests` (демо мале, відкривається знову, експортується в усі формати).
-- [x] **Приватність**: manifest збігається з кодом, мережевого коду немає, експортне шифрування — `false` в архіві й `.ipa`.
-- [x] **Скріншоти**: набори обох варіантів і маршрути вище, `screens` знімає обидва за один запуск (з AI — ще `ai-supporter` і `versions-supporter`); Room, Mac, внутрішніх інструментів і чисел точності, крім «Відповідність LiDAR ±N мм», на кадрах немає. `App/Lidarka.storekit` — тексти покупки «з AI», Product ID як в ASC.
+- [x] **App Store build path works on Mac without uploading.** `run testflight --appstore --check` on 2026-12-07, build Mac, commit `24458e5`: archive without `LIDARKA_INTERNAL`, `internal tools in Lidarka: none (0 of 8 markers)`, `.ipa` signed with Apple Distribution, `get-task-allow: false`, `OK: … nothing uploaded`. The first run caught a verification bug where the string `"Lidarka AI cleanup lab"` in FusionCore rejected **every** App Store build; fixed ([releases and versions](../dev/releasing.md#checking-without-uploading)).
+- [x] **`en`/`uk` copy verified against 1.0 scope:** listing above; in-app copy says "every core feature" instead of "everything" (onboarding, support screen), limited mode names import, viewer, editing, export, and AR; roadmap names real formats. Covered by `AppReviewTests.noLineOverPromises` and `ReleaseScopeTextTests`.
+- [x] **Without LiDAR:** banner explaining why, "Compatible devices", mode rows showing "Needs LiDAR"; procedural "Ceramic vase" demo built by MeshCore (takes no app-bundle space, scan ≈ 2 MB) offered in an empty library on every device. Verified by `AppReviewTests` (demo is small, re-opens, exports to every format).
+- [x] **Privacy:** manifest matches code, zero custom networking code, export encryption is `false` in both the archive and `.ipa`.
+- [x] **Screenshots:** both variant sets and routes above, captured together by `screens` (with AI adds `ai-supporter` and `versions-supporter`); no Room mode, Mac processing, internal tools, or accuracy figures other than "Matches LiDAR within ±N mm". `App/Lidarka.storekit` carries the with-AI purchase copy and the ASC Product ID.
 
-### Задача `listing` — ASC з репозиторію
+### The `listing` task — ASC from the repository
 
-Що заливає `run listing apply` ([вище](#синхронізація-з-asc-задача-listing)) і що зараз в ASC — у розділі [Стан ASC](#стан-asc). Повторювати після кожної зміни `config/app-store/`, варіанта чи нового запуску `screens`; `run listing plan` має показувати `0 change(s)`.
+Everything synced by `run listing apply` ([above](#syncing-with-asc-the-listing-task)) and the live ASC state are tracked under [ASC status](#asc-status). Re-run after any change to `config/app-store/`, the variant, or a new `screens` run; `run listing plan` must report `0 change(s)`.
 
-### Власник — по порядку
+### Owner — in order
 
-Те, що лишається людині: API цього не вміє або це рішення власника.
+Steps that stay manual because the API does not support them or they are owner decisions:
 
-1. ✅ **O3 · Репозиторій і сайт публічні** (2026-12-07): `github.com/dutchakdev/lidarka`, `<base>/privacy/` і `<base>/support/` відкриваються.
-2. **ASC › Business:** Paid Applications Agreement підписана, банк і податки активні. Лише веб-інтерфейс; без цього покупка не продається й не пройде рев'ю.
-3. **ASC › App Privacy:** Data Not Collected → **Publish**. Анкети App Privacy в API немає.
-4. **O1 · протокол на iPhone** на TestFlight-збірці з R1–R3 → **G1** (основні флоу) і **G2** (поріг AI) → варіант «з AI» чи «без AI». «Без AI» в коді — один рядок: `aiProcessing: false` у `ReleaseScope.current` (`Packages/LidarkaCore/Sources/ScanCore/ReleaseScope.swift`), разом з очікуваннями двох тестів, що його закріплюють (`DeviceCapabilitiesTests`, `ReleaseScopeTextTests`), і `description` покупки в `App/Lidarka.storekit`; потім `run listing apply` (варіант візьметься з коду, скріншоти — набір `-noai` того самого запуску `screens`). Перевірити покупку в TestFlight (sandbox) і обмежений режим на пристрої без LiDAR (або в симуляторі).
-5. **Кандидат:** на релізному коміті `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` → `OK`; потім `bash scripts/release/release.sh major --appstore` → `v1.0.0`, білд VALID, тег `build/<N>`.
-6. **ASC › версія 1.0.0:**
-   - **Build** — саме білд з тегом `build/<N>` кандидата, не TestFlight-білд з інструментами (задача `listing` білд не прикріплює);
-   - **In-App Purchases** → додати «Support Lidarka» (перша покупка йде на рев'ю з версією);
-   - ✅ **App Review Information** → контакт (заповнено 2026-12-08; у репозиторії його немає);
-   - з AI — **Attachment**: запис екрана AI-обробки (O4), бо нотатки його обіцяють.
-7. **Accessibility Nutrition Labels** (необов'язково): лише те, що пройдено на пристрої ([таблиця](#accessibility-nutrition-labels)).
-8. `run listing plan` → `0 change(s)`; переглянути сторінку версії в ASC очима (скріншоти, тексти обох локалей).
-9. **Submit for Review**, після Approve — **Release** (Manual release уже задано).
+1. ✅ **O3 · Repository and website are public** (2026-12-07): `github.com/dutchakdev/lidarka`, `<base>/privacy/`, and `<base>/support/` resolve cleanly.
+2. **ASC › Business:** Paid Applications Agreement signed; banking and tax details active. Web UI only; without this, the purchase cannot be sold and will not pass review.
+3. **ASC › App Privacy:** Data Not Collected → **Publish**. The App Privacy questionnaire is not exposed via the API.
+4. **O1 · iPhone test protocol** on a TestFlight build with R1–R3 → **G1** (core flows) and **G2** (AI threshold) → decide "with AI" vs "without AI". Switching to "without AI" in code is one line: `aiProcessing: false` in `ReleaseScope.current` (`Packages/LidarkaCore/Sources/ScanCore/ReleaseScope.swift`), together with the two tests pinning it (`DeviceCapabilitiesTests`, `ReleaseScopeTextTests`) and the purchase `description` in `App/Lidarka.storekit`; then run `run listing apply` (it picks up the variant from code and uses the `-noai` shots from the same `screens` run). Test the purchase in TestFlight (sandbox) and limited mode on a non-LiDAR device (or in Simulator).
+5. **Release candidate:** on the release commit, run `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` → `OK`; then `bash scripts/release/release.sh major --appstore` → `v1.0.0`, build `VALID`, tag `build/<N>`.
+6. **ASC › version 1.0.0:**
+   - **Build** — specifically the candidate build tagged `build/<N>`, never a TestFlight build with internal tools (the `listing` task does not attach builds);
+   - **In-App Purchases** → attach `"Support Lidarka"` (the first IAP goes to review alongside the version);
+   - ✅ **App Review Information** → contact details (completed 2026-12-08; not stored in the repository);
+   - if shipping with AI — **Attachment**: screen recording of AI cleanup (O4), as promised in the review notes.
+7. **Accessibility Nutrition Labels** (optional): claim only what has been verified on device ([table](#accessibility-nutrition-labels)).
+8. Run `run listing plan` → `0 change(s)`; visually inspect the version page in ASC (screenshots and copy in both locales).
+9. **Submit for Review**, then **Release** after approval (Manual release is already configured).
 
-## Стан ASC
+## ASC status
 
-2026-12-08, варіант **з AI**, скріншоти запуску `screens` `20261207T221002Z-16997142` (коміт `3e566dd`): `run listing apply` зробив 21 зміну, наступний `run listing plan` — `0 change(s) to make`.
+As of 2026-12-08, **with-AI** variant, screenshots from `screens` run `20261207T221002Z-16997142` (commit `3e566dd`): `run listing apply` made 21 changes, and the follow-up `run listing plan` reported `0 change(s) to make`.
 
-| Що | Стан |
+| Area | Status |
 |---|---|
-| App Information | Name, Subtitle, Privacy Policy URL — en-US і uk (uk додано); Graphics & Design + Utilities; Content Rights: без контенту третіх сторін; вікова анкета — 25 відповідей None / No |
-| Версія | `1.0.0` (була автоматична «1.0»), Prepare for Submission, Manual release, © 2026 Roman Dutchak; Description, Keywords, Promotional Text, Support і Marketing URL — en-US і uk; нотатки App Review («з AI»), Sign-in required: No |
-| Ціна й доступність | Free; 172 території і нові: **без China mainland** (потрібні ICP-реєстрація й Security Assessment, які нам недоступні), **Росії й Білорусі** (рішення власника); 2026-12-08, у вебі. Mac (Apple silicon) і Apple Vision Pro **вимкнено**: без LiDAR там лише перегляд, на них не тестуємо |
-| Покупка `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name і Description en-US, uk; усі території; review screenshot `iphone69-en-light-support.png`; Family Sharing вимкнено |
-| Скріншоти | по 7 на локаль: iPhone 6.9″ (`APP_IPHONE_67`) і iPad 13″ (`APP_IPAD_PRO_3GEN_129`), en-US і uk, усі `COMPLETE` |
-| App Privacy | **Data Not Collected**, опубліковано 2026-12-08 (у вебі) |
-| App Review Information | контакт власника (ім'я, телефон, `lidarka@aws.ci`) збережено 2026-12-08 у вебі; у репозиторії його немає |
-| Не зроблено (лише власник) | Paid Applications Agreement (Processing: банк перевіряють до 24 год; W-8BEN **Active** з 2026-12-08, договір США–Україна, ст. 12(2), 10 %); DSA: trader (ФОП), контакти введено, але форма не пройшла (схоже, ліміт запитів), повторити; білд; покупка на сторінці версії; запис екрана AI-обробки; Submit ([по порядку](#власник--по-порядку)) |
+| App Information | Name, Subtitle, Privacy Policy URL — `en-US` and `uk` (`uk` added); Graphics & Design + Utilities; Content Rights: no third-party content; age rating questionnaire — 25 answers None / No |
+| Version | `1.0.0` (renamed from auto-created `"1.0"`), Prepare for Submission, Manual release, © 2026 Roman Dutchak; Description, Keywords, Promotional Text, Support and Marketing URLs — `en-US` and `uk`; App Review notes ("with AI"), Sign-in required: No |
+| Pricing and availability | Free; 172 territories plus new ones: **excluding China mainland** (requires ICP filing and Security Assessment unavailable to us), **Russia, and Belarus** (owner decision); configured 2026-12-08 in web UI. Mac (Apple silicon) and Apple Vision Pro **disabled**: without LiDAR they only offer viewing, and we do not test on them |
+| In-app purchase `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name and Description for `en-US` and `uk`; all territories; review screenshot `iphone69-en-light-support.png`; Family Sharing off |
+| Screenshots | 7 per locale: iPhone 6.9″ (`APP_IPHONE_67`) and iPad 13″ (`APP_IPAD_PRO_3GEN_129`), `en-US` and `uk`, all `COMPLETE` |
+| App Privacy | **Data Not Collected**, published 2026-12-08 (in web UI) |
+| App Review Information | owner contact (name, phone, `lidarka@aws.ci`) saved 2026-12-08 in web UI; not in the repository |
+| Remaining (owner only) | Paid Applications Agreement (Processing: bank review takes up to 24 h; W-8BEN **Active** since 2026-12-08, US–Ukraine tax treaty Art. 12(2), 10%); DSA: trader (sole proprietor / FOP), contact details entered but submission errored (likely rate limit), retry; attach build; attach IAP on version page; AI cleanup screen recording; Submit ([in order](#owner--in-order)) |
 
-`APP_IPHONE_DUO` (iPhone Duo) для 1.0 не потрібен: за [специфікацією Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) його скріншоти стануть обов'язковими з квітня 2027 для застосунків на SDK iOS 27.1+. API цей тип уже знає, `screens` кадрів під нього поки не знімає. Тож додати їх до того, як перейдемо на новий SDK.
+`APP_IPHONE_DUO` (iPhone Duo) is not required for 1.0: per [Apple's screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/), those screenshots become mandatory in April 2027 for apps built with the iOS 27.1+ SDK. The API already recognizes the type, while `screens` does not capture frames for it yet — add them before moving to the newer SDK.

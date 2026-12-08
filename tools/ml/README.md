@@ -1,6 +1,6 @@
-# tools/ml — спайк S-AI-1 (уточнення глибини LiDAR + RGB)
+# tools/ml — Spike S-AI-1 (LiDAR + RGB Depth Refinement)
 
-Інструменти фази A [спайку S-AI-1](../../docs/spikes/s-ai-1-depth-refinement.md). Вони перевіряють, чи стає модель Швидкого LiDAR кращою, якщо глибину ключових кадрів уточнити моделлю [Prompt Depth Anything](https://github.com/DepthAnything/PromptDA) (CVPR 2025). Усе працює на Linux, на CPU, Mac не потрібен. У застосунок звідси нічого не потрапляє.
+Phase A tooling for [Spike S-AI-1](../../docs/spikes/s-ai-1-depth-refinement.md). Evaluates whether a Quick LiDAR model improves when keyframe depth is refined using [Prompt Depth Anything](https://github.com/DepthAnything/PromptDA) (CVPR 2025). Everything runs on Linux on CPU; no Mac is required. Nothing from this directory ships in the app.
 
 ```mermaid
 flowchart LR
@@ -13,57 +13,57 @@ flowchart LR
   M["convert_coreml.py"] --> ML[("~/.cache/lidarka-ml/coreml/*.mlpackage")]
 ```
 
-## Потрібно
+## Requirements
 
-- [`uv`](https://docs.astral.sh/uv/) (сам ставить Python 3.12 і залежності з `uv.lock`; torch — CPU-збірка з `download.pytorch.org/whl/cpu`), `git`.
-- Docker для Swift-частини (як `scripts/swift-linux.sh`).
-- ~1 ГБ у кеші `~/.cache/lidarka-ml` (або `$LIDARKA_ML_CACHE`): код PromptDA на закріпленому коміті, ваги з Hugging Face на закріплених ревізіях (перевіряються sha256), конвертовані моделі. У репозиторій нічого з цього не потрапляє. Закріплення — у `common.py` (`UPSTREAM_COMMIT`, `MODELS`).
+- [`uv`](https://docs.astral.sh/uv/) (automatically installs Python 3.12 and dependencies from `uv.lock`; torch uses the CPU build from `download.pytorch.org/whl/cpu`), `git`.
+- Docker for the Swift portion (same as `scripts/swift-linux.sh`).
+- ~1 GB in the cache directory `~/.cache/lidarka-ml` (or `$LIDARKA_ML_CACHE`): PromptDA source at a pinned commit, Hugging Face weights at pinned revisions (verified by sha256), and converted models. None of this is committed to the repository. Pins live in `common.py` (`UPSTREAM_COMMIT`, `MODELS`).
 
-## Запуск
+## Usage
 
 ```sh
 cd tools/ml
-uv sync --group coreml          # один раз
+uv sync --group coreml          # once
 
-# 1. Уточнити глибину всіх ключових кадрів (≈ 2,4 с на кадр на 6 ядрах CPU)
-uv run refine.py ../../reports/<звіт> ../../reports/s-ai-1/refined-vits \
+# 1. Refine depth for all keyframes (≈ 2.4 s per frame on 6 CPU cores)
+uv run refine.py ../../reports/<report> ../../reports/s-ai-1/refined-vits \
   [--model vits | vits-transparent] [--size 1008x756] [--orientation sensor | upright] \
   [--keyframes kf-000062,kf-000066] [--preview kf-000007,kf-000066 | all]
 
-# 2. Злити й порівняти (Swift, Docker; усі шляхи — відносно першої теки, вона монтується як /data)
-./eval.sh ../../reports <звіт>/scan/capture s-ai-1/refined-vits s-ai-1/eval-vits \
+# 2. Fuse and compare (Swift, Docker; all paths are relative to the first dir, mounted as /data)
+./eval.sh ../../reports <report>/scan/capture s-ai-1/refined-vits s-ai-1/eval-vits \
   --modes raw,refined,both,fill --align none,offset --voxels 0.015,0.008 [--weight 1] \
   [--views kf-000007,kf-000066] [--keep-small]
 
-# 3. Картинки «фото | меш raw | меш refined | …» з поз ключових кадрів
-uv run compose.py ../../reports/<звіт> ../../reports/s-ai-1/eval-vits [--runs raw,refined+offset,both+offset]
+# 3. Side-by-side "photo | raw mesh | refined mesh | …" renders from keyframe poses
+uv run compose.py ../../reports/<report> ../../reports/s-ai-1/eval-vits [--runs raw,refined+offset,both+offset]
 
-# 4. Core ML (ML Program, FP16) — лише конвертація; передбачення потребує macOS (фаза B)
+# 4. Core ML (ML Program, FP16) — conversion only; inference requires macOS (Phase B)
 uv run --group coreml convert_coreml.py [--size 1008x756 --size 672x504]
 ```
 
-`refine.py` друкує час моделі й розбіжність з LiDAR для кожного кадру, а `--preview` пише `preview/kf-*.jpg`: фото | LiDAR (слабкі пікселі затемнено) | уточнена | |різниця| 0–10 см. `lidarka-ml-eval` друкує таблицю (Markdown) і пише `metrics.json`, `runs/<прогін>.ply` (очищений меш MC, метри, осі ARKit) і `renders/<kf>/<прогін>.pgm`.
+`refine.py` prints inference time and agreement with LiDAR for each frame, and `--preview` writes `preview/kf-*.jpg`: photo | LiDAR (weak pixels darkened) | refined | |difference| 0–10 cm. `lidarka-ml-eval` prints a Markdown table and writes `metrics.json`, `runs/<run>.ply` (cleaned marching-cubes mesh, meters, ARKit axes), and `renders/<kf>/<run>.pgm`.
 
-## Формат уточненої глибини
+## Refined Depth Format
 
-| Файл | Вміст |
+| File | Contents |
 |---|---|
-| `refined.json` | `format` = `lidarka-refined-depth`, `formatVersion` 1, `width`/`height`, `orientation` = `sensor`, `model` (репозиторій, ревізія, sha256, коміт коду, пристрій), `frames[]`: `index` і `keyframe` (як у `frames.jsonl`), `depthFile`, `pose` (камера → світ, column-major), `intrinsics` (`fx, fy, cx, cy` кольорової камери, масштабовані до `width × height` так само, як `CameraIntrinsics.scaled`: центри пікселів лишаються центрами), `seconds` (час моделі), `agreement` (з LiDAR на пікселях високої впевненості: медіана, p90 і знакова медіана в см, частка слабких пікселів) |
-| `depth/kf-*.bin` | розкладка запису `depth.bin` на `width × height`: UInt16 LE міліметри (0 — немає), потім UInt8 впевненість LiDAR цього кадру (найближчий піксель). Рядки зверху вниз, орієнтація сенсора |
+| `refined.json` | `format` = `lidarka-refined-depth`, `formatVersion` 1, `width`/`height`, `orientation` = `sensor`, `model` (repo, revision, sha256, source commit, device), `frames[]`: `index` and `keyframe` (matching `frames.jsonl`), `depthFile`, `pose` (camera → world, column-major), `intrinsics` (color camera `fx, fy, cx, cy` scaled to `width × height` identically to `CameraIntrinsics.scaled`: pixel centers remain pixel centers), `seconds` (inference time), `agreement` (against LiDAR on high-confidence pixels: median, p90, and signed median in cm, plus weak-pixel fraction) |
+| `depth/kf-*.bin` | `depth.bin` record layout at `width × height`: UInt16 LE millimeters (0 = missing), followed by UInt8 LiDAR confidence for that frame (nearest pixel). Top-to-bottom rows, sensor orientation |
 
-Чому 1008×756: це роздільність, з якою автори подають кадри iPhone (`max_size=1008`), кратна патчу ViT (14) і рівно 4:3, як кадр 1920×1440, тож інтринсики масштабуються однаково по обох осях. Вихід моделі пишеться без перемасштабування. Піксель 1,4 мм на 1 м і 4,2 мм на 3 м — дрібніший за воксель 8 мм. 672×504 — дешевший варіант для пристрою (фаза B).
+Why 1008×756: this is the resolution the authors feed iPhone frames at (`max_size=1008`), a multiple of the ViT patch size (14), and exact 4:3 like 1920×1440 frames, so intrinsics scale identically on both axes. Model output is stored without resampling. A pixel spans 1.4 mm at 1 m and 4.2 mm at 3 m — finer than an 8 mm voxel. 672×504 is the cheaper option for on-device execution (Phase B).
 
-## Режими й метрики `lidarka-ml-eval`
+## `lidarka-ml-eval` Modes and Metrics
 
-- **`raw`** — усі записані кадри LiDAR, як «Обробити знову». **`refined`** — лише уточнені ключові кадри. **`both`** — кадри LiDAR, а після кадру, що став ключовим, ще й його уточнена глибина з вагою `--weight`. **`fill`** — як `both`, але уточнена глибина лише на пікселях, де LiDAR був слабким (впевненість нижче середньої): вона доповнює LiDAR і ніде його не перебиває.
-- **`--align offset`** віднімає від уточненого кадру його знакову медіану розбіжності з LiDAR. Модель стабільно ставить поверхні на 0,9–1,4 см далі за LiDAR (див. спайк).
-- **`--keep-small`** лишає в мешах для метрик дрібні окремі шматки (кран, рейка), які прибирання зазвичай видаляє. Фіналізація завжди йде з налаштуваннями застосунку.
-- **Трикутники** — фіналізація як у застосунку (`QuickLidarReconstruction.geometry`) і очищений меш до спрощення: на ньому рахуються метрики.
-- **Шум площин.** До 6 найбільших площин (RANSAC) знаходять на першому прогоні `raw`. Для кожного мешу беруться вершини в ±3 см від площини, у межах її клітинок, з нормаллю вздовж неї. RMS — до власної площини, `local` — медіана RMS у квадратах 10 см (шум без повільних хвиль), `shift` — зсув уздовж нормалі (+ до камер).
-- **Діри.** `boundary m/m²` — довжина межових ребер на м² поверхні. `missed %` — пікселі, де LiDAR (впевненість ≥ середня) бачить поверхню, а меш з пози ключового кадру — ні або на > 5 см далі. `phantom %` — меш на > 5 см ближче. `weak covered %` — частка пікселів, де LiDAR слабкий, а меш є.
-- **Уточнена проти LiDAR** — на пікселях високої впевненості (|Δ| медіана / p90, знакова медіана). На слабких пікселях — проти мешу `raw` з тієї ж пози, окремо подалі від країв глибини.
-- **Час** — злиття (`EvalVolume`, CPU, усі ядра) і фіналізація. Це відносні числа: на пристрої злиття йде на GPU.
+- **`raw`** — all recorded LiDAR frames, matching "Reprocess". **`refined`** — refined keyframes only. **`both`** — LiDAR frames, plus immediately after each frame that became a keyframe, its refined depth with weight `--weight`. **`fill`** — like `both`, except refined depth is used only on pixels where LiDAR was weak (confidence below medium): it fills gaps without overriding LiDAR anywhere.
+- **`--align offset`** subtracts each refined frame's signed median discrepancy against LiDAR. The model consistently places surfaces 0.9–1.4 cm farther than LiDAR (see the spike report).
+- **`--keep-small`** retains small disconnected components (faucet, rail) in metric meshes that cleanup normally removes. Finalization always runs with the app's standard settings.
+- **Triangles** — app-equivalent finalization (`QuickLidarReconstruction.geometry`) and the cleaned pre-decimation mesh: metrics are computed on the latter.
+- **Plane noise.** Up to 6 largest planes (RANSAC) are fitted on the first `raw` run. For each mesh, vertices within ±3 cm of a plane, inside its footprint cells, and with normals aligned to it are selected. RMS is measured to the mesh's own best-fit plane, `local` is the median RMS inside 10 cm squares (noise without slow waviness), and `shift` is displacement along the normal (+ toward cameras).
+- **Holes.** `boundary m/m²` — total boundary edge length per m² of surface area. `missed %` — pixels where LiDAR (confidence ≥ medium) sees a surface while the mesh from the keyframe pose does not, or places it > 5 cm farther. `phantom %` — mesh > 5 cm closer. `weak covered %` — fraction of pixels where LiDAR is weak but the mesh has coverage.
+- **Refined vs. LiDAR** — on high-confidence pixels (|Δ| median / p90, signed median). On weak pixels — compared against the `raw` mesh from the same pose, separately excluding depth edges.
+- **Time** — fusion (`EvalVolume`, CPU, all cores) and finalization. These are relative numbers: on device, fusion runs on the GPU.
 
-## Приватність
+## Privacy
 
-Скани власника — це його дім. Результати лишаються в `reports/` (git-ignored): уточнені глибини, PLY, рендери, прев'ю й логи. У репозиторій ідуть лише агреговані числа в документі спайку.
+The owner's scans show their home. Outputs stay in `reports/` (git-ignored): refined depths, PLY meshes, renders, previews, and logs. Only aggregated numbers in the spike document are committed to the repository.

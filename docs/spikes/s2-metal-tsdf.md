@@ -1,33 +1,33 @@
-# Спайк S2 · Metal TSDF на пристрої (Швидкий LiDAR)
+# Spike S2 · Metal TSDF on Device (Quick LiDAR)
 
-> 2026-12-05 · spec: [2026-12-05-quick-lidar](../specs/2026-12-05-quick-lidar.md) · посібник: [quick-lidar](../dev/quick-lidar.md) · план продукту: §8 (бюджети), §11 M0 (S2: «Metal TSDF на A12Z і A14 — ≥ 10 Гц, меш об'єкта 1 м з похибкою ≤ 1 см»).
-> **Статус:** режим зібрано, на синтетичних даних у Simulator він перевірений (паритет Metal ↔ CPU, фіналізація, переобробка). **Чекаємо прогону на пристрої** з TestFlight-збірки: iPhone 18 Pro Max (`iPhone19,7`). План S2 називає нижню межу — A12Z (iPad Pro 2020, тир B) і A14 (iPhone 12 Pro, 6 ГБ): якщо такі пристрої є, протокол той самий.
+> 2026-12-05 · spec: [2026-12-05-quick-lidar](../specs/2026-12-05-quick-lidar.md) · guide: [quick-lidar](../dev/quick-lidar.md) · product plan: §8 (budgets), §11 M0 (S2: "Metal TSDF on A12Z and A14 — ≥ 10 Hz, 1 m object mesh with ≤ 1 cm error").
+> **Status:** the mode is built and verified on synthetic data in Simulator (Metal ↔ CPU parity, finalization, reprocessing). **Awaiting an on-device run** from the TestFlight build: iPhone 18 Pro Max (`iPhone19,7`). Plan S2 sets the lower bound at A12Z (iPad Pro 2020, Tier B) and A14 (iPhone 12 Pro, 6 GB): if those devices are available, use the same protocol.
 
-Simulator не має ARKit-глибини, тож усе нижче можна побачити лише на пристрої. Поки таблицю результатів не заповнено, частоти, час фіналізації й точність не підтверджені.
+Simulator has no ARKit depth, so everything below can only be observed on a physical device. Until the results table is filled in, update rates, finalization times, and dimensional accuracy remain unconfirmed.
 
-## Питання
+## Questions
 
-| # | Питання | Ціль (план §8, ТЗ S12) | Як дивимось |
+| # | Question | Target (Plan §8, Brief S12) | How we check |
 |---|---|---|---|
-| Q1 | Як часто оновлюється живий меш під час запису? | ≥ 10 Гц | `mesh … Hz` у рядку діагностики |
-| Q2 | Скільки кадрів за секунду зливається? | 30 (15 у нагріві) | `fuse … Hz` |
-| Q3 | Скільки триває фіналізація для об'єкта ~1 м? | ≤ 5 с від «Стоп» до Переглядача | `last finalize … s` + секундомір |
-| Q4 | Наскільки точний розмір? | похибка ≤ 1 см на 1 м (план §11, S2) | габарити в «Деталях» проти рулетки |
-| Q5 | Чи вистачає пам'яті на велику сцену? | без падіння на 6 ГБ; «Межа сцени» замість jetsam | кімната 3–4 хвилини, `blocks … %` |
-| Q6 | Як режим поводиться в нагріві? | банер на `.serious`, пауза на `.critical`, без падіння | 5+ хвилин запису |
-| Q7 | Чи працює релокалізація? | після втрати трекінгу меш не роздвоюється | закрити камеру долонею на 3 с, відвести й повернути |
-| Q8 | Чи видно штрихування «немає»? | штрихи там, де поверхня є, а мешу ще немає | на початку запису, біля країв знятого |
-| Q9 | Тир B (iPad Pro 2020, A12Z) | режим доступний без світчера, ≥ 10 Гц | ті самі кроки, якщо є пристрій |
+| Q1 | How frequently does the live mesh update during recording? | ≥ 10 Hz | `mesh … Hz` in the diagnostic bar |
+| Q2 | How many frames per second are fused? | 30 (15 under thermal throttling) | `fuse … Hz` |
+| Q3 | How long does finalization take for a ~1 m object? | ≤ 5 s from "Stop" to Viewer | `last finalize … s` + stopwatch |
+| Q4 | How accurate are the dimensions? | error ≤ 1 cm over 1 m (Plan §11, S2) | extents in "Scan details" vs. tape measure |
+| Q5 | Does memory hold up for a large scene? | no crash on 6 GB; "Scene limit reached" instead of jetsam | 3–4 minute room scan, `blocks … %` |
+| Q6 | How does the mode behave under thermal load? | banner at `.serious`, pause at `.critical`, no crash | 5+ minutes of recording |
+| Q7 | Does relocalization work? | no duplicated mesh after losing tracking | cover camera with hand for 3 s, move away and return |
+| Q8 | Is the "none" hatching visible? | hatching where a surface exists but no mesh yet | at the start of recording, near the edges of captured areas |
+| Q9 | Tier B (iPad Pro 2020, A12Z) | mode available without switcher, ≥ 10 Hz | same steps if device is available |
 
-Зміни після звіту власника 2026-12-06 (iPhone, `preview_hz_avg` 8,4) — перевірити на пристрої:
+Changes after the owner's 2026-12-06 report (iPhone, `preview_hz_avg` 8.4) — verify on device:
 
-- **Q1.** Таймер живого мешу тепер іде з фіксованою частотою: раніше він спав 0,1 с після роботи, і виходило 8,6–8,9 Гц. Ядра Metal компілюються, коли відкривається екран, а не на кожен «Запис». Ціль та сама: `preview_hz_avg` у `ql_summary` ≥ 10.
-- **Q5.** Під тиском пам'яті запис зупиняється сам (`ql_memory_stop`), а фінальний меш великої сцени виходить із кроком під бюджет (`extract_stride` у `ql_finalize`) ([quick-lidar § Пам'ять фіналізації](../dev/quick-lidar.md#память-фіналізації)).
-- **Q7.** Після стрибка пози злиття стоїть, доки пози не стабілізуються (≥ 3 кроки й ≥ 0,5 с), з чипом «Тримай нерухомо…» ([quick-lidar § Стрибки пози](../dev/quick-lidar.md#стрибки-пози)). Двійника після релокалізації бути не повинно. `jump_holds` / `jump_hold_s` у `ql_summary` показують, скільки разів і як довго злиття стояло.
+- **Q1.** The live mesh timer now runs at a fixed rate: previously it slept 0.1 s after completing work, resulting in 8.6–8.9 Hz. Metal kernels are now compiled when the screen opens rather than on each "Record". Same target: `preview_hz_avg` in `ql_summary` ≥ 10.
+- **Q5.** Under memory pressure, recording stops automatically (`ql_memory_stop`), and the final mesh of a large scene extracts at a stride fitted to the memory budget (`extract_stride` in `ql_finalize`) ([quick-lidar § Finalization memory](../dev/quick-lidar.md#finalization-memory)).
+- **Q7.** After a pose jump, fusion pauses until poses stabilize (≥ 3 steps and ≥ 0.5 s), displaying the "Hold still…" chip ([quick-lidar § Pose jumps](../dev/quick-lidar.md#pose-jumps)). There should be no duplicate geometry after relocalization. `jump_holds` / `jump_hold_s` in `ql_summary` show how many times and for how long fusion paused.
 
-## Як дивитись цифри
+## How to Read the Numbers
 
-У TestFlight і Debug-збірках (`LIDARKA_INTERNAL`) над кнопками S12 є рядок діагностики. В App Store-збірці його немає.
+In TestFlight and Debug builds (`LIDARKA_INTERNAL`), a diagnostic bar appears above the S12 buttons. It is omitted from App Store builds.
 
 ```
 fuse 30 Hz · mesh 10 Hz · tri 312k / 400k
@@ -35,38 +35,38 @@ blocks 12345 / 150000 (8%) · frames 240 · kf 18
 last finalize 3.4 s · 148211 tri · 18 kf
 ```
 
-- `fuse` — скільки кадрів злито за останню секунду. `mesh` — скільки разів за секунду оновився живий меш.
-- `tri` — трикутники живого мешу / місткість його буфера. `·2`, `·4` — крок: велика сцена йде грубшими комірками (2 чи 4 вокселі в ребрі), щоб влізти цілою ([крок](../dev/quick-lidar.md#крок)); з кроком 1 позначки немає. `FULL +212k` — буфер повний, стільки трикутників наживо не видно (з кроком 1 чи 2 — одне оновлення до переходу на грубший, довше — лише з кроком 4) (у фінальній моделі вони є, див. [живий меш](../dev/quick-lidar.md#живий-меш)).
-- `blocks` — зайняті блоки 8³ / розмір пулу (його визначає пам'ять на момент «Запис»). `frames` — кадри глибини в сирих даних. `kf` — ключові кадри для текстури.
-- `last finalize` — час від «Стоп» до запису моделі в бібліотеку, трикутники й ключові кадри останньої фіналізації. Його видно після повернення в «Сканувати → Швидкий LiDAR»: після «Стоп» одразу відкривається Переглядач.
+- `fuse` — frames fused over the last second. `mesh` — live mesh updates per second.
+- `tri` — live mesh triangles / buffer capacity. `·2`, `·4` — stride: a large scene uses coarser cells (2 or 4 voxels per edge) so the whole scene fits ([stride](../dev/quick-lidar.md#stride)); stride 1 has no suffix. `FULL +212k` — buffer full, that many triangles are not visible live (at stride 1 or 2, for one update before stepping to a coarser stride; longer only at stride 4) (they are included in the final model; see [live mesh](../dev/quick-lidar.md#live-mesh)).
+- `blocks` — occupied 8³ blocks / pool size (sized from available memory when "Record" is tapped). `frames` — depth frames in raw data. `kf` — keyframes for texturing.
+- `last finalize` — time from "Stop" until the model is saved to Library, plus triangle and keyframe counts of the last finalization. Visible after returning to "Scan → Quick LiDAR", since tapping "Stop" opens Viewer immediately.
 
-## Протокол
+## Protocol
 
-Перед кожним прогоном: заряд > 50 %, без кабелю, кімнатна температура, iPhone тримати вертикально. Після кожного скану записати рядок у таблицю результатів.
+Before each run: battery > 50%, unplugged, room temperature, hold iPhone vertically. After each scan, log a row in the results table.
 
-1. **Об'єкт ~1 м** (стілець, крісло або коробка 60–100 см) на підлозі посеред кімнати. «Сканувати» → «Швидкий LiDAR» → «Звичайна» → навести на об'єкт з 1–1,5 м (чип «… м · добре») → «Обмежити» → «Запис». Повільно обійти об'єкт по колу, потім ще раз трохи вище, ~60 с. Під час запису записати `fuse` і `mesh` (Q1, Q2). «Стоп» → засікти секундоміром час до Переглядача (Q3).
-2. **Розмір (Q4).** Рулеткою виміряти висоту, ширину й глибину об'єкта до міліметра. У Переглядачі → «Редагувати» → «Обрізати», щоб лишився тільки об'єкт, і «Підлога» → «Готово». Відкрити «Деталі» скану й переписати габарити (мм). Висоту видно й без обрізання: підлога плоска, тож висота моделі — це висота об'єкта.
-3. **Те саме на «Висока»** з 0,5–1 м для меншого предмета (30–50 см): `fuse`, `mesh`, фіналізація, розмір.
-4. **Кімната (Q5, Q6).** Без «Обмежити», «Звичайна», обійти кімнату по периметру 3–4 хв, стіни й меблі з двох висот. Стежити за `blocks … %`, `tri` (на якій хвилині з'являться `·2` і `·4`, чи з'явиться `FULL`; дірок, що блимають, бути не має), банером нагріву й чипом «Межа сцени». Довгих тонких смуг через кадр на живому мешу бути не має, навіть з `FULL`. Записати, на якій хвилині що з'явилось і чи не впав застосунок. «Стоп» → час фіналізації.
-5. **Трекінг (Q7).** Посеред запису закрити камеру долонею на 3 с: чип «Повернись туди, де зупинився». Відвести, повернутись туди, де зупинились: меш має продовжитись без двійника.
-6. **Штрихування (Q8).** На перших секундах запису глянути на поверхні, яких ще не охопив меш: там мають бути діагональні штрихи. Скриншот у звіт.
-7. **Переобробка.** У бібліотеці на скані з кроку 1: «Переобробити». Модель має з'явитись, а розмір — збігтися з кроком 2 до ~1 см.
-8. **Експорт.** «Експорт» → «Сирі дані» (картка «Кадри + пози · COLMAP, Nerfstudio») → «Файли». ZIP має містити `images/`, `transforms.json`, `sparse/0/`, `lidar/`.
-9. **Тир B (Q9),** якщо є iPad Pro 2020: «Сканувати» відкриває Швидкий LiDAR без світчера; кроки 1–3.
+1. **~1 m object** (chair, armchair, or 60–100 cm box) on the floor in the middle of a room. "Scan" → "Quick LiDAR" → "Normal" → aim at the object from 1–1.5 m ("… m · good" chip) → "Limit" → "Record". Slowly walk around the object once, then again from slightly higher, ~60 s. Record `fuse` and `mesh` during capture (Q1, Q2). "Stop" → time how long it takes to reach Viewer with a stopwatch (Q3).
+2. **Dimensions (Q4).** Measure height, width, and depth with a tape measure to the nearest millimeter. In Viewer → "Edit" → "Crop" to isolate the object, and "Floor" → "Done". Open "Scan details" and copy the extents (mm). Height is readable even without cropping: the floor is flat, so model height equals object height.
+3. **Repeat on "High"** from 0.5–1 m for a smaller item (30–50 cm): `fuse`, `mesh`, finalization, dimensions.
+4. **Room (Q5, Q6).** Without "Limit", "Normal" detail, walk the perimeter of a room for 3–4 min covering walls and furniture at two heights. Watch `blocks … %`, `tri` (at which minute `·2` and `·4` appear, whether `FULL` appears; there should be no flickering holes), the thermal banner, and the "Scene limit reached" chip. There should be no long thin streaks across the frame on the live mesh, even with `FULL`. Record when each appeared and whether the app crashed. "Stop" → finalization time.
+5. **Tracking (Q7).** Mid-recording, cover the camera with your palm for 3 s: chip says "Go back to where you stopped". Move away, then return to where you stopped: the mesh should continue without a double.
+6. **Hatching (Q8).** In the first few seconds of recording, look at surfaces not yet covered by the mesh: diagonal hatching should appear there. Attach a screenshot to the report.
+7. **Reprocessing.** In Library, on the scan from step 1: "Reprocess". The model should appear, and its size should match step 2 within ~1 cm.
+8. **Export.** "Export" → "Raw data" ("Frames + poses · COLMAP, Nerfstudio" card) → "Files". The ZIP must contain `images/`, `transforms.json`, `sparse/0/`, and `lidar/`.
+9. **Tier B (Q9),** if an iPad Pro 2020 is available: "Scan" opens Quick LiDAR with no switcher; run steps 1–3.
 
-Якщо застосунок упав, TestFlight запропонує надіслати звіт про збій: надіслати його й у коментарі вказати номер рядка таблиці.
+If the app crashes, TestFlight will prompt to send a crash report: submit it and put the table row number in the comment.
 
-## Результати
+## Results
 
-Пристрій / iOS / збірка: — · — · —
+Device / iOS / build: — · — · —
 
-| # | Сцена | Деталізація | `fuse`, Гц | `mesh`, Гц | Фіналізація, с (діагностика / секундомір) | Трикутники | `kf` | Рулетка, мм (В × Ш × Г) | Модель, мм (В × Ш × Г) | Похибка, мм | `blocks`, % | Нагрів / падіння | Примітки |
+| # | Scene | Detail | `fuse`, Hz | `mesh`, Hz | Finalization, s (diagnostic / stopwatch) | Triangles | `kf` | Tape measure, mm (H × W × D) | Model, mm (H × W × D) | Error, mm | `blocks`, % | Thermal / crash | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | об'єкт ~1 м | Звичайна | | | | | | | | | | | |
-| 2 | об'єкт 30–50 см | Висока | | | | | | | | | | | |
-| 3 | кімната | Звичайна | | | | | | — | — | — | | | |
-| 4 | трекінг (Q7) | Звичайна | | | — | — | — | — | — | — | — | | |
-| 5 | переобробка кроку 1 | Звичайна | — | — | | | | | | | — | — | |
-| 6 | тир B | Звичайна | | | | | | | | | | | |
+| 1 | ~1 m object | Normal | | | | | | | | | | | |
+| 2 | 30–50 cm object | High | | | | | | | | | | | |
+| 3 | room | Normal | | | | | | — | — | — | | | |
+| 4 | tracking (Q7) | Normal | | | — | — | — | — | — | — | — | | |
+| 5 | reprocess step 1 | Normal | — | — | | | | | | | — | — | |
+| 6 | Tier B | Normal | | | | | | | | | | | |
 
-**Висновки:** — (заповнити після прогону: чи виконано бюджети §8, що змінити в `QuickLidarPolicy`).
+**Conclusions:** — (fill in after the run: whether §8 budgets are met, what to adjust in `QuickLidarPolicy`).

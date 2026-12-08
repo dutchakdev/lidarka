@@ -1,78 +1,78 @@
-# Spec · Швидкий LiDAR (крок 6 MVP)
+# Spec · Quick LiDAR (MVP Step 6)
 
-> 2026-12-05 · джерела: [ТЗ](../03-design-brief.md) S12, [план продукту](../02-product-plan.md) §4 (режими), §5 (тир B), §7.4, §8 (бюджети), §11 M0 (S2), [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf) аркуш 11 (S12), аркуш 7 (світчер режимів S06), аркуш 15 (картка «Сирі дані»). Посібник розробника: [quick-lidar](../dev/quick-lidar.md). Перевірка на пристрої: [спайк S2](../spikes/s2-metal-tsdf.md).
+> 2026-12-05 · sources: [Brief](../03-design-brief.md) S12, [product plan](../02-product-plan.md) §4 (modes), §5 (Tier B), §7.4, §8 (budgets), §11 M0 (S2), [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf) sheet 11 (S12), sheet 7 (S06 mode switcher), sheet 15 ("Raw data" card). Developer guide: [quick-lidar](../dev/quick-lidar.md). On-device verification: [Spike S2](../spikes/s2-metal-tsdf.md).
 
-**Мета:** людина вибирає «Швидкий LiDAR», обходить сцену й бачить, як живий меш росте щонайменше 10 разів на секунду. Після «Стоп» за ~5 с (об'єкт ~1 м) отримує текстуровану модель. Модель лежить у пакеті скану, скан готовий у бібліотеці, а переглядач, експорт і AR відкривають її одразу. Режим працює на кожному пристрої з LiDAR, зокрема на тирі B (iPad Pro 2020), де він замінює «Об'єкт». Пам'ять вкладається в пристрої з 6 ГБ.
+**Goal:** the user picks "Quick LiDAR", walks around a scene, and watches the live mesh grow at least 10 times per second. After tapping "Stop", within ~5 s (for a ~1 m object) they get a textured model. The model is stored in the scan bundle, the scan is ready in Library, and Viewer, Export, and AR open it immediately. The mode works on every LiDAR device, including Tier B (iPad Pro 2020), where it replaces "Object". Memory stays within the budget of 6 GB devices.
 
-**Не входить:** обробка на Mac, рамка «Обмежити» з ручками (є лише фіксований куб 2 м), кольори вершин наживо, кнопка паузи на S12 (паузи приходять тільки від переривань), дозйомка в готовий скан, лінії сітки на живому меші, LiDAR-глибина для режимів «Об'єкт» і «Ділянка».
+**Out of scope:** Mac processing, adjustable "Limit" bounding box with handles (fixed 2 m cube only), live vertex colors, pause button on S12 (pauses come only from interruptions), adding shots to a finished scan, wireframe overlay on the live mesh, LiDAR depth for Object and Area modes.
 
-## Рішення
+## Decisions
 
-1. **Ядро портоване, GPU повторює ядро.** TSDF, marching cubes, очищення, текстурний атлас, формат сирих даних і політика (`QuickLidarPolicy`) лежать у `Packages/LidarkaCore/Sources/FusionCore`. Там тільки Foundation, тести йдуть на Linux. CPU-версія (`TSDFVolume`) — еталон: Metal-ядра (`FusionShaders`) перевіряються проти неї в Simulator на тих самих кадрах. ARKit, Metal і SwiftUI живуть лише в застосунку (`App/Capture/QuickLidar`).
-2. **Voxel hashing.** Блоки 8×8×8 вокселів. Хеш блоків (`VoxelBlockMap`) веде CPU, а вокселі (`half2`: TSDF і вага) лежать у спільному Metal-буфері. SDF проєктивна, з найближчого пікселя. Ваги: висока впевненість ARKit — 1, середня — 0,5, низька відкидається. Вага стоп-лінії — 64. Задня смуга — 2 вокселі із загасанням, щоб кути не роздувались.
-3. **Розмір вокселя** вибирається на «Запис» з деталізації й відстані до центру кадру: «Звичайна» — 1 / 1,5 / 2 см (≤ 1 м / ≤ 2 м / далі), «Висока» — 0,5 / 0,75 / 1 см. Під час запису він не змінюється, тому перемикач деталізації блокується.
-4. **Пам'ять.** Пул блоків займає ¼ від `os_proc_available_memory`, але не більше 384 МБ і не менше 16 МБ. На пристрої з 6 ГБ це ~150–190 тис. блоків. На 95 % заповнення HUD каже «Межа сцени». Те, що вже не влазить, не зливається, а зняте лишається.
-5. **Живий меш.** Marching cubes на GPU раз на 0,1 с (у нагріві — раз на 0,2 с) пише в RealityKit `LowLevelMesh` дві частини. «Знято» — усі 8 кутів куба мають вагу ≥ 12, тобто ~0,5 с спокійного погляду. «Частково» — решта. Ліміт — 400 тис. трикутників. «Немає» — штрихування пост-процесом ARView там, де LiDAR бачить поверхню 0,3–3 м, а мешу немає.
-6. **Темп.** ARKit дає 60 кадрів за секунду. У злиття йде не більше 30 (у нагріві — 15). У сирі дані пишеться не більше 10 кадрів за секунду, і лише ті, після яких камера зсунулась на ≥ 1 см чи повернулась на ≥ 1°. Ключові кадри для текстури: ≥ 0,35 с і ≥ 8 см / 10° від кожного попереднього, тільки за повільного руху, не більше 120.
-7. **Фіналізація** («Стоп»): marching cubes з вагою ≥ 1 → прибрати сміття (шматки < 60 трикутників або < 0,2 % від найбільшого) → спрощення до 150 тис. («Звичайна») чи 300 тис. («Висока») трикутників → нормалі → атлас 2048² / 4096² з ≤ 48 ключових кадрів → `USDZWriter` з MeshCore → `models/on-device.usdz`. Під час спрощення **краї не фіксуються**: далека підлога складається з дрібних відкритих шматків, і з фіксованими краями спрощувач «з'їдав» сам об'єкт (див. тест `anObjectOnAWideFloorSurvivesTheBudget`).
-8. **Сирі дані лишаються** в `capture/` у задокументованому форматі. З них «Переобробити» (`LidarReplayEngine`, CPU) збирає модель наново, а «Сирі дані» в експорті дають ZIP для COLMAP і Nerfstudio.
-9. **«Обмежити»** ставить куб 2 м навколо точки в центрі кадру. Він діє на нове злиття, живий меш і фінальну модель і записується в `session.json`, щоб переобробка дала той самий результат.
-10. **Трекінг.** `sessionShouldAttemptRelocalization = true`. Поки трекінг `limited`, кадри не зливаються, а чип каже «Повернись туди, де зупинився». Швидкий рух дає чип «Повільніше» (> 0,6 м/с або > 70°/с, згладжено).
-11. **Режими й тири.** Світчер S06 «Об'єкт · Швидкий LiDAR · Ділянка». Перехід між рушіями (Object Capture ↔ ARKit) закриває одну камеру й відкриває іншу (`CaptureEngine`, hand-off), порожній пакет іншого рушія видаляється. Тир B (LiDAR без Object Capture) бачить тільки «Швидкий LiDAR», без світчера. Simulator режиму не має.
+1. **Portable core, GPU mirrors the core.** TSDF, marching cubes, cleanup, texture atlas, raw data format, and policy (`QuickLidarPolicy`) live in `Packages/LidarkaCore/Sources/FusionCore`. Foundation-only, tested on Linux. The CPU version (`TSDFVolume`) is the reference implementation: Metal kernels (`FusionShaders`) are verified against it in Simulator on the same frames. ARKit, Metal, and SwiftUI live only in the app (`App/Capture/QuickLidar`).
+2. **Voxel hashing.** 8×8×8 voxel blocks. The block hash map (`VoxelBlockMap`) is managed on the CPU, while voxels (`half2`: TSDF and weight) live in a shared Metal buffer. SDF is projective, sampled from the nearest pixel. Weights: ARKit high confidence = 1, medium = 0.5, low discarded. Maximum weight = 64. Trailing band = 2 voxels with falloff so corners do not bloat.
+3. **Voxel size** is chosen on "Record" from the detail level and center-frame distance: "Normal" — 1 / 1.5 / 2 cm (≤ 1 m / ≤ 2 m / farther), "High" — 0.5 / 0.75 / 1 cm. It cannot change during recording, so the detail picker is locked.
+4. **Memory.** The block pool takes ¼ of `os_proc_available_memory`, clamped to at most 384 MB and at least 16 MB. On a 6 GB device that is ~150k–190k blocks. At 95% capacity the HUD shows "Scene limit reached". New regions that no longer fit are not fused, while everything already captured stays intact.
+5. **Live mesh.** Marching cubes on the GPU every 0.1 s (every 0.2 s under thermal throttling) writes two parts into RealityKit `LowLevelMesh`. "Captured" — all 8 corners of the cube have weight ≥ 12 (~0.5 s of steady viewing). "Partial" — the rest. Cap: 400k triangles. "None" — ARView post-process hatching wherever LiDAR sees a surface at 0.3–3 m but no mesh exists yet.
+6. **Rates.** ARKit delivers 60 fps. At most 30 fps go to fusion (15 under thermal throttling). At most 10 fps are written to raw data, and only frames where the camera moved ≥ 1 cm or rotated ≥ 1°. Texture keyframes: ≥ 0.35 s and ≥ 8 cm / 10° from every previous keyframe, only during slow motion, cap 120.
+7. **Finalization** ("Stop"): marching cubes with weight ≥ 1 → remove debris (components < 60 triangles or < 0.2% of the largest) → decimate to 150k ("Normal") or 300k ("High") triangles → normals → 2048² / 4096² atlas from ≤ 48 keyframes → `USDZWriter` from MeshCore → `models/on-device.usdz`. During decimation, **boundary edges are not locked**: distant floor consists of small open fragments, and with locked boundaries the simplifier "ate" the object itself (see test `anObjectOnAWideFloorSurvivesTheBudget`).
+8. **Raw data is preserved** in `capture/` in a documented format. From it, "Reprocess" (`LidarReplayEngine`, CPU) rebuilds the model from scratch, and "Raw data" in Export outputs a ZIP for COLMAP and Nerfstudio.
+9. **"Limit"** places a 2 m cube around the center-of-frame point. It constrains new fusion, the live mesh, and the final model, and is saved in `session.json` so reprocessing produces the same result.
+10. **Tracking.** `sessionShouldAttemptRelocalization = true`. While tracking is `limited`, frames are not fused and the chip reads "Go back to where you stopped". Fast movement triggers the "Slow down" chip (> 0.6 m/s or > 70°/s, smoothed).
+11. **Modes and tiers.** S06 switcher: "Object · Quick LiDAR · Area". Switching engines (Object Capture ↔ ARKit) closes one camera and opens the other (`CaptureEngine`, hand-off), deleting the empty bundle from the other engine. Tier B (LiDAR without Object Capture) sees only "Quick LiDAR", with no switcher. The mode is unavailable in Simulator.
 
-## Дані
+## Data
 
 ```
 <UUID>.scan/
   manifest.json                 mode = quickLidar
-  thumbnail.jpg                 четвертий ключовий кадр (як в Object Capture), 512 px
+  thumbnail.jpg                 fourth keyframe (same as Object Capture), 512 px
   models/on-device.usdz         ModelEntry(on-device, pipelineVersion "lidar-tsdf-1")
-  capture/images/kf-000001.jpg  ключові кадри, JPEG, повна роздільність камери, орієнтація сенсора
-  capture/lidar/session.json    LidarSessionInfo: версія формату, розміри, воксель, деталізація, куб
-  capture/lidar/frames.jsonl    по рядку на записаний кадр: час, поза, інтринсики, зсув у depth.bin, ключовий кадр
-  capture/lidar/depth.bin       глибина UInt16 мм + впевненість UInt8, 256×192 на кадр
+  capture/images/kf-000001.jpg  keyframes, JPEG, full camera resolution, sensor orientation
+  capture/lidar/session.json    LidarSessionInfo: format version, dimensions, voxel, detail, box
+  capture/lidar/frames.jsonl    one line per recorded frame: timestamp, pose, intrinsics, depth.bin offset, keyframe
+  capture/lidar/depth.bin       UInt16 mm depth + UInt8 confidence, 256×192 per frame
 ```
 
-Формат по полях описано в [quick-lidar § Сирі дані](../dev/quick-lidar.md#сирі-дані). Дописування рядка й запису стійке до крешу: читач пропускає недописаний хвіст.
+Field-by-field format details are documented in [quick-lidar § Raw data](../dev/quick-lidar.md#raw-data). Appending lines and binary records is crash-safe: the reader skips any truncated tail.
 
-| Момент | `status` | Що в пакеті |
+| Moment | `status` | Bundle contents |
 |---|---|---|
-| «Запис» | `capturing` | `manifest.json`, `capture/` |
-| запис іде | `capturing` | кадри й ключові кадри дописуються |
-| «Стоп», модель записана | `ready` | `models/on-device.usdz`, мініатюра, `capture` (кадри = ключові кадри, тривалість) |
-| «Стоп», модель не вийшла, сирі дані є | `captured` + `failure` | сирі дані; «Обробити» з бібліотеки |
-| нічого не злито, скасування, X до «Запис» | — | пакет видалено |
+| "Record" | `capturing` | `manifest.json`, `capture/` |
+| recording active | `capturing` | frames and keyframes are appended |
+| "Stop", model written | `ready` | `models/on-device.usdz`, thumbnail, `capture` (frames = keyframes, duration) |
+| "Stop", model failed, raw data exists | `captured` + `failure` | raw data; "Process" from Library |
+| nothing fused, canceled, X before "Record" | — | bundle deleted |
 
-## Стани
+## States
 
 ```mermaid
 stateDiagram-v2
-  [*] --> starting: ARKit-сесія
-  starting --> ready: перший кадр глибини
-  ready --> recording: «Запис» (пакет створено, пул виділено)
-  ready --> failed: вільно < 300 МБ (noRoom)
-  recording --> recording: пауза (дзвінок · згортання · нагрів critical · камера зайнята)
-  recording --> finalizing: «Стоп» / збій камери
-  finalizing --> closed: модель записана → Переглядач
-  finalizing --> failed: модель не вийшла (finalize) / нічого не злито (camera)
-  ready --> closed: X · інший режим (hand-off)
-  recording --> closed: скасування з підтвердженням
+  [*] --> starting: ARKit session
+  starting --> ready: first depth frame
+  ready --> recording: "Record" (bundle created, pool allocated)
+  ready --> failed: free space < 300 MB (noRoom)
+  recording --> recording: pause (call · background · critical thermal · camera in use)
+  recording --> finalizing: "Stop" / camera failure
+  finalizing --> closed: model written → Viewer
+  finalizing --> failed: model failed (finalize) / nothing fused (camera)
+  ready --> closed: X · other mode (hand-off)
+  recording --> closed: cancel with confirmation
   failed --> closed
 ```
 
-## Коди збоїв
+## Failure Codes
 
-| Код / стан | Коли | Що з пакетом |
+| Code / state | When | What happens to the bundle |
 |---|---|---|
-| `quick-lidar-finalize-failed` (`failure.code` у маніфесті) | фіналізація кинула помилку, сирі дані є | `captured`, «Обробити» з бібліотеки |
-| `QuickLidarFailure.camera` | ARKit-сесія впала до «Запис»; або після «Стоп» нічого не злито | пакет видалено |
-| `QuickLidarFailure.noRoom` | на «Запис» вільно < 300 МБ | пакета немає |
-| `invalidImages` (рушій переобробки) | у `capture/lidar` немає кадрів або нічого не злилося | скан лишається з помилкою черги |
+| `quick-lidar-finalize-failed` (`failure.code` in manifest) | finalization threw an error, raw data exists | `captured`, "Process" from Library |
+| `QuickLidarFailure.camera` | ARKit session failed before "Record"; or nothing was fused after "Stop" | bundle deleted |
+| `QuickLidarFailure.noRoom` | free space < 300 MB on "Record" | no bundle created |
+| `invalidImages` (reprocessing engine) | `capture/lidar` has no frames or nothing fused | scan remains with queue error |
 
-## План (зроблено)
+## Plan (Done)
 
-1. FusionCore: TSDF-еталон, marching cubes, очищення, атлас, формат сирих даних, переобробка, експорт камер, політика — тести на Linux.
-2. ScanCore: режим `quickLidar` у доступності й переходах маніфесту (`finishQuickLidarCapture`).
-3. Застосунок: Metal-ядра й живий меш, ARKit-камера, конвеєр і модель S12, запис моделі, переобробка в черзі, екран, hand-off, «Сирі дані» з позами.
-4. Тести застосунку: паритет Metal ↔ CPU, модель на фейковій камері, переобробка, рендер екранів, маршрутизація черги, експорт.
-5. Документація: цей файл, [quick-lidar](../dev/quick-lidar.md), [спайк S2](../spikes/s2-metal-tsdf.md), [capture](../dev/capture.md).
+1. FusionCore: TSDF reference, marching cubes, cleanup, atlas, raw data format, reprocessing, camera export, policy — tested on Linux.
+2. ScanCore: `quickLidar` mode in availability and manifest transitions (`finishQuickLidarCapture`).
+3. App: Metal kernels and live mesh, ARKit camera, S12 pipeline and model, model writer, queue reprocessing, screen, hand-off, "Raw data" with poses.
+4. App tests: Metal ↔ CPU parity, model with fake camera, reprocessing, screen rendering, queue routing, export.
+5. Documentation: this file, [quick-lidar](../dev/quick-lidar.md), [Spike S2](../spikes/s2-metal-tsdf.md), [capture](../dev/capture.md).

@@ -1,40 +1,40 @@
-# 04 · Назва — шортлист і рішення
+# 04 · Naming — Shortlist and Decision
 
-> **Рішення (2026-12-05): Lidarka.** Далі: резервування в App Store Connect (запис застосунку), пошук торгових марок у класі 9, домен і GitHub-організація.
+> **Decision (2026-12-05): Lidarka.** Next steps: reserve in App Store Connect (app record), Class 9 trademark search, domain, and GitHub organization.
 
-> Станом на 2026-12-05. «Конфлікти» — це швидкий пошук по вебу і App Store, **не** юридична перевірка торгової марки. Перед фіналом обов'язкові: пошук у класі 9 (ПЗ) — Укрпатент, EUIPO, USPTO; резервування назви в App Store Connect (саме воно остаточно показує, чи назва вільна); домен і GitHub-організація.
+> As of 2026-12-05. "Conflicts" reflects a quick web and App Store search, **not** a legal trademark clearance. Mandatory before finalizing: Class 9 (software) trademark searches — Ukrpatent, EUIPO, USPTO; reserving the name in App Store Connect (which definitively confirms availability); domain and GitHub organization.
 
-**Критерії:** коротка (≤ 8 літер) · однаково читається українською й англійською · має зміст (світло, форма, копія, точність) · не описова, щоб її можна було захистити · не конфліктує з 3D/AR-застосунками.
+**Criteria:** short (≤ 8 letters) · reads consistently in Ukrainian and English · meaningful (light, form, copy, precision) · non-descriptive so it can be protected · no conflicts with 3D/AR apps.
 
-| # | Назва | Походження і зміст | Плюси | Мінуси | Конфлікти (швидкий пошук) |
+| # | Name | Origin and Meaning | Pros | Cons | Conflicts (Quick Search) |
 |---|---|---|---|---|---|
-| 1 | **Promin** ⭐ | укр. *промінь*. LiDAR — це промінь світла | історія про LiDAR і українське коріння; англійською «PRO-min» з натяком на «pro»; 6 літер | поширене слово в Україні | в App Store — немає; є львівський бренд одягу «Промінь» (інший клас) |
-| 2 | **Zlipok** | укр. *зліпок*: скан — це «зліпок» предмета | найточніший зміст | «zl» важко вимовити англійською | не знайдено |
-| 3 | **Obrys** | укр. *обрис* — контур, силует | елегантна, коротка | зміст не очевидний іноземцю | не знайдено |
-| 4 | **Rizba** | укр. *різьба*: ремесло, форма | тактильна, запам'ятовується | асоціація з різьбленням, а не з копіюванням | не знайдено |
-| 5 | **Kalka** | укр. *калька* — точна копія | «точна копія» — саме те, що робить сканер | англійською звучить нейтрально, без змісту | не знайдено |
-| 6 | **Lidarka** | лагідне «лідарка» | грайлива, одразу ясно, про що | прив'язана до LiDAR, а v2 додає режим без LiDAR; довга | не знайдено |
-| 7 | **Mesha** | *mesh* + м'яке закінчення («Меша») | дружня, звучить як персонаж | «меш» — жаргон | серед сканерів не знайдено |
-| 8 | **Shapeshot** | *shape* + *snapshot* | англійською пояснює себе сама | описова, тож слабкий захист; довга | не знайдено |
-| 9 | **Twyn** | *digital twin* | коротка, технологічна | асоціація з enterprise-«цифровими двійниками» | серед сканерів не знайдено |
-| 10 | **Moulage** | фр. *зліпок*; у криміналістиці й медицині — відливок | музейний, «спадщинний» характер | складно писати й вимовляти | не знайдено |
+| 1 | **Promin** ⭐ | Ukr. *промінь* ("ray/beam"). LiDAR is a beam of light | story about LiDAR and Ukrainian roots; reads in English as "PRO-min" with a nod to "pro"; 6 letters | common word in Ukraine | none on the App Store; there is a Lviv clothing brand «Промінь» (*Promin*, different class) |
+| 2 | **Zlipok** | Ukr. *зліпок* ("cast/mold"): a scan is a "cast" of an object | most accurate meaning | "zl" is hard to pronounce in English | none found |
+| 3 | **Obrys** | Ukr. *обрис* — contour, silhouette | elegant, short | meaning not obvious to non-Ukrainian speakers | none found |
+| 4 | **Rizba** | Ukr. *різьба* ("carving"): craft, form | tactile, memorable | association with wood/stone carving rather than copying | none found |
+| 5 | **Kalka** | Ukr. *калька* ("tracing paper / calque") — exact copy | "exact copy" is literally what a scanner makes | sounds neutral in English, without meaning | none found |
+| 6 | **Lidarka** | affectionate Ukrainian diminutive «лідарка» ("little LiDAR") | playful, immediately clear what it is about | tied to LiDAR, while v2 adds a non-LiDAR mode; long | none found |
+| 7 | **Mesha** | *mesh* + soft ending («Меша») | friendly, sounds like a character | "mesh" is jargon | none found among scanners |
+| 8 | **Shapeshot** | *shape* + *snapshot* | self-explanatory in English | descriptive, so weak protection; long | none found |
+| 9 | **Twyn** | *digital twin* | short, tech-forward | association with enterprise "digital twins" | none found among scanners |
+| 10 | **Moulage** | Fr. *moulage* ("cast/molding"); in forensics and medicine, a cast | museum, "heritage" character | hard to spell and pronounce | none found |
 
-**Відкинуто після перевірки:** *Plinth* (вже є фотограмметричний сканер Plinth.IT) · *Dotto* (зайнята: щоденник) · *Forma* (OSS-сканер з такою назвою) · *FreeScan* (бренд сканерів Shining3D) · *Replica* (асоціація з Replika).
+**Rejected after checking:** *Plinth* (photogrammetry scanner Plinth.IT already exists) · *Dotto* (taken: journal app) · *Forma* (open-source scanner with that name) · *FreeScan* (Shining3D scanner brand) · *Replica* (association with Replika).
 
-## Рекомендація
+## Recommendation
 
-**Promin**. Назва в App Store: «Promin — 3D LiDAR Scanner» (25 символів, ліміт 30).
+**Promin**. App Store name: "Promin — 3D LiDAR Scanner" (25 characters, limit 30).
 
-Чому:
-- є історія (світло, LiDAR, українське походження);
-- нормально вимовляється англійською;
-- у категорії 3D/AR конфліктів не знайдено.
+Why:
+- has a story (light, LiDAR, Ukrainian origin);
+- pronounces naturally in English;
+- no conflicts found in the 3D/AR category.
 
-Поширене слово в Україні робить знак слабшим в УА-реєстрі, але для класу 9 це не перешкода.
+Being a common word in Ukraine makes the mark weaker in the Ukrainian registry, but that is not a blocker for Class 9.
 
-**Що далі для обраної назви:**
-1. пошук торгових марок у класі 9;
-2. резервування в App Store Connect;
-3. домен і GitHub-організація.
+**Next steps for the chosen name:**
+1. Class 9 trademark search;
+2. reservation in App Store Connect;
+3. domain and GitHub organization.
 
-Після цього назва переходить у бренд-концепти дизайну (див. [03 · ТЗ на дизайн](03-design-brief.md), §3).
+After that, the name moves into brand design concepts (see [03 · Design Brief](03-design-brief.md), §3).

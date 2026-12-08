@@ -1,376 +1,376 @@
-# Спайк S-AI-2 · AI-очищення: «Вирізати предмет»
+# Spike S-AI-2 · AI cleanup: "Cut out object"
 
-> 2026-12-06 · план продукту: [02 · AI на пристрої](../02-product-plan.md#ai-на-пристрої) · режим: [Швидкий LiDAR](../dev/quick-lidar.md) · правки й версії: [viewer-export](../dev/viewer-export.md#редагування-нова-версія-а-не-перезапис).
-> **Статус:** алгоритм і склейка з Vision готові й перевірені на синтетиці (Linux і Mac). Лабораторія на пристрої є в internal-збірках. **Вердикт: так, як експериментальна AI-функція 1.0 для тих, хто підтримав проєкт.** Умова — перевірка в лабораторії на кількох справжніх сканах на iPhone (час ≤ 10 с, чистий результат). Vision у Simulator не працює. Перший прогін на iPhone був на скані кімнати й нічого не лишив, і для кімнати це правильна відповідь ([нижче](#перший-прогін-на-iphone-кімната)). Тепер очищення пояснює, звідки взялась ціль і чому кадр не голосував, а лабораторія зберігає кожен прогін для повтору на Linux.
-> **S-AI-2b** ([нижче](#s-ai-2b--малі-й-великі-предмети-маршрут-ai-обробки)): на синтетиці вирізання працює від коробочки 6 см (з 25 см) до дивана біля стіни (з 1,7 м). Одна дія «AI-обробка» сама вирішує, предмет це чи простір, за чотирма правилами; лабораторія показує рішення й дає вибрати вручну. Робоча назва «Лише об'єкт» стала «Вирізати предмет».
+> 2026-12-06 · product plan: [02 · On-device AI](../02-product-plan.md#on-device-ai) · mode: [Quick LiDAR](../dev/quick-lidar.md) · edits and versions: [viewer-export](../dev/viewer-export.md#editing-a-new-version-not-an-overwrite).
+> **Status:** the algorithm and Vision integration are ready and verified on synthetic scenes (Linux and Mac). The on-device lab is included in internal builds. **Verdict: yes, as an experimental 1.0 AI feature for supporters.** Condition: verification in the lab on several real scans on iPhone (time ≤ 10 s, clean result). Vision does not run in the Simulator. The first run on iPhone was on a room scan and kept nothing — and for a room, that is the right answer ([below](#first-run-on-iphone-a-room)). Cleanup now explains where the target came from and why a frame did not vote, and the lab saves every run for replay on Linux.
+> **S-AI-2b** ([below](#s-ai-2b--small-and-large-objects-ai-cleanup-routing)): on synthetic scenes, cutting out works from a 6 cm ring box (from 25 cm) to a sofa against a wall (from 1.7 m). A single "AI cleanup" action decides on its own whether a scan is an object or a space using four rules; the lab shows the decision and lets you choose manually. The working name "Object only" became "Cut out object".
 
-## Питання
+## Question
 
-Чи можна одним натиском лишити від скану Швидкого LiDAR тільки об'єкт: прибрати стіл, кімнату, руки й «плаваючі» шматки? Без завантаження ваг, на пристрої, швидше за 10 с (ціль S-AI у [плані](../02-product-plan.md)). Чи годиться це як AI-функція 1.0 для тих, хто підтримав проєкт? Перший кандидат на неї, уточнення глибини [S-AI-1](s-ai-1-depth-refinement.md), у фазі A виграшу не дав.
+Can a single tap keep only the object from a Quick LiDAR scan: removing the table, the room, hands, and floating pieces? Without downloading weights, on device, in under 10 s (the S-AI target in the [product plan](../02-product-plan.md)). Does it qualify as the 1.0 AI feature for supporters? The first candidate for it, depth refinement [S-AI-1](s-ai-1-depth-refinement.md), showed no improvement in phase A.
 
-## Метод
+## Method
 
-Ідея: Vision уже вміє виділяти на фото головний об'єкт (`VNGenerateForegroundInstanceMaskRequest`) і людей (`VNGeneratePersonSegmentationRequest`). Обидва вбудовані в iOS, тож ваги не завантажуються, і нічого не йде з пристрою. Скан Швидкого LiDAR зберігає 48–78 ключових кадрів із позами й кадром LiDAR. Отже, кожен трикутник моделі можна спроєктувати в кожен кадр, де його видно, і дати масці «проголосувати».
+Idea: Vision can already segment the main subject in a photo (`VNGenerateForegroundInstanceMaskRequest`) and people (`VNGeneratePersonSegmentationRequest`). Both are built into iOS, so no weights are downloaded and nothing leaves the device. A Quick LiDAR scan saves 48–78 keyframes with poses and a LiDAR depth frame. Therefore, every triangle in the model can be projected into every keyframe where it is visible, letting the mask "vote".
 
 ```mermaid
 flowchart LR
-  K[("сирі дані скану<br/>ключові кадри · пози · LiDAR")] --> D["JPEG → ≤ 1024 px<br/>поворот «верхом догори»"]
-  D --> V["Vision: об'єкти + люди<br/>маска назад в орієнтацію сенсора, 256×192"]
-  M[("модель скану<br/>в осях зйомки")] --> A{"модель відповідає<br/>LiDAR? (≤ 3 см)"}
-  A -->|так| C
-  V --> C["ObjectCleanup<br/>видимість · голоси · сусіди<br/>опорна площина · шматки · дірки"]
-  C --> N["нова версія моделі<br/>+ai-object; оригінал лишається"]
+  K[("raw scan data<br/>keyframes · poses · LiDAR")] --> D["JPEG → ≤ 1024 px<br/>rotate upright"]
+  D --> V["Vision: objects + people<br/>mask back to sensor orientation, 256×192"]
+  M[("scan model<br/>in capture axes")] --> A{"model agrees with<br/>LiDAR? (≤ 3 cm)"}
+  A -->|yes| C
+  V --> C["ObjectCleanup<br/>visibility · votes · neighbors<br/>support plane · pieces · holes"]
+  C --> N["new model version<br/>+ai-object; original stays"]
 ```
 
-`ObjectCleanup` (`FusionCore`, без Apple-фреймворків, тести на Linux) працює так:
+`ObjectCleanup` (`FusionCore`, no Apple frameworks, tested on Linux) works as follows:
 
-1. **Видимість.** Кожен кадр рендерить меш у z-буфер на сітці маски (`MeshRasterizer`). Трикутник «видно», коли його центр дивиться на камеру, лежить у кадрі (не на краю) і не глибший за найближчий z-буфер у вікні ±2 пікселі та за кадр LiDAR (+6 мм і 1 % відстані). LiDAR ховає те, чого в моделі немає, а на фото є: руку, що вже прибрали, обрізану частину.
-2. **Ціль.** У кожному кадрі це екземпляр маски в точці фокуса або найближчий до неї (у радіусі ~15 % діагоналі кадру). Фокус — центр рамки «Обмежити». Без рамки це точка, куди дивляться оптичні осі кадрів (найменші квадрати). Якщо осі не сходяться перед камерами, фокус — медіана поверхні під центрами кадрів. Натиск на модель (`.point`) обирає екземпляр, у який потрапляє більшість трикутників біля точки. Пікселі людини не належать об'єкту, хіба що ціль — сама людина. Автоматичний фокус приймається, лише коли влучив в екземпляр щонайменше в **половині всіх ключових кадрів**. Інакше ціль — **спільний об'єкт**, а якщо його немає, результат — **«немає одного об'єкта»** ([нижче](#ціль-звідки-вона-і-немає-одного-обєкта)).
-3. **Голоси.** Видимий трикутник голосує білінійно, тож край маски дає пів голосу. Він іде, коли «об'єкт» набрав менше 50 % голосів. Лишається, коли набрав не менше і голосів «об'єкт» ≥ 1,5. Решта (бачені замало) шар за шаром беруть бік більшості сусідів. Сусідство — по ребрах із «зварюванням» копій вершин на швах UV, тож текстурована модель зв'язна, як поверхня.
-4. **Опорна площина.** Найнижча горизонтальна ділянка серед того, що лишилось (світ +Y угору; гістограма висот, крок 2 мм). Шматки цієї площини, що торкаються краю мешу або викинутої рівної ділянки на тій самій висоті, не меншої за них самих (S-AI-2b), ідуть. Ділянка, оточена об'єктом (дно миски), і плаский верх малого предмета лишаються. Так зникає кільце столу навколо ніжки, куди «розлилась» маска.
-5. **Шматки й дірки.** Лишається шматок, де ціль, шматки, не менші за 10 % від нього, і (S-AI-2b) менші шматки ближче за 2 % розміру цілі (1–3 см): підлокітники, ніжки. Шматок, далі від цілі за половину її розміру (щонайменше 5 см), іде, хоч який великий: це інша річ. Шматки відкидаються до і після опорної площини. Викинуті латки, оточені об'єктом і не більші за 3 % площі того, що лишилось, повертаються.
+1. **Visibility.** Each keyframe renders the mesh into a z-buffer on the mask grid (`MeshRasterizer`). A triangle is "visible" when its center faces the camera, lies inside the frame (away from the edges), and is no deeper than the nearest z-buffer depth within a ±2 px window and the LiDAR frame (+6 mm and 1% of distance). LiDAR hides what is missing from the model but present in the photo: a hand that was already removed, or a cropped-out part.
+2. **Target.** In each keyframe, this is the mask instance at the focus point or closest to it (within a radius of ~15% of the frame diagonal). The focus is the center of the "Limit" box. Without a Limit box, it is the point where the keyframes' optical axes converge (least squares). If the axes do not converge in front of the cameras, the focus is the median surface point under the frame centers. A tap on the model (`.point`) selects the instance that most triangles near the tapped point fall into. Person pixels do not belong to the object unless the target itself is a person. An automatic focus is accepted only when it hits an instance in at least **half of all keyframes**. Otherwise the target falls back to the **consensus subject**, and if none exists, the outcome is **"no single subject"** ([below](#target-where-it-comes-from-and-no-single-subject)).
+3. **Votes.** Each visible triangle votes bilinearly, so mask edges give half a vote. A triangle is dropped when "object" receives less than 50% of its votes. It is kept when "object" receives at least 50% and at least 1.5 "object" votes. The remaining triangles (seen too little) adopt the side of the majority of their neighbors layer by layer. Adjacency is computed over edges after welding duplicate vertices along UV seams, so a textured model remains connected as a single surface.
+4. **Support plane.** The lowest horizontal region among what was kept (world +Y up; height histogram with 2 mm bins). Pieces of this plane that touch the mesh border or touch a dropped flat region at the same height that is at least as large as themselves (S-AI-2b) are removed. A patch enclosed by the object (the inside bottom of a bowl) and the flat top of a small object stay. This removes the ring of table around a base where the mask spilled over.
+5. **Pieces and holes.** The piece containing the target stays, along with pieces at least 10% of its size, and (S-AI-2b) smaller pieces within 2% of the target's size (1–3 cm): armrests, feet. Any piece farther from the target than half the target's size (at least 5 cm) is dropped regardless of size: it is a separate object. Pieces are pruned both before and after support-plane removal. Dropped patches enclosed by the object and no larger than 3% of the kept area are restored.
 
-### Ціль: звідки вона, і «немає одного об'єкта»
+### Target: where it comes from, and "no single subject"
 
 ```mermaid
 flowchart TD
-  S{"рамка «Обмежити»?"} -->|так| B["фокус = центр рамки<br/>limit_box"]
-  S -->|ні| R{"осі кадрів сходяться<br/>перед камерами?"}
-  R -->|так| CR["camera_rays"]
-  R -->|ні| CH["медіана поверхні під центрами<br/>centre_hit"]
-  B & CR & CH --> G{"фокус в екземплярі<br/>в ≥ 50 % усіх кадрів?"}
-  G -->|так| V["голоси за фокус"]
-  G -->|ні| C{"спільний об'єкт:<br/>шматок в екземплярі<br/>в ≥ 50 % усіх кадрів?"}
-  C -->|так| VC["голоси за нього, як за натиск<br/>consensus"]
-  C -->|ні| N["нічого не лишається<br/>no_single_subject"]
+  S{"Limit box?"} -->|yes| B["focus = box center<br/>limit_box"]
+  S -->|no| R{"frame axes converge<br/>in front of cameras?"}
+  R -->|yes| CR["camera_rays"]
+  R -->|no| CH["median surface under frame centers<br/>centre_hit"]
+  B & CR & CH --> G{"focus in an instance<br/>in ≥ 50% of all frames?"}
+  G -->|yes| V["votes for focus"]
+  G -->|no| C{"consensus subject:<br/>piece in an instance<br/>in ≥ 50% of all frames?"}
+  C -->|yes| VC["votes for it, like a tap<br/>consensus"]
+  C -->|no| N["nothing is kept<br/>no_single_subject"]
 ```
 
-**Звіт очищення** (`ObjectCleanup.Report`, рядки `summaryLines`) каже, звідки фокус і ціль (`limit_box` · `camera_rays` · `centre_hit` · `given_focus` · `consensus` · `point` · `none`), де вони, і скільки кадрів пропущено з якої причини. Пропуски рахуються окремо для фокуса й для фінальних голосів:
+The **cleanup report** (`ObjectCleanup.Report`, `summaryLines`) states where the focus and target came from (`limit_box` · `camera_rays` · `centre_hit` · `given_focus` · `consensus` · `point` · `none`), their coordinates, and how many frames were skipped for each reason. Skips are counted separately for the focus pass and for the final votes:
 
-| Причина | Літера на аркуші | Що |
+| Reason | Sheet letter | Meaning |
 |---|---|---|
-| `no_instance` | N | Vision не знайшов у кадрі нічого |
-| `no_focus` | B | фокуса немає або він за камерою |
-| `focus_outside_image` | X | фокус проєктується поза кадр |
-| `no_instance_near_focus` | F | у радіусі пошуку навколо фокуса екземпляра немає |
-| `seed_not_seen` | U | зерна цілі (натиск або спільний об'єкт) у кадрі не видно |
-| `seed_not_labelled` | L | зерно видно, але воно не в екземплярі |
+| `no_instance` | N | Vision found nothing in the frame |
+| `no_focus` | B | no focus, or focus is behind the camera |
+| `focus_outside_image` | X | focus projects outside the frame |
+| `no_instance_near_focus` | F | no instance within the search radius around the focus |
+| `seed_not_seen` | U | target seeds (tap or consensus subject) are not visible in the frame |
+| `seed_not_labelled` | L | a seed is visible, but it is not inside any instance |
 
-**Спільний об'єкт** — для скану одного предмета, де фокус промахнувся: осі не сходяться (прохід повз предмет), фокус лягає на стіл чи стіну.
+**Consensus subject** handles single-object scans where the focus missed: optical axes do not converge (passing alongside the object), or the focus lands on the table or wall.
 
-1. **Зерна.** Трикутники, які видно щонайменше у 2 кадрах і які в ≥ 70 % цих кадрів лежать в екземплярі (не людині) (`seedShare`).
-2. **Кандидати.** Зв'язні шматки зерен, до 16 найбільших за площею.
-3. **Знайдено в кадрі.** Видно ≥ 10 % площі кандидата (`subjectVisibleShare`), і ≥ 50 % видимого — в екземплярі (`subjectInsideShare`).
-4. **Проходить.** Кандидата знайдено в ≥ 50 % **усіх** ключових кадрів (`minSubjectShare`). Серед тих, що пройшли, береться найближчий до фокуса, а без фокуса — найбільший. Його центр (зважений за площею) стає ціллю, і далі кожен кадр голосує, як за натиск.
+1. **Seeds.** Triangles visible in at least 2 frames that lie inside a non-person instance in ≥ 70% of those frames (`seedShare`).
+2. **Candidates.** Connected pieces of seeds, taking up to the 16 largest by area.
+3. **Found in a frame.** At least 10% of the candidate's area is visible (`subjectVisibleShare`), and ≥ 50% of the visible area lies inside an instance (`subjectInsideShare`).
+4. **Qualifies.** The candidate is found in ≥ 50% of **all** keyframes (`minSubjectShare`). Among qualifying candidates, the one closest to the focus is chosen — or the largest if there is no focus. Its area-weighted centroid becomes the target, and every frame then votes as if for a tap.
 
-**«Немає одного об'єкта»** (`outcome` `no_single_subject`) — окремий результат, а не збій. Нічого не лишається, модель не змінюється. Лабораторія пише: «no single subject: this tool is for scans of one object; use «Обмежити» or (later) tap a target».
+**"No single subject"** (`outcome` `no_single_subject`) is a distinct outcome, not an error. Nothing is kept and the model is left unchanged. The lab reports: `"no single subject: this tool is for scans of one object; use Limit or (later) tap a target"`.
 
-**Чому такі пороги.**
+**Why these thresholds.**
 
-- **50 % усіх кадрів.** Предмет сканують, обходячи його, тож він у кадрі майже завжди: у синтетиці 36 з 36 кадрів, при проході повз вазу 24 з 24. Кімнату ж обводять поглядом, і кожен предмет потрапляє в кадр лише на своєму відрізку. У синтетичній кімнаті (48 кадрів; ваза, книжка й тумба) фокус влучив в екземпляр в 11 кадрах із 48 (23 %). Найкращий кандидат спільного об'єкта набрав теж 23 %. Поріг 50 % відділяє обидва випадки з запасом.
-  - Знаменник — **усі** кадри, а не ті, де Vision щось знайшов. У кімнаті Vision знайшов екземпляр лише в 16 кадрах із 48. Поріг від них (наприклад, 25 % від 16 = 4 кадри) пропустив би меблі як «об'єкт».
-  - Той самий поріг стоїть і на фокусі: інакше фокус, що випадково ліг на тумбу, обходив би перевірку.
-- **70 % для зерна.** Трикутник має бути в масці майже щоразу, коли його видно. Тоді розлитий край маски й поодинокі хибні маски не дають зерен (6 хибних кадрів із 36 не змінюють результату).
-- **10 % видимого.** Кадр, де видно лише краєчок кандидата, нічого про нього не каже.
-- **50 % видимого в екземплярі.** Більшість видимої частини має бути в масці.
+- **50% of all frames.** When scanning an object, you walk around it so it stays in frame almost continuously: 36 of 36 frames in synthetics, and 24 of 24 in a pass alongside the vase. When scanning a room, you sweep the camera around, so each item only enters the frame during its segment of the sweep. In the synthetic room (48 frames; vase, book, and cabinet), the focus hit an instance in 11 of 48 frames (23%). The best consensus candidate also reached only 23%. The 50% threshold separates the two cases cleanly with margin to spare.
+  - The denominator is **all** frames, not just frames where Vision found something. In the room scan, Vision found an instance in only 16 of 48 frames. A threshold relative to those frames (e.g., 25% of 16 = 4 frames) would let a piece of furniture slip through as "an object".
+  - The same threshold applies to the focus check; otherwise a focus that accidentally lands on a cabinet would bypass the gate.
+- **70% for seeds.** A triangle must be inside a mask almost every time it is seen. That way spilled mask edges and occasional bad masks do not produce seeds (6 wrong frames out of 36 do not change the result).
+- **10% visible.** A frame that catches only a tiny sliver of a candidate tells you nothing about it.
+- **50% of visible area inside an instance.** Most of the visible portion must be covered by the mask.
 
-Усі пороги — `ObjectCleanup.Options` (зберігаються в прогоні лабораторії). `lidarka-cleanup --lab-run` міняє їх для повтору: `--min-subject-share`, `--seed-share`, `--focus-search-radius`.
+All thresholds live in `ObjectCleanup.Options` (saved inside every lab run). `lidarka-cleanup --lab-run` lets you override them during replay: `--min-subject-share`, `--seed-share`, `--focus-search-radius`.
 
-Сцена для тестів — `SyntheticTabletop`: ваза (`DemoModel.vase`) на тумбі в кімнаті, поруч книжка, за бажанням пляшка перед вазою, рука на вазі й аркуш, якого немає в мешi. Сцена дає глибину LiDAR, ідеальні маски з довільними мітками й кольорові кадри для Vision (глазур, деревина, контактна тінь, Ламберт). Ключові кадри — кільця навколо вази, як при зйомці; «телефон вертикально» дає кадри, повернуті набік, як справжні.
+The test scene is `SyntheticTabletop`: a vase (`DemoModel.vase`) on a cabinet in a room, a book beside it, and optionally a bottle in front of the vase, a hand on the vase, and a sheet that is not present in the mesh. The scene renders LiDAR depth, ideal masks with arbitrary labels, and color frames for Vision (glaze, wood grain, contact shadow, Lambertian shading). Keyframes form rings around the vase as during real scanning; "portrait phone" produces sideways-rotated frames just like real captures.
 
-Інструменти:
-- `swift test` ядра на Linux: `scripts/swift-linux.sh test --filter "ObjectCleanup|AIProcessingKind"` (37 тестів: `ObjectCleanupTests` 15, `ObjectCleanupSubjectTests` 10, `ObjectCleanupSizeTests` 6 і `AIProcessingKindTests` 6 з S-AI-2b; рядки `S-AI-2 …` і `S-AI-2b …`).
-- `lidarka-cleanup --synthetic [--subject vase] [--scan object] [--detail normal] [--spill 0] [--keyframes 78] [--triangles 150000]` — час, частка площі по частинах сцени, куди пішло втрачене з предмета, і маршрут ([усі опції](../dev/diagnostics.md#ai-cleanup-lab-повтор-прогону-на-linux); `--room` — кімната, яку обвели поглядом). `lidarka-cleanup <capture> --mesh in.ply [--masks …]` — на справжньому скані з масками з файлів. `lidarka-cleanup --lab-run <capture>/ai-lab/<прогін>` — повтор прогону лабораторії (обгортка `scripts/diag/ai-lab.sh`, [diagnostics](../dev/diagnostics.md#ai-cleanup-lab-повтор-прогону-на-linux)).
-- `Packages/LidarkaAI` (лише Apple): `ObjectSegmenter`, `ObjectCleanupRunner`, тести `ObjectCleanupVisionTests` і `ObjectCleanupSizeVisionTests` (S-AI-2b: кожен розмір і маршрут). Задача `test` проганяє їх на Mac (`swift test`, рядки `S-AI-2 Vision (Mac)` і `S-AI-2b Vision (Mac)`) і в Simulator (схема).
-- **AI cleanup lab** ([нижче](#лабораторія-на-пристрої)).
+Tools:
+- Core `swift test` on Linux: `scripts/swift-linux.sh test --filter "ObjectCleanup|AIProcessingKind"` (37 tests: `ObjectCleanupTests` 15, `ObjectCleanupSubjectTests` 10, `ObjectCleanupSizeTests` 6, and `AIProcessingKindTests` 6 from S-AI-2b; output lines `S-AI-2 …` and `S-AI-2b …`).
+- `lidarka-cleanup --synthetic [--subject vase] [--scan object] [--detail normal] [--spill 0] [--keyframes 78] [--triangles 150000]` — runtime, area share per scene part, where any lost part of the subject went, and routing ([all options](../dev/diagnostics.md#ai-cleanup-lab-replaying-a-run-on-linux); `--room` runs a room sweep). `lidarka-cleanup <capture> --mesh in.ply [--masks …]` runs on a real capture with masks from files. `lidarka-cleanup --lab-run <capture>/ai-lab/<run>` replays a lab run (wrapped by `scripts/diag/ai-lab.sh`, [diagnostics](../dev/diagnostics.md#ai-cleanup-lab-replaying-a-run-on-linux)).
+- `Packages/LidarkaAI` (Apple-only): `ObjectSegmenter`, `ObjectCleanupRunner`, tests `ObjectCleanupVisionTests` and `ObjectCleanupSizeVisionTests` (S-AI-2b: every size and route). The `test` task runs them on Mac (`swift test`, lines `S-AI-2 Vision (Mac)` and `S-AI-2b Vision (Mac)`) and in the Simulator (scheme).
+- **AI cleanup lab** ([below](#on-device-lab)).
 
-### Лабораторія на пристрої
+### On-device lab
 
-`App/Internal/ObjectCleanupLab.swift`, лише `DEBUG || LIDARKA_INTERNAL`. Шлях: бібліотека → ключ угорі праворуч → **AI cleanup lab** → натиснути скан Швидкого LiDAR із сирими даними. Лабораторія проганяє повний шлях на телефоні й бере оригінальну модель скану (без `+`); з рамкою «Обмежити» фокус — її центр. Показує (текст можна виділити й скопіювати):
+`App/Internal/ObjectCleanupLab.swift`, `DEBUG || LIDARKA_INTERNAL` only. Path: Library → wrench icon at the top right → **AI cleanup lab** → tap a Quick LiDAR scan that has raw data. The lab runs the full pipeline on the phone using the scan's original model (without `+`); if a "Limit" box was used, its center becomes the focus. It displays selectable, copyable text showing:
 
-- модель, модель проти LiDAR, маску Vision (розмір, або «none», якщо Vision не знайшов нічого в жодному кадрі), у скількох кадрах Vision щось знайшов, час кожного кроку;
-- звіт очищення: звідки фокус і в скількох кадрах він влучив (і скільки треба), пропуски за причинами, спільний об'єкт, ціль, голоси, що лишилось, і `outcome` одним рядком;
-- маршрут «AI-обробки» (S-AI-2b, [нижче](#маршрут-предмет-чи-простір)): `route: object|space`, рядок на кожне правило й докази. Перемикач **Route** (Automatic / Object / Space) задає маршрут вручну; на маршруті «простір» модель не зберігається.
+- the model, model vs. LiDAR agreement, Vision mask (dimensions, or "none" if Vision found nothing in any frame), how many frames Vision found something in, and per-step timing;
+- the cleanup report: where the focus came from, how many frames it hit (and how many are required), skips by reason, consensus subject, target, votes, what remained, and a single-line `outcome`;
+- the "AI cleanup" route (S-AI-2b, [below](#routing-object-or-space)): `route: object|space`, one line per rule, and supporting metrics. A **Route** picker (Automatic / Object / Space) lets you override the route manually; on the "space" route, no model is saved.
 
-Якщо щось лишилось, копія зберігається як нова версія `…+ai-object`. **Кожен прогін** (і той, де нічого не лишилось) записується в `capture/ai-lab/<час UTC>/`: `run.json`, маски, меш. Він їде у «Звіт для розробника» з «Додати сирі дані скану», а в журнал іде подія `ai_lab_run`. Повтор на Linux: `scripts/diag/ai-lab.sh <звіт>` ([diagnostics](../dev/diagnostics.md#ai-cleanup-lab-повтор-прогону-на-linux)) — той самий звіт, `kept.ply`/`dropped.ply` і контактний аркуш масок із фокусом.
+If anything remains, a copy is saved as a new version `…+ai-object`. **Every run** (even when nothing remains) is saved to `capture/ai-lab/<UTC timestamp>/`: `run.json`, masks, mesh. It is included in "Report for the developer" when "Add raw scan data" is enabled, and an `ai_lab_run` event is written to the journal. Replay on Linux: `scripts/diag/ai-lab.sh <report>` ([diagnostics](../dev/diagnostics.md#ai-cleanup-lab-replaying-a-run-on-linux)) — reproduces the exact report, `kept.ply`/`dropped.ply`, and a contact sheet of masks overlaid with the focus point.
 
-## Результати
+## Results
 
-### Алгоритм з ідеальними масками (Linux)
+### Algorithm with ideal masks (Linux)
 
-| Сцена | Ваза лишилась | Решта лишилась |
+| Scene | Vase kept | Everything else kept |
 |---|---|---|
-| меш сцени (81 тис. трикутників), 36 кадрів | 100 % | 0 % (книжка 0 %) |
-| те саме, телефон вертикально (кадри набік) | так само | так само |
-| 6 із 36 кадрів з хибною маскою (ціль — книжка або порожньо) | 100 % | 0 % |
-| пляшка перед вазою | 100 % | пляшка 0 % |
-| рука на вазі, з маскою людей / без неї | 100 % | рука 0 % / 100 % |
-| ціль сама — «людина» (ваза в масці людей, як бюст) | > 98 %, люди не віднімаються | — |
-| натиск на книжку | книжка 100 % | ваза 0 % |
-| злита модель 1 см (429 тис. → 60 тис., як на телефоні) | 98,0 % | 0,0 % |
-| маски «розлились» на 4 px по столу (злита, обрізана) | 100 % → 99,9 % | стіл 0,8 % → 0,1 % з опорною площиною (знайдена на 0,750 м, стіл — 0,75) |
-| фокус на стіні за вазою (поза кадром або за камерою в усіх 36 кадрах) → спільний об'єкт у 100 % кадрів | > 98 % | < 0,2 % |
-| прохід повз тумбу (24 кадри, осі паралельні, фокус на столі не влучив у жодному) → спільний об'єкт | 65,8 %: 99,6 % того, що було видно (дальній бік не знято) | 0,0 % |
-| кімнату обвели поглядом (48 кадрів; ваза, книжка й тумба — окремі екземпляри) | нічого: «немає одного об'єкта» (фокус у 11 з 48 кадрів, найкращий кандидат у 23 %, треба 24 кадри) | 0 % |
+| scene mesh (81k triangles), 36 frames | 100% | 0% (book 0%) |
+| same, portrait phone (sideways frames) | same | same |
+| 6 of 36 frames with wrong mask (target is book or empty) | 100% | 0% |
+| bottle in front of the vase | 100% | bottle 0% |
+| hand on the vase, with / without person mask | 100% | hand 0% / 100% |
+| target itself is a "person" (vase in person mask, like a bust) | > 98%, person pixels not subtracted | — |
+| tap on the book | book 100% | vase 0% |
+| fused model 1 cm (429k → 60k, as on phone) | 98.0% | 0.0% |
+| masks spilled 4 px onto the table (fused, cropped) | 100% → 99.9% | table 0.8% → 0.1% with support plane (found at 0.750 m, table is 0.75) |
+| focus on wall behind vase (outside frame or behind camera in all 36 frames) → consensus subject in 100% of frames | > 98% | < 0.2% |
+| pass alongside cabinet (24 frames, parallel axes, focus on table missed every frame) → consensus subject | 65.8%: 99.6% of what was visible (far side was never scanned) | 0.0% |
+| room sweep (48 frames; vase, book, and cabinet are separate instances) | nothing: "no single subject" (focus hit in 11 of 48 frames, best candidate 23%, need 24 frames) | 0% |
 
-Аркуш, якого немає в мешi, перед вазою (один кадр): без LiDAR голосують 6900 трикутників вази, і «об'єкт» з них лише 4833. З LiDAR — 4875 трикутників, з них «об'єкт» 4823: закриті аркушем просто не голосують.
+Sheet missing from the mesh in front of the vase (single frame): without LiDAR, 6,900 vase triangles vote, and only 4,833 vote "object". With LiDAR, 4,875 triangles vote, and 4,823 of them vote "object": triangles occluded by the sheet simply do not vote.
 
-### Час очищення (release, Linux, i5-12400F, 12 потоків)
+### Cleanup runtime (release, Linux, i5-12400F, 12 threads)
 
-Синтетична сцена, злита з кроком 8 мм до ~150 тис. трикутників (≈ бюджет «Висока»), маски 256×192:
+Synthetic scene fused at 8 mm voxels to ~150k triangles (≈ "High" budget), 256×192 masks:
 
-| Кадрів | Голоси | Усього | Ваза лишилась | Книжка / стіл / кімната |
+| Frames | Voting | Total | Vase kept | Book / table / room |
 |---|---|---|---|---|
-| 48 | 0,07 с | 0,09 с | 98,2 % | 0 / 0 / 0 % |
-| 78 | 0,12 с | 0,13 с | 98,1 % | 0 / 0 / 0 % |
+| 48 | 0.07 s | 0.09 s | 98.2% | 0 / 0 / 0% |
+| 78 | 0.12 s | 0.13 s | 98.1% | 0 / 0 / 0% |
 
-Очищення — частки секунди навіть на 6 ядрах телефона. Увесь час іде на Vision.
+Cleanup itself takes fractions of a second even on a phone's 6 cores. Almost all wall-clock time goes to Vision.
 
-### Vision (Mac і Simulator)
+### Vision (Mac and Simulator)
 
-Тест `ObjectCleanupVisionTests` (`swift test` пакета `LidarkaAI` на build Mac, debug; два прогони дали однакову якість, час — діапазон: Mac спільний з іншими збірками). Рендеряться 24 кольорові кадри 640×480 сцени з вазою й книжкою, телефон вертикально, тож кадри лежать набік, як справжні. Vision отримує їх трьома способами. Еталон — ідеальна маска з рендера на сітці 256×192.
+Test `ObjectCleanupVisionTests` (`swift test` on package `LidarkaAI` on the build Mac, debug; two runs gave identical quality, times shown as ranges because the Mac is shared with other builds). Renders 24 color frames at 640×480 of the scene with the vase and book, phone held vertically so frames lie sideways just like real ones. Vision receives them in three ways. Ground truth is the ideal rendered mask on the 256×192 grid.
 
-| Як кадр іде у Vision | IoU вази, середнє / мін | IoU переднього плану | Екземплярів у кадрі (кадрів) | Час на кадр |
+| How the frame goes into Vision | Vase IoU, mean / min | Foreground IoU | Instances per frame (frames) | Time per frame |
 |---|---|---|---|---|
-| повернутий «верхом догори» (за замовчуванням) | 89,6 % / 33,6 % | 79,0 % | 1 (12), 2 (12) | поворот 1 мс · об'єкти 26–28 мс · люди 13–49 мс |
-| як записано + EXIF-орієнтація у Vision | 89,6 % / 33,6 % | 79,0 % | 1 (12), 2 (12) | об'єкти 17–19 мс |
-| як записано (набік), без орієнтації | 83,6 % / 0 % | 81,1 % | 0 (2), 1 (7), 2 (15) | об'єкти 15–16 мс |
+| rotated upright (default) | 89.6% / 33.6% | 79.0% | 1 (12), 2 (12) | rotate 1 ms · objects 26–28 ms · people 13–49 ms |
+| as recorded + EXIF orientation passed to Vision | 89.6% / 33.6% | 79.0% | 1 (12), 2 (12) | objects 17–19 ms |
+| as recorded (sideways), no orientation | 83.6% / 0% | 81.1% | 0 (2), 1 (7), 2 (15) | objects 15–16 ms |
 
-- **Орієнтація важлива.** На кадрі, що лежить набік, Vision гірше бачить вазу, а у 2 кадрах із 24 не знаходить нічого. Поворот «верхом догори» й EXIF-орієнтація дають однаковий результат; сам поворот коштує 1 мс. Маску назад в орієнтацію сенсора повертає `ObjectMask(upright:orientation:)`; тест `turningUprightMatchesTheCore` звіряє поворот CoreGraphics із поворотом ядра.
-- **Маска Vision** має 512×512 незалежно від пропорцій кадру й покриває кадр цілком. Перед голосуванням вона зменшується до 256×192.
-- **Мінімум 33,6 %.** У половині кадрів Vision дає один екземпляр. Плоска книжка або губиться, або зливається з вазою. Голосування це гасить, а натиск на книжку — ні (нижче).
+- **Orientation matters.** On a sideways frame, Vision sees the vase less accurately, and in 2 of 24 frames finds nothing at all. Rotating upright and passing EXIF orientation give identical results; rotating costs 1 ms. `ObjectMask(upright:orientation:)` rotates the mask back to sensor orientation; test `turningUprightMatchesTheCore` verifies that CoreGraphics rotation matches the core rotation.
+- **Vision mask size** is 512×512 regardless of frame aspect ratio and covers the entire frame. Before voting, it is downsampled to 256×192.
+- **Minimum 33.6%.** In half of the frames Vision returns a single instance. The flat book is either missed or merged with the vase. Multi-view voting cancels this out for automatic mode, though tapping the book does not (below).
 
-Очищення з масками Vision (ті самі 24 кадри, злита модель 1 см, ~60 тис. трикутників, + LiDAR):
+Cleanup using Vision masks (same 24 frames, 1 cm fused model, ~60k triangles, + LiDAR):
 
-| Ціль | Ваза | Книжка | Стіл | Кімната |
+| Target | Vase | Book | Table | Room |
 |---|---|---|---|---|
-| автоматично | **95,0 %** | 0,0 % | 0,0 % | 0,0 % |
-| натиск на книжку | 24,9 % | 86,6 % | 0,0 % | 0,0 % |
+| automatic | **95.0%** | 0.0% | 0.0% | 0.0% |
+| tap on book | 24.9% | 86.6% | 0.0% | 0.0% |
 
-Проти ідеальних масок (98 %) губляться ~3 % вази: край маски Vision м'якший і трохи «з'їдає» тонкий вінець. Натиск на книжку тягне за собою чверть вази, бо в частині кадрів обидві в одному екземплярі.
+Compared to ideal masks (98%), ~3% of the vase is lost: Vision's mask edge is softer and slightly erodes the thin rim. Tapping the book pulls along a quarter of the vase because both share one instance in some frames.
 
-**Simulator.** Моделі Vision тут не працюють. `VNGenerateForegroundInstanceMaskRequest` у Simulator «LK iPhone 18 Pro Max» (Xcode 27.2) падає з `com.apple.Vision Code=9 "Could not create inference context"`. `VNGeneratePersonSegmentationRequest` падає з `com.apple.VisionCore Code=1 "E5RT is not supported"`. Явний пристрій обчислень не рятує: запит об'єктів пропонує лише «Apple iOS simulator GPU» і падає так само, а запит людей на GPU чи CPU повертає помилку без опису. Тож тест у схемі на Simulator зупиняється на помилці Vision, а цифри дає Mac. Час у Simulator нерепрезентативний у будь-якому разі. Перевірка на пристрої — лише через **Internal › AI cleanup lab** у TestFlight-збірці.
+**Simulator.** Vision models do not work here. `VNGenerateForegroundInstanceMaskRequest` in the "LK iPhone 18 Pro Max" Simulator (Xcode 27.2) fails with `com.apple.Vision Code=9 "Could not create inference context"`. `VNGeneratePersonSegmentationRequest` fails with `com.apple.VisionCore Code=1 "E5RT is not supported"`. Explicitly choosing a compute device does not help: the foreground request only offers "Apple iOS simulator GPU" and fails identically, while the person request on GPU or CPU returns an error with no description. Therefore the scheme test in Simulator stops at the Vision error, and measurements come from Mac. Simulator timing is unrepresentative anyway. On-device verification happens exclusively via **Internal › AI cleanup lab** in a TestFlight build.
 
-**Оцінка часу на телефоні** (не вимір): на кадр Mac витрачає ~30 мс на об'єкти й 13–50 мс на людей, плюс декодування JPEG 1920×1440 → 1024. На 48–78 кадрах це орієнтовно 4–8 с Vision і < 1 с очищення, тобто в межах цілі ≤ 10 с. Точне число дасть лабораторія. Маска людей коштує від чверті до половини часу, і її можна вимикати.
+**Estimated phone runtime** (not measured): per frame, the Mac spends ~30 ms on objects and 13–50 ms on people, plus decoding 1920×1440 → 1024 JPEG. Across 48–78 frames that is roughly 4–8 s for Vision and < 1 s for cleanup, within the ≤ 10 s target. The lab will give exact numbers. Person segmentation accounts for a quarter to half of the time and can be toggled off.
 
-### Перший прогін на iPhone: кімната
+### First run on iPhone: a room
 
-Лабораторія на iPhone, скан Швидкого LiDAR, 78 ключових кадрів. Vision не знайшов нічого в 47 кадрах, модель проти LiDAR — 6,1 мм (модель цього скану). Голосувало 0 кадрів із 78, нічого не лишилось. Звіт тоді не пояснював чому. Власник уточнив, що це був **скан кімнати**, а не предмета на столі, тож «нічого» — правильна відповідь. Тепер такий прогін закінчується результатом «немає одного об'єкта»: в кімнаті жоден предмет не в кадрі в половині кадрів. Як це виглядає, показує синтетична кімната в таблиці вище.
+On-device lab on iPhone, Quick LiDAR scan, 78 keyframes. Vision found nothing in 47 frames; model vs. LiDAR agreement was 6.1 mm (this scan's own model). 0 of 78 frames voted and nothing remained. At the time, the report did not explain why. The owner clarified that this was a **room scan**, not an object on a table, so keeping nothing was the right answer. Such a run now ends with "no single subject": in a room, no single item stays in view for half the frames. The synthetic room row in the table above shows what this looks like.
 
-Що перевірено, шукаючи справжню помилку за «пропущено 78»:
+What was checked while hunting for a real bug behind "78 skipped":
 
-- **Орієнтація й проєкція — без помилки.** Ключові кадри пишуться в орієнтації сенсора без EXIF, інтринсики — для того самого кадру. Поворот «верхом догори» для Vision і назад (`ObjectMask(upright:orientation:)`) — взаємно обернені, тож хибна орієнтація могла б погіршити маски Vision, але не зсунути їх. Квадратна маска Vision покриває весь кадр, а `CameraIntrinsics.scaled` масштабує осі окремо. Тест `aSquareVisionMaskOfAnUprightPictureLandsOnTheKeyframe`: квадратна сітка 512×512 портретного кадру лягає на вазу з IoU 98,3 %, а з поворотом не в той бік — 0,3 %.
-- **Знайдено й виправлено помилку звіту.** Рядок «Vision mask 256×341» брав розмір із порожньої заглушки першого кадру (Vision у ньому нічого не знайшов), а не з маски Vision. Тепер це розмір першої справжньої маски, а якщо Vision не знайшов нічого в жодному кадрі — «none».
+- **Orientation and projection had no bug.** Keyframes are written in sensor orientation without EXIF, and intrinsics match that exact frame. Rotating upright for Vision and rotating back (`ObjectMask(upright:orientation:)`) are exact inverses, so a wrong orientation could degrade Vision masks but never misalign them. Vision's square mask covers the entire frame, and `CameraIntrinsics.scaled` scales axes independently. Test `aSquareVisionMaskOfAnUprightPictureLandsOnTheKeyframe`: a 512×512 square grid from a portrait frame lands on the vase with 98.3% IoU, whereas rotating the wrong way gives 0.3%.
+- **Report bug found and fixed.** The line "Vision mask 256×341" was reading the size from an empty placeholder on the first frame (where Vision found nothing) instead of a real Vision mask. It now reports the size of the first real mask, or "none" if Vision found nothing in any frame.
 
-## S-AI-2b · малі й великі предмети, маршрут «AI-обробки»
+## S-AI-2b · Small and large objects, AI cleanup routing
 
-> 2026-12-06. Два питання. Чи працює «Вирізати предмет» для малих предметів (3–10 см, скан з 20–40 см) і великих (0,8–2 м, скан з 1–2 м), а не лише для вази? І як одна дія **«AI-обробка»** сама вирішить, що робити зі сканом: вирізати предмет (цей спайк) чи чистити простір (кімнату, спайк S-AI-3)?
+> 2026-12-06. Two questions. Does "Cut out object" work for small objects (3–10 cm, scanned from 20–40 cm) and large ones (0.8–2 m, scanned from 1–2 m), not just a vase? And how can a single **"AI cleanup"** action decide on its own what to do with a scan: cut out an object (this spike) or clean up a space (a room, spike S-AI-3)?
 
-Робоча назва «Лише об'єкт» тепер **«Вирізати предмет»**: так названо лабораторію, код і документи. В інтерфейсі застосунку цієї дії ще немає. Лише картка родмапу для підтримувачів (`App/Support/Roadmap.json`) досі каже «Лише об'єкт»: це текст для людей, його міняє власник.
+The working name "Object only" is now **"Cut out object"**: the lab, code, and docs have been updated to match. This action is not in the user-facing app UI yet. Only the supporter roadmap card (`App/Support/Roadmap.json`) still says "Object only": that is user-facing copy, changed by the owner.
 
-### Сцени
+### Scenes
 
-`SyntheticTabletop(.init(subject:))` — та сама кімната (підлога 4×4 м, задня й бічна стіни, тумба, книжка). Різниця лише в тому, що сканують. Ключові кадри — `objectScan`, так, як людина сканує такий предмет.
+`SyntheticTabletop(.init(subject:))` — the same room (4×4 m floor, back and side walls, cabinet, book). Only the scanned subject changes. Keyframes come from `objectScan`, matching how a person scans an object of that size.
 
-| Предмет | Розмір | Де стоїть | Як знято | Крок злиття Швидкого LiDAR |
+| Subject | Size | Placement | How captured | Quick LiDAR fusion voxel |
 |---|---|---|---|---|
-| коробочка для каблучки (`ring_box`) | 6×4×5 см | на тумбі | 3 кільця, радіус 24 см, 6–22 см над предметом (0,24–0,33 м) | 1 см («Нормальна»), 5 мм («Висока») |
-| гаманець (`wallet`), лежить | 11×2×9 см | на тумбі | те саме | те саме |
-| чашка (`cup`), стінка 4 мм | ⌀ 8 × 9,5 см | на тумбі | те саме | те саме |
-| фігурка (`figurine`): база 8 мм, голова ⌀ 3,2 см | ⌀ 5 × 10 см | на тумбі | те саме | те саме |
-| ваза (`vase`) | 0,31 м | на тумбі | 3 кільця, радіус 0,55 м | 1 см |
-| стілець (`chair`) | 0,92 м заввишки | на підлозі | 3 кільця, радіус 1,3 м | 1,5 см |
-| диван (`sofa`) біля стіни, поруч тумба з книжкою | 2,0 × 0,9 × 0,85 м | на підлозі | 2 дуги перед ним, 1,7 м, стіна позаду | 1,5 см |
+| ring box (`ring_box`) | 6×4×5 cm | on cabinet | 3 rings, radius 24 cm, 6–22 cm above object (0.24–0.33 m) | 1 cm ("Normal"), 5 mm ("High") |
+| wallet (`wallet`), lying flat | 11×2×9 cm | on cabinet | same | same |
+| cup (`cup`), 4 mm wall | ⌀ 8 × 9.5 cm | on cabinet | same | same |
+| figurine (`figurine`): 8 mm base, head ⌀ 3.2 cm | ⌀ 5 × 10 cm | on cabinet | same | same |
+| vase (`vase`) | 0.31 m | on cabinet | 3 rings, radius 0.55 m | 1 cm |
+| chair (`chair`) | 0.92 m tall | on floor | 3 rings, radius 1.3 m | 1.5 cm |
+| sofa (`sofa`) against wall, cabinet with book beside it | 2.0 × 0.9 × 0.85 m | on floor | 2 arcs in front of it, 1.7 m, wall behind | 1.5 cm |
 
-Злита модель обрізана рамкою, як «Обмежити» (`scanBounds`): верх тумби для малих, предмет з підлогою й стіною поруч для великих. Ідеальні маски — з рендера. «М'які краї» — маска, розширена на 2 px (малі) або 3 px (великі) на те, що навколо, як розмитий край маски Vision.
+The fused model is cropped with a bounding box like "Limit" (`scanBounds`): the cabinet top for small items, or the object with nearby floor and wall for large ones. Ideal masks come from the renderer. "Soft edges" dilate the mask by 2 px (small) or 3 px (large) into surrounding pixels to mimic Vision's soft mask boundary.
 
-### Що змінилось в очищенні
+### What changed in cleanup
 
-1. **Опорна площина не забирає плаский верх малого предмета.** Раніше найнижчою рівною ділянкою після столу міг стати верх бази фігурки (8 мм), і він ішов як «опора». Тепер латку опори викидають, лише коли вона торкається краю мешу або викинутої рівної ділянки (горизонтальної, на тій самій висоті), не меншої за неї саму. Стіл таким є, верх бази — ні. Фігурка, 1 см: **76,5 % → 88,0 %**.
-2. **Шматки біля цілі лишаються.** Шматок, менший за 10 % цілі, раніше йшов. Тепер він лишається, якщо лежить ближче за `pieceReach`: 2 % розміру цілі, у межах 1–3 см. Підлокітники й ніжки дивана — окремі коробки, тож на власному меші сцени диван тепер лишається на **100 %, а не 80,9 %**. Звіт каже «M near it kept» і розмір предмета.
-3. **Порядок: шматки → опорна площина → шматки.** Уламки підлоги під тумбою, що лишились до пошуку опори, збивали гістограму висот, і опору не знаходило. Ваза з масками, розлитими на 8 px: стіл **1,4 % → 0,1 %**.
-4. **Далекий шматок — інша річ, хоч який великий.** Раніше лишався кожен шматок, не менший за 10 % цілі. Тепер шматок, чия рамка далі від рамки цілі, ніж половина розміру цілі (щонайменше 5 см, `pieceFar`), іде. Навіщо: Vision на Mac об'єднав книжку з фігуркою в один екземпляр у більшості кадрів, і голоси лишили **78,9 %** книжки, а з чашкою — 13 %. Коли між ними стіл пішов голосами, книжка стала окремим шматком за 11 см від фігурки 10 см, тож тепер вона йде: 0 % у тесті, де маски об'єднують їх у кожному кадрі. Вазу (31 см) книжка за 4 см не зачіпає: це правило для речей, що стоять окремо. Звіт: «F far from it».
+1. **Support plane no longer removes the flat top of a small object.** Previously, the top of the figurine's base (8 mm) could become the lowest flat patch after the table and get discarded as "support". Now a support patch is removed only if it touches the mesh border or touches a dropped flat region (horizontal, at the same height) at least as large as itself. The table satisfies this; the top of the figurine base does not. Figurine at 1 cm: **76.5% → 88.0%**.
+2. **Pieces near the target stay.** Pieces smaller than 10% of the target used to be dropped. Now they stay if they are within `pieceReach`: 2% of the target size, clamped to 1–3 cm. A sofa's armrests and feet are separate boxes, so on the scene's own mesh the sofa now stays at **100% instead of 80.9%**. The report logs "M near it kept" and the object size.
+3. **Order: pieces → support plane → pieces.** Stray floor fragments under the cabinet left before support-plane detection threw off the height histogram so the support plane was missed. Vase with 8 px spilled masks: table kept **1.4% → 0.1%**.
+4. **A distant piece is a different object, no matter how large.** Previously, every piece at least 10% of the target's size stayed. Now any piece whose bounding box is farther from the target's bounding box than half the target's size (at least 5 cm, `pieceFar`) is dropped. Why: Vision on Mac merged the book with the figurine into a single instance in most frames, leaving **78.9%** of the book (and 13% with the cup). Once voting removes the table between them, the book becomes a separate piece 11 cm away from a 10 cm figurine, so it is now dropped: 0% even in a test where masks merge them in every frame. The book 4 cm from the vase (31 cm) is unaffected: this rule targets objects standing apart. Report: "F far from it".
 
-Нові опції (`pieceReach`, `pieceReachMin`, `pieceReachMax`, `pieceFar`, `pieceFarMin`) пишуться в `run.json`. Старі прогони читаються зі значеннями за замовчуванням.
+The new options (`pieceReach`, `pieceReachMin`, `pieceReachMax`, `pieceFar`, `pieceFarMin`) are written into `run.json`. Older runs load with default values.
 
-### Результати за розміром: ідеальні маски (Linux)
+### Results by size: ideal masks (Linux)
 
-Тест `ObjectCleanupSizeTests`. «Вище нижнього вокселя» — частка предмета, вищого за один крок злиття над опорою.
+Test `ObjectCleanupSizeTests`. "Above bottom voxel" is the share of the object higher than one fusion voxel step above the support surface.
 
-**Малі** (36 кадрів, злита модель без спрощення):
+**Small** (36 frames, fused model without simplification):
 
-| Предмет | Крок | Трикутників | Різкі маски | М'які краї | Вище нижнього вокселя | Стіл і книжка |
+| Subject | Step | Triangles | Sharp masks | Soft edges | Above bottom voxel | Table and book |
 |---|---|---|---|---|---|---|
-| коробочка | 1 см | 7 394 | 85,7 % | 94,1 % | 100 % | 0 % |
-| коробочка | 5 мм | 28 688 | 89,7 % | 92,7 % | 100 % | 0 % |
-| гаманець | 1 см | 7 222 | 80,8 % | 91,5 % | 100 % | 0 % |
-| гаманець | 5 мм | 28 622 | 85,8 % | 89,6 % | 100 % | 0 % |
-| чашка | 1 см | 7 937 | 94,6 % | 97,3 % | 100 % | 0 % |
-| чашка | 5 мм | 31 401 | 96,3 % | 98,0 % | 100 % | 0 % |
-| фігурка | 1 см | 7 384 | 88,0 % | 92,0 % | 100 % | 0 % |
-| фігурка | 5 мм | 28 908 | 89,5 % | 94,3 % | 100 % | 0 % |
+| ring box | 1 cm | 7,394 | 85.7% | 94.1% | 100% | 0% |
+| ring box | 5 mm | 28,688 | 89.7% | 92.7% | 100% | 0% |
+| wallet | 1 cm | 7,222 | 80.8% | 91.5% | 100% | 0% |
+| wallet | 5 mm | 28,622 | 85.8% | 89.6% | 100% | 0% |
+| cup | 1 cm | 7,937 | 94.6% | 97.3% | 100% | 0% |
+| cup | 5 mm | 31,401 | 96.3% | 98.0% | 100% | 0% |
+| figurine | 1 cm | 7,384 | 88.0% | 92.0% | 100% | 0% |
+| figurine | 5 mm | 28,908 | 89.5% | 94.3% | 100% | 0% |
 
-**Усе, що губиться, лежить у нижньому вокселі.** Злиття TSDF зливає низ предмета зі столом у «галтель» завтовшки з крок. Ці трикутники стоять на межі, і маска їх майже не накриває. Очищення тут ні до чого: вище нижнього вокселя лишається 100 % кожного предмета, а столу й книжки — 0 %. Найбільше губить гаманець: він лежить, і його висота — 2 вокселі на 1 см. М'якший край маски повертає частину галтелі: з 4 px гаманець має 95,4 %, фігурка — 99,4 % (`lidarka-cleanup --synthetic --subject wallet --spill 4`).
+**Everything lost sits in the bottom voxel.** TSDF fusion blends the object's base into the table as a one-voxel-thick fillet. Those triangles sit on the boundary and the sharp mask barely covers them. Cleanup is not at fault here: above the bottom voxel, 100% of every object stays, and 0% of the table and book. The flat wallet loses the most because its entire height is only 2 voxels at 1 cm. A softer mask edge recovers part of the fillet: with 4 px spill, the wallet reaches 95.4% and the figurine reaches 99.4% (`lidarka-cleanup --synthetic --subject wallet --spill 4`).
 
-**Середній** (ваза): на меші сцени 100 %, злита 1 см — 98,2 %, 5 мм — 99,1 %, маски, розлиті на 8 px, — 99,9 % вази й 0,1 % столу.
+**Medium** (vase): 100% on the scene mesh, 98.2% fused at 1 cm, 99.1% at 5 mm, and with 8 px spilled masks — 99.9% vase and 0.1% table.
 
-**Великі** (злита 1,5 см, м'які краї 3 px ≈ 2 см на 1,5 м):
+**Large** (fused at 1.5 cm, soft edges 3 px ≈ 2 cm at 1.5 m):
 
-| Скан | Трикутників | Предмет | Кімната (підлога, стіни) | Тумба, книжка | Опора |
+| Scan | Triangles | Subject | Room (floor, walls) | Cabinet, book | Support |
 |---|---|---|---|---|---|
-| стілець, 3 кільця з 1,3 м | 44 184 | 99,5 % | 0,0 % | — | підлога (0,001 м) |
-| диван, 2 дуги з 1,7 м | 78 412 | 99,6 % | 0,0 % | 0,0 % | немає (смуга підлоги пішла голосами) |
-| диван упритул, 0,6 м уздовж передньої сторони, 24 кадри (меш сцени) | — | 100 % | 0 % | 0 % | — |
+| chair, 3 rings from 1.3 m | 44,184 | 99.5% | 0.0% | — | floor (0.001 m) |
+| sofa, 2 arcs from 1.7 m | 78,412 | 99.6% | 0.0% | 0.0% | none (floor strip removed by votes) |
+| sofa close-up, 0.6 m along front, 24 frames (scene mesh) | — | 100% | 0% | 0% | — |
 
-Упритул кожен кадр бачить лише частину дивана, тож краї кадру обрізають його. Один предмет усе одно знайдено в 24 з 24 кадрів. Злита модель (CLI, 36 кадрів) лишає 94,8 %: решта 5,2 % не потрапила в жоден кадр на сітці маски, і сусіди її не дотягли. Стіни й підлоги — 0 %.
+Up close, each frame sees only part of the sofa, so frame borders clip it. A single subject is still found in 24 of 24 frames. On the fused model (CLI, 36 frames), 94.8% is kept: the remaining 5.2% never landed inside any frame on the mask grid and neighbors could not pull it back. Wall and floor: 0%.
 
-**Чого не вирішено.** Якщо маска «розлилась» на 8 px (≈ 5 см на 1,7 м) і накриває сусідні меблі в більшості кадрів, голоси їх не відділяють. Диван тоді лишає 46 % тумби поруч, 7,5 % книжки й 8,2 % кімнати (смугу стіни за спинкою). Опорна площина знімає лише підлогу. На синтетиці Vision так не розливається: на сканах дивана й стільця його розлив — 6 % площі предмета (нижче). Сусідні меблі Vision злив із диваном лише на панорамі з 2,6 м, а її маршрут і так веде в «простір». Якщо справжні скани покажуть такий розлив, наступний крок — правило «фонових площин»: лишена латка, що продовжує велику викинуту площину (стіну), іде.
+**What remains unsolved.** If a mask spills by 8 px (≈ 5 cm at 1.7 m) and covers adjacent furniture in most frames, voting cannot separate them. On the sofa that leaves 46% of the adjacent cabinet, 7.5% of the book, and 8.2% of the room (a strip of wall behind the backrest). Support-plane removal only strips the floor. On synthetics, Vision does not spill that badly: on the sofa and chair scans its spill is 6% of the object's area (below). Vision only merged neighboring furniture with the sofa on the panorama from 2.6 m, which routing already sends to "space". If real scans exhibit that kind of spill, the next step is a "background planes" rule: drop any kept patch that continues a large discarded plane (a wall).
 
-### Результати за розміром: Vision (Mac)
+### Results by size: Vision (Mac)
 
-Тест `ObjectCleanupSizeVisionTests` (`swift test` пакета `LidarkaAI` на build Mac, debug). Кадри 640×480, телефон вертикально, ті самі сцени й ті самі обходи, але по 6 кадрів на кільце: 18 кадрів. Vision отримує кадр «верхом догори», з маскою людей. Злита модель — крок Швидкого LiDAR для медіанної відстані, спрощена до 60 тис. трикутників, + LiDAR. «Знайшов» — найкращий екземпляр Vision збігається з предметом з IoU ≥ 50 %. «Розлив» — площа цього екземпляра поза предметом, у частках площі предмета.
+Test `ObjectCleanupSizeVisionTests` (`swift test` on package `LidarkaAI` on the build Mac, debug). 640×480 frames, portrait phone, same scenes and paths, with 6 frames per ring: 18 frames total. Vision receives frames rotated upright with person masks enabled. The fused model uses Quick LiDAR's voxel step for the median distance, simplified to 60k triangles, + LiDAR. "Found" means Vision's best instance matches the object with IoU ≥ 50%. "Spill" is that instance's area outside the object as a fraction of the object's area.
 
-| Скан | Відстань | Vision знайшов | IoU сер. / мін | Розлив | Лишилось предмета: Vision / ідеальні маски | Лишилось решти з Vision | Маршрут |
+| Scan | Distance | Vision found | IoU mean / min | Spill | Subject kept: Vision / ideal masks | Rest kept with Vision | Route |
 |---|---|---|---|---|---|---|---|
-| коробочка | 0,28 м | 13 з 18 | 73 % / 0 % | 344 % | 88,7 % / 85,8 % | 0 % | предмет (94 % кадрів, 154°) |
-| гаманець | 0,28 м | 9 з 18 | 50 % / 0 % | 244 % | 88,5 % / 80,7 % | стіл 0,1 % | предмет (72 %, 154°) |
-| чашка | 0,28 м | 16 з 18 | 91 % / 46 % | 16 % | 93,9 % / 94,4 % | 0 % (книжка: 13 % до правила далеких шматків) | предмет (100 %, 152°) |
-| фігурка | 0,28 м | 13 з 18 | 70 % / 0 % | 22 % | 87,9 % / 87,9 % | 0 % (книжка: 78,9 % до правила далеких шматків) | предмет (89 %, 136°) |
-| ваза | 0,63 м | 18 з 18 | 90 % / 63 % | 12 % | 95,7 % / 97,9 % | 0 % | предмет (100 %, 154°) |
-| стілець | 1,41 м | 18 з 18 | 95 % / 66 % | 6 % | 99,0 % / 99,4 % | 0 % | предмет (100 %, 163°) |
-| диван, дуги | 1,86 м | 18 з 18 | 95 % / 87 % | 6 % | 99,6 % / 99,6 % | 0 % | предмет (100 %, 130°) |
-| диван упритул, 12 кадрів | 1,31 м | 8 з 12 | 61 % / 0 % | 7 % | 95,2 % / 95,2 % | 0 % | предмет (**50 %** — на межі, 77°) |
-| панорама перед диваном | 2,61 м | 18 з 18 | 84 % / 53 % | 23 % | 98,8 % / 98,8 % | **тумба 87,7 %** | простір (13–14°) |
-| пройшли кімнатою, 24 кадри | 2,76 м | 7 з 8, де видно | 83 % / 49 % | 27 % | 0 % — «немає одного об'єкта» | 0 % | простір (33 %) |
+| ring box | 0.28 m | 13 of 18 | 73% / 0% | 344% | 88.7% / 85.8% | 0% | object (94% of frames, 154°) |
+| wallet | 0.28 m | 9 of 18 | 50% / 0% | 244% | 88.5% / 80.7% | table 0.1% | object (72%, 154°) |
+| cup | 0.28 m | 16 of 18 | 91% / 46% | 16% | 93.9% / 94.4% | 0% (book: 13% before far-piece rule) | object (100%, 152°) |
+| figurine | 0.28 m | 13 of 18 | 70% / 0% | 22% | 87.9% / 87.9% | 0% (book: 78.9% before far-piece rule) | object (89%, 136°) |
+| vase | 0.63 m | 18 of 18 | 90% / 63% | 12% | 95.7% / 97.9% | 0% | object (100%, 154°) |
+| chair | 1.41 m | 18 of 18 | 95% / 66% | 6% | 99.0% / 99.4% | 0% | object (100%, 163°) |
+| sofa, arcs | 1.86 m | 18 of 18 | 95% / 87% | 6% | 99.6% / 99.6% | 0% | object (100%, 130°) |
+| sofa close-up, 12 frames | 1.31 m | 8 of 12 | 61% / 0% | 7% | 95.2% / 95.2% | 0% | object (**50%** — borderline, 77°) |
+| panorama in front of sofa | 2.61 m | 18 of 18 | 84% / 53% | 23% | 98.8% / 98.8% | **cabinet 87.7%** | space (13–14°) |
+| walked through room, 24 frames | 2.76 m | 7 of 8 where visible | 83% / 49% | 27% | 0% — "no single subject" | 0% | space (33%) |
 
-- **Великі й середні Vision бачить добре.** Стілець і диван він знаходить у кожному кадрі (IoU 95 %), розлив — 6 %. Очищення з масками Vision дає те саме, що з ідеальними: 99–99,6 %, без підлоги, стіни й тумби. Сильний розлив, якого боялись (вище), на сканах предмета не з'явився.
-- **Малі Vision бачить гірше, а очищення все одно тримає.** Коробочку й гаманець він у третині–половині кадрів не знаходить або бере разом зі шматком тумби: екземпляр утричі більший за предмет. Проте голоси з усіх кадрів, LiDAR, опорна площина (у гаманця вона знімає 1800 трикутників тумби) і далекі шматки (у коробочки — 17 уламків тумби) лишають 88 % предмета і 0–0,1 % столу. Це навіть більше, ніж з ідеальними масками, бо розлитий край повертає нижній воксель. Один предмет знайдено в 72–100 % кадрів, тобто із запасом над порогом.
-- **Vision об'єднує предмет із сусідом.** Книжку за 11 см від фігурки Vision здебільшого клав у той самий екземпляр, і перший прогін лишив 78,9 % книжки (з чашкою — 13 %). Тест упав, і з цього з'явилось правило далеких шматків (вище). Другий прогін: книжки 0 % в обох, а предмета лишилось стільки ж.
-- **Упритул до великого предмета поріг «одного предмета» на межі.** Кожен кадр бачить шматок дивана, і Vision знаходить його лише у 8 з 12. Ціль знайдено рівно в 50 % кадрів, тобто це ще «предмет», але справжній скан упритул може впасти нижче. Тоді буде «немає одного об'єкта», а маршрут — «простір».
-- **Панорама з кількох кроків — справді простір.** Vision тут злив диван із тумбою (87,7 % тумби лишилось). Маршрут каже «простір» через кут 14°, тож вирізання не виконується. Якщо в лабораторії вибрати Object вручну, тумба лишиться.
-- **Час Vision:** об'єкти 15–28 мс на кадр на Mac, як у S-AI-2.
+- **Vision sees large and medium objects well.** It finds the chair and sofa in every frame (95% IoU) with 6% spill. Cleanup with Vision masks matches ideal masks: 99–99.6%, with no floor, wall, or cabinet. The severe spill feared earlier did not occur on object scans.
+- **Vision struggles more with small objects, yet cleanup still holds up.** On the ring box and wallet, Vision misses them in a third to half of the frames or grabs a chunk of cabinet along with them: the instance is three times the object's size. Still, multi-view voting, LiDAR occlusion, support-plane removal (which strips 1,800 cabinet triangles on the wallet), and far-piece pruning (17 cabinet fragments on the ring box) leave 88% of the object and 0–0.1% of the table. That is actually higher than ideal masks because the spilled edge recovers the bottom voxel. A single subject is found in 72–100% of frames, comfortably above threshold.
+- **Vision merges a small object with its neighbor.** Vision usually placed the book 11 cm from the figurine into the same instance, so the first run kept 78.9% of the book (13% with the cup). The test failed, prompting the far-piece rule (above). Second run: 0% book in both, with the same object retention.
+- **Up close to a large object, the "one subject" threshold is right on the edge.** Every frame sees only a slice of the sofa, and Vision finds it in just 8 of 12 frames. The target is found in exactly 50% of frames — still "object", but a real close-up scan could drop below 50%. That would yield "no single subject" and route to "space".
+- **A panorama from a few steps back truly is a space.** Here Vision merged the sofa with the cabinet (87.7% of the cabinet stayed). Routing selects "space" because the view spread is only 14°, so cutting out does not run. If you pick Object manually in the lab, the cabinet remains.
+- **Vision time:** objects take 15–28 ms per frame on Mac, same as in S-AI-2.
 
-### Маршрут: предмет чи простір
+### Routing: object or space
 
-«AI-обробка» спершу проганяє Vision і очищення предмета. Це той самий прохід, і він швидкий. Потім `AIProcessingKind.decide` (`FusionCore`) читає звіт очищення й шлях камери. Скан — **предмет**, коли виконуються всі чотири правила, інакше — **простір**:
+"AI cleanup" first runs Vision and the object cleanup pass. It is the same pass, and it is fast. Then `AIProcessingKind.decide` (`FusionCore`) inspects the cleanup report and the camera path. A scan is an **object** when all four rules hold; otherwise it is a **space**:
 
 ```mermaid
 flowchart TD
-  A["Vision на ключових кадрах<br/>+ очищення предмета"] --> S{"1 · один предмет<br/>у ≥ 50 % усіх кадрів?"}
-  S -->|ні| SP["простір<br/>(чищення кімнати, S-AI-3)"]
-  S -->|так| L{"2 · у середині кадру<br/>у ≥ 50 % кадрів?"}
-  L -->|ні| SP
-  L -->|так| W{"3 · видно з напрямків<br/>≥ 30° один від одного?"}
-  W -->|ні| SP
-  W -->|так| O{"4 · камера поза ним<br/>у > 50 % кадрів?"}
-  O -->|ні| SP
-  O -->|так| OB["предмет<br/>«Вирізати предмет»"]
+  A["Vision on keyframes<br/>+ object cleanup"] --> S{"1 · one subject<br/>in ≥ 50% of all frames?"}
+  S -->|no| SP["space<br/>(room cleanup, S-AI-3)"]
+  S -->|yes| L{"2 · near frame center<br/>in ≥ 50% of frames?"}
+  L -->|no| SP
+  L -->|yes| W{"3 · seen from directions<br/>≥ 30° apart?"}
+  W -->|no| SP
+  W -->|yes| O{"4 · camera outside it<br/>in > 50% of frames?"}
+  O -->|no| SP
+  O -->|yes| OB["object<br/>Cut out object"]
 ```
 
-1. **Один предмет** (`one_subject`) — та сама перевірка, що дає «немає одного об'єкта»: фокус або спільний об'єкт є в екземплярі щонайменше в половині **всіх** кадрів. Меблі кімнати кожна в кадрі лише на своєму відрізку обходу.
-2. **У середині кадру** (`looked_at`). Лишене рендериться в кожен кадр (64 px завширшки). Кадр рахується, коли частина предмета лежить у колі радіусом 25 % діагоналі від центру. Предмет сканують, тримаючи його посередині. Коли йдуть кімнатою чи ведуть поглядом, усе ковзає краями.
-3. **Обійшли** (`walked_around`) — найбільший кут між напрямками з центру предмета на камери, які його бачать. Предмет обходять або проходять уздовж. Поворот на місці чи панорама з одного місця бачать усе з одного боку.
-4. **Ззовні** (`from_outside`): камера стоїть у межах предмета (горизонтально) не більш ніж у половині кадрів. «Предмет» навколо камери — це простір.
+1. **One subject** (`one_subject`) — the same check that produces "no single subject": the focus or consensus subject lies inside an instance in at least half of **all** frames. In a room scan, each piece of furniture appears only during its portion of the walk.
+2. **Near frame center** (`looked_at`). The kept mesh is rendered into each frame (64 px wide). A frame counts when part of the subject lies within a circle of radius 25% of the frame diagonal around the center. When scanning an object, you keep it centered. When walking through or panning across a room, things slide past the edges.
+3. **Walked around** (`walked_around`) — the largest angle between directions from the object's center to the cameras that see it. You orbit an object or walk along it. Turning in place or panning from one spot views everything from a single side.
+4. **From outside** (`from_outside`): the camera stands inside the object's horizontal bounds in no more than half the frames. An "object" surrounding the camera is a space.
 
-Розмір предмета проти розміру скану маршрут не вирішує, лише звітується. Скан, обрізаний «Обмежити», весь є предметом, а диван займає пів скану кімнати.
+The object's size relative to the full scan does not decide the route; it is reported only. A scan bounded with "Limit" is almost entirely the object, while a sofa occupies half of a room scan.
 
-Маршрут на синтетиці (ідеальні маски; `AIProcessingKindTests`, `ObjectCleanupSizeTests`, `lidarka-cleanup --synthetic --scan …`):
+Routing on synthetic scans (ideal masks; `AIProcessingKindTests`, `ObjectCleanupSizeTests`, `lidarka-cleanup --synthetic --scan …`):
 
-| Скан | Один предмет | У середині | Кут | Ззовні | Маршрут |
+| Scan | One subject | Near center | Angle | Inside | Route |
 |---|---|---|---|---|---|
-| коробочка, гаманець, чашка: 3 кільця з 0,24–0,33 м | 100 % | 100 % | 154° | 0 % | **предмет** |
-| фігурка | 100 % | 100 % | 150° | 0 % | **предмет** |
-| ваза: 3 кільця з 0,55 м | 100 % | 100 % | 154° | 0 % | **предмет** |
-| стілець: 3 кільця з 1,3 м | 100 % | 100 % | 163° | 0 % | **предмет** |
-| диван: 2 дуги з 1,7 м | 100 % | 100 % | 129° | 0 % | **предмет** |
-| диван упритул уздовж передньої сторони, 0,6 м | 100 % | 100 % | 76° | 0 % | **предмет** |
-| кімната: поворот на місці біля вази / дивана | 23 % / 33 % | — | — | — | **простір** |
-| кімната: пройшли через неї (диван / стілець) | 38 % / 27 % | — | — | — | **простір** |
-| панорама за 2,4 м перед диваном / стільцем, кілька кроків убік | 100 % / 92 % | 100 % / 61 % | 13° / 12° | 0 % | **простір** |
-| прохід повз вазу (осі паралельні) | спільний об'єкт | так | 17° | 0 % | **простір** |
-| стілець упритул уздовж передньої сторони (шлях 7 см) | 100 % | 100 % | 13° | 0 % | **простір** — хибно |
+| ring box, wallet, cup: 3 rings from 0.24–0.33 m | 100% | 100% | 154° | 0% | **object** |
+| figurine | 100% | 100% | 150° | 0% | **object** |
+| vase: 3 rings from 0.55 m | 100% | 100% | 154° | 0% | **object** |
+| chair: 3 rings from 1.3 m | 100% | 100% | 163° | 0% | **object** |
+| sofa: 2 arcs from 1.7 m | 100% | 100% | 129° | 0% | **object** |
+| sofa close-up along the front, 0.6 m | 100% | 100% | 76° | 0% | **object** |
+| room: turn in place near vase / sofa | 23% / 33% | — | — | — | **space** |
+| room: walked through (sofa / chair) | 38% / 27% | — | — | — | **space** |
+| panorama 2.4 m in front of sofa / chair, a few steps sideways | 100% / 92% | 100% / 61% | 13° / 12° | 0% | **space** |
+| pass alongside vase (parallel axes) | consensus | yes | 17° | 0% | **space** |
+| chair close-up along the front (7 cm path) | 100% | 100% | 13° | 0% | **space** — false negative |
 
-З масками Vision (Mac, таблиця вище) маршрут той самий для всіх десяти сканів. Хибний випадок — останній: короткий прохід уздовж вузького предмета. Камера майже не рухалась, і кут малий. Так само піде скан предмета лише спереду, з дуги менше 30°. Для таких сканів у лабораторії є ручний вибір, а поріг треба звірити на справжніх сканах.
+With Vision masks (Mac, table above), the route matches on all ten scans. The one false negative is the last row: a tiny pass along a narrow object. The camera barely moved, so the angular spread is small. A scan taken strictly from the front over an arc narrower than 30° will behave the same way. For such scans the lab has manual selection, and the threshold needs validation on real captures.
 
-**Де це в коді.** `AIProcessingKind` (`FusionCore`, тести на Linux): `decide(mesh:views:result:)` дає `Decision` — що виконано, що сказали правила, чи вибрано вручну, кожну перевірку зі значенням і порогом, докази й рядки для лабораторії. `ObjectCleanupRunner` кладе маршрут у `Outcome.route` (вибір вручну — `Options.route`). Лабораторія показує рядки маршруту і має перемикач **Route: Automatic / Object / Space**. Маршрут «простір» нічого не зберігає: чищення простору (S-AI-3) у цій лабораторії немає. Маршрут іде в `run.json` (`route`), у подію `ai_lab_run` (`route`, `route_auto`, `route_manual`, `looked_at`, `view_spread_deg`, …) і в повтор `lidarka-cleanup --lab-run` (там же `--route`, щоб вибрати вручну).
+**Where this lives in code.** `AIProcessingKind` (`FusionCore`, tested on Linux): `decide(mesh:views:result:)` returns a `Decision` — what was executed, what the rules said, whether it was manually chosen, each check's value and threshold, supporting data, and formatted lines for the lab. `ObjectCleanupRunner` puts the decision in `Outcome.route` (manual override via `Options.route`). The lab displays the routing lines and provides a **Route: Automatic / Object / Space** picker. The "space" route saves nothing because room cleanup (S-AI-3) is not wired into this lab. Routing fields are recorded in `run.json` (`route`), in the `ai_lab_run` journal event (`route`, `route_auto`, `route_manual`, `looked_at`, `view_spread_deg`, …), and in `lidarka-cleanup --lab-run` replay (which also accepts `--route` for manual overrides).
 
-### Вердикт S-AI-2b
+### S-AI-2b verdict
 
-- **Малі предмети — так.** Очищення лишає все вище нижнього вокселя і нічого зі столу. Губиться смуга завтовшки з крок злиття біля опори: злиття зливає її зі столом (з ідеальними масками 81–95 % предмета на 1 см, 86–96 % на 5 мм). З масками Vision — 88–94 % на 1 см, бо розлитий край маски повертає частину цієї смуги. Vision знаходить коробочку й гаманець лише в половині–двох третинах кадрів, але голосів вистачає. Для дрібного — «Висока» деталізація і зйомка з 20–30 см. Плаский предмет, що лежить (гаманець), — найгірший випадок.
-- **Середні — як було:** ваза з Vision 95,7 %, з ідеальними масками 98 %.
-- **Великі — так.** Стілець і диван біля стіни з масками Vision лишаються на 99–99,6 %, без підлоги, стіни й тумби. Vision бачить їх у кожному кадрі. Ризик — скан упритул: там один предмет знайдено рівно в половині кадрів, на межі порогу.
-- **Маршрут — так.** Чотири правила розводять усі синтетичні скани, з ідеальними масками і з Vision. Виняток — короткий прохід уздовж вузького предмета: він іде в «простір». Пороги треба звірити на сканах власника.
-- **Нове правило — далекі шматки.** Vision об'єднує малий предмет із річчю поруч. Шматок далі за половину розміру предмета тепер іде.
+- **Small objects — yes.** Cleanup keeps everything above the bottom voxel and nothing from the table. A strip one fusion voxel thick at the base is lost because TSDF fusion merges it into the table (81–95% of the object at 1 cm with ideal masks, 86–96% at 5 mm). With Vision masks it reaches 88–94% at 1 cm because the spilled mask edge recovers part of that strip. Vision finds the ring box and wallet in only half to two-thirds of frames, yet voting still suffices. For tiny items, use "High" detail and scan from 20–30 cm. A flat object lying down (wallet) is the hardest case.
+- **Medium objects — unchanged:** vase with Vision 95.7%, with ideal masks 98%.
+- **Large objects — yes.** The chair and sofa against a wall retain 99–99.6% with Vision masks, with no floor, wall, or cabinet. Vision finds them in every frame. Risk: close-up scans, where "one subject" lands right on the 50% boundary.
+- **Routing — yes.** Four rules separate all synthetic scans with both ideal masks and Vision. Exception: a very short pass across a narrow object routes to "space". Thresholds need checking against the owner's real scans.
+- **New rule — far pieces.** Vision merges a small object with a nearby item. Any piece farther away than half the object's size is now dropped.
 
-## Вердикт
+## Verdict
 
-**Варто випускати в 1.0 як експериментальну AI-функцію для тих, хто підтримав проєкт.** У плані (§6) вона займає місце, яке «AI на пристрої» мала отримати від S-AI-1. Рішення за власником, і тоді план треба оновити: §6, таблицю «AI на пристрої», спайки §11. Чому:
+**Worth shipping in 1.0 as an experimental AI feature for supporters.** In the product plan (§6), it takes the slot that "On-device AI" was meant to get from S-AI-1. The decision belongs to the owner, after which the plan should be updated: §6, the "On-device AI" table, and §11 spikes. Why:
 
-- **Нічого не додає до застосунку.** Vision вбудований в iOS: ваг не треба, бюджет ≤ 50 МБ не страждає, нічого не йде з пристрою (P3). Ліцензійних питань, як у S-AI-1, немає.
-- **Якість на синтетиці.** Зі справжніми масками Vision лишається 95 % вази і 0 % книжки, столу та кімнати. Голосування з 24–78 кадрів гасить помилки маски в окремих кадрах: 6 хибних кадрів із 36 не змінюють результату.
-- **Час.** Очищення займає частки секунди. Vision — орієнтовно 4–8 с на скан, у межах цілі ≤ 10 с.
-- **Без ризику для даних.** Результат — нова версія моделі; оригінал не змінюється.
-- **Тестованість.** Алгоритм живе в ядрі й тестується на Linux.
+- **Zero app-size overhead.** Vision is built into iOS: no weights needed, the ≤ 50 MB budget is untouched, and nothing leaves the device (P3). No licensing issues like in S-AI-1.
+- **Quality on synthetics.** With real Vision masks, 95% of the vase stays and 0% of the book, table, and room. Voting across 24–78 frames cancels out per-frame mask errors: 6 wrong frames out of 36 do not change the result.
+- **Speed.** Cleanup takes fractions of a second. Vision takes roughly 4–8 s per scan, within the ≤ 10 s goal.
+- **No risk to user data.** The output is a new model version; the original stays untouched.
+- **Testability.** The core algorithm lives in `FusionCore` and runs tests on Linux.
 
-Чого ще не знаємо (тому «експериментальна»):
+What we still do not know (hence "experimental"):
 
-- Справжні скани предмета на пристрої. Simulator Vision не запускає, а перший прогін на iPhone був на кімнаті, тож ні часу, ні вигляду результату на предметі з телефона ще немає.
-- Як поводяться відблиски, темні об'єкти й об'єкти на підлозі замість столу.
+- Real object scans on a physical device. The Simulator cannot run Vision, and the first iPhone run was on a room, so we do not yet have real on-device timings or visual output on an actual object.
+- How specular highlights, dark objects, and objects resting on a floor instead of a table behave.
 
-Обмеження, які лишаються:
+Known limitations that remain:
 
-- Потрібні сирі дані скану.
-- Атлас текстури не перепікається.
-- Тонкі краї трохи губляться (95 % проти 98 % з ідеальними масками).
+- Requires raw scan data.
+- The texture atlas is not rebaked.
+- Thin edges erode slightly (95% vs. 98% with ideal masks).
 
-## Де це живе (ескіз інтеграції)
+## Where it lives (integration sketch)
 
-- **Місце.** S17 Редагування, секція «AI» (експериментальна, для тих, хто підтримав проєкт): дія «Вирізати предмет». Вона доступна, коли скан — Швидкий LiDAR і має сирі дані (ключові кадри та LiDAR). Після «Видалити сирі дані» дія ховається з поясненням. Для Object Capture не потрібна: там об'єкт уже відокремлює сама реконструкція.
-- **Як правка.** Результат — `MeshEdit` «лишити трикутники» (бітова маска над мешем-джерелом) в `EditHistory`. Тоді «Скасувати дію» працює, як для обрізки й підлоги, а натиск на модель міняє ціль. «Готово» зберігає нову версію (`addModel`, суфікс `+edit`; лабораторія пише `+ai-object`). Оригінал не перезаписується ніколи, але UI для повернення до старої версії ще немає: старі версії лише видаляються разом зі сканом.
-- **Джерело.** Брати оригінальну модель скану (без `+`). Масштабована правка не лягає на кадри, і `depthAgreement` (медіана |меш − LiDAR| > 3 см → `misaligned`) таке ловить. Обрізка модель не зсуває, тому працює.
-- **Прогрес і скасування.** Vision іде кадр за кадром із прогресом, окремою задачею поза головним потоком. Скасування — між кадрами.
-- **Текстура.** Атлас лишається той самий, тож файл майже не меншає. Наступний крок — перепекти атлас лише для об'єкта (більше текселів на ньому) або перебудувати меш із сирих даних у рамці об'єкта на повний бюджет трикутників.
+- **Location.** S17 Edit, "AI" section (experimental, for supporters): the "Cut out object" action. Available when the scan is Quick LiDAR and still has raw data (keyframes and LiDAR). After "Delete raw data", the action hides with an explanation. Not needed for Object Capture, where reconstruction already separates the object.
+- **As an edit.** Output is a `MeshEdit` "keep triangles" (a bitmask over the source mesh) in `EditHistory`. That makes "Undo" work just like crop and floor removal, and tapping the model changes the target. "Done" saves a new version (`addModel`, suffix `+edit`; the lab writes `+ai-object`). The original is never overwritten, though there is no UI yet to revert to an older version: older versions are only deleted along with the scan.
+- **Source mesh.** Start from the scan's original model (without `+`). A scaled edit no longer aligns with keyframes, which `depthAgreement` catches (median |mesh − LiDAR| > 3 cm → `misaligned`). Cropping does not shift the model, so it still works.
+- **Progress and cancellation.** Vision runs frame by frame with progress reporting in a background task off the main thread. Cancellation happens between frames.
+- **Texture.** The atlas stays the same, so file size barely shrinks. Next step: rebake the atlas for the kept object alone (more texels on the object) or reconstruct the mesh from raw data inside the object's bounding box at the full triangle budget.
 
-## Режими відмов
+## Failure modes
 
-| Випадок | Що буде | Що робити |
+| Case | What happens | Mitigation |
 |---|---|---|
-| Тонкі частини (ручка, дріт, ніжка тонша за ~5 мм) | піксель маски 256×192 на 0,5 м ≈ 2,4 мм. Межу маски Vision згладжує, тож тонке отримує пів голосу або менше й може піти. Злита модель 1 см такі частини втрачає й сама | маска з більшою роздільністю для тонкого; «повернути» натиском |
-| Прозоре (скло) | LiDAR його не бачить, у моделі його майже немає, тож чистити нічого | — (обмеження LiDAR, S-AI-1) |
-| Об'єкт більший за кадр (диван, авто) | Vision може не визнати його «переднім планом» або розбити на кілька екземплярів; трикутники біля краю кадру не голосують. S-AI-2b, синтетика: з 1,9 м Vision бачить диван у кожному кадрі (99,6 %); упритул — у 8 з 12, і «один предмет» рівно на порозі 50 % | знімати з 1–2 м дугою; ціль натиском; для великого — «Обрізати» |
-| Кілька предметів, що торкаються | Vision часто дає їм один екземпляр, тож лишаються разом | «Обрізати» або натиск, якщо екземпляри окремі |
-| Vision об'єднав предмет із річчю, що стоїть окремо (книжка за 11 см від фігурки) | після голосів це окремий шматок; далі за половину розміру предмета (≥ 5 см) — іде (S-AI-2b). Ближчий лишається | «Обрізати» |
-| Маска «розлилась» на опору | кільце столу біля основи | опорна площина (п. 4) |
-| Малий предмет (3–10 см) | злиття зливає нижній воксель зі столом: смуга завтовшки з крок губиться (на 1 см — 5–20 % площі малого предмета; вище неї лишається все) | «Висока» деталізація (5 мм), зйомка з 20–30 см |
-| Маска великого «розлилась» на сусідні меблі чи стіну (≈ 5 см) | у більшості кадрів сусід у масці, тож голоси його лишають (диван: тумба поруч 46 %, смуга стіни 8 %) | «Обрізати»; далі — правило «фонових площин» (S-AI-2b) |
-| Предмет зняли з одного боку (дуга < 30°) або коротким проходом уздовж | маршрут «простір», хоча це предмет | у лабораторії — Route: Object; обійти предмет або пройти вздовж довше |
-| Хибні маски на частині кадрів | переголосовуються (6 із 36 — без втрат) | — |
-| Рука в кадрі | маска людей знімає руку; без неї рука лишається разом з об'єктом | маска людей увімкнена за замовчуванням |
-| Скан кімнати: предмети в кадрі лише на частині обходу | «немає одного об'єкта» (`no_single_subject`), нічого не змінено | «Обмежити» перед записом або (пізніше) натиск на ціль |
-| Фокус промахнувся: осі не сходяться, фокус на столі чи стіні | ціль — спільний об'єкт, якщо він є в ≥ 50 % кадрів | — |
-| Vision не знайшов нічого в жодному кадрі | `no_instances`, нічого не змінено | — |
-| Модель не відповідає кадрам (масштаб, імпорт) | `misaligned`, нічого не змінено | брати оригінальну модель |
-| Скан без сирих даних | дія недоступна | — |
+| Thin parts (handle, wire, leg thinner than ~5 mm) | a 256×192 mask pixel at 0.5 m is ≈ 2.4 mm. Vision softens mask edges, so thin geometry gets half a vote or less and may disappear. A 1 cm fused model already loses such features on its own | higher-resolution mask for thin parts; tap to restore |
+| Transparent objects (glass) | LiDAR does not see them, so they barely exist in the model — nothing to clean | — (LiDAR limitation, S-AI-1) |
+| Object larger than the frame (sofa, car) | Vision may not treat it as "foreground" or may split it into multiple instances; triangles near frame edges do not vote. S-AI-2b synthetics: from 1.9 m Vision sees the sofa in every frame (99.6%); up close — in 8 of 12, leaving "one subject" right on the 50% threshold | scan from 1–2 m in an arc; tap target; use "Crop" for very large subjects |
+| Multiple touching objects | Vision often assigns them one instance, so they stay together | "Crop", or tap if instances are separate |
+| Vision merges object with a separate nearby item (book 11 cm from figurine) | after voting it becomes a separate piece; farther than half the object's size (≥ 5 cm) → dropped (S-AI-2b). Closer pieces stay | "Crop" |
+| Mask spills onto support surface | ring of table around the base | support plane (step 4) |
+| Small object (3–10 cm) | TSDF fusion blends the bottom voxel into the table: a strip one voxel thick is lost (at 1 cm, 5–20% of a small object's area; everything above it stays) | "High" detail (5 mm), scan from 20–30 cm |
+| Large object's mask spills onto adjacent furniture or wall (≈ 5 cm) | neighbor lies inside the mask in most frames, so votes keep it (sofa: 46% of adjacent cabinet, 8% wall strip) | "Crop"; next — "background planes" rule (S-AI-2b) |
+| Object scanned from one side only (arc < 30°) or a short pass along it | routes to "space" even though it is an object | Route: Object in lab; walk farther around or along the object |
+| Wrong masks in some frames | outvoted (6 of 36 frames — zero loss) | — |
+| Hand in frame | person mask removes the hand; without it, the hand stays attached to the object | person mask enabled by default |
+| Room scan: objects only visible during part of the sweep | "no single subject" (`no_single_subject`), nothing changed | use "Limit" before recording or (later) tap a target |
+| Focus missed: axes do not converge, focus lands on table or wall | target falls back to consensus subject if present in ≥ 50% of frames | — |
+| Vision finds nothing in any frame | `no_instances`, nothing changed | — |
+| Model does not align with frames (scaled, imported) | `misaligned`, nothing changed | use the original model |
+| Scan without raw data | action unavailable | — |
 
-## Наступні кроки
+## Next steps
 
-1. **Лабораторія на iPhone** (internal-збірка, TestFlight): 3–5 справжніх сканів Швидкого LiDAR **одного предмета** (на столі, на підлозі, тонкий, темний, з рукою в кадрі), обходячи його. Записати час на кадр (декодування, об'єкти, люди), загальний час і як виглядає `+ai-object` у переглядачі. Після прогону надіслати «Звіт для розробника» з «Додати сирі дані скану» для цього скану: прогін лабораторії їде з ним, і його можна повторити на Linux (`scripts/diag/ai-lab.sh`). Цифри й опис — сюди, без зображень і розмірів зі сканів.
-   **Що зняти для S-AI-2b** (Швидкий LiDAR, лабораторія з Route: Automatic; для кожного — чи вийшов «object», скільки лишилось, як виглядає):
-   - **малі**, «Висока» деталізація, обходячи на **20–30 см**: коробочка для каблучки або сірникова коробка, фігурка, чашка, гаманець, що лежить;
-   - **середні**, «Нормальна», **0,4–0,8 м**: ваза, взуття, рюкзак на підлозі;
-   - **великі**, «Нормальна», **1–2 м**: стілець посеред кімнати (обійти), диван або крісло біля стіни (дугою перед ним), і той самий диван упритул (пройти вздовж передньої сторони на ~0,6 м);
-   - **простір** (маршрут має бути «space»): кімнату обвести поглядом з одного місця; пройти кімнатою, ведучи поглядом по стінах; панорама за 2–3 кроки від дивана.
-2. **Маршрут:** звірити пороги (половина кадрів, 30°) на цих сканах. Якщо предмети, зняті з одного боку, ідуть у «простір», знизити кут або рахувати шлях камери вздовж предмета.
-3. **Великі з розлитою маскою:** якщо на справжніх сканах Vision розливається на стіну чи сусідні меблі, — правило «фонових площин» (лишена латка, що продовжує велику викинуту площину, іде).
-4. **Якщо ок — інтеграція в S17:**
-   - `MeshEdit` «лишити трикутники»;
-   - одна дія «AI-обробка» в секції «AI» для тих, хто підтримав: маршрут (`AIProcessingKind`) вирішує, «Вирізати предмет» чи чистити простір (S-AI-3);
-   - прогрес і скасування;
-   - натиск, щоб змінити ціль;
-   - рядки `uk`/`en`;
-   - позначка в «Деталях», що версію зроблено AI (P6, P7).
-5. **Маска людей:** якщо на пристрої вона така ж дорога, як на Mac (до половини часу), — `.fast` або лише тоді, коли в кадрі є людина.
-6. **Після очищення:**
-   - перепекти атлас лише для об'єкта;
-   - або перебудувати меш із сирих даних у рамці об'єкта на повний бюджет трикутників («Обробити знову» з маскою).
-7. **Версії:** UI, щоб повернутись до попередньої версії моделі. Зараз їх видно лише в маніфесті.
+1. **On-device lab on iPhone** (internal build, TestFlight): 3–5 real Quick LiDAR scans of a **single object** (on a table, on a floor, thin, dark, with a hand in frame) while walking around it. Record per-frame timings (decode, objects, people), total time, and how `+ai-object` looks in the viewer. Afterward, send "Report for the developer" with "Add raw scan data" for that scan: the lab run travels with it and can be replayed on Linux (`scripts/diag/ai-lab.sh`). Log metrics and observations here without storing images or dimensions from personal scans.
+   **What to capture for S-AI-2b** (Quick LiDAR, lab with Route: Automatic; for each, record whether it routed to "object", how much stayed, and how it looks):
+   - **small**, "High" detail, walking around at **20–30 cm**: ring box or matchbox, figurine, cup, flat wallet;
+   - **medium**, "Normal", **0.4–0.8 m**: vase, shoe, backpack on the floor;
+   - **large**, "Normal", **1–2 m**: chair in the middle of a room (walk around), sofa or armchair against a wall (arc in front), and the same sofa up close (walk along the front at ~0.6 m);
+   - **space** (must route to "space"): pan around a room from one spot; walk through a room sweeping along the walls; panorama 2–3 steps back from a sofa.
+2. **Routing:** verify the thresholds (half of frames, 30°) on those captures. If single-sided object scans route to "space", lower the angle threshold or account for camera travel along the object.
+3. **Large objects with mask spill:** if Vision spills onto walls or neighboring furniture on real scans, add the "background planes" rule (drop any kept patch that continues a large discarded plane).
+4. **If results look good — S17 integration:**
+   - `MeshEdit` "keep triangles";
+   - single "AI cleanup" action in the "AI" section for supporters: routing (`AIProcessingKind`) chooses between "Cut out object" and room cleanup (S-AI-3);
+   - progress and cancellation;
+   - tap to change target;
+   - `uk`/`en` strings;
+   - badge in "Details" marking that the version was created by AI (P6, P7).
+5. **Person mask:** if it is as expensive on device as on Mac (up to half the runtime), switch to `.fast` or run it only when a person is present.
+6. **Post-cleanup improvements:**
+   - rebake the texture atlas for the object alone;
+   - or rebuild the mesh from raw data inside the object's bounding box at the full triangle budget ("Reprocess" with mask).
+7. **Versions:** add UI to revert to an earlier model version. Currently older versions are only visible in the manifest.

@@ -1,260 +1,260 @@
-# Зйомка: об'єкт, ділянка, швидкий LiDAR (`App/Capture`)
+# Capture: Object, Area, Quick LiDAR (`App/Capture`)
 
-Флоу від кнопки «Сканувати» до пакета скану. Він охоплює екрани S03, S06–S12 і переривання S29. Режимів три: **Об'єкт** і **Ділянка** на `ObjectCaptureSession` (RealityKit) і **Швидкий LiDAR** на ARKit + Metal. Цей документ описує спільний флоу й Object Capture; Швидкий LiDAR (S12, злиття, сирі дані) — у [quick-lidar](quick-lidar.md). Спека: [2026-12-05-capture-flow](../specs/2026-12-05-capture-flow.md). Дизайн: [03 §8](../03-design-brief.md) і [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), аркуші 2, 7–10, 17. API звірено зі [спайком S1](../spikes/s1-object-capture.md).
+The flow from the **Scan** button to a scan bundle. It covers screens S03, S06–S12, and interruptions S29. There are three modes: **Object** and **Area** on `ObjectCaptureSession` (RealityKit), and **Quick LiDAR** on ARKit + Metal. This document describes the shared flow and Object Capture; Quick LiDAR (S12, fusion, raw data) is in [quick-lidar](quick-lidar.md). Spec: [2026-12-05-capture-flow](../specs/2026-12-05-capture-flow.md). Design: [03 §8](../03-design-brief.md) and [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), sheets 2, 7–10, 17. API verified against [spike S1](../spikes/s1-object-capture.md).
 
 ```mermaid
 flowchart LR
-  LIB["Бібліотека<br/>кнопка «Сканувати»"] -->|"CaptureFlowView(libraryRoot:onClose:)"| GATE
-  GATE["CaptureGate<br/>недоступно · S03 дозвіл · камера"] --> SCREEN["CaptureScreen<br/>рушій режиму · монітори · idle timer · гаптика"]
-  SCREEN --> MODEL["CaptureModel<br/>Об'єкт · Ділянка<br/>кроки · паузи · чип · пакет"]
-  SCREEN --> QL["QuickLidarModel<br/>Швидкий LiDAR (quick-lidar.md)"]
-  MODEL <-->|"hand-off у світчері"| QL
-  MODEL --> DRIVER["CaptureSessionDriving<br/>ObjectCaptureDriver (пристрій)<br/>FakeCaptureSession (тести)"]
-  MODEL --> CORE["ScanCore Capture*<br/>пріоритет чипів · підказки · лічильник · проходи · пороги · назви · статуси"]
-  MODEL -->|"&lt;UUID&gt;.scan"| BUNDLE[("пакет скану")]
-  MON["CaptureMonitors<br/>нагрів · заряд · місце · дзвінок · камера"] --> MODEL
+  LIB["Library<br/>Scan button"] -->|"CaptureFlowView(libraryRoot:onClose:)"| GATE
+  GATE["CaptureGate<br/>unavailable · S03 permission · camera"] --> SCREEN["CaptureScreen<br/>mode engine · monitors · idle timer · haptics"]
+  SCREEN --> MODEL["CaptureModel<br/>Object · Area<br/>steps · pauses · chip · bundle"]
+  SCREEN --> QL["QuickLidarModel<br/>Quick LiDAR (quick-lidar.md)"]
+  MODEL <-->|"hand-off in switcher"| QL
+  MODEL --> DRIVER["CaptureSessionDriving<br/>ObjectCaptureDriver (device)<br/>FakeCaptureSession (tests)"]
+  MODEL --> CORE["ScanCore Capture*<br/>chip priority · guidance · counter · passes · thresholds · names · statuses"]
+  MODEL -->|"&lt;UUID&gt;.scan"| BUNDLE[("scan bundle")]
+  MON["CaptureMonitors<br/>thermal · battery · storage · call · camera"] --> MODEL
   MON --> QL
 ```
 
-## Де що лежить
+## Where things live
 
-| Файл | Що робить |
+| File | Responsibility |
 |---|---|
-| `CaptureFlowView.swift` | Вхідна точка й контракт для бібліотеки. Містить `CaptureGate` (недоступно → S03 → камера), екран дозволу S03 і стан «Зйомка недоступна». |
-| `CaptureScreen.swift` | Вибирає рушій режиму (`CaptureEngine`: Object Capture або Швидкий LiDAR), створює модель і монітори, передає камеру між рушіями. Відповідає за idle timer (причина `.capture` в `IdleTimerGuard`, [processing](processing.md#екран-не-гасне)), гаптику, Magic Tap, діалог скасування, екрани пауз і збою. |
-| `CaptureCameraOverlays.swift` | Елементи поверх камери: S06 (світчер, картка режиму, затвор, Авто/Ручна), S08 (рамка), S09 (HUD), чип, картка підказки, банери. |
-| `CaptureTipsSheet.swift` | S07, чотири поради. |
-| `CaptureReviewViews.swift` | S10 «між проходами» і S11 «огляд». |
-| `CaptureModel.swift` | Машина станів флоу (`@MainActor @Observable`). |
-| `CaptureSessionDriving.swift` | Протокол сесії, її стани, збої й події. |
-| `ObjectCaptureDriver.swift` | Адаптер `ObjectCaptureSession`. Лише для пристрою: у Simulator його немає. |
-| `CaptureMonitors.swift` | Стежить за нагрівом, зарядом, вільним місцем, дзвінками й перериваннями камери. Звітує будь-якій моделі через `CaptureMonitorReporting`. |
-| `QuickLidar/` | Швидкий LiDAR: ARKit-камера, Metal-злиття, конвеєр, модель і екран S12 ([quick-lidar](quick-lidar.md)). |
-| `CaptureEnvironment.swift` | Пристрій, які режими доступні (Object Capture, ARKit-глибина), дозвіл камери, VoiceOver, гаптика, мініатюра. |
-| `CaptureL10n.swift`, `Capture.xcstrings` | Рядки: таблиця `Capture`, source `en`, переклад `uk`. |
-| `Packages/LidarkaCore/Sources/ScanCore/Capture*.swift` | Рішення без UI, тести на Linux. |
+| `CaptureFlowView.swift` | Entry point and contract for the library. Contains `CaptureGate` (unavailable → S03 → camera), permission screen S03, and the “Capture unavailable” state. |
+| `CaptureScreen.swift` | Selects the mode engine (`CaptureEngine`: Object Capture or Quick LiDAR), creates the model and monitors, and hands off the camera between engines. Owns the idle timer (reason `.capture` in `IdleTimerGuard`, [processing](processing.md#keeping-the-screen-awake)), haptics, Magic Tap, cancel dialog, pause screens, and failure states. |
+| `CaptureCameraOverlays.swift` | Camera overlays: S06 (switcher, mode card, shutter, Auto/Manual), S08 (bounding box), S09 (HUD), feedback chip, guidance card, banners. |
+| `CaptureTipsSheet.swift` | S07, four tips. |
+| `CaptureReviewViews.swift` | S10 “between passes” and S11 **Capture review**. |
+| `CaptureModel.swift` | Flow state machine (`@MainActor @Observable`). |
+| `CaptureSessionDriving.swift` | Session protocol, states, failures, and events. |
+| `ObjectCaptureDriver.swift` | `ObjectCaptureSession` adapter. Device-only: unavailable in the Simulator. |
+| `CaptureMonitors.swift` | Watches thermal state, battery, free storage, phone calls, and camera interruptions. Reports to any model via `CaptureMonitorReporting`. |
+| `QuickLidar/` | Quick LiDAR: ARKit camera, Metal fusion, pipeline, model, and screen S12 ([quick-lidar](quick-lidar.md)). |
+| `CaptureEnvironment.swift` | Device info, available modes (Object Capture, ARKit depth), camera permission, VoiceOver, haptics, thumbnail generation. |
+| `CaptureL10n.swift`, `Capture.xcstrings` | Copy: `Capture` table, source `en`, `uk` translation. |
+| `Packages/LidarkaCore/Sources/ScanCore/Capture*.swift` | UI-free decision logic, tested on Linux. |
 
-## Режими й рушії
+## Modes and engines
 
-Світчер S06 (аркуш 7) показує лише режими, які пристрій справді вміє. Об'єкт і Ділянка працюють на одній сесії Object Capture, а Швидкий LiDAR має власну ARKit-сесію.
+The S06 switcher (sheet 7) shows only the modes the device actually supports. **Object** and **Area** share one Object Capture session, while **Quick LiDAR** runs its own ARKit session.
 
-| Пристрій | Світчер | Перший режим |
+| Device | Switcher | Initial mode |
 |---|---|---|
-| Тир A: LiDAR + Object Capture (A14+) | «Об'єкт · Швидкий LiDAR · Ділянка» | останній використаний (`capture.lastMode`), інакше «Об'єкт» |
-| Тир B: LiDAR без Object Capture (iPad Pro 2020, A12Z) | немає, лише Швидкий LiDAR | Швидкий LiDAR |
-| Без LiDAR, Simulator | — | «Зйомка недоступна» |
+| Tier A: LiDAR + Object Capture (A14+) | “Object · Quick LiDAR · Area” | Last used (`capture.lastMode`), otherwise **Object** |
+| Tier B: LiDAR without Object Capture (iPad Pro 2020, A12Z) | None, Quick LiDAR only | **Quick LiDAR** |
+| No LiDAR, Simulator | — | “Capture unavailable” |
 
-Перемкнути режим можна тапом у світчері або свайпом по камері, але тільки до початку зйомки: в Object Capture — у кроці `aiming`, у Швидкому LiDAR — у `ready`. Об'єкт ↔ Ділянка лишаються в тій самій сесії. Перехід на інший рушій — це **hand-off**:
+Modes can be switched by tapping the switcher or swiping on the camera, but only before capture starts: in Object Capture during `aiming`, in Quick LiDAR during `ready`. Switching between Object and Area stays in the same session. Switching to the other engine is a **hand-off**:
 
 ```mermaid
 sequenceDiagram
-  actor U as Людина
+  actor U as User
   participant OC as CaptureModel (Object Capture)
   participant S as CaptureScreen
   participant QL as QuickLidarModel (ARKit)
-  U->>OC: світчер «Швидкий LiDAR»
-  OC->>OC: cancel() сесії, видалити порожній пакет, step = closed
+  U->>OC: switcher → Quick LiDAR
+  OC->>OC: cancel() session, delete empty bundle, step = closed
   OC->>S: onHandOff(.quickLidar)
-  S->>S: tearDown(): монітори, idle timer
-  S->>QL: open(.quickLidar): нова модель, start()
-  Note over QL: пакет з'явиться лише на «Запис»
-  U->>QL: світчер «Об'єкт» / «Ділянка»
+  S->>S: tearDown(): monitors, idle timer
+  S->>QL: open(.quickLidar): new model, start()
+  Note over QL: bundle is created only on Record
+  U->>QL: switcher → Object / Area
   QL->>QL: stop() ARKit
   QL->>S: onHandOff(.object)
-  S->>OC: open(.object): нова сесія Object Capture
+  S->>OC: open(.object): new Object Capture session
 ```
 
-Дві камери ніколи не працюють разом: стара сесія зупиняється до старту нової. Hand-off не закриває флоу (`onClose` не викликається), а `capture.lastMode` запам'ятовує новий режим.
+Two cameras never run simultaneously: the old session stops before the new one starts. Hand-off does not close the flow (`onClose` is not called), and `capture.lastMode` remembers the new mode.
 
-## Стани
+## States
 
 ```mermaid
 stateDiagram-v2
   [*] --> Gate
-  Gate --> Unsupported: жодного режиму (Simulator, без LiDAR)
-  Gate --> Permission: камера не дозволена
-  Permission --> Gate: дозволено / повернення з Налаштувань
-  Gate --> starting: камера дозволена
-  starting --> noRoom: вільно < 300 МБ
-  noRoom --> starting: «Спробувати знову»
-  starting --> aiming: сесія .ready (пакет уже створено)
-  aiming --> detecting: затвор, об'єкт (startDetecting)
-  detecting --> aiming: «Без рамки — це ділянка»
-  detecting --> capturing: «Почати зйомку»
-  aiming --> capturing: затвор, ділянка (startCapturing)
-  capturing --> betweenPasses: прохід завершено / «Завершити» (об'єкт)
-  capturing --> review: «Завершити» (ділянка)
-  betweenPasses --> aiming: «Ще коло», переворот (beginNewScanPassAfterFlip)
-  betweenPasses --> capturing: «Ще коло» вище / «Не перевертається?» (beginNewScanPass)
-  betweenPasses --> review: «Готово — швидка / повна модель»
-  review --> capturing: «Доснімати»
-  review --> betweenPasses: «Доснімати» після повного кола
-  review --> saving: «Обробити» / «Зберегти» (finish)
-  saving --> closed: пакет дописано, onClose(id)
-  capturing --> failed: збій сесії
-  failed --> review: «Зберегти зняте» (є кадри)
-  aiming --> closed: X / скасування → пакет видалено, onClose(nil)
-  capturing --> closed: скасування з підтвердженням
+  Gate --> Unsupported: no supported modes (Simulator, no LiDAR)
+  Gate --> Permission: camera not authorized
+  Permission --> Gate: granted / returned from Settings
+  Gate --> starting: camera authorized
+  starting --> noRoom: free space < 300 MB
+  noRoom --> starting: Try again
+  starting --> aiming: session .ready (bundle already created)
+  aiming --> detecting: shutter, Object (startDetecting)
+  detecting --> aiming: No box — it's an area
+  detecting --> capturing: Start capture
+  aiming --> capturing: shutter, Area (startCapturing)
+  capturing --> betweenPasses: pass completed / Finish (Object)
+  capturing --> review: Finish (Area)
+  betweenPasses --> aiming: Another lap, flip (beginNewScanPassAfterFlip)
+  betweenPasses --> capturing: Another lap from higher up / Can't be flipped? (beginNewScanPass)
+  betweenPasses --> review: Done — quick / full model
+  review --> capturing: Add shots
+  review --> betweenPasses: Add shots after a completed lap
+  review --> saving: Process / Save (finish)
+  saving --> closed: bundle finalized, onClose(id)
+  capturing --> failed: session failure
+  failed --> review: Save what was captured (frames exist)
+  aiming --> closed: X / cancel → bundle deleted, onClose(nil)
+  capturing --> closed: cancel with confirmation
   closed --> [*]
 ```
 
-`starting`, `aiming`, `detecting` і `capturing` — кроки камери. Над ними може стояти екран паузи (наступний розділ). У `betweenPasses` і `review` камера прихована, а сесія на `pause()`: Apple радить ставити сесію на паузу, коли `ObjectCaptureView` не на екрані.
+`starting`, `aiming`, `detecting`, and `capturing` are camera steps. A pause screen can sit on top of them (next section). In `betweenPasses` and `review`, the camera is hidden and the session is `pause()`d: Apple recommends pausing the session whenever `ObjectCaptureView` is off screen.
 
-Порядок викликів Object Capture, які робить модель:
+Sequence of Object Capture calls made by the model:
 
-| Крок | Виклик | Чого чекаємо |
+| Step | Call | What we wait for |
 |---|---|---|
-| старт | `start(imagesDirectory:configuration:)` раз на сесію: `checkpointDirectory`, `isOverCaptureEnabled = false` | `.ready` |
-| S06 → S08 | `startDetecting()`; `false` означає, що під ретиклом немає поверхні (чип «Наведи на предмет») | `.detecting` |
+| start | `start(imagesDirectory:configuration:)` once per session: `checkpointDirectory`, `isOverCaptureEnabled = false` | `.ready` |
+| S06 → S08 | `startDetecting()`; `false` means there is no surface under the reticle (“Point at the object” chip) | `.detecting` |
 | S08 → S09 | `startCapturing()` | `.capturing` |
-| ділянка | `startCapturing()` прямо з `.ready` | `.capturing` |
-| S10 | `beginNewScanPassAfterFlip()` (знову `.ready`, нова рамка) або `beginNewScanPass()` | — |
-| ручна зйомка | `requestImageCapture()` при `canRequestImageCapture`; `isAutoCaptureEnabled = false` | `numberOfShotsTaken` |
-| S11 «Обробити» | `finish()`: діє лише в `.capturing`; після перевороту модель спершу викликає `startCapturing()` | `.finishing` → `.completed` |
-| скасування | `cancel()` | `.failed(.cancelled)`, але не довше 3 с |
+| Area | `startCapturing()` straight from `.ready` | `.capturing` |
+| S10 | `beginNewScanPassAfterFlip()` (back to `.ready`, new box) or `beginNewScanPass()` | — |
+| manual capture | `requestImageCapture()` when `canRequestImageCapture`; `isAutoCaptureEnabled = false` | `numberOfShotsTaken` |
+| S11 “Process” | `finish()`: valid only in `.capturing`; after a flip the model calls `startCapturing()` first | `.finishing` → `.completed` |
+| cancel | `cancel()` | `.failed(.cancelled)`, capped at 3 s |
 
-`shouldPlayHaptics = false`: вібрацію (§10.8) відтворює флоу, з урахуванням налаштування «Тік на кадр».
+`shouldPlayHaptics = false`: the flow drives haptics itself (§10.8), respecting the “Frame haptics” setting.
 
-## Переривання (S29)
+## Interruptions (S29)
 
-У кожної паузи своя причина (`CapturePauseReason`). Кілька причин можуть діяти одночасно. На екрані показується найважливіша, а сесія відновлюється лише тоді, коли не лишилося жодної. Пріоритет: місце → нагрів → камера зайнята → дзвінок → згортання → пауза користувача → неактивність → поради.
+Each pause has its own reason (`CapturePauseReason`). Multiple reasons can be active at once. The screen displays the highest-priority one, and the session resumes only when none remain. Priority: storage → thermal → camera busy → call → background → user pause → inactive → tips.
 
-| Подія | Звідки знаємо | Що бачить людина | Сесія | Як виходимо |
+| Event | Source | What the user sees | Session | How we exit |
 |---|---|---|---|---|
-| Пауза | кнопка ⏸, Magic Tap | S09 «Пауза · прохід N з 3 · K кадрів збережено»: Продовжити / Завершити прохід / Скасувати | `pause()` | «Продовжити» |
-| Центр керування, банер | `scenePhase == .inactive` | нічого | `pause()` | сама, коли знову `.active` |
-| Згортання | `scenePhase == .background` | після повернення — екран паузи | `pause()`, прогрес записано | «Продовжити» |
-| Дзвінок | `CXCallObserver` + `scenePhase` | «Дзвінок» · Продовжити | `pause()` | «Продовжити» |
-| Нагрів `.serious` | `ProcessInfo.thermalState` | банер «Пристрій нагрівся. Якість прев'ю знижено.» · Зрозуміло | працює | банер можна закрити; зникає сам на `.fair` |
-| Нагрів `.critical` | те саме, або `videoDeviceNotAvailableDueToSystemPressure` | «Дай пристрою охолонути» без таймера | `pause()` | сама, коли стан повернувся до `.fair` чи нижче; `.serious` паузу не знімає |
-| Заряд ≤ 10 % | `UIDevice.batteryLevel` раз на 5 с, без зарядки | банер «Заряд N %» · Завершити | працює | зарядка або «Завершити» → S11 |
-| Місце < 1 ГБ | `volumeAvailableCapacityForImportantUsage` раз на 5 с | банер «Мало місця» | працює | — |
-| Місце < 300 МБ | те саме; на старті — екран «Замало місця» | «Місце закінчилось · K кадрів збережено» · Завершити зйомку | `pause()`, прогрес записано | лише S11; «Доснімати» вимкнено |
-| Камера зайнята | `AVCaptureSession.wasInterruptedNotification` (`videoDeviceInUseByAnotherClient`, Split View) | «Камера зайнята» · Спробувати знову | `pause()` | «Спробувати знову»; після `interruptionEnded` — звичайна пауза |
-| Трекінг втрачено | `cameraTracking != .normal` | блокувальний чип «Повернись туди, де зупинився» | працює | сама |
-| Збій сесії | `.failed(error)` | «Зйомку перервано» / «Камера зупинилась» / «Трекінг втрачено» · K кадрів збережено | закінчилась | «Зберегти зняте» → S11 без хмари точок, або «Скасувати» |
+| Pause | ⏸ button, Magic Tap | S09 “Paused · pass N of 3 · K frames saved”: Continue / End pass / Cancel capture | `pause()` | “Continue” |
+| Control Center, notification banner | `scenePhase == .inactive` | nothing | `pause()` | automatically once `.active` again |
+| Backgrounding | `scenePhase == .background` | pause screen on return | `pause()`, progress written | “Continue” |
+| Phone call | `CXCallObserver` + `scenePhase` | “Call” · Continue | `pause()` | “Continue” |
+| Thermal `.serious` | `ProcessInfo.thermalState` | banner “Device is hot. Preview quality is reduced.” · Got it | running | dismissible; disappears automatically at `.fair` |
+| Thermal `.critical` | same, or `videoDeviceNotAvailableDueToSystemPressure` | “Let the device cool down” with no timer | `pause()` | automatically once state drops to `.fair` or lower; `.serious` does not lift the pause |
+| Battery ≤ 10% | `UIDevice.batteryLevel` every 5 s, unplugged | banner “Battery N%” · Finish | running | plugging in or “Finish” → S11 |
+| Storage < 1 GB | `volumeAvailableCapacityForImportantUsage` every 5 s | banner “Low storage” | running | — |
+| Storage < 300 MB | same; on launch — “Not enough space” screen | “Out of space · K frames saved” · Finish capture | `pause()`, progress written | S11 only; “Add shots” disabled |
+| Camera in use | `AVCaptureSession.wasInterruptedNotification` (`videoDeviceInUseByAnotherClient`, Split View) | “Camera in use” · Try again | `pause()` | “Try again”; after `interruptionEnded`, becomes a regular pause |
+| Tracking lost | `cameraTracking != .normal` | blocking chip “Go back to where you stopped” | running | automatically |
+| Session failure | `.failed(error)` | “Capture interrupted” / “Camera stopped” / “Tracking lost” · K frames saved | ended | “Save what was captured” → S11 without point cloud, or “Cancel capture” |
 
-Чип показується один, за пріоритетом `CaptureIssue`: трекінг → темно → швидко → близько/далеко → поза кадром → мало світла → предмет не знайдено → кадрів досить. Чип тримається щонайменше 1 с; важливіший чип перебиває його одразу. Гаптика warning/error спрацьовує не частіше ніж раз на 2 с. VoiceOver оголошує кожен новий чип (блокувальні — з високим пріоритетом), кінець проходу й прогрес по чвертях (лише ділянка). Якщо проблема триває, чип поступається [підказці](#підказки-captureguidance).
+Only one chip is shown at a time, ordered by `CaptureIssue` priority: tracking → too dark → moving too fast → too close/too far → out of frame → low light → object not detected → enough shots. A chip stays up for at least 1 s; a higher-priority chip replaces it immediately. Warning/error haptics fire at most once every 2 s. VoiceOver announces every new chip (blocking ones at high priority), end of pass, and 25% progress milestones (Area only). If an issue persists, the chip yields to [guidance](#guidance-captureguidance).
 
-## HUD зйомки (S09): лічильник і кільце
+## Capture HUD (S09): counter and ring
 
-| Елемент | Що показує | Чому |
+| Element | What it shows | Why |
 |---|---|---|
-| Лічильник (`CaptureShotCounter`) | «16 кадрів»; від 80 % ліміту — «ще 30 до ліміту»; на ліміті — «200 кадрів — ліміт» і чип «Кадрів досить». VoiceOver біля ліміту читає обидва: «170 кадрів, ще 30 до ліміту» | `maximumNumberOfInputImages` — стеля, а не ціль. «16 / 200» читали як «треба 200 кадрів» |
-| Кільце (`CaptureProgress.ring`) | Об'єкт: кільця немає, слот лишається порожнім, щоб кнопки не з'їжджали. Ділянка: частка ліміту | Дайл Object Capture навколо предмета заповнюється за кутами огляду, а не за кадрами, і назовні віддає лише «коло завершено» (`userCompletedScanPass`). Колишня оцінка «третина ліміту на прохід» розходилась із дайлом і теж читалась як план по кадрах. Чесної цифри «кадрів на коло» немає, тож прогрес об'єкта — тільки дайл. У ділянки дайла немає, тому міра — ліміт |
+| Counter (`CaptureShotCounter`) | “16 frames”; from 80% of the limit — “30 left before the limit”; at the limit — “200 frames — the limit” and the “Enough shots” chip. Near the limit, VoiceOver reads both: “170 frames, 30 left before the limit” | `maximumNumberOfInputImages` is a ceiling, not a target. “16 / 200” was being misread as “you need 200 frames” |
+| Ring (`CaptureProgress.ring`) | Object: no ring, slot stays empty so buttons do not shift. Area: fraction of the limit | Object Capture's dial around the object fills by viewing angle rather than frame count, and only exposes “lap completed” (`userCompletedScanPass`). The old estimate (“one third of the limit per pass”) disagreed with the dial and also looked like a frame quota. There is no honest “frames per lap” number, so Object progress is the dial alone. Area has no dial, so the limit is the measure |
 
-## Між проходами (S10): рівні варіанти
+## Between passes (S10): equal options
 
-Рівня перед зйомкою немає. Після кожного проходу є два однакові рядки без «рекомендованого», і людина зупиняється, коли моделі досить. «Прохід N з 3» лишається: три проходи дають повну модель.
+There is no quality tier selection before capture. After each pass, two equal rows appear with no “recommended” label, so the user stops whenever the model is good enough. “Pass N of 3” remains: three passes yield a full model.
 
-| Рядок | Підпис | Дія |
+| Row | Subtitle | Action |
 |---|---|---|
-| «Готово — швидка модель» (після 3 проходів — «повна») | чого бракує (`gap`): «Без низу: дно лишиться відкритим» (ще не було перевернутого проходу з кадрами) · «Менше деталей» · «Усі три кола зняті» | `.finish` → S11 |
-| «Ще коло — точніша модель» | що додасть: «Поклади на бік — буде дно» · «Поклади на інший бік — більше деталей»; після `objectNotFlippable` — «Коло вище: для перевороту бракує фактури» | `lap`: `.flip`, після `objectNotFlippable` — `.higher` |
-| текстове посилання | «Не перевертається? Зніми коло вище» · «Все одно перевернути» | `otherLap` |
+| “Done — quick model” (after 3 passes — “Done — full model”) | what is missing (`gap`): “No bottom: it stays open” (no flipped pass with frames yet) · “Less detail” · “All three laps are in” | `.finish` → S11 |
+| “Another lap — more accurate model” | what it adds: “Lay it on its side: the model gets a bottom” · “Lay it on another side: more detail”; after `objectNotFlippable` — “A lap from higher up: too little texture to flip” | `lap`: `.flip`, after `objectNotFlippable` — `.higher` |
+| text link | “Can't be flipped? Do a lap from higher up” · “Flip it anyway” | `otherLap` |
 
-Логіка — `CapturePasses.betweenPasses` → `BetweenPassesPlan` (`lap`, `otherLap`, `gap`, `isPlanDone`). Заголовок: «Коло є! Що далі?»; якщо прохід завершили раніше — «Що далі?»; після трьох — «Усі кола є».
+Logic: `CapturePasses.betweenPasses` → `BetweenPassesPlan` (`lap`, `otherLap`, `gap`, `isPlanDone`). Title: “Lap done! What next?”; if the pass was ended early — “What next?”; after three laps — “All laps done”.
 
-## Підказки (`CaptureGuidance`)
+## Guidance (`CaptureGuidance`)
 
-Чип — миттєвий сигнал, і він мерехтить разом із feedback сесії. Коли проблема триває, замість чипа під лічильниками з'являється картка: що робити і чому. Картка одна, працює лише в S08 і S09.
+A chip is an instant signal and flickers with session feedback. When an issue persists, a card replaces the chip below the counters: what to do and why. Only one card is shown, active in S08 and S09.
 
 ```mermaid
 stateDiagram-v2
-  state "нічого (лише чип)" as idle
-  state "картка: що робити і чому" as hint
-  state "«Кадри не знімаються» + дія" as stalled
+  state "nothing (chip only)" as idle
+  state "card: what to do and why" as hint
+  state "No shots are being taken + action" as stalled
   [*] --> idle
-  idle --> hint: проблема триває ≥ 3 с (проміжки < 1,5 с її не переривають)
-  hint --> hint: важливіша проблема триває ≥ 3 с, а картка вже стоїть ≥ 4 с
-  hint --> idle: проблеми немає ≥ 1,5 с
-  idle --> stalled: автозйомка, ≥ 10 с без нового кадру
-  hint --> stalled: ≥ 10 с без нового кадру
-  stalled --> hint: новий кадр, проблема ще є
-  stalled --> idle: новий кадр, проблем немає
+  idle --> hint: issue lasts ≥ 3 s (gaps < 1.5 s do not reset it)
+  hint --> hint: higher-priority issue lasts ≥ 3 s, and card has shown ≥ 4 s
+  hint --> idle: issue absent ≥ 1.5 s
+  idle --> stalled: auto capture, ≥ 10 s without a new frame
+  hint --> stalled: ≥ 10 s without a new frame
+  stalled --> hint: new frame, issue still present
+  stalled --> idle: new frame, no issues
 ```
 
-| # | `CaptureIssue` | Заголовок | Пояснення |
+| # | `CaptureIssue` | Headline | Explanation |
 |---|---|---|---|
-| 1 | `trackingLost` | «Повернись туди, де зупинився» | «Наведи на те, що знімав останнім, і на мить завмри.» |
-| 2 | `tooDark` | «Більше світла» | «Надто темно для кадрів: увімкни лампу або перейди до вікна.» |
-| 3 | `lowLight` | «Більше світла» | «У сутінках модель вийде гіршою: …» |
-| 4 | `tooClose` | «Відійди на 30–50 см» | «Надто близько: камера не бачить предмет цілком.» |
-| 5 | `tooFar` | «Підійди ближче» | «Надто далеко: предмет має займати більшу частину кадру.» |
-| 6 | `movingTooFast` | «Повільніше» | «Кадри розмиваються: рухайся плавно, крок за кроком.» |
-| 7 | `outOfFrame` | «Повернись до предмета» | «Тримай предмет посередині кадру, поки обходиш.» |
-| 8 | `objectNotDetected` | «Наведи рамку на предмет» | «Кадри знімаються, лише коли камера бачить предмет.» |
+| 1 | `trackingLost` | “Go back to where you stopped” | “Aim at what you shot last and hold still for a moment.” |
+| 2 | `tooDark` | “More light” | “Too dark to take shots: turn on a lamp or move to a window.” |
+| 3 | `lowLight` | “More light” | “In dim light the model comes out worse: …” |
+| 4 | `tooClose` | “Move back to 30–50 cm” | “Too close: the camera can't see the whole object.” |
+| 5 | `tooFar` | “Move closer” | “Too far: the object should fill most of the frame.” |
+| 6 | `movingTooFast` | “Slow down” | “Shots blur: move smoothly, a step at a time.” |
+| 7 | `outOfFrame` | “Aim at the object” | “Keep the object in the middle of the frame as you walk.” |
+| 8 | `objectNotDetected` | “Aim the box at the object” | “Shots are taken only while the camera sees the object.” |
 
-- **Порядок** інший, ніж у чипа, і це навмисно: спершу світло, потім відстань, рух і наведення. Раніша проблема часто спричиняє пізнішу: у темряві предмет не знаходиться, а надто близько він вилазить із кадру.
-- **`objectNotDetected` у S09.** Чипа для нього там немає, бо рамку вже задано, але без предмета в кадрі кадри не знімаються. Журнал саме такий: хвилина `objectNotDetected`, по ньому мерехтять `lowLight`, `tooClose`, `movingTooFast`, лише 16 кадрів і жодного пояснення.
-- **Зупинка.** Умови: автозйомка, кадрів менше за ліміт, ≥ 10 с без нового кадру. Тоді картка «Кадри не знімаються» і дія для причини, а якщо сесія нічого не повідомляє — «Повільно обходь предмет: кожен кадр — з нового ракурсу». У ручному режимі зупинки не буває.
-- Пауза, S10 і S11 скидають підказку й годинник.
-- Поки картка на екрані, чип ховається. Видно лише блокувальний чип про іншу проблему (трекінг, темрява).
-- VoiceOver оголошує нову картку й початок зупинки (зупинку — з високим пріоритетом).
-- Журнал: `capture_hint` (`issue`, `stalled`, `shots`; зупинка — `warning`) і `capture_hint_end` ([diagnostics](diagnostics.md)).
-- Пороги задає `CaptureGuidanceTracker`: `persistAfter` 3 с, `gapTolerance` 1,5 с, `minimumDisplay` 4 с, `stallAfter` 10 с.
+- **Priority order** intentionally differs from chips: light first, then distance, motion, and aiming. An earlier issue often causes a later one: in the dark the object is not detected, and too close it spills out of frame.
+- **`objectNotDetected` in S09.** There is no chip for it there because the bounding box is already placed, yet shots stop if the object leaves view. Real logs showed exactly this: a full minute of `objectNotDetected` with `lowLight`, `tooClose`, and `movingTooFast` flickering over it, only 16 frames taken, and zero explanation.
+- **Stall.** Triggered when auto capture is on, frame count is below the limit, and ≥ 10 s pass with no new frame. Shows the card “No shots are being taken” plus the action for the underlying issue, or — if the session reports nothing — “Walk slowly around the object: each shot needs a new angle.” Stalls never fire in Manual mode.
+- Pause, S10, and S11 reset the guidance card and timer.
+- While a card is on screen, the chip is hidden. Only a blocking chip for a different issue (tracking, darkness) stays visible.
+- VoiceOver announces new cards and the start of a stall (stalls at high priority).
+- Logging: `capture_hint` (`issue`, `stalled`, `shots`; stall logged as `warning`) and `capture_hint_end` ([diagnostics](diagnostics.md)).
+- Thresholds are configured in `CaptureGuidanceTracker`: `persistAfter` 3 s, `gapTolerance` 1.5 s, `minimumDisplay` 4 s, `stallAfter` 10 s.
 
-## Контракт даних
+## Data contract
 
-Пакет `<UUID>.scan` створюється в `libraryRoot`, щойно стартує сесія камери: Object Capture отримує теки в `start`. Розкладку визначає `ScanBundle`.
+A `<UUID>.scan` bundle is created in `libraryRoot` as soon as the camera session starts: Object Capture needs its folders in `start`. Layout is defined by `ScanBundle`.
 
-| Момент | `status` | Що в пакеті |
+| Moment | `status` | Bundle contents |
 |---|---|---|
-| старт сесії | `.capturing` | `manifest.json` (назва «Скан 5 груд., 14:32», режим, пристрій); порожні `capture/images/` і `capture/checkpoint/` |
-| зйомка | `.capturing` | кадри від Object Capture; `capture` (кадри, проходи, тривалість) оновлюється на старті зйомки, кожні 25 кадрів, наприкінці проходу, на паузі й згортанні |
-| S11 «На пристрої» | `.processing` | фінальні `capture` і назва, `thumbnail.jpg` (кадр № 4, 512 px по довшій стороні, JPEG 0,8); пакет забирає черга обробки |
-| S11 «Пізніше» | `.captured` | те саме, обробка вручну пізніше |
-| після збою сесії | вибір S11 | те саме + `failure = {code: "capture-interrupted", message}`; checkpoint очищено, бо він може бути неповним |
-| скасування | — | пакет видалено, `onClose(nil)` |
-| креш, згортання назавжди | `.capturing` | кадри на диску; бібліотека бачить незавершену зйомку з `capture` |
+| session start | `.capturing` | `manifest.json` (name “Scan Dec 5, 14:32”, mode, device); empty `capture/images/` and `capture/checkpoint/` |
+| capturing | `.capturing` | frames written by Object Capture; `capture` (frames, passes, duration) updated on capture start, every 25 frames, end of pass, pause, and backgrounding |
+| S11 “On device” | `.processing` | final `capture` and name, `thumbnail.jpg` (frame #4, 512 px long edge, JPEG 0.8); bundle picked up by the processing queue |
+| S11 “Later” | `.captured` | same, processed manually later |
+| after session failure | S11 choice | same + `failure = {code: "capture-interrupted", message}`; checkpoint cleared because it may be incomplete |
+| cancel | — | bundle deleted, `onClose(nil)` |
+| crash, killed in background | `.capturing` | frames on disk; library sees an incomplete capture with `capture` stats |
 
-- Пакет без жодного кадру нічого не зберігає. Якщо закрити камеру до першого кадру, пакет видаляється без питань. Порожні `.capturing`-залишки після крешу прибираються під час наступного старту флоу (`CaptureLeftovers`).
-- Назва за замовчуванням записується на старті, підставляється в поле S11 як підказка й обрізається до 80 символів.
-- Значення в S11 за замовчуванням береться з `AppSettings.Key.processingQuality`: `on-device` / `later`. Якщо налаштування немає, це «На пристрої».
-- Власні ключі флоу (`CaptureFlowKeys`): `capture.lastMode` — режим, з якого почнеться наступна зйомка; `capture.modeCardsDismissed` — режими, для яких закрито картку «для чого режим»; `capture.quickLidarDetail` — остання деталізація Швидкого LiDAR («Звичайна» / «Висока»). Спільні ключі з `AppSettings`: `capture.auto`, `capture.shotHaptics`, `capture.tipsDismissed`.
+- A bundle with zero frames saves nothing. Closing the camera before the first frame deletes the bundle without prompting. Empty `.capturing` leftovers from crashes are cleaned up on the next flow launch (`CaptureLeftovers`).
+- The default name is written at start, pre-filled as placeholder/default in S11, and capped at 80 characters.
+- The default choice in S11 comes from `AppSettings.Key.processingQuality`: `on-device` / `later`. If unset, defaults to “On device”.
+- Flow-specific keys (`CaptureFlowKeys`): `capture.lastMode` — mode opened on next launch; `capture.modeCardsDismissed` — modes whose “what this mode is for” card was dismissed; `capture.quickLidarDetail` — last Quick LiDAR detail level (“Normal” / “High”). Shared keys from `AppSettings`: `capture.auto`, `capture.shotHaptics`, `capture.tipsDismissed`.
 
-## Відхилення від дизайну
+## Deviations from the design
 
-- **Без «Максимум на Mac»:** компаньйона ще немає. Без покриття у %, без «мало кадрів знизу» і без аудіо-тонів покриття: API не віддає покриття. S11 замість цього попереджає про «мало кадрів» (< 30) і «один прохід — дно відкрите».
-- **Лічильник** (аркуш 8) показує «16 кадрів», а не «84 / 200». Ліміт з'являється лише від 80 % (див. [HUD](#hud-зйомки-s09-лічильник-і-кільце)).
-- **Кільце прогресу** (аркуш 8) є лише в ділянці. В об'єкті слот порожній, а прогрес показує дайл `ObjectCaptureView`. Тому й прогрес по 25 % для VoiceOver (бриф §11) звучить лише в ділянці, а екран паузи (аркуш 9) в об'єкті показує ⏸ замість «64 %». У ручному режимі на місці кільця стоїть затвор.
-- **S10** (аркуш 10, бриф S10). Замість «Перевернути» (біла, рекомендовано) · «Не перевертається» · «Завершити зйомку» — два однакові рядки «Готово — швидка модель» / «Ще коло — точніша модель» і текстове посилання на інший вид кола. Заголовок «Коло є! Що далі?» замість «Коло є! Переверни предмет на бік». Так вирішив власник: рівні варіанти замість вибору перед зйомкою.
-- **Картка підказки** під лічильниками в PDF відсутня. Вона зроблена в стилі `Banner`, як банери S29.
-- **Без «середнього» тіку на сегмент дуги:** сесія не повідомляє про сегменти.
-- **Без попередження «ділянка > 2 м»:** розміру сцени немає. Без мініатюри останнього скану в S06.
-- **Нагрів `.critical` без таймера:** зйомка продовжиться сама, щойно `thermalState` повернеться до `.fair` (правка 1 з [05](../05-design-review.md)).
-- **S11 до `finish()`:** огляд показує хмару точок живої сесії, тож «Доснімати» можна натиснути до збереження. Після збою сесії огляд працює без хмари точок.
-- **Авто/Ручна** діє в межах однієї зйомки: стартове значення береться з налаштувань, назад не записується.
+- **No “Maximum on Mac”:** the companion app does not exist yet. No coverage %, no “few frames from underneath”, and no coverage audio tones: the API does not expose coverage. Instead, S11 warns about “Few frames” (< 30) and “One pass: the bottom stays open”.
+- **Counter** (sheet 8) displays “16 frames” instead of “84 / 200”. The limit appears only from 80% onward (see [HUD](#capture-hud-s09-counter-and-ring)).
+- **Progress ring** (sheet 8) appears only in Area. In Object the slot stays empty and progress is shown by `ObjectCaptureView`'s dial. Consequently, VoiceOver 25% announcements (brief §11) fire only in Area, and the pause screen (sheet 9) shows ⏸ instead of “64%” in Object. In Manual mode, the shutter replaces the ring.
+- **S10** (sheet 10, brief S10). Instead of “Flip” (white, recommended) · “Can't flip” · “Finish capture”, there are two equal rows (“Done — quick model” / “Another lap — more accurate model”) and a text link for the alternative lap type. Headline is “Lap done! What next?” instead of “Lap done! Lay the object on its side.” Product owner's decision: equal choices instead of picking a tier before capture.
+- **Guidance card** below the counters is absent from the PDF. Styled after `Banner`, matching S29 banners.
+- **No “medium” haptic tick per arc segment:** the session does not report segments.
+- **No “area > 2 m” warning:** scene size is unavailable. No last-scan thumbnail in S06.
+- **Thermal `.critical` without a timer:** capture resumes automatically as soon as `thermalState` returns to `.fair` (fix 1 from [05](../05-design-review.md)).
+- **S11 before `finish()`:** review displays the live session's point cloud, so “Add shots” works before saving. After a session failure, review works without the point cloud.
+- **Auto/Manual** applies only to the current capture: initial value comes from Settings and is not written back.
 
-## Перевірка
+## Verification
 
-- `scripts/swift-linux.sh test` — тести рішень ScanCore `Capture*`: пріоритет і утримання чипа, підказки (тривалість, проміжки, утримання, зупинка, хвилина з журналу), лічильник, кільце, вибір S10, проходи й переворот, пороги, паузи, назви, переходи статусу, кадр для мініатюри, залишки.
-- `bash scripts/remote-xcode/remote-xcode.sh run test`. Набори `AppTests/Capture*`:
-  - модель на фейковій сесії: пакет, статуси, проходи, швидка модель після одного проходу, лічильник, кільце, підказки й зупинка, ділянка, скасування, збій, місце, переривання;
-  - рендер усіх кроків до `accessibility5`;
-  - на Simulator — стан «недоступно»;
-  - String Catalog: `uk`-покриття, плюралі, ключі коду = ключі каталогу;
-  - мініатюра 512 px.
-- Швидкий LiDAR і hand-off між рушіями — набори `QuickLidar*`, `LidarReplayEngineTests` ([quick-lidar § Перевірка](quick-lidar.md#перевірка)).
+- `scripts/swift-linux.sh test` — `ScanCore` `Capture*` decision tests: chip priority and dwell time, guidance (persistence, gaps, hold duration, stall, minute-long log replay), counter, ring, S10 options, passes and flip logic, thresholds, pauses, naming, status transitions, thumbnail frame selection, leftovers.
+- `bash scripts/remote-xcode/remote-xcode.sh run test`. `AppTests/Capture*` suites:
+  - model against a fake session: bundle, statuses, passes, quick model after one pass, counter, ring, guidance and stall, Area, cancellation, failure, storage, interruptions;
+  - rendering of all steps up to `accessibility5`;
+  - “unavailable” state in the Simulator;
+  - String Catalog: `uk` coverage, plurals, code keys = catalog keys;
+  - 512 px thumbnail.
+- Quick LiDAR and engine hand-off — `QuickLidar*`, `LidarReplayEngineTests` suites ([quick-lidar § Verification](quick-lidar.md#verification)).
 
-### Чекліст на пристрої (iPhone з LiDAR, iOS 26)
+### On-device checklist (LiDAR iPhone, iOS 26)
 
-Simulator цього не перевірить: Object Capture там немає.
+The Simulator cannot verify this because Object Capture is absent there.
 
-1. **Дозвіл.** Чиста установка → «Сканувати» → S03 → «Продовжити» → системний запит → камера. Відмовити → «Немає доступу до камери» → «Відкрити Налаштування» → увімкнути → повернутися: камера відкрилась.
-2. **Поради.** Перший вхід: S07 відкрились самі, камера стоїть. «Більше не показувати» → наступна зйомка без порад; «?» відкриває їх.
-3. **Режими.** Світчер «Об'єкт · Швидкий LiDAR · Ділянка», свайп по камері міняє режим (selection-тік). Картка «для чого режим» закривається хрестиком і більше не з'являється. Закрити й відкрити камеру: режим запам'ятався. Об'єкт → Швидкий LiDAR → Об'єкт: камера перемикається, а в бібліотеці не з'являється порожній скан. Перевірка самого S12 — [спайк S2](../spikes/s2-metal-tsdf.md).
-4. **Об'єкт.** Затвор → рамка (S08) → «Почати зйомку» → чипи «Повільніше», «Більше світла», «Ближче»/«Далі» з'являються по одному. Лічильник «N кадрів» без «/ 200», кільця немає. Тік на кадр (і без нього, якщо вимкнено в Налаштуваннях). Коло → success-гаптика → S10: два однакові рядки → «Ще коло — точніша модель» → нова рамка → коло → «Не перевертається? Зніми коло вище» → коло → «Усі кола є» → «Готово — повна модель» → S11 з хмарою точок. «Обробити» → у бібліотеці скан `processing` з мініатюрою.
-5. **Швидка модель.** Одне коло → «Готово — швидка модель» («Без низу») → S11 з «Один прохід: дно лишиться відкритим».
-6. **Не перевертається.** Глянцевий або однотонний предмет: після кола «Ще коло» веде вище («Коло вище: для перевороту бракує фактури»), а посилання каже «Все одно перевернути».
-7. **Підказки.** Тьмяна кімната → через ~3 с картка «Більше світла». Підійти впритул → «Відійди на 30–50 см». Відвести камеру від предмета на 10 с → «Кадри не знімаються · Наведи рамку на предмет». Картка не блимає і зникає за ~1,5 с після виправлення. Біля ліміту лічильник показує «ще N до ліміту».
-8. **Ділянка.** «Без рамки — це ділянка» з S08 → підказка про перекриття 70 % → затвор → зйомка → «Завершити» → S11 → «Пізніше» → скан `captured`.
-9. **Ручна.** Перемкнути на «Ручна» → кадри знімаються лише затвором; лічильник «N кадрів» росте; картки «Кадри не знімаються» немає.
-10. **Пауза й VoiceOver.** ⏸ → екран паузи → «Продовжити». З VoiceOver: оголошуються чипи, картки підказок, «Прохід 1 завершено», прогрес по 25 % (ділянка); Magic Tap (подвійний тап двома пальцями) ставить на паузу.
-11. **Згортання й дзвінок.** Посеред кола згорнути → повернутися → екран паузи, кадри на місці. Подзвонити на телефон → екран дзвінку → «Продовжити».
-12. **Камера зайнята.** iPad: Split View з іншим застосунком з камерою → «Камера зайнята». *Не перевірено:* чи надсилає стек Object Capture `AVCaptureSession.wasInterruptedNotification`. Якщо ні, сесія впаде і спрацює гілка «збій сесії».
-13. **Нагрів.** Тривала зйомка на сонці або під навантаженням: `.serious` → банер; `.critical` → «Дай пристрою охолонути»; після охолодження зйомка продовжується сама.
-14. **Заряд і місце.** Заряд ≤ 10 % без кабелю → банер «Завершити». Заповнити диск до < 1 ГБ → банер; < 300 МБ → «Місце закінчилось» → «Завершити зйомку».
-15. **Креш.** Посеред зйомки вбити застосунок з перемикача → перезапуск: у бібліотеці незавершена зйомка з кадрами, `status = capturing`.
-16. **Скасування.** X після кадрів → «Скасувати зйомку?» → «Видалити зйомку»: пакет зник. X до першого кадру закриває без питань і без пакета.
-17. **Великий шрифт.** Розмір тексту XXXL і Accessibility: HUD не перекриває камеру; S10/S11 прокручуються. Reduce Motion: чипи без пружин.
+1. **Permission.** Fresh install → **Scan** → S03 → **Continue** → system prompt → camera. Deny → “No camera access” → **Open Settings** → enable → return: camera opens.
+2. **Tips.** First entry: S07 opens automatically while camera waits. **Don't show again** → next launch skips tips; “?” reopens them.
+3. **Modes.** Switcher “Object · Quick LiDAR · Area”, swiping on the camera switches modes (selection haptic). Dismissing the “what this mode is for” card via × hides it permanently. Close and reopen camera: mode is remembered. Object → Quick LiDAR → Object: camera switches cleanly without leaving an empty scan in the library. S12 checks — [spike S2](../spikes/s2-metal-tsdf.md).
+4. **Object.** Shutter → bounding box (S08) → **Start capture** → chips “Slow down”, “More light”, “Move closer”/“Move back” appear one at a time. Counter reads “N frames” without “/ 200”, no ring. Haptic tick per frame (and silent when disabled in Settings). Lap → success haptic → S10: two equal rows → **Another lap — more accurate model** → new box → lap → **Can't be flipped? Do a lap from higher up** → lap → “All laps done” → **Done — full model** → S11 with point cloud. **Process** → library shows a `processing` scan with thumbnail.
+5. **Quick model.** One lap → **Done — quick model** (“No bottom”) → S11 with “One pass: the bottom stays open”.
+6. **Not flippable.** Glossy or plain object: after the lap, “Another lap” directs higher (“A lap from higher up: too little texture to flip”), and the link reads “Flip it anyway”.
+7. **Guidance.** Dim room → after ~3 s, “More light” card. Move right up to the object → “Move back to 30–50 cm”. Point camera away for 10 s → “No shots are being taken · Aim the box at the object”. Card does not flicker and clears ~1.5 s after fixing the issue. Near the limit, counter shows “N left before the limit”.
+8. **Area.** **No box — it's an area** from S08 → 70% overlap hint → shutter → capture → **Finish** → S11 → **Later** → `captured` scan.
+9. **Manual.** Switch to **Manual** → frames capture only on shutter tap; “N frames” counter increments; “No shots are being taken” card never appears.
+10. **Pause and VoiceOver.** ⏸ → pause screen → **Continue**. With VoiceOver: chips, guidance cards, “Pass 1 done”, and 25% progress milestones (Area) are announced; Magic Tap (two-finger double tap) pauses.
+11. **Backgrounding and phone call.** Mid-lap background → return → pause screen, frames intact. Call the phone → call screen → **Continue**.
+12. **Camera in use.** iPad: Split View with another camera app → “Camera in use”. *Unverified:* whether the Object Capture stack posts `AVCaptureSession.wasInterruptedNotification`. If not, the session fails and triggers the session failure branch.
+13. **Thermal.** Extended capture in sunlight or under load: `.serious` → banner; `.critical` → “Let the device cool down”; resumes automatically after cooling.
+14. **Battery and storage.** Battery ≤ 10% unplugged → “Finish” banner. Fill disk to < 1 GB → banner; < 300 MB → “Out of space” → **Finish capture**.
+15. **Crash.** Force-quit mid-capture from the app switcher → relaunch: library shows an incomplete capture with frames, `status = capturing`.
+16. **Cancellation.** X after taking frames → “Cancel the capture?” → **Delete capture**: bundle removed. X before the first frame closes immediately with no prompt and no bundle.
+17. **Large text.** Text size XXXL and Accessibility: HUD does not obscure the camera; S10/S11 scroll cleanly. Reduce Motion: chips animate without springs.

@@ -1,102 +1,102 @@
-# AI-обробка й версії моделі
+# AI cleanup and model versions
 
-**AI-обробка** (AI cleanup) — одна дія в переглядачі, яка сама розпізнає скан і робить те, що йому пасує:
+**AI cleanup** is a single action in the viewer that automatically recognizes the scan and applies what fits:
 
-- **предмет** — «Вирізати предмет»: лишає сам предмет, без столу, кімнати навколо й рук;
-- **кімната** — «Очистити простір»: прибирає людей і те, що рухалось під час сканування, вирівнює стіни й підлогу, закриває дрібні дірки й прибирає зайві шматки.
+- **object** — **Cut out object**: keeps only the object itself, without the table, surrounding room, or hands;
+- **room** — **Clean up space**: removes people and anything that moved during scanning, straightens walls and the floor, fills small holes, and removes loose fragments.
 
-Результат — **нова версія моделі**, яка стає поточною. Оригінал не змінюється ніколи, до нього можна повернутися в «Деталі» › «Версії моделі».
+The result is a **new model version**, which becomes the current one. The original is never modified; you can return to it anytime in **Details › Model versions**.
 
-Усе працює **на пристрої**, на Neural Engine, без інтернету: нічого не завантажується, без акаунта й хмари. Ваги моделей не потрібні, бо Vision вбудований в iOS.
+Everything runs **on-device**, on the Neural Engine, offline: nothing is uploaded, with no account and no cloud. No model weights need to be bundled because Vision is built into iOS.
 
-У 1.0 AI-обробка — **ранній доступ для підтримувачів**: подяка за [добровільну підтримку](support-purchase.md#для-підтримувачів), а не платна функція. Усі основні функції лишаються безкоштовними.
+In 1.0, AI cleanup is **early access for supporters**: a thank-you for [voluntary support](support-purchase.md#for-supporters), not a paid feature. Every core feature stays free.
 
-## Як запустити
+## How to run
 
-1. Відкрий скан **«Швидкий LiDAR»** у переглядачі.
-2. Внизу **«AI-обробка»** (en: **AI cleanup**) → **«Почати»** (**Start**). Аркуш займає рівно стільки, скільки потрібно поточному кроку, тож модель лишається видно; потягни вгору, щоб розгорнути.
-3. Іде розпізнавання: «Розпізнаємо скан: кадр 12 з 48», далі «Вирізаємо предмет…» або «Очищаємо простір…», потім «Зберігаємо нову версію…». Екран не гасне. **«Скасувати»** (**Cancel**) зупиняє обробку на наступному кадрі, і модель лишається як була.
-4. Наприкінці — що саме зроблено: «Предмет вирізано» і яку частку моделі прибрано, або список змін у кімнаті. Переглядач одразу показує нову версію.
+1. Open a **Quick LiDAR** scan in the viewer.
+2. At the bottom, tap **AI cleanup** → **Start**. The sheet sizes itself to fit only the current step so the model remains visible; drag up to expand.
+3. Recognition runs: “Recognising the scan: frame 12 of 48”, then “Cutting out the object…” or “Cleaning up the space…”, followed by “Saving the new version…”. The screen stays awake. **Cancel** stops processing at the next frame, leaving the model untouched.
+4. At the end, the sheet summarizes what was done: “Object cut out” and the share of the model removed, or a list of changes in the room. The viewer immediately displays the new version.
 
-Якщо нема чого робити, нова версія не з'являється, а екран каже чому: «Нема чого очищати» (у кімнаті немає людей, рухомого чи нерівностей) або «Не розпізнано» (немає ні одного предмета, ні стін і підлоги кімнати).
+If there is nothing to do, no new version is created and the screen explains why: “Nothing to clean up” (the room has no people, moving objects, or uneven surfaces) or “Nothing recognised” (neither a single object nor a room's walls and floor were found).
 
 ```mermaid
 flowchart TD
-  A["Переглядач › «AI-обробка»"] --> G{"Підтримувач?"}
-  G -->|ні| E["«Ранній доступ для підтримувачів»<br/>що це, і «Про підтримку»"]
-  G -->|так| C{"Скан «Швидкий LiDAR»<br/>із сирими даними?"}
-  C -->|ні| W["Одне речення, чому ні"]
-  C -->|так| S["«Почати»: Vision на кожному кадрі"]
-  S --> K{"Предмет чи простір?"}
-  K -->|предмет| O["Вирізати предмет"]
-  K -->|простір| P["Очистити простір"]
-  O --> V["Нова версія моделі, поточна<br/>оригінал лишається"]
+  A["Viewer › AI cleanup"] --> G{"Supporter?"}
+  G -->|no| E["Early access for supporters<br/>what it is, and About support"]
+  G -->|yes| C{"Quick LiDAR scan<br/>with raw data?"}
+  C -->|no| W["One sentence explaining why not"]
+  C -->|yes| S["Start: Vision on every frame"]
+  S --> K{"Object or space?"}
+  K -->|object| O["Cut out object"]
+  K -->|space| P["Clean up space"]
+  O --> V["New model version, set as current<br/>original stays"]
   P --> V
-  O -.->|нічого не знайдено| N["Модель як була"]
-  P -.->|нема чого чистити| N
+  O -.->|nothing found| N["Model untouched"]
+  P -.->|nothing to clean up| N
 ```
 
-**Предмет чи простір** вирішують правила маршруту ([S-AI-2b](../spikes/s-ai-2-object-cleanup.md#маршрут-предмет-чи-простір)): предмет — коли один предмет є щонайменше в половині кадрів, його тримали посередині, обійшли (≥ 30°) і камера була поза ним. Інакше — простір.
+**Object vs. space** is decided by the routing rules ([S-AI-2b](../spikes/s-ai-2-object-cleanup.md#routing-object-or-space)): object when a single object appears in at least half of the frames, was kept centered, was walked around (≥ 30°), and the camera stayed outside it. Otherwise, space.
 
-## Хто бачить і коли не працює
+## Visibility and when it cannot run
 
-| Хто | Що в переглядачі |
+| Who | What appears in the viewer |
 |---|---|
-| Ще не підтримує | кнопка «AI-обробка» є на кожній моделі; відкриває пояснення, «Ранній доступ для підтримувачів» і «Про підтримку» (екран «Підтримати проєкт»). Нічого не запускається |
-| Підтримувач | кнопка запускає обробку, якщо скан підходить; інакше одне речення, чому ні |
-| Підтримувач, перемикач вимкнено | кнопки немає. Перемикач «AI-обробка» — у «Для підтримувачів» › «Експериментальні функції», увімкнений, доки його не вимкнуть |
+| Not yet a supporter | The **AI cleanup** button is shown on every model; tapping it opens an explanation, “Early access for supporters”, and **About support** (the **Support the project** screen). Nothing runs |
+| Supporter | The button runs cleanup if the scan is eligible; otherwise it explains in one sentence why not |
+| Supporter, toggle off | The button is hidden. The **AI cleanup** toggle is in **For supporters › Experimental features** and stays on until switched off |
 
-| Чому не запускається | Що зробити |
+| Why it cannot run | What to do |
 |---|---|
-| Не «Швидкий LiDAR» з Lidarka (Object, імпорт, демо) | AI-обробці потрібні кадри й глибина LiDAR, які має лише «Швидкий LiDAR» |
-| Сирі дані видалено | без них не працює; «Видалити сирі дані» в Деталях вимикає й AI-обробку |
-| Скан ще обробляється | дочекатися кінця |
-| Немає оригінальної моделі | AI-обробка починає саме з неї |
+| Not a Quick LiDAR scan from Lidarka (Object, import, demo) | AI cleanup requires the keyframes and LiDAR depth that only Quick LiDAR captures |
+| Raw data deleted | Cannot run without it; **Delete raw data** in Details also disables AI cleanup |
+| Scan is still processing | Wait until processing finishes |
+| Original model is missing | AI cleanup always starts from the original model |
 
-AI-обробка **завжди починає з оригіналу** скану, бо лише він лежить точно на сирих даних. Правки редактора (обрізка, масштаб) у нову AI-версію не переходять; AI-версію можна відредагувати окремо, це ще одна версія.
+AI cleanup **always starts from the scan's original model**, because only the original aligns exactly with the raw data. Editor changes (crop, scale) do not carry over into a new AI version; an AI version can be edited separately, producing another version.
 
-## Версії моделі
+## Model versions
 
-Кожна правка в редакторі й кожна AI-обробка зберігає нову версію поруч з оригіналом. Поточну версію показує переглядач, змінює редактор і записує експорт.
+Every edit in the editor and every AI cleanup run saves a new version alongside the original. The viewer displays the current version, the editor modifies it, and export writes it.
 
-**Деталі скану › «Версії моделі»** (з'являється, коли версій більше однієї):
+**Scan details › Model versions** (shown when more than one version exists):
 
-- список від найстарішої: «Оригінал», «Змінена», «AI: вирізаний предмет», «AI: очищений простір» (з «змінена», якщо AI-версію потім редагували), дата й кількість трикутників; поточна позначена «Поточна»;
-- тап по версії → **«Зробити поточною»** або **«Видалити версію»** (з підтвердженням і розміром файлу);
-- **«Повернути оригінал»** — коли поточна не оригінал.
+- listed from oldest to newest: “Original”, “Edited”, “AI: object cut out”, “AI: space cleaned up” (with “, edited” if an AI version was later edited), date, and triangle count; the active one is labeled **Current**;
+- tapping a version offers **Make current** or **Delete version** (with a confirmation dialog showing the file size);
+- **Restore original** — shown when the current version is not the original.
 
-Оригінал не видаляється окремо: щоб прибрати його, видаляють увесь скан. Якщо видалити поточну версію, поточною знову стає найновіша найкращої якості. Підзаголовок переглядача каже, яка версія на екрані: «На пристрої · AI: предмет», «… · змінено».
+The original cannot be deleted on its own: to remove it, delete the entire scan. If the current version is deleted, the newest highest-quality version becomes current again. The viewer subtitle shows which version is on screen: “On device · AI: object”, “… · edited”.
 
-## Приватність вирізаного предмета
+## Privacy of cut-out objects
 
-Атлас текстури скану «Швидкий LiDAR» містить усю кімнату. Тому нова версія отримує **власну текстуру**, перебудовану з тих трикутників, що лишились (`CutOutTexture`):
+A Quick LiDAR scan's texture atlas contains the entire room. Therefore, the new version receives its **own texture**, rebuilt solely from the surviving triangles (`CutOutTexture`):
 
-1. лишаються тільки тексели, які читають трикутники моделі (з запасом 1,5 px на білінійну фільтрацію);
-2. навколо — «поле» на 4 px кольорами краю, щоб міпмапи не змішували предмет із заливкою;
-3. усе інше — один нейтральний колір; жоден піксель кімнати не лишається;
-4. якщо можна, атлас обрізається до вжитої частини, і UV переносяться.
+1. only texels sampled by the model's triangles are kept (with a 1.5 px margin for bilinear filtering);
+2. a 4 px bleed margin around the edges replicates edge colors so mipmaps do not blend the object with the background fill;
+3. everything else is filled with a single neutral color; no pixels from the room remain;
+4. when possible, the atlas is cropped to the used region and UVs are remapped.
 
-Так у USDZ, OBJ і GLB вирізаного предмета немає пікселів кімнати, а в очищеній кімнаті — людей, яких прибрано. Якщо текстуру не вдалося прочитати, нова версія виходить без текстури, а не з цілим атласом. Тести: `FusionCoreTests/CutOutTextureTests.swift` (пікселі в кожному форматі експорту, Linux) і `LidarkaAITests/AICleanupTextureTests.swift` (через ImageIO, на Mac).
+As a result, USDZ, OBJ, and GLB exports of a cut-out object contain no room pixels, and cleaned-up rooms contain no pixels of removed people. If the texture cannot be read, the new version is saved without a texture rather than with the full atlas. Tests: `FusionCoreTests/CutOutTextureTests.swift` (pixels across every export format, Linux) and `LidarkaAITests/AICleanupTextureTests.swift` (via ImageIO, on Mac).
 
-## Перемикач релізу
+## Release toggle
 
-`ReleaseScope.aiProcessing` (`Packages/LidarkaCore/Sources/ScanCore/ReleaseScope.swift`): у 1.0 увімкнено, рішення — гейт G2 у [плані 1.0](../release/1.0-plan.md). Вимкнений перемикач прибирає з екранів кожне слово про AI-обробку: кнопку, перемикач у «Для підтримувачів», рядок про ранній доступ, назви AI-версій (тоді вони «Змінена»). Родмап тоді показує пункт «AI на пристрої, експериментально» замість «AI-обробка, ранній доступ» (`"with"` / `"without": "aiProcessing"` у `App/Support/Roadmap.json`). `AppTests/ReleaseScopeTextTests` перевіряє обидва стани й не пускає текст про AI-обробку за межі `App/AI`. Скріншоти обох варіантів знімає один запуск `screens`: варіант без AI — з аргументом `-LKScreenshotAI no`, який вимикає перемикач лише в режимі скріншотів Debug-збірки ([скріншоти](screenshots.md#два-варіанти-з-ai-і-без-ai)).
+`ReleaseScope.aiProcessing` (`Packages/LidarkaCore/Sources/ScanCore/ReleaseScope.swift`): enabled in 1.0, decided by gate G2 in the [1.0 plan](../release/1.0-plan.md). When turned off, every mention of AI cleanup disappears from the UI: the viewer button, the toggle in **For supporters**, the early-access line, and AI version names (which then read as “Edited”). The roadmap then shows “On-device AI, experimental” instead of “AI cleanup, early access” (`"with"` / `"without": "aiProcessing"` in `App/Support/Roadmap.json`). `AppTests/ReleaseScopeTextTests` verifies both states and prevents AI cleanup copy from leaking outside `App/AI`. A single `screens` run captures screenshots for both variants: the no-AI variant passes `-LKScreenshotAI no`, which disables the flag only in Debug screenshot mode ([screenshots](screenshots.md#two-variants-with-ai-and-without-ai)).
 
-## Для розробника: де що лежить
+## Developer reference: where things live
 
-| Що | Файл |
+| What | File |
 |---|---|
-| Хто бачить дію і чому ні (`AICleanupAvailability`) | `Packages/LidarkaCore/Sources/ScanCore/AICleanup.swift` |
-| Версії: кроки `+edit` · `+ai-object` · `+ai-space` (`ModelStep`), поточна версія (`ScanManifest.currentModelPath`), «Зробити поточною», «Повернути оригінал», «Видалити версію» | `Packages/LidarkaCore/Sources/ScanCore/ModelVersions.swift` |
-| Що зроблено, фактами (`AICleanupSummary`) і текстура без кімнати (`CutOutTexture`) | `Packages/LidarkaCore/Sources/FusionCore/` |
-| Один прохід Vision, маршрут, предмет або простір, текстура (`AICleanupRunner`); скасування в `ObjectCleanupRunner` і `SpaceCleanupRunner` | `Packages/LidarkaAI/Sources/LidarkaAI/` |
-| Стан обробки, етапи, скасування, `IdleTimerGuard.Reason.aiCleanup` (`AICleanupModel`) | `App/AI/AICleanupModel.swift` |
-| Обробка на пристрої, збереження версії, журнал (`DeviceAICleanupEngine`) | `App/AI/DeviceAICleanupEngine.swift` |
-| Екран (`AICleanupSheet`) і кнопка в переглядачі | `App/AI/AICleanupSheet.swift`, `App/Viewer/ModelViewerScreen.swift` |
-| Тексти (`AIText`, таблиця `AI`, існує лише з увімкненим перемикачем) | `App/AI/AIText.swift`, `App/AI/AI.xcstrings` |
-| «Версії моделі» в Деталях (тексти — таблиця `Versions`) | `App/Details/ScanDetailsSheet.swift`, `App/Details/VersionsL10n.swift`, `App/Details/Versions.xcstrings` |
-| Перемикач у «Для підтримувачів» (`ExperimentalFeature`) | `App/Support/SupportersSection.swift` |
+| Who sees the action and why it may be unavailable (`AICleanupAvailability`) | `Packages/LidarkaCore/Sources/ScanCore/AICleanup.swift` |
+| Versions: `+edit` · `+ai-object` · `+ai-space` steps (`ModelStep`), current version (`ScanManifest.currentModelPath`), Make current, Restore original, Delete version | `Packages/LidarkaCore/Sources/ScanCore/ModelVersions.swift` |
+| Factual cleanup summary (`AICleanupSummary`) and room-free texture (`CutOutTexture`) | `Packages/LidarkaCore/Sources/FusionCore/` |
+| Single Vision pass, routing, object or space cleanup, texture (`AICleanupRunner`); cancellation in `ObjectCleanupRunner` and `SpaceCleanupRunner` | `Packages/LidarkaAI/Sources/LidarkaAI/` |
+| Run state, stages, cancellation, `IdleTimerGuard.Reason.aiCleanup` (`AICleanupModel`) | `App/AI/AICleanupModel.swift` |
+| On-device execution, saving the version, logging (`DeviceAICleanupEngine`) | `App/AI/DeviceAICleanupEngine.swift` |
+| Sheet UI (`AICleanupSheet`) and viewer button | `App/AI/AICleanupSheet.swift`, `App/Viewer/ModelViewerScreen.swift` |
+| Copy (`AIText`, `AI` table; exists only when the toggle is on) | `App/AI/AIText.swift`, `App/AI/AI.xcstrings` |
+| **Model versions** in Details (copy in the `Versions` table) | `App/Details/ScanDetailsSheet.swift`, `App/Details/VersionsL10n.swift`, `App/Details/Versions.xcstrings` |
+| Toggle in **For supporters** (`ExperimentalFeature`) | `App/Support/SupportersSection.swift` |
 
-Журнал: `ai_run` (що зроблено, числами), `ai_cancelled`, `ai_failed` — [diagnostics](diagnostics.md#категорії-й-події). Внутрішні збірки ще записують прогін у сирі дані скану (`capture/ai-lab/<час>`), як лабораторія. Лабораторії (🔧 › **AI cleanup lab**, **AI space lab**) лишаються внутрішніми інструментами й зберігають через той самий код.
+Logging: `ai_run` (numeric summary of what was done), `ai_cancelled`, `ai_failed` — [diagnostics](diagnostics.md#categories-and-events). Internal builds also record the run in the scan's raw data (`capture/ai-lab/<timestamp>`), just like the labs. The labs (🔧 › **AI cleanup lab**, **AI space lab**) remain internal tools and save through the same code path.
 
-Тести: `ScanCoreTests/ModelVersionsTests.swift`, `FusionCoreTests/CutOutTextureTests.swift` (Linux); `LidarkaAITests/AICleanupTextureTests.swift` (Mac); `AppTests/AICleanupTests.swift`, `ReleaseScopeTextTests`, `SupportersTests` (Simulator). На iPhone — [протокол, блоки Б і В](device-test-protocol.md).
+Tests: `ScanCoreTests/ModelVersionsTests.swift`, `FusionCoreTests/CutOutTextureTests.swift` (Linux); `LidarkaAITests/AICleanupTextureTests.swift` (Mac); `AppTests/AICleanupTests.swift`, `ReleaseScopeTextTests`, `SupportersTests` (Simulator). On iPhone — [protocol, Blocks B and C](device-test-protocol.md).
