@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#F8F8F6;--bg2:#EFF0EB;--fg:#171717;--fg2:#61615F;--stroke:#D3D4CE;--phone:#171717}
+body.dark{--bg:#0F0F0F;--bg2:#1F1F1D;--fg:#F8F8F6;--fg2:#A3A49F;--stroke:#4A4A47;--phone:#3A3A38}
+*{box-sizing:border-box;margin:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:"Adwaita Sans","Noto Sans",sans-serif;position:relative;
+ background-image:radial-gradient(circle,var(--stroke) 1.1px,transparent 1.3px);background-size:18px 18px;background-position:9px 9px}
+body::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--bg) 0%,var(--bg) 42%,transparent 75%)}
+.copy{position:absolute;left:80px;top:0;bottom:0;width:480px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.brand{display:flex;align-items:center;gap:20px}
+.brand img{width:88px;height:88px;border-radius:20px;box-shadow:0 0 0 1px var(--stroke)}
+.brand h1{font-size:64px;font-weight:700;letter-spacing:-0.03em}
+.tag{font-size:28px;line-height:1.22;font-weight:600;letter-spacing:-0.01em;max-width:440px}
+.sub{font-size:18px;line-height:1.5;color:var(--fg2);max-width:430px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:14px;font-weight:500;padding:6px 12px;border-radius:999px;border:1px solid var(--stroke);background:var(--bg)}
+.phones{position:absolute;right:24px;top:56px;width:640px;height:640px}
+.p{position:absolute;width:236px;border-radius:40px;padding:7px;background:var(--phone);box-shadow:0 30px 60px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.10)}
+.p img{display:block;width:100%;border-radius:33px}
+.p1{left:0;top:70px}.p2{left:200px;top:0;z-index:2}.p3{left:400px;top:70px}
+</style></head><body class="THEME">
+<div class="copy">
+ <div class="brand"><img src="../../../design/app-icon-1024.png"><h1>Lidarka</h1></div>
+ <div class="tag">Free 3D scanner for iPhone and iPad with LiDAR</div>
+ <div class="sub">Scan objects, large scenes and surfaces. Process on the device, export for 3D printing, AR and games.</div>
+ <div class="chips"><span class="chip">No account</span><span class="chip">No ads</span><span class="chip">On-device</span><span class="chip">Source on GitHub</span></div>
+</div>
+<div class="phones">
+ <div class="p p1"><img src="shots/THEME-library.png"></div>
+ <div class="p p2"><img src="shots/THEME-viewer.png"></div>
+ <div class="p p3"><img src="shots/THEME-export.png"></div>
+</div></body></html>
