@@ -1,14 +1,36 @@
-# Lidarka
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.png">
+    <img alt="Lidarka: free 3D scanner for iPhone and iPad with LiDAR. Library, viewer and export screens." src=".github/readme/hero-light.png" width="960">
+  </picture>
+</p>
 
-A **free**, source-available 3D scanner for iPhone and iPad with LiDAR. An object on a table → a true-to-scale model for 3D printing or AR in 5 minutes. Also supports large objects, surface areas, and rooms.
+<h1 align="center">Lidarka</h1>
 
-- **Free without limits:** every mode, every export, unlimited models; no required subscriptions, sign-in, ads, or watermarks. You can support the project with an optional one-time in-app purchase. As a thank-you, supporters see a `SUPPORTER ♥` badge, the roadmap, "Suggest a feature", and early access to experimental features: in 1.0 this is on-device **AI cleanup** — cut out an object or clean up a room, completely offline ([ai-cleanup](docs/dev/ai-cleanup.md)). We don't sell features; we thank supporters with them ([support-purchase](docs/dev/support-purchase.md#for-supporters)).
-- **Local-first:** all processing runs on-device, with no account and no analytics. Maximum quality runs on the user's own Mac via a free companion app.
-- **Native and fast:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Neural Engine.
-- **All LiDAR devices:** iPhone 12 Pro and newer, iPad Pro 2020 and newer (iOS/iPadOS 26+).
-- **Open formats:** USDZ · OBJ · STL · 3MF · GLB · PLY + raw data (COLMAP / Nerfstudio).
+<p align="center">
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/github/v/tag/dutchakdev/lidarka?filter=v*&sort=semver&label=version&style=flat-square&color=171717"></a>
+  <img alt="iOS and iPadOS 26+" src="https://img.shields.io/badge/iOS%20%7C%20iPadOS-26%2B-171717?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-171717?style=flat-square&logo=swift&logoColor=white">
+  <a href="https://dutchakdev.github.io/lidarka/privacy/"><img alt="Privacy: Data Not Collected" src="https://img.shields.io/badge/privacy-Data%20Not%20Collected-171717?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: PolyForm Perimeter 1.0.1" src="https://img.shields.io/badge/license-PolyForm%20Perimeter%201.0.1-61615F?style=flat-square"></a>
+</p>
 
-> **Status:** MVP in progress (TestFlight, semver — [CHANGELOG](CHANGELOG.md)). Done: design system, library, Object/Area capture, on-device processing, viewer, editing, export, AR, import, Quick LiDAR (awaiting on-device verification — [spike S2](docs/spikes/s2-metal-tsdf.md)). Next — App Store release preparation ([05 · Design v1](docs/05-design-review.md)).
+<p align="center">
+  <b>A free 3D scanner for iPhone and iPad with LiDAR.</b><br>
+  An object on a table → a true-to-scale model for 3D printing or AR in minutes.<br>
+  <a href="https://dutchakdev.github.io/lidarka/">Website</a> · <a href="https://dutchakdev.github.io/lidarka/support/">Support</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+## What it does
+
+- **Three capture modes:** Object (things on a table), Quick LiDAR (furniture, cars, whole rooms, live mesh as you walk), Area (reliefs, murals, facades and other large surfaces).
+- **Free without limits:** every mode, every export, unlimited models; no subscriptions, sign-in, ads, or watermarks. An optional one-time in-app purchase supports the project. As a thank-you, supporters get a `SUPPORTER ♥` badge, the roadmap, "Suggest a feature" and early access to experimental features: in 1.0 that is on-device **AI cleanup**, which cuts out an object or cleans up a room, offline ([ai-cleanup](docs/dev/ai-cleanup.md)). We don't sell features; we thank supporters with them ([support-purchase](docs/dev/support-purchase.md#for-supporters)).
+- **Local-first:** processing runs on the device; no account, no analytics, nothing uploaded.
+- **Edit and export:** crop, floor removal, scale, print-ready closed meshes; USDZ · OBJ · STL · 3MF · GLB · PLY, plus raw data (COLMAP / Nerfstudio); place models in AR.
+- **Native and fast:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Vision.
+- **All LiDAR devices:** iPhone 12 Pro and newer, iPad Pro 2020 and newer (iOS/iPadOS 26+). Without LiDAR the app opens in a limited mode: view, import, export, AR.
+
+> **Status:** preparing 1.0 for the App Store; builds ship to TestFlight ([CHANGELOG](CHANGELOG.md), [1.0 plan](docs/release/1.0-plan.md)).
 
 ## Documentation
 

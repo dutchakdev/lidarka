@@ -151,3 +151,13 @@ Frames are sparse files: sizes appear in gigabytes in the UI while taking almost
 | iPad 13″ | 2064 × 2752 | `ipad13-*.png` (not `ipad13-landscape`) |
 
 App Store Connect scales smaller display sizes automatically. Which shots belong to each variant (with AI — unsuffixed shots, without AI — `-noai`) and their exact order are documented in the [App Store release guide](../release/app-store.md#screenshots). PNGs are never committed: `build/screens/` is git-ignored.
+
+## README banner
+
+The banner at the top of [README](../../README.md) (`.github/readme/hero-light.png`, `hero-dark.png`; GitHub picks one by the reader's theme) is made from the same `screens` run: the app icon plus the English iPhone 6.9″ library, viewer and export screens. The layout is `scripts/brand/readme-hero/hero.html` (brand tokens, as on the [website](website.md)).
+
+```sh
+bash scripts/brand/make-readme-hero.sh build/screens/<run-id>   # needs chromium and magick
+```
+
+Re-render after a design change that shows on those three screens. The light PNG (1920 × 960, 2:1, under 1 MB) also fits GitHub's social preview (Settings › General › Social preview, upload by hand).
