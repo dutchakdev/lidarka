@@ -15,9 +15,10 @@
 //   policy URL per locale, the age rating answers); the editable App Store version (created when there
 //   is none: platform IOS, the listing's version string, manual release) with its copyright,
 //   description, keywords, promotional text, support and marketing URLs, the App Review notes and
-//   "no sign-in"; pricing (free) and availability (every territory) only when none is set; the
-//   supporter purchase (non-consumable: reference name, review note, Family Sharing off, display name
-//   and description per locale, the USD price point, every territory, the review screenshot); the
+//   "no sign-in"; pricing (free) and availability (every territory) only when none is set; the four
+//   support tiers, each a non-consumable created when missing (reference name, review note, Family
+//   Sharing off, display name and description per locale, the USD price point with the listing's
+//   customer price, every territory, the review screenshot); the
 //   iPhone 6.9" and iPad 13" screenshot sets per locale, in the listing's order. A set is changed only
 //   when its pictures differ (MD5 of each file against App Store Connect's sourceFileChecksum):
 //   pictures already there are kept, others go, the missing ones are uploaded (reserve, PUT the parts,
@@ -96,7 +97,7 @@ function loadListing(variant) {
       });
     }
   }
-  const iap = raw.inAppPurchase;
+  const iaps = raw.inAppPurchases;
   return {
     variant,
     bundleId: bundleId(),
@@ -110,25 +111,28 @@ function loadListing(variant) {
     review: { demoAccountRequired: raw.review.demoAccountRequired, notes: text(raw.review.notes, variant) },
     locales,
     screenshots,
-    iap: {
-      productId: iap.productId,
-      type: iap.type,
-      referenceName: iap.referenceName,
-      familySharable: iap.familySharable,
-      price: iap.price,
-      allTerritories: iap.allTerritories,
-      reviewScreenshot: pick(iap.reviewScreenshot, variant),
-      reviewNote: text(iap.reviewNote, variant),
-      localizations: Object.entries(iap.localizations).map(([locale, l]) => ({
+    iaps: iaps.products.map((p) => ({
+      tier: p.tier,
+      productId: p.productId,
+      type: iaps.type,
+      referenceName: p.referenceName,
+      familySharable: iaps.familySharable,
+      price: { territory: iaps.priceTerritory, customerPrice: p.customerPrice },
+      allTerritories: iaps.allTerritories,
+      reviewScreenshot: pick(iaps.reviewScreenshot, variant),
+      reviewNote: text(iaps.reviewNote, variant),
+      localizations: Object.entries(p.name).map(([locale, name]) => ({
         locale,
-        name: text(l.name, variant),
-        description: text(l.description, variant),
+        name: text(name, variant),
+        description: text(iaps.description[locale], variant),
       })),
-    },
+    })),
   };
 }
 
 const chars = (s) => [...(s ?? "")].length;
+/** The support tiers, cheapest first: SupportTier in Packages/LidarkaCore/Sources/ScanCore/Premium.swift. */
+const TIERS = Object.freeze(["patron", "supporter", "hero", "magnate"]);
 const LIMITS = Object.freeze({ name: 30, subtitle: 30, promotionalText: 170, keywordsBytes: 100, description: 4000, notes: 4000, iapName: 30, iapDescription: 45, iapReviewNote: 4000 });
 /** Words the listing never uses (docs/release/app-store.md: «код на GitHub», not «open source»; «усі основні функції», not «усе»). */
 const FORBIDDEN = /open[\s-]?source|apache|all features|відкритий код/i;
@@ -172,20 +176,30 @@ function problems(l) {
   }
   limit("review notes", l.review.notes, LIMITS.notes);
   words("review notes", l.review.notes);
-  const iap = l.iap;
-  if (iap.productId !== `${l.bundleId}.supporter`) out.push(`in-app purchase: product id ${iap.productId} is not <bundle id>.supporter`);
-  if (!["CONSUMABLE", "NON_CONSUMABLE", "NON_RENEWING_SUBSCRIPTION"].includes(iap.type)) out.push("in-app purchase: unknown type");
-  if (!/^\d+(\.\d{1,2})?$/.test(iap.price?.customerPrice ?? "")) out.push("in-app purchase: price is not a decimal customer price");
-  limit("in-app purchase review note", iap.reviewNote, LIMITS.iapReviewNote);
-  words("in-app purchase review note", iap.reviewNote);
-  for (const x of iap.localizations) {
-    limit(`in-app purchase ${x.locale} display name`, x.name, LIMITS.iapName);
-    limit(`in-app purchase ${x.locale} description`, x.description, LIMITS.iapDescription);
-    words(`in-app purchase ${x.locale} display name`, x.name);
-    words(`in-app purchase ${x.locale} description`, x.description);
-  }
   const locales = l.locales.map((x) => x.locale).sort().join(",");
-  if (iap.localizations.map((x) => x.locale).sort().join(",") !== locales) out.push("in-app purchase: its locales are not the listing's");
+  if (l.iaps.length !== TIERS.length) out.push(`in-app purchases: ${l.iaps.length}, the tiers are ${TIERS.join(", ")}`);
+  l.iaps.forEach((iap, i) => {
+    const at = `in-app purchase ${iap.tier}`;
+    if (iap.tier !== TIERS[i]) out.push(`${at}: not the tier ${TIERS[i]} (the tiers in order: ${TIERS.join(", ")})`);
+    if (iap.productId !== `${l.bundleId}.${iap.tier}`) out.push(`${at}: product id ${iap.productId} is not <bundle id>.${iap.tier}`);
+    if (!["CONSUMABLE", "NON_CONSUMABLE", "NON_RENEWING_SUBSCRIPTION"].includes(iap.type)) out.push(`${at}: unknown type`);
+    if (!/^\d+(\.\d{1,2})?$/.test(iap.price?.customerPrice ?? "")) out.push(`${at}: price is not a decimal customer price`);
+    else if (i > 0 && Number(iap.price.customerPrice) <= Number(l.iaps[i - 1].price?.customerPrice)) out.push(`${at}: price ${iap.price.customerPrice} is not above ${l.iaps[i - 1].tier}'s`);
+    limit(`${at} reference name`, iap.referenceName, 64);
+    limit(`${at} review note`, iap.reviewNote, LIMITS.iapReviewNote);
+    words(`${at} review note`, iap.reviewNote);
+    for (const x of iap.localizations) {
+      limit(`${at} ${x.locale} display name`, x.name, LIMITS.iapName);
+      limit(`${at} ${x.locale} description`, x.description, LIMITS.iapDescription);
+      words(`${at} ${x.locale} display name`, x.name);
+      words(`${at} ${x.locale} description`, x.description);
+    }
+    if (iap.localizations.map((x) => x.locale).sort().join(",") !== locales) out.push(`${at}: its locales are not the listing's`);
+  });
+  for (const field of ["productId", "referenceName"]) {
+    const values = l.iaps.map((x) => x[field]);
+    if (new Set(values).size !== values.length) out.push(`in-app purchases: two have the same ${field}`);
+  }
   for (const s of l.screenshots) {
     if (s.files.length < 1 || s.files.length > 10) out.push(`screenshots ${s.locale} ${s.device}: ${s.files.length}, App Store Connect takes 1 to 10`);
   }
@@ -219,7 +233,7 @@ function readScreens(dir, l) {
   }
   const iphone = l.screenshots.find((s) => s.device === "iphone69");
   const wanted = l.screenshots.flatMap((s) => s.files.map((name) => [name, s.width, s.height]));
-  wanted.push([l.iap.reviewScreenshot, iphone.width, iphone.height]);
+  for (const iap of l.iaps) wanted.push([iap.reviewScreenshot, iphone.width, iphone.height]);
   for (const [name, width, height] of wanted) {
     if (files.has(name)) continue;
     const file = path.join(dir, name);
@@ -595,125 +609,15 @@ async function sync(c, l, screens) {
     );
   }
 
-  // The supporter purchase.
-  const iap = l.iap;
-  say(`in-app purchase ${iap.productId}`);
-  const iaps = (await c.all(`/v1/apps/${app.id}/inAppPurchasesV2?filter[productId]=${encodeURIComponent(iap.productId)}&limit=50`)).data;
-  let product = iaps.find((p) => p.attributes.productId === iap.productId) ?? null;
-  const wantIap = { name: iap.referenceName, reviewNote: iap.reviewNote, familySharable: iap.familySharable };
-  if (!product) {
-    const created = await c.change("create the purchase", `${iap.type}, reference name ${show(iap.referenceName)}, Family Sharing ${iap.familySharable ? "on" : "off"}`, () =>
-      c.api("POST", "/v2/inAppPurchases", {
-        data: { type: "inAppPurchases", attributes: { productId: iap.productId, inAppPurchaseType: iap.type, ...wantIap }, relationships: { app: { data: { type: "apps", id: app.id } } } },
-      }),
-    );
-    product = created?.data ?? null;
-  } else {
-    if (product.attributes.inAppPurchaseType !== iap.type) throw new Error(`the purchase is ${product.attributes.inAppPurchaseType}, the listing says ${iap.type}`);
-    const d = Connect.diff(product.attributes, wantIap);
-    if (product.attributes.familySharable === true && !iap.familySharable) {
-      c.todo.push("purchase: Family Sharing is on in App Store Connect and cannot be turned off again; the listing says off");
-      d.keys = d.keys.filter((k) => k !== "familySharable");
-    }
-    if (d.keys.length === 0) c.same(`purchase (${product.attributes.state})`, `${show(iap.referenceName)}, review note, Family Sharing ${iap.familySharable ? "on" : "off"}`);
-    else {
-      const attributes = Object.fromEntries(d.keys.map((k) => [k, wantIap[k]]));
-      await c.change(`purchase (${product.attributes.state})`, d.keys.map((k) => `${k} ${show(product.attributes[k])} → ${show(wantIap[k])}`).join("; "), () =>
-        c.api("PATCH", `/v2/inAppPurchases/${product.id}`, { data: { type: "inAppPurchases", id: product.id, attributes } }),
-      );
-    }
+  // The support tiers. A tier's price points can only be read once it exists: a plan for a tier still
+  // to create reads them through a tier that exists (every non-consumable has the same price points).
+  const products = [];
+  for (const iap of l.iaps) {
+    const found = (await c.all(`/v1/apps/${app.id}/inAppPurchasesV2?filter[productId]=${encodeURIComponent(iap.productId)}&limit=50`)).data;
+    products.push(found.find((p) => p.attributes.productId === iap.productId) ?? null);
   }
-  const pid = product?.id ?? null;
-  const iapLocs = pid ? (await c.all(`/v2/inAppPurchases/${pid}/inAppPurchaseLocalizations?limit=50`)).data : [];
-  for (const x of iap.localizations) {
-    const want = { name: x.name, description: x.description };
-    const have = iapLocs.find((h) => h.attributes.locale === x.locale);
-    if (!have) {
-      await c.change(`purchase ${x.locale}`, `add ${show(x.name)}, ${show(x.description)}`, () =>
-        c.api("POST", "/v1/inAppPurchaseLocalizations", {
-          data: { type: "inAppPurchaseLocalizations", attributes: { locale: x.locale, ...want }, relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: pid } } } },
-        }),
-      );
-      continue;
-    }
-    const d = Connect.diff(have.attributes, want);
-    if (d.keys.length === 0) c.same(`purchase ${x.locale}`, `${show(x.name)}, ${show(x.description)}`);
-    else {
-      const attributes = Object.fromEntries(d.keys.map((k) => [k, want[k]]));
-      await c.change(`purchase ${x.locale}`, d.text, () => c.api("PATCH", `/v1/inAppPurchaseLocalizations/${have.id}`, { data: { type: "inAppPurchaseLocalizations", id: have.id, attributes } }));
-    }
-  }
-
-  const iapSchedule = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/iapPriceSchedule`) : null;
-  let current = null;
-  const iapPrices = iapSchedule ? await c.allOrNull(`/v1/inAppPurchasePriceSchedules/${iapSchedule.id}/manualPrices?include=inAppPurchasePricePoint,territory&limit=200`) : null;
-  if (iapPrices) {
-    const prices = iapPrices;
-    const now = prices.data.find((p) => p.relationships?.territory?.data?.id === iap.price.territory && !p.attributes?.startDate);
-    const pointId = now?.relationships?.inAppPurchasePricePoint?.data?.id;
-    current = prices.included.find((i) => i.type === "inAppPurchasePricePoints" && i.id === pointId)?.attributes?.customerPrice ?? null;
-  }
-  if (current !== null && Number(current) === Number(iap.price.customerPrice)) c.same("purchase price", `${iap.price.customerPrice} (${iap.price.territory}; other territories: Apple's equalization)`);
-  else {
-    let point = null;
-    if (pid) {
-      const points = await c.all(`/v2/inAppPurchases/${pid}/pricePoints?filter[territory]=${iap.price.territory}&fields[inAppPurchasePricePoints]=customerPrice&limit=200`);
-      point = points.data.find((p) => Number(p.attributes.customerPrice) === Number(iap.price.customerPrice));
-      if (!point) throw new Error(`no ${iap.price.territory} price point of ${iap.price.customerPrice} for the purchase`);
-    }
-    await c.change("purchase price", `${show(current)} → ${iap.price.customerPrice} (${iap.price.territory}, other territories: Apple's equalization)`, () =>
-      c.api("POST", "/v1/inAppPurchasePriceSchedules", {
-        data: {
-          type: "inAppPurchasePriceSchedules",
-          relationships: {
-            inAppPurchase: { data: { type: "inAppPurchases", id: pid } },
-            baseTerritory: { data: { type: "territories", id: iap.price.territory } },
-            manualPrices: { data: [{ type: "inAppPurchasePrices", id: "${price}" }] },
-          },
-        },
-        included: [
-          {
-            type: "inAppPurchasePrices",
-            id: "${price}",
-            attributes: { startDate: null },
-            relationships: { inAppPurchasePricePoint: { data: { type: "inAppPurchasePricePoints", id: point.id } } },
-          },
-        ],
-      }),
-    );
-  }
-  const iapAvailability = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/inAppPurchaseAvailability`) : null;
-  if (iapAvailability) c.same("purchase availability", `set (new territories: ${iapAvailability.attributes?.availableInNewTerritories ? "yes" : "no"}): left as it is`);
-  else if (iap.allTerritories) {
-    const ids = await allTerritories();
-    await c.change("purchase availability", `none → all ${ids.length} territories, and new ones`, () =>
-      c.api("POST", "/v1/inAppPurchaseAvailabilities", {
-        data: {
-          type: "inAppPurchaseAvailabilities",
-          attributes: { availableInNewTerritories: true },
-          relationships: {
-            inAppPurchase: { data: { type: "inAppPurchases", id: pid } },
-            availableTerritories: { data: ids.map((t) => ({ type: "territories", id: t })) },
-          },
-        },
-      }),
-    );
-  }
-
-  if (!screens) say("  = purchase review screenshot: not checked (no --screens)");
-  else {
-    const file = screens.get(iap.reviewScreenshot);
-    const have = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/appStoreReviewScreenshot`) : null;
-    const state = have?.attributes?.assetDeliveryState?.state;
-    if (have && have.attributes.sourceFileChecksum === file.md5 && state === "COMPLETE") c.same("purchase review screenshot", iap.reviewScreenshot);
-    else {
-      await c.change("purchase review screenshot", `${have ? `${show(have.attributes.fileName)} (${state})` : "<none>"} → ${iap.reviewScreenshot}`, async () => {
-        if (have) await c.api("DELETE", `/v1/inAppPurchaseAppStoreReviewScreenshots/${have.id}`);
-        const id = await c.upload("inAppPurchaseAppStoreReviewScreenshots", { inAppPurchaseV2: { data: { type: "inAppPurchases", id: pid } } }, iap.reviewScreenshot, file);
-        await c.complete("inAppPurchaseAppStoreReviewScreenshots", [id]);
-      });
-    }
-  }
+  const reference = products.find(Boolean)?.id ?? null;
+  for (const [i, iap] of l.iaps.entries()) await syncPurchase(c, app, iap, products[i], reference, screens, allTerritories);
 
   // Screenshots.
   say("screenshots");
@@ -778,6 +682,135 @@ async function sync(c, l, screens) {
   }
 }
 
+/**
+ * One support tier: the purchase (created when `found` is null), its localizations, price, availability
+ * and review screenshot. `reference`: the id of a purchase that exists, for a plan's price check.
+ */
+async function syncPurchase(c, app, iap, found, reference, screens, allTerritories) {
+  say(`in-app purchase ${iap.productId} (${iap.tier})`);
+  let product = found;
+  const wantIap = { name: iap.referenceName, reviewNote: iap.reviewNote, familySharable: iap.familySharable };
+  if (!product) {
+    const created = await c.change("create the purchase", `${iap.type}, reference name ${show(iap.referenceName)}, Family Sharing ${iap.familySharable ? "on" : "off"}`, () =>
+      c.api("POST", "/v2/inAppPurchases", {
+        data: { type: "inAppPurchases", attributes: { productId: iap.productId, inAppPurchaseType: iap.type, ...wantIap }, relationships: { app: { data: { type: "apps", id: app.id } } } },
+      }),
+    );
+    product = created?.data ?? null;
+  } else {
+    if (product.attributes.inAppPurchaseType !== iap.type) throw new Error(`the purchase is ${product.attributes.inAppPurchaseType}, the listing says ${iap.type}`);
+    const d = Connect.diff(product.attributes, wantIap);
+    if (product.attributes.familySharable === true && !iap.familySharable) {
+      c.todo.push("purchase: Family Sharing is on in App Store Connect and cannot be turned off again; the listing says off");
+      d.keys = d.keys.filter((k) => k !== "familySharable");
+    }
+    if (d.keys.length === 0) c.same(`purchase (${product.attributes.state})`, `${show(iap.referenceName)}, review note, Family Sharing ${iap.familySharable ? "on" : "off"}`);
+    else {
+      const attributes = Object.fromEntries(d.keys.map((k) => [k, wantIap[k]]));
+      await c.change(`purchase (${product.attributes.state})`, d.keys.map((k) => `${k} ${show(product.attributes[k])} → ${show(wantIap[k])}`).join("; "), () =>
+        c.api("PATCH", `/v2/inAppPurchases/${product.id}`, { data: { type: "inAppPurchases", id: product.id, attributes } }),
+      );
+    }
+  }
+  const pid = product?.id ?? null;
+  const iapLocs = pid ? (await c.all(`/v2/inAppPurchases/${pid}/inAppPurchaseLocalizations?limit=50`)).data : [];
+  for (const x of iap.localizations) {
+    const want = { name: x.name, description: x.description };
+    const have = iapLocs.find((h) => h.attributes.locale === x.locale);
+    if (!have) {
+      await c.change(`purchase ${x.locale}`, `add ${show(x.name)}, ${show(x.description)}`, () =>
+        c.api("POST", "/v1/inAppPurchaseLocalizations", {
+          data: { type: "inAppPurchaseLocalizations", attributes: { locale: x.locale, ...want }, relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: pid } } } },
+        }),
+      );
+      continue;
+    }
+    const d = Connect.diff(have.attributes, want);
+    if (d.keys.length === 0) c.same(`purchase ${x.locale}`, `${show(x.name)}, ${show(x.description)}`);
+    else {
+      const attributes = Object.fromEntries(d.keys.map((k) => [k, want[k]]));
+      await c.change(`purchase ${x.locale}`, d.text, () => c.api("PATCH", `/v1/inAppPurchaseLocalizations/${have.id}`, { data: { type: "inAppPurchaseLocalizations", id: have.id, attributes } }));
+    }
+  }
+
+  const iapSchedule = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/iapPriceSchedule`) : null;
+  let current = null;
+  const iapPrices = iapSchedule ? await c.allOrNull(`/v1/inAppPurchasePriceSchedules/${iapSchedule.id}/manualPrices?include=inAppPurchasePricePoint,territory&limit=200`) : null;
+  if (iapPrices) {
+    const prices = iapPrices;
+    const now = prices.data.find((p) => p.relationships?.territory?.data?.id === iap.price.territory && !p.attributes?.startDate);
+    const pointId = now?.relationships?.inAppPurchasePricePoint?.data?.id;
+    current = prices.included.find((i) => i.type === "inAppPurchasePricePoints" && i.id === pointId)?.attributes?.customerPrice ?? null;
+  }
+  if (current !== null && Number(current) === Number(iap.price.customerPrice)) c.same("purchase price", `${iap.price.customerPrice} (${iap.price.territory}; other territories: Apple's equalization)`);
+  else {
+    // The price points of this purchase, or (a plan for a purchase still to create) of another one.
+    const via = pid ?? reference;
+    let point = null;
+    if (via) {
+      const points = await c.all(`/v2/inAppPurchases/${via}/pricePoints?filter[territory]=${iap.price.territory}&fields[inAppPurchasePricePoints]=customerPrice&limit=200`);
+      point = points.data.find((p) => Number(p.attributes.customerPrice) === Number(iap.price.customerPrice));
+      if (!point) {
+        const near = points.data.map((p) => p.attributes.customerPrice).sort((a, b) => Math.abs(a - iap.price.customerPrice) - Math.abs(b - iap.price.customerPrice)).slice(0, 3).sort((a, b) => a - b);
+        throw new Error(`no ${iap.price.territory} price point of ${iap.price.customerPrice} for ${iap.productId} (the nearest: ${near.join(", ")})`);
+      }
+    }
+    const checked = via ? `${iap.price.territory} price point ${point.attributes.customerPrice}` : `${iap.price.territory}; the price point is checked when the purchase exists`;
+    await c.change("purchase price", `${show(current)} → ${iap.price.customerPrice} (${checked}; other territories: Apple's equalization)`, () =>
+      c.api("POST", "/v1/inAppPurchasePriceSchedules", {
+        data: {
+          type: "inAppPurchasePriceSchedules",
+          relationships: {
+            inAppPurchase: { data: { type: "inAppPurchases", id: pid } },
+            baseTerritory: { data: { type: "territories", id: iap.price.territory } },
+            manualPrices: { data: [{ type: "inAppPurchasePrices", id: "${price}" }] },
+          },
+        },
+        included: [
+          {
+            type: "inAppPurchasePrices",
+            id: "${price}",
+            attributes: { startDate: null },
+            relationships: { inAppPurchasePricePoint: { data: { type: "inAppPurchasePricePoints", id: point.id } } },
+          },
+        ],
+      }),
+    );
+  }
+  const iapAvailability = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/inAppPurchaseAvailability`) : null;
+  if (iapAvailability) c.same("purchase availability", `set (new territories: ${iapAvailability.attributes?.availableInNewTerritories ? "yes" : "no"}): left as it is`);
+  else if (iap.allTerritories) {
+    const ids = await allTerritories();
+    await c.change("purchase availability", `none → all ${ids.length} territories, and new ones`, () =>
+      c.api("POST", "/v1/inAppPurchaseAvailabilities", {
+        data: {
+          type: "inAppPurchaseAvailabilities",
+          attributes: { availableInNewTerritories: true },
+          relationships: {
+            inAppPurchase: { data: { type: "inAppPurchases", id: pid } },
+            availableTerritories: { data: ids.map((t) => ({ type: "territories", id: t })) },
+          },
+        },
+      }),
+    );
+  }
+
+  if (!screens) say("  = purchase review screenshot: not checked (no --screens)");
+  else {
+    const file = screens.get(iap.reviewScreenshot);
+    const have = pid ? await c.maybe(`/v2/inAppPurchases/${pid}/appStoreReviewScreenshot`) : null;
+    const state = have?.attributes?.assetDeliveryState?.state;
+    if (have && have.attributes.sourceFileChecksum === file.md5 && state === "COMPLETE") c.same("purchase review screenshot", iap.reviewScreenshot);
+    else {
+      await c.change("purchase review screenshot", `${have ? `${show(have.attributes.fileName)} (${state})` : "<none>"} → ${iap.reviewScreenshot}`, async () => {
+        if (have) await c.api("DELETE", `/v1/inAppPurchaseAppStoreReviewScreenshots/${have.id}`);
+        const id = await c.upload("inAppPurchaseAppStoreReviewScreenshots", { inAppPurchaseV2: { data: { type: "inAppPurchases", id: pid } } }, iap.reviewScreenshot, file);
+        await c.complete("inAppPurchaseAppStoreReviewScreenshots", [id]);
+      });
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------
 
 function usage() {
@@ -819,13 +852,13 @@ async function main(argv) {
   const c = new Connect(command === "apply");
   await sync(c, listing, screens);
   for (const t of c.todo) say(`owner: ${t}`);
-  say(`owner: App Privacy (Data Not Collected → Publish), the Paid Applications Agreement, bank and tax, the purchase on the version page, Submit for Review: in the ASC web UI only`);
+  say(`owner: App Privacy (Data Not Collected → Publish), the Paid Applications Agreement, bank and tax, the purchases on the version page, Submit for Review: in the ASC web UI only`);
   if (command === "plan") say(`OK: plan, variant ${variant}: ${c.changes} change(s) to make`);
   else say(`OK: apply, variant ${variant}: ${c.changes} change(s) made; nothing submitted`);
   return 0;
 }
 
-module.exports = { LIMITS, FORBIDDEN, PLACEHOLDER, EDITABLE_VERSION, Connect, bundleId, chars, defaultVariant, loadListing, problems, pngSize, readScreens, same, show, sync, versionState };
+module.exports = { LIMITS, TIERS, FORBIDDEN, PLACEHOLDER, EDITABLE_VERSION, Connect, bundleId, chars, defaultVariant, loadListing, problems, pngSize, readScreens, same, show, sync, versionState };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(

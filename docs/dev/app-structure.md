@@ -88,7 +88,7 @@ flowchart TD
   ABT --> TPL["Third-party licenses"]
   SET -->|first section| SUP["Support the project<br/>(voluntary purchase)"]
   ABT --> SUP
-  LIB -->|… › Support the project · SUPPORTER ♥ badge · hint banner| SUP
+  LIB -->|… › Support the project · tier badge · hint banner| SUP
   SUP -->|supporter| SFS["For supporters<br/>experimental features · note"]
   SFS --> RDM["Roadmap"]
   SET -->|Introduction| ON
@@ -100,7 +100,7 @@ flowchart TD
 - **Viewer** is `LibraryRoute.viewer(id)` in the same stack (system back button, edge swipe). Import and demo set the path to `[.viewer(id)]` upon completion.
 - **Sheets:** details (`DetailsTarget`), “Compatible devices”, export. **Full screen:** capture, onboarding opened from Settings, editor.
 - **Report for the developer** — `LibraryRoute.developerReport`, a row in Settings after **About** ([diagnostics](diagnostics.md#report-for-the-developer)).
-- **Library toolbar:** queue ring (while processing), “Import”, “…” (`LibraryMoreMenu`: **Support the project**, followed by appearance — Automatic · Light · Dark; replacing the sun icon from sheet 3), and the gear icon. Supporters see the **SUPPORTER ♥** badge under the “Scans” title; tapping it opens **For supporters** ([support-purchase](support-purchase.md#for-supporters)).
+- **Library toolbar:** queue ring (while processing), “Import”, “…” (`LibraryMoreMenu`: **Support the project**, followed by appearance — Automatic · Light · Dark; replacing the sun icon from sheet 3), and the gear icon. Supporters see the badge of their highest support tier (**HERO ♥** …) under the “Scans” title; tapping it opens **For supporters** ([support-purchase](support-purchase.md#for-supporters)).
 - **Internal tools** (component gallery, Object Capture lab, developer report) — wrench menu in the library toolbar, Debug and TestFlight only (`LIDARKA_INTERNAL`); hidden in [screenshot mode](screenshots.md). App Store builds compile without them and fail if they are present ([releasing](releasing.md#app-store-build)).
 
 ## Release scope: `ReleaseScope`

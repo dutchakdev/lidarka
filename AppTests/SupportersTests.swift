@@ -11,9 +11,9 @@ struct SupportersTests {
     @Test func theSectionFollowsTheEntitlement() {
         let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
         #expect(!store.entry.showsSupportersSection)
-        store.showScreenshotSupporter(price: "$4.99")
+        store.showScreenshotSupporter(owned: [.supporter], prices: [.supporter: "$4.99"])
         #expect(store.entry.showsSupportersSection)
-        store.showScreenshotOffer(price: "$4.99")
+        store.showScreenshotOffer(prices: [.supporter: "$4.99"])
         #expect(!store.entry.showsSupportersSection)
     }
 
@@ -27,7 +27,7 @@ struct SupportersTests {
         let defaults = SupportStoreTests.isolatedDefaults()
         let store = SupportStore(defaults: defaults)
         #expect(!store.isActive(.aiRefinement, defaults: defaults))
-        store.showScreenshotSupporter(price: "$4.99")
+        store.showScreenshotSupporter(owned: [.supporter], prices: [.supporter: "$4.99"])
         #expect(store.unlocks(.aiRefinement))
         #expect(store.isActive(.aiRefinement, defaults: defaults))
         defaults.set(false, forKey: PremiumFeature.aiRefinement.settingKey)

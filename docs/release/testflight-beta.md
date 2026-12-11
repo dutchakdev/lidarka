@@ -59,7 +59,7 @@ A separate, explicit step, run **only with the owner's OK**: once Beta App Revie
 - Keep the App Review contact current in the App Store version's App Review Information; `beta apply` copies it.
 - After approval: share the public link (website, posts); the group is capped at 10 000 testers.
 - Watch feedback in ASC › TestFlight › Feedback and at `lidarka@aws.ci`.
-- In TestFlight the "Support Lidarka" purchase runs in Apple's sandbox and charges nothing; the texts say so. Testers' sandbox purchases do not carry over to the App Store.
+- In TestFlight the support-tier purchases run in Apple's sandbox and charge nothing; the texts say so. Testers' sandbox purchases do not carry over to the App Store.
 - TestFlight builds expire after 90 days; submit a newer candidate before that.
 
 ## State

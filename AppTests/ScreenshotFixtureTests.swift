@@ -124,79 +124,98 @@ struct ScreenshotFixtureTests {
     }
 }
 
-/// The `support` route's offer: the fixture's price, never StoreKit.
+/// The `support` route's offer: the fixture's prices, never StoreKit.
 @MainActor
 @Suite("Screenshot mode: the supporter offer", .timeLimit(.minutes(1)))
 struct ScreenshotSupportOfferTests {
-    @Test func thePriceIsTheStoreKitConfigurationsInTheAppsLanguage() throws {
+    static func configuredProducts() throws -> [[String: Any]] {
         let data = try Data(contentsOf: SupportStoreTests.configuration)
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let product = try #require((object["products"] as? [[String: Any]])?.first)
-        let configured = try #require((product["displayPrice"] as? String).flatMap { Decimal(string: $0) })
-        #expect(Decimal(ScreenshotFixture.supporterPriceCents) / 100 == configured)
-
-        // ICU puts a no-break space between the number and the symbol.
-        func plain(_ price: String) -> String {
-            price.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
-        }
-        #expect(plain(ScreenshotFixture.supporterPrice(locale: Locale(identifier: "en_US"))) == "$4.99")
-        #expect(plain(ScreenshotFixture.supporterPrice(locale: Locale(identifier: "uk_UA"))) == "4,99 $")
+        return try #require(object["products"] as? [[String: Any]])
     }
 
-    /// The local StoreKit configuration is the App Store Connect product (docs/release/app-store.md):
-    /// its id, type and texts within ASC's limits (Display Name 30, Description 45).
-    @Test func theStoreKitProductIsTheAppStoreConnectOne() throws {
-        let data = try Data(contentsOf: SupportStoreTests.configuration)
-        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let products = try #require(object["products"] as? [[String: Any]])
-        #expect(products.count == 1)
-        let product = try #require(products.first)
-        #expect(product["productID"] as? String == "com.dutchakdev.lidarka.supporter")
-        #expect(product["productID"] as? String == SupportProduct.id(bundleID: SupportProduct.officialBundleID))
-        #expect(product["type"] as? String == "NonConsumable")
-        #expect(product["familyShareable"] as? Bool == false)
-        let localizations = try #require(product["localizations"] as? [[String: String]])
-        #expect(Set(localizations.compactMap { $0["locale"] }) == ["en_US", "uk"])
-        for localization in localizations {
-            let name = localization["displayName"] ?? "", description = localization["description"] ?? ""
-            #expect(!name.isEmpty && name.count <= 30, "\(name)")
-            #expect(!description.isEmpty && description.count <= 45, "\(description)")
+    /// ICU puts a no-break space between the number and the symbol.
+    static func plain(_ price: String) -> String {
+        price.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+
+    @Test func thePricesAreTheStoreKitConfigurationsInTheAppsLanguage() throws {
+        let products = try Self.configuredProducts()
+        for tier in SupportTier.allCases {
+            let product = try #require(products.first { $0["productID"] as? String == SupportProduct.id(tier) }, "\(tier)")
+            let configured = try #require((product["displayPrice"] as? String).flatMap { Decimal(string: $0) })
+            let cents = try #require(ScreenshotFixture.tierPriceCents[tier])
+            #expect(Decimal(cents) / 100 == configured, "\(tier)")
+        }
+        let en = ScreenshotFixture.tierPrices(locale: Locale(identifier: "en_US")).mapValues(Self.plain)
+        let uk = ScreenshotFixture.tierPrices(locale: Locale(identifier: "uk_UA")).mapValues(Self.plain)
+        #expect(en[.supporter] == "$4.99" && en[.patron] == "$0.99" && en[.hero] == "$9.99")
+        #expect(uk[.supporter] == "4,99 $" && uk[.patron] == "0,99 $" && uk[.hero] == "9,99 $")
+        #expect(en.count == SupportTier.allCases.count && uk.count == SupportTier.allCases.count)
+    }
+
+    /// The local StoreKit configuration is the App Store Connect products (docs/release/app-store.md):
+    /// the four tiers' ids, type and texts within ASC's limits (Display Name 30, Description 45).
+    @Test func theStoreKitProductsAreTheAppStoreConnectOnes() throws {
+        let products = try Self.configuredProducts()
+        #expect(products.compactMap { $0["productID"] as? String } == [
+            "com.dutchakdev.lidarka.patron", "com.dutchakdev.lidarka.supporter",
+            "com.dutchakdev.lidarka.hero", "com.dutchakdev.lidarka.magnate",
+        ])
+        #expect(products.compactMap { $0["productID"] as? String }
+            == SupportTier.allCases.map { SupportProduct.id($0, bundleID: SupportProduct.officialBundleID) })
+        for product in products {
+            #expect(product["type"] as? String == "NonConsumable")
+            #expect(product["familyShareable"] as? Bool == false)
+            let localizations = try #require(product["localizations"] as? [[String: String]])
+            #expect(Set(localizations.compactMap { $0["locale"] }) == ["en_US", "uk"])
+            for localization in localizations {
+                let name = localization["displayName"] ?? "", description = localization["description"] ?? ""
+                #expect(!name.isEmpty && name.count <= 30, "\(name)")
+                #expect(!description.isEmpty && description.count <= 45, "\(description)")
+            }
         }
     }
 
     @Test func theStoreOffersWithoutStoreKitToSomeoneWhoHasntSupported() async {
         let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
-        store.showScreenshotSupporter(price: "$4.99")
+        let prices = ScreenshotFixture.tierPrices(locale: Locale(identifier: "en_US"))
+        store.showScreenshotSupporter(owned: ScreenshotFixture.supporterTiers, prices: prices)
         #expect(store.isSupporter)
 
-        store.showScreenshotOffer(price: "$4.99")
-        #expect(store.offer == .available(price: "$4.99"))
+        store.showScreenshotOffer(prices: prices)
+        #expect(store.offer.price(.supporter) == prices[.supporter])
+        #expect(store.offer.price(.magnate) == prices[.magnate])
         #expect(!store.isSupporter)
         #expect(store.hasCheckedEntitlements)
-        // No product: the button buys nothing and the library's prompt never shows.
-        #expect(store.product == nil)
+        // No products: the buttons buy nothing and the library's prompt never shows.
+        #expect(store.products.isEmpty)
         #expect(!store.canOffer)
-        await store.purchase { _ in
+        await store.purchase(.hero) { _ in
             Issue.record("the screenshot offer has no product, so nothing is bought")
             throw CancellationError()
         }
         #expect(store.activity == .idle)
     }
 
-    @Test func theSupporterStateShowsTheBadgeWithoutStoreKit() {
+    /// The fixture's supporter: a Patron who moved up to Hero, so the badge reads HERO ♥.
+    @Test func theSupporterStateShowsTheHighestTiersBadgeWithoutStoreKit() {
         let store = SupportStore(defaults: SupportStoreTests.isolatedDefaults())
         #expect(store.entry == .offer)
         #expect(!store.unlocks(.aiRefinement))
 
-        store.showScreenshotSupporter(price: "$4.99")
+        store.showScreenshotSupporter(owned: ScreenshotFixture.supporterTiers, prices: ScreenshotFixture.tierPrices())
+        #expect(ScreenshotFixture.supporterTiers == [.patron, .hero])
         #expect(store.isSupporter)
-        #expect(store.entry == .supporter)
+        #expect(store.entry == .supporter(.hero))
         #expect(store.entry.showsBadge)
         #expect(store.unlocks(.aiRefinement))
         #expect(!store.canOffer)
-        #expect(store.product == nil)
+        #expect(store.products.isEmpty)
+        // The tiers not owned keep their prices, for the supporters' section.
+        #expect(store.offer.price(.magnate) != nil)
 
-        store.showScreenshotOffer(price: "$4.99")
+        store.showScreenshotOffer(prices: ScreenshotFixture.tierPrices())
         #expect(store.entry == .offer)
     }
 }

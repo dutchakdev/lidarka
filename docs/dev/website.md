@@ -44,7 +44,7 @@ All screen mockups come from [design v1](../../design/lidarka-design-v1.pdf); ea
 
 | # | Section | Design screen | What it shows |
 |---|---|---|---|
-| 1 | Hero | S01/S02, capture HUD | tagline, "Scan anything.", Object HUD with live coverage ring, "Scan details" card, voluntary support note, and `SUPPORTER ♥` badge |
+| 1 | Hero | S01/S02, capture HUD | tagline, "Scan anything.", Object HUD with live coverage ring, "Scan details" card, voluntary support note (four tiers, the same thanks), and a tier badge (`HERO ♥`) |
 | 2 | Principles | S02 | "Yours — forever.": free, no account, no ads, on-device, source on GitHub |
 | 3 | Capture | S08, S11, S19 | three modes with guidance; flat clay silhouette instead of texture is a deliberate 1.0 choice |
 | 4 | Viewer & editor | S16, S17 | texture / clay / wireframe / X·Y·Z crop |

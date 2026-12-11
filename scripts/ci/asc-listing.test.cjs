@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
-const { Connect, LIMITS, defaultVariant, loadListing, problems, readScreens, sync } = require("./asc-listing.cjs");
+const { Connect, LIMITS, TIERS, defaultVariant, loadListing, problems, readScreens, sync } = require("./asc-listing.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const chars = (s) => [...s].length;
@@ -25,7 +25,7 @@ test("both variants are within App Store Connect's limits and the listing's rule
       for (const url of [x.privacyPolicyUrl, x.supportUrl, x.marketingUrl]) assert.match(url, /^https:\/\//);
     }
     assert.ok(chars(l.review.notes) <= 4000);
-    for (const x of l.iap.localizations) assert.ok(chars(x.name) <= 30 && chars(x.description) <= 45, `${variant} ${x.locale} purchase`);
+    for (const iap of l.iaps) for (const x of iap.localizations) assert.ok(chars(x.name) <= 30 && chars(x.description) <= 45, `${variant} ${iap.tier} ${x.locale} purchase`);
   }
   assert.deepEqual(LIMITS, { name: 30, subtitle: 30, promotionalText: 170, keywordsBytes: 100, description: 4000, notes: 4000, iapName: 30, iapDescription: 45, iapReviewNote: 4000 });
 });
@@ -40,8 +40,10 @@ test("problems: each limit and rule is caught", () => {
   bad.locales[1].description = "z".repeat(4001);
   bad.locales[1].supportUrl = "http://example.com/";
   bad.review.notes = "then <where the AI action is>.";
-  bad.iap.localizations[0].name = "Support Lidarka, all features!";
-  bad.iap.localizations[1].description = "д".repeat(46);
+  bad.iaps[0].localizations[0].name = "Support Lidarka, all features!";
+  bad.iaps[1].localizations[1].description = "д".repeat(46);
+  bad.iaps[2].productId = "com.dutchakdev.lidarka.premium";
+  bad.iaps[3].price.customerPrice = "9.99";
   const found = problems(bad).join("\n");
   for (const want of [
     /en-US name: 31 characters, the limit is 30/,
@@ -51,8 +53,10 @@ test("problems: each limit and rule is caught", () => {
     /uk description: 4001 characters/,
     /uk supportUrl: not an https URL/,
     /review notes: a placeholder is left: <where the AI action is>/,
-    /in-app purchase en-US display name: says "all features"/,
-    /in-app purchase uk description: 46 characters, the limit is 45/,
+    /in-app purchase patron en-US display name: says "all features"/,
+    /in-app purchase supporter uk description: 46 characters, the limit is 45/,
+    /in-app purchase hero: product id com\.dutchakdev\.lidarka\.premium is not <bundle id>\.hero/,
+    /in-app purchase magnate: price 9\.99 is not above hero's/,
   ]) {
     assert.match(found, want);
   }
@@ -67,21 +71,32 @@ test("the default variant is the code's: ReleaseScope.current.aiProcessing", () 
   assert.throws(() => defaultVariant("nothing here"), /pass --variant/);
 });
 
-test("the purchase is App/Lidarka.storekit's, with the texts of the code's variant", () => {
+test("the four tiers, cheapest first, are App/Lidarka.storekit's, with the texts of the code's variant", () => {
   const store = JSON.parse(fs.readFileSync(path.join(ROOT, "App/Lidarka.storekit"), "utf8"));
-  const [product] = store.products;
   const l = loadListing(defaultVariant());
-  assert.equal(product.productID, l.iap.productId);
-  assert.equal(product.referenceName, l.iap.referenceName);
-  assert.equal(product.type, "NonConsumable");
-  assert.equal(l.iap.type, "NON_CONSUMABLE");
-  assert.equal(product.familyShareable, l.iap.familySharable);
-  assert.equal(product.displayPrice, l.iap.price.customerPrice);
-  const byLocale = Object.fromEntries(product.localizations.map((x) => [x.locale.replace("_", "-"), x]));
-  for (const x of l.iap.localizations) {
-    assert.equal(byLocale[x.locale]?.displayName, x.name, x.locale);
-    assert.equal(byLocale[x.locale]?.description, x.description, x.locale);
+  assert.deepEqual(TIERS, ["patron", "supporter", "hero", "magnate"]);
+  assert.deepEqual(l.iaps.map((x) => x.tier), TIERS);
+  assert.deepEqual(l.iaps.map((x) => x.productId), TIERS.map((t) => `com.dutchakdev.lidarka.${t}`));
+  assert.equal(store.products.length, l.iaps.length);
+  for (const [i, iap] of l.iaps.entries()) {
+    const product = store.products[i];
+    assert.equal(product.productID, iap.productId);
+    assert.equal(product.referenceName, iap.referenceName);
+    assert.equal(product.type, "NonConsumable");
+    assert.equal(iap.type, "NON_CONSUMABLE");
+    assert.equal(product.familyShareable, iap.familySharable);
+    assert.equal(iap.familySharable, false);
+    assert.equal(Number(product.displayPrice), Number(iap.price.customerPrice), iap.tier);
+    assert.equal(iap.price.territory, "USA");
+    const byLocale = Object.fromEntries(product.localizations.map((x) => [x.locale.replace("_", "-"), x]));
+    for (const x of iap.localizations) {
+      assert.equal(byLocale[x.locale]?.displayName, x.name, `${iap.tier} ${x.locale}`);
+      assert.equal(byLocale[x.locale]?.description, x.description, `${iap.tier} ${x.locale}`);
+    }
   }
+  // The first tier is the product already in App Store Connect.
+  assert.equal(l.iaps[1].productId, "com.dutchakdev.lidarka.supporter");
+  assert.equal(l.iaps[1].referenceName, "Supporter (lifetime)");
 });
 
 test("the doc points to the listing instead of copying its texts", () => {
@@ -128,7 +143,7 @@ function screensDir(l, seed = 1) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lk-listing-"));
   let n = seed;
   for (const s of l.screenshots) for (const name of s.files) fs.writeFileSync(path.join(dir, name), png(s.width, s.height, n++));
-  fs.writeFileSync(path.join(dir, l.iap.reviewScreenshot), png(1320, 2868, n++));
+  for (const iap of l.iaps) if (!fs.existsSync(path.join(dir, iap.reviewScreenshot))) fs.writeFileSync(path.join(dir, iap.reviewScreenshot), png(1320, 2868, n++));
   return dir;
 }
 
@@ -170,9 +185,9 @@ function fakeConnect(bundleId) {
     availability: null,
     iaps: [],
     iapLocs: [],
-    iapPrice: null,
-    iapAvailability: null,
-    iapShot: null,
+    iapPrice: new Map(),
+    iapAvailability: new Map(),
+    iapShot: new Map(),
     sets: [],
     shots: [],
     assets: new Map(),
@@ -216,21 +231,21 @@ function fakeConnect(bundleId) {
     ["GET", /^\/v1\/territories/, () => ok(territories.map((id) => ({ id, type: "territories" })))],
     ["GET", /^\/v1\/apps\/app\/appAvailabilityV2$/, () => { if (!db.availability) throw notFound(); return ok(db.availability); }],
     ["POST", /^\/v2\/appAvailabilities$/, (b) => ((db.availability = { id: "av", attributes: b.data.attributes, n: b.included.length }), ok(db.availability))],
-    ["GET", /^\/v1\/apps\/app\/inAppPurchasesV2\?/, () => ok(db.iaps)],
-    ["POST", /^\/v2\/inAppPurchases$/, (b) => { const x = { id: "iap", attributes: { state: "MISSING_METADATA", ...b.data.attributes } }; db.iaps.push(x); return ok(x); }],
-    ["PATCH", /^\/v2\/inAppPurchases\/iap$/, (b) => (Object.assign(db.iaps[0].attributes, b.data.attributes), ok(db.iaps[0]))],
-    ["GET", /^\/v2\/inAppPurchases\/iap\/inAppPurchaseLocalizations/, () => ok(db.iapLocs)],
-    ["POST", /^\/v1\/inAppPurchaseLocalizations$/, (b) => { const x = { id: newId(), attributes: { ...b.data.attributes } }; db.iapLocs.push(x); return ok(x); }],
+    ["GET", /^\/v1\/apps\/app\/inAppPurchasesV2\?filter\[productId\]=([^&]+)/, (b, m) => ok(db.iaps.filter((x) => x.attributes.productId === decodeURIComponent(m[1])))],
+    ["POST", /^\/v2\/inAppPurchases$/, (b) => { const x = { id: `iap${newId()}`, attributes: { state: "MISSING_METADATA", ...b.data.attributes } }; db.iaps.push(x); return ok(x); }],
+    ["PATCH", /^\/v2\/inAppPurchases\/(\w+)$/, (b, m) => { const x = db.iaps.find((i) => i.id === m[1]); Object.assign(x.attributes, b.data.attributes); return ok(x); }],
+    ["GET", /^\/v2\/inAppPurchases\/(\w+)\/inAppPurchaseLocalizations/, (b, m) => ok(db.iapLocs.filter((x) => x.iap === m[1]).map(({ id, attributes }) => ({ id, attributes })))],
+    ["POST", /^\/v1\/inAppPurchaseLocalizations$/, (b) => { const x = { id: newId(), iap: b.data.relationships.inAppPurchaseV2.data.id, attributes: { ...b.data.attributes } }; db.iapLocs.push(x); return ok(x); }],
     ["PATCH", /^\/v1\/inAppPurchaseLocalizations\/(\w+)$/, (b, m) => { const x = db.iapLocs.find((i) => i.id === m[1]); Object.assign(x.attributes, b.data.attributes); return ok(x); }],
-    ["GET", /^\/v2\/inAppPurchases\/iap\/iapPriceSchedule$/, () => { if (!db.iapPrice) throw notFound(); return ok({ id: "iap" }); }],
-    ["GET", /^\/v1\/inAppPurchasePriceSchedules\/iap\/manualPrices/, () => ok([{ id: "ip", attributes: { startDate: null }, relationships: { territory: { data: { id: "USA" } }, inAppPurchasePricePoint: { data: { id: db.iapPrice } } } }], { included: [{ type: "inAppPurchasePricePoints", id: db.iapPrice, attributes: { customerPrice: "4.99" } }] })],
-    ["GET", /^\/v2\/inAppPurchases\/iap\/pricePoints\?filter\[territory\]=USA/, () => ok([{ id: "ipp-399", attributes: { customerPrice: "3.99" } }, { id: "ipp-499", attributes: { customerPrice: "4.99" } }])],
-    ["POST", /^\/v1\/inAppPurchasePriceSchedules$/, (b) => ((db.iapPrice = b.included[0].relationships.inAppPurchasePricePoint.data.id), ok({ id: "iap" }))],
-    ["GET", /^\/v2\/inAppPurchases\/iap\/inAppPurchaseAvailability$/, () => { if (!db.iapAvailability) throw notFound(); return ok(db.iapAvailability); }],
-    ["POST", /^\/v1\/inAppPurchaseAvailabilities$/, (b) => ((db.iapAvailability = { id: "iav", attributes: b.data.attributes }), ok(db.iapAvailability))],
-    ["GET", /^\/v2\/inAppPurchases\/iap\/appStoreReviewScreenshot$/, () => ok(db.iapShot && view(db.assets.get(db.iapShot)))],
-    ["POST", /^\/v1\/inAppPurchaseAppStoreReviewScreenshots$/, (b) => { const a = asset("inAppPurchaseAppStoreReviewScreenshots", b.data.attributes); db.iapShot = a.id; return ok(view(a)); }],
-    ["DELETE", /^\/v1\/inAppPurchaseAppStoreReviewScreenshots\/(\w+)$/, (b, m) => { db.assets.delete(m[1]); db.iapShot = null; return null; }],
+    ["GET", /^\/v2\/inAppPurchases\/(\w+)\/iapPriceSchedule$/, (b, m) => { if (!db.iapPrice.has(m[1])) throw notFound(); return ok({ id: m[1] }); }],
+    ["GET", /^\/v1\/inAppPurchasePriceSchedules\/(\w+)\/manualPrices/, (b, m) => { const point = db.iapPrice.get(m[1]); return ok([{ id: "ip", attributes: { startDate: null }, relationships: { territory: { data: { id: "USA" } }, inAppPurchasePricePoint: { data: { id: point } } } }], { included: [{ type: "inAppPurchasePricePoints", id: point, attributes: { customerPrice: point.split("-").at(-1) } }] }); }],
+    ["GET", /^\/v2\/inAppPurchases\/(\w+)\/pricePoints\?filter\[territory\]=USA/, (b, m) => ok(["0.99", "3.99", "4.99", "9.99", "98.99", "99.0", "99.99"].map((price) => ({ id: `ipp-${m[1]}-${price}`, attributes: { customerPrice: price } })))],
+    ["POST", /^\/v1\/inAppPurchasePriceSchedules$/, (b) => { const point = b.included[0].relationships.inAppPurchasePricePoint.data.id; assert.ok(point.startsWith(`ipp-${b.data.relationships.inAppPurchase.data.id}-`), "the purchase's own price point"); db.iapPrice.set(b.data.relationships.inAppPurchase.data.id, point); return ok({ id: b.data.relationships.inAppPurchase.data.id }); }],
+    ["GET", /^\/v2\/inAppPurchases\/(\w+)\/inAppPurchaseAvailability$/, (b, m) => { if (!db.iapAvailability.has(m[1])) throw notFound(); return ok(db.iapAvailability.get(m[1])); }],
+    ["POST", /^\/v1\/inAppPurchaseAvailabilities$/, (b) => { const x = { id: newId(), attributes: b.data.attributes }; db.iapAvailability.set(b.data.relationships.inAppPurchase.data.id, x); return ok(x); }],
+    ["GET", /^\/v2\/inAppPurchases\/(\w+)\/appStoreReviewScreenshot$/, (b, m) => ok(db.iapShot.has(m[1]) ? view(db.assets.get(db.iapShot.get(m[1]))) : null)],
+    ["POST", /^\/v1\/inAppPurchaseAppStoreReviewScreenshots$/, (b) => { const a = asset("inAppPurchaseAppStoreReviewScreenshots", b.data.attributes); db.iapShot.set(b.data.relationships.inAppPurchaseV2.data.id, a.id); return ok(view(a)); }],
+    ["DELETE", /^\/v1\/inAppPurchaseAppStoreReviewScreenshots\/(\w+)$/, (b, m) => { db.assets.delete(m[1]); for (const [k, v] of db.iapShot) if (v === m[1]) db.iapShot.delete(k); return null; }],
     ["GET", /^\/v1\/appStoreVersionLocalizations\/(\w+)\/appScreenshotSets/, (b, m) => ok(db.sets.filter((s) => s.loc === m[1]).map(({ id, attributes }) => ({ id, attributes })))],
     ["POST", /^\/v1\/appScreenshotSets$/, (b) => {
       const type = b.data.attributes.screenshotDisplayType;
@@ -316,10 +331,20 @@ test("plan reads only; apply makes App Store Connect match; then plan finds noth
     assert.deepEqual(db.review.attributes, { contactEmail: null, notes: l.review.notes, demoAccountRequired: false });
     assert.equal(db.priceSchedule, "pp-0");
     assert.equal(db.availability.n, 3);
-    assert.equal(db.iaps[0].attributes.inAppPurchaseType, "NON_CONSUMABLE");
-    assert.equal(db.iaps[0].attributes.familySharable, false);
-    assert.equal(db.iapPrice, "ipp-499");
-    assert.deepEqual(db.iapLocs.map((x) => x.attributes.description).sort(), l.iap.localizations.map((x) => x.description).sort());
+    assert.deepEqual(db.iaps.map((x) => x.attributes.productId), l.iaps.map((x) => x.productId));
+    for (const [i, iap] of l.iaps.entries()) {
+      const x = db.iaps[i];
+      assert.equal(x.attributes.inAppPurchaseType, "NON_CONSUMABLE");
+      assert.equal(x.attributes.familySharable, false);
+      assert.equal(x.attributes.name, iap.referenceName);
+      assert.equal(x.attributes.reviewNote, iap.reviewNote);
+      assert.equal(Number(db.iapPrice.get(x.id).split("-").at(-1)), Number(iap.price.customerPrice), iap.tier);
+      assert.ok(db.iapAvailability.has(x.id), `${iap.tier} available`);
+      assert.ok(db.iapShot.has(x.id), `${iap.tier} review screenshot`);
+      const locs = db.iapLocs.filter((y) => y.iap === x.id);
+      assert.deepEqual(locs.map((y) => y.attributes.name).sort(), iap.localizations.map((y) => y.name).sort());
+      assert.deepEqual(locs.map((y) => y.attributes.description).sort(), iap.localizations.map((y) => y.description).sort());
+    }
     assert.equal(db.sets.length, 4);
     assert.ok(db.sets.every((s) => ["APP_IPHONE_67", "APP_IPAD_PRO_3GEN_129"].includes(s.attributes.screenshotDisplayType)), "the next display type when one is refused");
     for (const s of l.screenshots) {
@@ -362,4 +387,24 @@ test("plan reads only; apply makes App Store Connect match; then plan finds noth
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a plan for the tiers still to create checks their prices through the one that exists", async () => {
+  const l = loadListing("ai");
+  const fake = fakeConnect(l.bundleId);
+  // The supporter purchase as App Store Connect has it: Ready to Submit, at 4.99.
+  fake.db.iaps.push({ id: "iapS", attributes: { productId: "com.dutchakdev.lidarka.supporter", inAppPurchaseType: "NON_CONSUMABLE", state: "READY_TO_SUBMIT", name: "Supporter (lifetime)", reviewNote: "old", familySharable: false } });
+  fake.db.iapPrice.set("iapS", "ipp-iapS-4.99");
+  let r = await run(false, l, null, fake);
+  assert.ok(fake.calls.every((call) => call.startsWith("GET ")), "a plan only reads");
+  assert.equal((r.out.match(/~ would create the purchase/g) ?? []).length, 3, r.out);
+  assert.match(r.out, /in-app purchase com\.dutchakdev\.lidarka\.magnate \(magnate\)[\s\S]*~ would purchase price: <empty> → 99\.00 \(USA price point 99\.0;/);
+  assert.match(r.out, /in-app purchase com\.dutchakdev\.lidarka\.supporter \(supporter\)[\s\S]*= purchase price: 4\.99/);
+  assert.match(r.out, /~ would purchase \(READY_TO_SUBMIT\): reviewNote "old" →/);
+  assert.ok(fake.calls.includes("GET /v2/inAppPurchases/iapS/pricePoints"));
+
+  // A price App Store Connect has no point for: the plan stops and names the nearest.
+  const odd = structuredClone(l);
+  odd.iaps[3].price.customerPrice = "99.50";
+  await assert.rejects(run(false, odd, null, fake), /no USA price point of 99\.50 for com\.dutchakdev\.lidarka\.magnate \(the nearest: 98\.99, 99\.0, 99\.99\)/);
 });

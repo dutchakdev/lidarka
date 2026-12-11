@@ -41,7 +41,7 @@ node --test scripts/ci/asc-listing.test.cjs                                # sam
 - **Variant:** `--variant ai|noai`, defaulting to whatever the code enables (`ReleaseScope.current.aiProcessing`). One variant applies across all fields.
 - **Screenshots:** `--screens <run-id>` points to a `screens` run still stored on that Mac (the last three are retained); if omitted, uses the latest run in `build/screens/` of this checkout. Image dimensions and `sizes.tsv` are verified. A set is modified only when file MD5 checksums differ from ASC's `sourceFileChecksum`: matching shots stay, stale ones are deleted, new ones are uploaded (reserve → PUT chunks → commit with MD5), and the script waits for `COMPLETE` before setting the order. iPhone 6.9″ uses `APP_IPHONE_67` (the API has no separate `APP_IPHONE_69`; this slot accepts 1320 × 2868, verified 2026-12-08), and iPad 13″ uses `APP_IPAD_PRO_3GEN_129`.
 - **`plan`** is read-only (it refuses any non-GET request itself) and prints `= …` (matches) or `~ would …` (change), ending with `asc-listing: OK: plan, variant …: N change(s) to make`. **`apply`** applies those changes and ends with `OK: apply …: N change(s) made; nothing submitted`. Running `plan` right after `apply` must report `0 change(s)`.
-- **What it sets:** Content Rights; App Information — categories, Name, Subtitle, and Privacy Policy URL per locale (`uk` uses `…/uk/privacy/`), age rating questionnaire answers; version (creates one if no editable version exists: iOS, `version` from `listing.json`, Manual release) — Copyright, Description, Keywords, Promotional Text, Support and Marketing URLs, App Review notes, and "Sign-in required: No"; Free pricing and availability across all territories — **only if not already configured**; in-app purchase `com.dutchakdev.lidarka.supporter` (creates if missing): Reference Name, review note, Family Sharing off, Display Name and Description per locale, $4.99 price (USA, Apple equivalents elsewhere), all territories, review screenshot; iPhone 6.9″ and iPad 13″ screenshots per locale in the exact order from `listing.json`.
+- **What it sets:** Content Rights; App Information — categories, Name, Subtitle, and Privacy Policy URL per locale (`uk` uses `…/uk/privacy/`), age rating questionnaire answers; version (creates one if no editable version exists: iOS, `version` from `listing.json`, Manual release) — Copyright, Description, Keywords, Promotional Text, Support and Marketing URLs, App Review notes, and "Sign-in required: No"; Free pricing and availability across all territories — **only if not already configured**; the four support tiers `com.dutchakdev.lidarka.patron`, `.supporter`, `.hero`, `.magnate` (each created if missing): Reference Name, review note, Family Sharing off, Display Name and Description per locale, the USA price point whose customer price is the listing's (Apple equivalents elsewhere), all territories, review screenshot. A plan for a tier that does not exist yet checks its price point through one that does (every non-consumable has the same points) and stops with the nearest points when there is none; iPhone 6.9″ and iPad 13″ screenshots per locale in the exact order from `listing.json`.
 - **What it never does:** Submit for Review, Release, attach a build, touch TestFlight, delete the app, versions, builds, locales, or purchases, or write App Review contact details (name, phone, email — these are not and will not be stored in the repository). Everything left for the owner, including actions unsupported by the API, is printed as `asc-listing: owner: …` lines.
 - **Version string is `1.0.0`**, not `1.0`: ASC only accepts a build whose `CFBundleShortVersionString` matches the version string, and `release.sh major` produces `1.0.0`. The script renames the auto-created `"1.0"` version on a fresh app record while it is in Prepare for Submission.
 
@@ -54,7 +54,7 @@ Whether "AI cleanup" ships in 1.0 is decided by gate G2 ([Product Plan, §6](../
 | Promotional text | [without AI](#listing) | [with AI](#listing) |
 | Description | [base text](#description-4000) | base + [AI replacements](#with-ai-description-changes) |
 | Screenshots | [5 shots](#screenshots), files `…-noai.png` | [7 shots](#screenshots): the same 5 unsuffixed + `ai-supporter`, `versions-supporter` |
-| In-app purchase: Description, Review notes, review screenshot | [table](#in-app-purchase-support-the-project), "without AI" | "with AI" |
+| In-app purchase: Description, Review notes, review screenshot | [table](#in-app-purchases-the-support-tiers), "without AI" | "with AI" |
 | App Review notes | [`review-notes-noai.txt`](#app-review-notes) | [`review-notes-ai.txt`](#app-review-notes) |
 | App: support screen, roadmap | as-is without AI | copy from [support-purchase](../dev/support-purchase.md#copy-for-10) in the same release |
 
@@ -118,28 +118,35 @@ ASC scales smaller displays down from these sets.
 
 Live capture with the coverage ring (S09) cannot be captured in Simulator (no camera or LiDAR). If desired, take it manually on a physical device at the exact same resolution.
 
-## In-app purchase: "Support the project"
+## In-app purchases: the support tiers
 
-One voluntary purchase, and it is the only way to support the project. Every core feature is free for everyone: every mode, every export, unlimited models (principle P1 in the [product plan](../02-product-plan.md)). As a thank-you, supporters see the `SUPPORTER ♥` badge and the "For supporters" section (roadmap, "Suggest a feature"), plus early access to AI cleanup in the with-AI variant; we don't sell features, we thank supporters with them. Copy shipping with a build mentions only benefits present in that build ([rules](../dev/support-purchase.md#for-supporters)).
+Four voluntary non-consumables, and they are the only way to support the project (owner decision 2026-12-11). Every core feature is free for everyone: every mode, every export, unlimited models (principle P1 in the [product plan](../02-product-plan.md)). **Every tier gives exactly the same thanks:** supporter status, the "For supporters" section (roadmap, "Suggest a feature"), plus early access to AI cleanup in the with-AI variant; the only difference is the badge, which names the highest tier owned. We don't sell features, we thank supporters with them. Copy shipping with a build mentions only benefits present in that build ([rules](../dev/support-purchase.md#for-supporters)).
 
-All purchase fields live in `listing.json` › `inAppPurchase`; the `listing` task creates and populates it in ASC.
+| Tier | Product ID | USA price | Display Name en / uk | Badge |
+|---|---|---|---|---|
+| Patron | `<bundle id>.patron` | 0.99 | Patron / Патрон | `PATRON ♥` |
+| Supporter | `<bundle id>.supporter` (the existing product, Ready to Submit) | 4.99 | Supporter / Підтримувач | `SUPPORTER ♥` |
+| Hero | `<bundle id>.hero` | 9.99 | Hero / Герой | `HERO ♥` |
+| Magnate | `<bundle id>.magnate` | 99.00 | Magnate / Магнат | `MAGNATE ♥` |
+
+All purchase fields live in `listing.json` › `inAppPurchases`: the shared ones at its top, the per-tier ones in `products` (cheapest first). The `listing` task creates and populates each in ASC.
 
 | ASC field | Location | Value |
 |---|---|---|
-| Type | `type` | **Non-Consumable** (one-time, lifetime, restorable across devices) |
-| Product ID | `productId` | `<bundle id>.supporter`; test cross-checks `config/app-ids.conf` and `App/Lidarka.storekit` |
-| Reference Name | `referenceName` | internal name in ASC |
-| Price | `price` | USD 4.99 (USA); other countries auto-priced by Apple |
-| Display Name (30) | `localizations.<l>.name` | identical in both variants |
-| Description (45) | `localizations.<l>.description.noai` / `.ai` | with AI — mentions early access to on-device AI |
+| Type | `type` | **Non-Consumable** (one-time, lifetime, restorable across devices), every tier |
+| Product ID | `products[].productId` | `<bundle id>.<tier>`; `problems()` checks it against `config/app-ids.conf`, the test against `App/Lidarka.storekit` |
+| Reference Name | `products[].referenceName` | internal name in ASC: `<Tier> (lifetime)` |
+| Price | `priceTerritory`, `products[].customerPrice` | the USA price point with exactly this customer price; other countries auto-priced by Apple. Prices must rise tier by tier |
+| Display Name (30) | `products[].name.<l>` | the tier's name; identical in both variants |
+| Description (45) | `description.<l>.noai` / `.ai` | the same for every tier; with AI — mentions early access to on-device AI |
 | Family Sharing | `familySharable` | off: support is from an individual (once enabled, ASC does not allow turning it off) |
 | Availability | `allTerritories` | all territories including new ones |
-| Review screenshot | `reviewScreenshot.noai` / `.ai` | `iphone69-en-light-support[-noai].png` (1320 × 2868) from the `screens` run |
-| Review notes | `reviewNote.noai` / `.ai` | in English, for the reviewer |
+| Review screenshot | `reviewScreenshot.noai` / `.ai` | `iphone69-en-light-support[-noai].png` (1320 × 2868) from the `screens` run, the same for every tier: it shows all four |
+| Review notes | `reviewNote.noai` / `.ai` | in English, for the reviewer; the same for every tier: four tiers, the same thanks |
 
-`App/Lidarka.storekit` (local StoreKit config for tests and Xcode) holds the Display Name and Description for the code's active variant — currently "with AI". If G2 decides "without AI", update `description` in `App/Lidarka.storekit` to `…description.noai` from `listing.json` in the same commit that disables `ReleaseScope.aiProcessing`; `asc-listing.test.cjs` checks StoreKit against the code's variant, and `ScreenshotSupportOfferTests.theStoreKitProductIsTheAppStoreConnectOne` checks the Product ID.
+`App/Lidarka.storekit` (local StoreKit config for tests and Xcode) holds the four products with the Display Name and Description for the code's active variant — currently "with AI". If G2 decides "without AI", update `description` in `App/Lidarka.storekit` to `description.<l>.noai` from `listing.json` in the same commit that disables `ReleaseScope.aiProcessing`; `asc-listing.test.cjs` checks StoreKit against the code's variant (ids, names, prices, order), and `ScreenshotSupportOfferTests.theStoreKitProductsAreTheAppStoreConnectOnes` checks the Product IDs.
 
-**Review screenshot** is produced by the same `screens` task as the store screenshots: route `support`, files `<device>-<locale>-<appearance>-support[-noai].png` in `build/screens/<run-id>/`. It shows the non-supporter state: `"Support · $4.99"` / `"Підтримати · 4,99 $"` button, `"Restore purchases"`; with AI, also the line about early access to on-device AI (omitted in `-noai`). ASC accepts a single non-localized review screenshot per IAP, so we upload `iphone69-en-light-support.png` (with AI) or `iphone69-en-light-support-noai.png` (without AI). The `pitch` above the button is identical in both variants and mentions `"AI tools to clean up and complete models"` as a development direction rather than a purchased entitlement; alternative copy is at the owner's discretion ([copy for 1.0](../dev/support-purchase.md#copy-for-10)). The price on the shot comes from the fixture rather than StoreKit because UI tests launch without a StoreKit configuration ([why](../dev/screenshots.md#routes--lkscreenshotroute)). It matches the table above; if you change the price, update `ScreenshotFixture.supporterPriceCents` and `App/Lidarka.storekit` (`ScreenshotSupportOfferTests` verifies they match).
+**Review screenshot** is produced by the same `screens` task as the store screenshots: route `support`, files `<device>-<locale>-<appearance>-support[-noai].png` in `build/screens/<run-id>/`. It shows the non-supporter state: the four tiers with their names, badges and price buttons (`$0.99` … `$99.00` / `0,99 $` … `99,00 $`), the line that every tier gets the same thanks, `"Restore purchases"`; with AI, also the line about early access to on-device AI (omitted in `-noai`). ASC accepts a single non-localized review screenshot per IAP, so every tier gets `iphone69-en-light-support.png` (with AI) or `iphone69-en-light-support-noai.png` (without AI). The `pitch` above the tiers is identical in both variants and mentions `"AI tools to clean up and complete models"` as a development direction rather than a purchased entitlement; alternative copy is at the owner's discretion ([copy for 1.0](../dev/support-purchase.md#copy-for-10)). The prices on the shot come from the fixture rather than StoreKit because UI tests launch without a StoreKit configuration ([why](../dev/screenshots.md#routes--lkscreenshotroute)). They match the table above; if you change a price, update `ScreenshotFixture.tierPriceCents`, `App/Lidarka.storekit` and `listing.json` (`ScreenshotSupportOfferTests` and `asc-listing.test.cjs` verify they match).
 
 **Required before the first sale:**
 - In ASC › Business, sign the **Paid Applications Agreement** and complete banking and tax information. Without this, the IAP cannot be sold and may not load in sandbox.
@@ -186,8 +193,8 @@ report (through the system share sheet, to whomever you choose) does it leave, a
 only to find and fix the problem you reported. If you also add a scan's raw data to that report,
 it includes that scan's frames and depth.
 
-The optional "Support Lidarka" purchase is processed by Apple. We don't receive your payment
-details or your identity; the app checks the purchase on your device only.
+The optional support purchases (Patron, Supporter, Hero, Magnate) are processed by Apple. We don't
+receive your payment details or your identity; the app checks the purchases on your device only.
 
 If you email us at lidarka@aws.ci (for example with "Suggest a feature" in the app, which opens an
 email in your own mail app with the app's version, build and your device model filled in), we see
@@ -264,7 +271,7 @@ Steps that stay manual because the API does not support them or they are owner d
 5. **Release candidate:** on the release commit, run `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` → `OK`; then `bash scripts/release/release.sh major --appstore` → `v1.0.0`, build `VALID`, tag `build/<N>`. **Public beta** of that candidate (optional, before or alongside review): `run beta apply`, then `run beta submit <N> --dry-run` and, with the owner's OK, `run beta submit <N>` ([TestFlight public beta](testflight-beta.md)).
 6. **ASC › version 1.0.0:**
    - **Build** — specifically the candidate build tagged `build/<N>`, never a TestFlight build with internal tools (the `listing` task does not attach builds);
-   - **In-App Purchases** → attach `"Support Lidarka"` (the first IAP goes to review alongside the version);
+   - **In-App Purchases** → attach the four tiers, Patron, Supporter, Hero and Magnate (the first IAPs go to review alongside the version);
    - ✅ **App Review Information** → contact details (completed 2026-12-08; not stored in the repository);
    - if shipping with AI — **Attachment**: screen recording of AI cleanup (O4), as promised in the review notes.
 7. **Accessibility Nutrition Labels** (optional): claim only what has been verified on device ([table](#accessibility-nutrition-labels)).
@@ -280,10 +287,10 @@ As of 2026-12-08, **with-AI** variant, screenshots from `screens` run `20261207T
 | App Information | Name, Subtitle, Privacy Policy URL — `en-US` and `uk` (`uk` added); Graphics & Design + Utilities; Content Rights: no third-party content; age rating questionnaire — 25 answers None / No |
 | Version | `1.0.0` (renamed from auto-created `"1.0"`), Prepare for Submission, Manual release, © 2026 Roman Dutchak; Description, Keywords, Promotional Text, Support and Marketing URLs — `en-US` and `uk`; App Review notes ("with AI"), Sign-in required: No |
 | Pricing and availability | Free; 172 territories plus new ones: **excluding China mainland** (requires ICP filing and Security Assessment unavailable to us), **Russia, and Belarus** (owner decision); configured 2026-12-08 in web UI. Mac (Apple silicon) and Apple Vision Pro **disabled**: without LiDAR they only offer viewing, and we do not test on them |
-| In-app purchase `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name and Description for `en-US` and `uk`; all territories; review screenshot `iphone69-en-light-support.png`; Family Sharing off |
+| In-app purchase `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name and Description for `en-US` and `uk`; all territories; review screenshot `iphone69-en-light-support.png`; Family Sharing off. **Since 2026-12-11 one of four tiers:** `.patron`, `.hero`, `.magnate` are not in ASC yet, and the existing one gets the new Display Name (`Supporter`), review note and screenshot — the next `run listing apply` creates and fills them ([tiers](#in-app-purchases-the-support-tiers)) |
 | Screenshots | 7 per locale: iPhone 6.9″ (`APP_IPHONE_67`) and iPad 13″ (`APP_IPAD_PRO_3GEN_129`), `en-US` and `uk`, all `COMPLETE` |
 | App Privacy | **Data Not Collected**, published 2026-12-08 (in web UI) |
 | App Review Information | owner contact (name, phone, `lidarka@aws.ci`) saved 2026-12-08 in web UI; not in the repository |
-| Remaining (owner only) | Paid Applications Agreement (Processing: bank review takes up to 24 h; W-8BEN **Active** since 2026-12-08, US–Ukraine tax treaty Art. 12(2), 10%); DSA: trader (sole proprietor / FOP), contact details entered but submission errored (likely rate limit), retry; attach build; attach IAP on version page; AI cleanup screen recording; Submit ([in order](#owner--in-order)) |
+| Remaining (owner only) | Paid Applications Agreement (Processing: bank review takes up to 24 h; W-8BEN **Active** since 2026-12-08, US–Ukraine tax treaty Art. 12(2), 10%); DSA: trader (sole proprietor / FOP), contact details entered but submission errored (likely rate limit), retry; attach build; attach the four IAPs on version page; AI cleanup screen recording; Submit ([in order](#owner--in-order)) |
 
 `APP_IPHONE_DUO` (iPhone Duo) is not required for 1.0: per [Apple's screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/), those screenshots become mandatory in April 2027 for apps built with the iOS 27.1+ SDK. The API already recognizes the type, while `screens` does not capture frames for it yet — add them before moving to the newer SDK.

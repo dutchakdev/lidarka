@@ -28,7 +28,7 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 ```
 -LKScreenshotFixture light        # or dark; without it, the app behaves normally
 -LKScreenshotRoute viewer         # target screen (table below); without it — Library
--LKScreenshotSupporter yes        # supporter state: SUPPORTER ♥ badge, "For supporters"; without it — non-supporter
+-LKScreenshotSupporter yes        # supporter state (Patron + Hero): HERO ♥ badge, "For supporters"; without it — non-supporter
 -LKScreenshotAI no                # 1.0 variant without AI cleanup (below); without it — as configured in the build
 -AppleLanguages (uk) -AppleLocale uk_UA
 ```
@@ -55,7 +55,7 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 | `export` | S20 Export (p. 15) | Export sheet over the ceramic vase viewer |
 | `settings` | S23 Settings (p. 16) | |
 | `about` | S25 About (p. 16) | |
-| `support` | "Support the project" (from Settings) | offer for someone who hasn't supported yet: "Support · $4.99" / "Підтримати · 4,99 $" button. This is the in-app purchase review screenshot in App Store Connect |
+| `support` | "Support the project" (from Settings) | offer for someone who hasn't supported yet: the four tiers (Patron, Supporter, Hero, Magnate) with their badges and price buttons, `"$0.99"` … / `"0,99 $"` …, and "Every tier gets the same thanks…". This is the review screenshot of every tier's in-app purchase in App Store Connect |
 | `roadmap` | "Roadmap" (Settings › "For supporters") | only with `-LKScreenshotSupporter yes`: "Now / Next / Later" from `App/Support/Roadmap.json` |
 | `processing` | S15 Processing queue (p. 12) | chess pawn at "Reconstruction", 42%, "~3 min" |
 | `onboarding1`…`onboarding3` | S02 Onboarding (p. 1) | cards 1–3 |
@@ -63,13 +63,13 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 | `ai` | "AI cleanup" in Viewer ([AI cleanup](ai-cleanup.md)) | "Blue sofa" viewer with the AI cleanup sheet; with `-LKScreenshotSupporter yes` — finished result: "Object cut out", what was removed, new version |
 | `versions` | S05 Details, "Model versions" | Details for the sofa, scrolled to the model section: dimensions, "Matches LiDAR within ±6 mm", followed by "Model versions" — "Original" and "AI: object cut out" (current) |
 
-**Supporter** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — the same routes for someone who purchased "Support the project". The job captures six of them ([For supporters](support-purchase.md#for-supporters)):
+**Supporter** (`-LKScreenshotSupporter yes`, `SupportStore.showScreenshotSupporter`) — the same routes for someone who supports the project with two tiers, Patron and then Hero (`ScreenshotFixture.supporterTiers`), so the badge reads **HERO ♥** and two tiers are marked theirs. The job captures six of them ([For supporters](support-purchase.md#for-supporters)):
 
 | Shot | What is shown |
 |---|---|
-| `library-supporter` | **SUPPORTER ♥** badge under "Scans"; the UI test fails if the badge is missing |
-| `settings-supporter` | first section "SUPPORTER ♥ · Thank you for your support" |
-| `support-supporter` | "For supporters" instead of the purchase screen (where tapping the badge leads): thank-you message, "Experimental features will appear here", "Suggest a feature", "Roadmap"; the UI test fails if "Suggest a feature" is missing |
+| `library-supporter` | **HERO ♥** badge under "Scans"; the UI test fails if the badge (identifier `support.badge`) is missing |
+| `settings-supporter` | first section "HERO ♥ · Thank you for your support" |
+| `support-supporter` | "For supporters" instead of the purchase screen (where tapping the badge leads): thank-you message with the HERO ♥ badge, the experimental features ("AI cleanup" switch; without AI — "Experimental features will appear here"), "Suggest a feature", "Roadmap", then "Support tiers": Patron and Hero "Yours", Supporter and Magnate with their prices, "Restore purchases"; the UI test fails if "Suggest a feature" is missing |
 | `roadmap-supporter` | "Roadmap" |
 | `ai-supporter` | AI cleanup sheet with a finished result; the UI test waits for "Object cut out" / "Предмет вирізано" for up to 60 s |
 | `versions-supporter` | "Model versions" for the sofa; the UI test waits for "AI: object cut out" / "AI: вирізаний предмет" |
@@ -80,7 +80,7 @@ Capture screens (S06–S12) cannot be taken in the simulator: there is no camera
 
 The fixture suppresses the support prompt banner in Library (`support.prompt.dismissals` = 2) so it never appears in screenshots.
 
-**The price on `support` comes from the fixture, not StoreKit.** UI tests launch the app through XCUITest, and `xcodebuild` does not pass a StoreKit configuration to the app under test: neither the scheme's `run.storeKitConfiguration` nor a test plan's `storeKitConfiguration`. Verified on 2026-12-06 (Xcode 27.2, iOS 27.2, clean iPad simulator): the shot showed "Support isn't available right now". The iPhone simulator happened to display a price only because configuration state from `SKTestSession` in the `test` job was left over — we do not rely on that. Therefore, in screenshot mode `SupportStore` does not call StoreKit at all (`showScreenshotOffer` instead of `start()`): the user is not yet a supporter, and the button displays `ScreenshotFixture.supporterPriceCents` (499 cents, matching `App/Lidarka.storekit`), formatted the way StoreKit renders a USD price in the app's language: `"$4.99"` (en), `"4,99 $"` (uk). There is no underlying product, so tapping the button buys nothing. `ScreenshotSupportOfferTests` verifies that the price matches `Lidarka.storekit`. The UI test fails if the priced button does not appear on screen (waits up to 20 s).
+**The prices on `support` come from the fixture, not StoreKit.** UI tests launch the app through XCUITest, and `xcodebuild` does not pass a StoreKit configuration to the app under test: neither the scheme's `run.storeKitConfiguration` nor a test plan's `storeKitConfiguration`. Verified on 2026-12-06 (Xcode 27.2, iOS 27.2, clean iPad simulator): the shot showed "Support isn't available right now". The iPhone simulator happened to display a price only because configuration state from `SKTestSession` in the `test` job was left over — we do not rely on that. Therefore, in screenshot mode `SupportStore` does not call StoreKit at all (`showScreenshotOffer` instead of `start()`): the user is not yet a supporter, and the buttons display `ScreenshotFixture.tierPriceCents` (99, 499, 999 and 9900 cents, matching `App/Lidarka.storekit`), formatted the way StoreKit renders a USD price in the app's language: `"$4.99"` (en), `"4,99 $"` (uk). There are no underlying products, so tapping a button buys nothing. `ScreenshotSupportOfferTests` verifies that the prices match `Lidarka.storekit`. The UI test fails if any tier's price button (identifier `support.buy.<tier>`) does not appear on screen (waits up to 20 s).
 
 ## Two variants: with AI and without AI
 
@@ -111,7 +111,7 @@ Internal builds only: all code in `App/Internal` is wrapped in `#if DEBUG || LID
 - **Time:** "now" = December 5, 2026, 16:30 Kyiv time; time zone `Europe/Kyiv` for all formatters. Scan dates are computed relative to this instant.
 - **Settings:** the UserDefaults domain is reset to defaults; appearance (light/dark) comes from the launch argument; onboarding is marked completed (except on onboarding routes); notification permission is not requested.
 - **Toolbar:** no internal tools menu (wrench icon), matching an App Store build.
-- **Support:** StoreKit is not called; shows the fixture offer price (above) or, with `-LKScreenshotSupporter yes`, the supporter state; the support prompt banner is dismissed.
+- **Support:** StoreKit is not called; shows the fixture offer prices (above) or, with `-LKScreenshotSupporter yes`, the supporter state (Patron + Hero); the support prompt banner is dismissed.
 - **Device:** the simulator's real model and iOS version, but reporting LiDAR, Object Capture, and RoomPlan as available (simulators lack them), except on `limited`. RoomPlan opens nothing: Room mode is not in this release (`ReleaseScope`, [app structure](app-structure.md)), and the screenshots do not show it. Storage: 256 GB total, 118.4 GB free.
 - **Processing:** the real `ProcessingRunner` with a stand-in engine that reaches 42% at "Reconstruction" and waits. Background capability matches real hardware: GPU on iPad, CPU-only on iPhone.
 - **Tests:** font size L (`-UIPreferredContentSizeCategoryName`), portrait orientation (landscape runs in a separate pass on iPad; the simulator returns portrait pixels with EXIF rotation, so the test redraws the image into true 2752 × 2064 pixels); a shot is taken once two consecutive frames are identical (up to 10 s after each screen's minimum settle delay).

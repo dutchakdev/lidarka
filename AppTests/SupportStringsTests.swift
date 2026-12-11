@@ -1,4 +1,5 @@
 import Foundation
+import ScanCore
 import Testing
 @testable import Lidarka
 
@@ -72,26 +73,35 @@ struct SupportStringsTests {
         #expect(same || ukrainian != Self.en(resource), "\(resource.key) resolves to English in uk")
     }
 
-    /// The supporter's badge and thanks (the owner's decisions of 2026-12-06): «SUPPORTER ♥» in both
-    /// languages, never «PREMIUM».
+    /// The supporter's badge and thanks (the owner's decisions of 2026-12-06 and 2026-12-11): the
+    /// highest tier's «HERO ♥», the same in both languages and outside the catalog, never «PREMIUM».
     @Test func badgeCopy() throws {
-        #expect(SupportL10n.sameInEveryLanguage.map(\.key) == ["SUPPORTER ♥"])
-        #expect(Self.en(SupportL10n.badge) == "SUPPORTER ♥")
-        #expect(Self.uk(SupportL10n.badge) == "SUPPORTER ♥")
+        #expect(SupportL10n.sameInEveryLanguage.isEmpty)
+        #expect(SupportTier.allCases.map(\.badge) == ["PATRON ♥", "SUPPORTER ♥", "HERO ♥", "MAGNATE ♥"])
         #expect(Self.en(SupportL10n.thanksForSupport) == "Thank you for your support")
         #expect(Self.uk(SupportL10n.thanksForSupport) == "Дякуємо за підтримку")
-        #expect(Self.en(SupportL10n.badgeLabel) == "Lidarka supporter, thank you")
-        #expect(Self.uk(SupportL10n.badgeLabel) == "Підтримувач Lidarka, дякуємо")
+        #expect(Self.en(SupportL10n.badgeLabel(.supporter)) == "Lidarka supporter, thank you")
+        #expect(Self.uk(SupportL10n.badgeLabel(.supporter)) == "Підтримувач Lidarka, дякуємо")
+        #expect(Self.uk(SupportL10n.badgeLabel(.hero)) == "Герой Lidarka, дякуємо")
+        #expect(Set(SupportTier.allCases.map { Self.en(SupportL10n.badgeLabel($0)) }).count == SupportTier.allCases.count)
         let text = try String(contentsOf: Sources.catalog, encoding: .utf8)
         #expect(!text.contains("PREMIUM") && !text.contains("Premium"))
+    }
+
+    /// The four tiers' names (the owner's decision of 2026-12-11), and the one line that says they
+    /// all get the same thanks.
+    @Test func tierCopy() {
+        #expect(SupportTier.allCases.map { Self.en(SupportL10n.name($0)) } == ["Patron", "Supporter", "Hero", "Magnate"])
+        #expect(SupportTier.allCases.map { Self.uk(SupportL10n.name($0)) } == ["Патрон", "Підтримувач", "Герой", "Магнат"])
+        #expect(Self.en(SupportL10n.tiersNote) == "Every tier gets the same thanks. Your badge shows the highest tier you have.")
+        #expect(Self.uk(SupportL10n.tiersTitle) == "Рівні підтримки")
+        #expect(Self.uk(SupportL10n.owned) == "Ваш")
     }
 
     /// The owner's copy (2026-12-05), word for word; the price always comes from StoreKit.
     @Test func theOwnersCopy() {
         #expect(Self.en(SupportL10n.pitch) == "Lidarka is free for everyone, and it stays that way. Every core feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.")
         #expect(Self.uk(SupportL10n.pitch) == "Lidarka безкоштовна для всіх і такою залишиться. Усі основні функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей.")
-        #expect(Self.uk(SupportL10n.supportFor("4,99 $")) == "Підтримати · 4,99 $")
-        #expect(Self.en(SupportL10n.supportFor("$4.99")) == "Support · $4.99")
         #expect(Self.uk(SupportL10n.restore) == "Відновити покупки")
         #expect(Self.uk(SupportL10n.pendingTitle) == "Очікує схвалення")
         #expect(Self.uk(SupportL10n.thanksTitle) == "Дякуємо! Ви підтримуєте Lidarka.")

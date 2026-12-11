@@ -91,6 +91,16 @@
         }
       }
     },
+    "Every tier gets the same thanks. Your badge shows the highest tier you have.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кожен рівень отримує однакову подяку. Бейдж показує найвищий із ваших рівнів."
+          }
+        }
+      }
+    },
     "Experimental features": {
       "localizations": {
         "uk": {
@@ -117,6 +127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Для підтримувачів"
+          }
+        }
+      }
+    },
+    "Hero": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Герой"
           }
         }
       }
@@ -151,12 +171,42 @@
         }
       }
     },
+    "Lidarka hero, thank you": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Герой Lidarka, дякуємо"
+          }
+        }
+      }
+    },
     "Lidarka is free for everyone, and it stays that way. Every core feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Lidarka безкоштовна для всіх і такою залишиться. Усі основні функції працюють без покупок. Якщо застосунок вам корисний, разова підтримка допоможе проєкту рости: нові режими, AI-інструменти для очищення й доповнення моделей."
+          }
+        }
+      }
+    },
+    "Lidarka magnate, thank you": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Магнат Lidarka, дякуємо"
+          }
+        }
+      }
+    },
+    "Lidarka patron, thank you": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Патрон Lidarka, дякуємо"
           }
         }
       }
@@ -187,6 +237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завантажуємо ціну…"
+          }
+        }
+      }
+    },
+    "Magnate": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Магнат"
           }
         }
       }
@@ -241,6 +301,16 @@
         }
       }
     },
+    "Patron": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Патрон"
+          }
+        }
+      }
+    },
     "Restore purchases": {
       "localizations": {
         "uk": {
@@ -257,16 +327,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Родмап"
-          }
-        }
-      }
-    },
-    "SUPPORTER ♥": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SUPPORTER ♥"
           }
         }
       }
@@ -311,12 +371,22 @@
         }
       }
     },
-    "Support · %@": {
+    "Support tiers": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Підтримати · %@"
+            "value": "Рівні підтримки"
+          }
+        }
+      }
+    },
+    "Supporter": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підтримувач"
           }
         }
       }
@@ -427,6 +497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ваш внесок іде в те, що буде далі."
+          }
+        }
+      }
+    },
+    "Yours": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш"
           }
         }
       }

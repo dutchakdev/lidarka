@@ -5,8 +5,8 @@ import UIKit
 
 /// S23 · Settings (sheet 16), pushed from the library. Toggles and pickers write the
 /// `AppSettings` keys the capture flow and export read. No account, no sign-in, no «rate us». The
-/// first section opens the voluntary supporter purchase («Підтримати проєкт»; for a supporter
-/// «SUPPORTER ♥ · Дякуємо за підтримку»).
+/// first section opens the voluntary support tiers («Підтримати проєкт»; for a supporter
+/// «HERO ♥ · Дякуємо за підтримку», their highest tier).
 /// The scanning section and the processing quality are hidden without LiDAR (S27); the Mac
 /// companion row appears when it exists.
 struct SettingsScreen: View {
@@ -28,9 +28,9 @@ struct SettingsScreen: View {
     var body: some View {
         List {
             // First, so it is easy to find (the owner's decision of 2026-12-06): the offer with one
-            // line under it, or the supporter's «SUPPORTER ♥ · Дякуємо за підтримку».
+            // line under it, or the supporter's «HERO ♥ · Дякуємо за підтримку» (their highest tier).
             Section {
-                SupportRow(isSupporter: support?.isSupporter == true, showsDetail: true, showsBadge: true)
+                SupportRow(tier: support?.highestTier, showsDetail: true, showsBadge: true)
             }
 
             if probe.canScan {

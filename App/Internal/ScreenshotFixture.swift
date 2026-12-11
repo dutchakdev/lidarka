@@ -10,7 +10,8 @@ import os
 ///
 ///     -LKScreenshotFixture light|dark   seeds the fixture library and pins what the screens show
 ///     -LKScreenshotRoute <screen>       opens that screen at once (`Route`; default: library)
-///     -LKScreenshotSupporter yes        a supporter (SUPPORTER ♥ badge, «Для підтримувачів»); default: not yet
+///     -LKScreenshotSupporter yes        a supporter of `supporterTiers` (HERO ♥ badge, «Для підтримувачів»
+///                                       with the tiers); default: not yet
 ///     -LKScreenshotAI no                the 1.0 variant without AI cleanup (`ReleaseScope.screenshotVariant`,
 ///                                       Debug builds); default: as built
 ///
@@ -20,8 +21,8 @@ import os
 /// `tmp/ScreenshotFixture`, wiped and written again at each launch: the real library
 /// (`Documents/Scans`) is never read or touched. Processing is a stand-in held at 42 %, the
 /// device can scan (the Simulator has no LiDAR) except on the `limited` screen, nothing asks
-/// for a permission, and StoreKit is never asked: the support screen offers the purchase at
-/// `supporterPrice` to someone who hasn't supported yet, or shows a supporter «Для підтримувачів».
+/// for a permission, and StoreKit is never asked: the support screen offers the four tiers at
+/// `tierPrices` to someone who hasn't supported yet, or shows a supporter «Для підтримувачів».
 enum ScreenshotFixture {
     static let fixtureFlag = "-LKScreenshotFixture"
     static let routeFlag = "-LKScreenshotRoute"
@@ -37,8 +38,8 @@ enum ScreenshotFixture {
         case onboarding1, onboarding2, onboarding3
         /// S27: the library of a device without LiDAR.
         case limited
-        /// «Підтримати проєкт» with the price button (`supporterPrice`): the In-App Purchase's
-        /// review screenshot.
+        /// «Підтримати проєкт» with the four tiers and their prices (`tierPrices`): the In-App
+        /// Purchases' review screenshot.
         case support
         /// «Родмап»: the supporters' roadmap (with `-LKScreenshotSupporter yes`).
         case roadmap
@@ -64,8 +65,9 @@ enum ScreenshotFixture {
     struct Request: Equatable, Sendable {
         var appearance: Appearance
         var route: Route
-        /// The person supports Lidarka (`-LKScreenshotSupporter yes`): the library's SUPPORTER ♥ badge,
-        /// Settings' «SUPPORTER ♥ · Дякуємо за підтримку», «Для підтримувачів» in place of the offer, the roadmap.
+        /// The person supports Lidarka (`-LKScreenshotSupporter yes`) with `supporterTiers`: the
+        /// library's HERO ♥ badge, Settings' «HERO ♥ · Дякуємо за підтримку», «Для підтримувачів» in
+        /// place of the offer (Patron and Hero marked theirs), the roadmap.
         var supporter = false
     }
 
@@ -87,15 +89,24 @@ enum ScreenshotFixture {
     /// `AppClock` reads it: the pinned «now» in this mode, else nil.
     static let pinnedNow: Date? = request == nil ? nil : now
 
-    /// The supporter purchase's price in cents: $4.99, as in `App/Lidarka.storekit` and App Store
-    /// Connect. UI tests launch the app without StoreKit Test (xcodebuild doesn't hand a scheme's or
-    /// a test plan's StoreKit configuration to an app that XCUITest launches), so this mode shows
-    /// the offer itself (`SupportStore.showScreenshotOffer`).
-    static let supporterPriceCents = 499
+    /// Each tier's price in cents, as in `App/Lidarka.storekit` and App Store Connect. UI tests launch
+    /// the app without StoreKit Test (xcodebuild doesn't hand a scheme's or a test plan's StoreKit
+    /// configuration to an app that XCUITest launches), so this mode shows the offer itself
+    /// (`SupportStore.showScreenshotOffer`).
+    static let tierPriceCents: [SupportTier: Int] = [.patron: 99, .supporter: 499, .hero: 999, .magnate: 9_900]
 
-    /// The price as StoreKit shows a USD price in the app's language: «$4.99», «4,99 $».
-    static func supporterPrice(locale: Locale = .current) -> String {
-        (Decimal(supporterPriceCents) / 100).formatted(.currency(code: "USD").presentation(.narrow).locale(locale))
+    /// The fixture supporter's tiers: a Patron who moved up to Hero, so the badge reads HERO ♥ and
+    /// two tiers are marked theirs.
+    static let supporterTiers: Set<SupportTier> = [.patron, .hero]
+
+    /// A price as StoreKit shows a USD price in the app's language: «$9.99», «9,99 $».
+    static func price(cents: Int, locale: Locale = .current) -> String {
+        (Decimal(cents) / 100).formatted(.currency(code: "USD").presentation(.narrow).locale(locale))
+    }
+
+    /// Every tier's price in the app's language.
+    static func tierPrices(locale: Locale = .current) -> [SupportTier: String] {
+        tierPriceCents.mapValues { price(cents: $0, locale: locale) }
     }
 
     static let logger = Logger(subsystem: "com.dutchakdev.lidarka", category: "screenshots")
@@ -112,16 +123,16 @@ enum ScreenshotFixture {
 
     /// Seeds the fixture and returns what the app starts with; nil without the launch argument.
     /// The supporter store never asks StoreKit here: it shows the offer of someone who hasn't
-    /// supported yet, at `supporterPrice`, or a supporter's section.
+    /// supported yet, at `tierPrices`, or a supporter's section.
     @MainActor
     static func launch(support: SupportStore) -> Launch? {
         guard let request else { return nil }
         pinTime()
         pinSettings(request)
         if request.supporter {
-            support.showScreenshotSupporter(price: supporterPrice())
+            support.showScreenshotSupporter(owned: supporterTiers, prices: tierPrices())
         } else {
-            support.showScreenshotOffer(price: supporterPrice())
+            support.showScreenshotOffer(prices: tierPrices())
         }
 
         let real = DeviceProbe.current()

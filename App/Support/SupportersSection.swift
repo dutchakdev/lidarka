@@ -26,10 +26,12 @@ struct ExperimentalFeature: Identifiable, Sendable {
 
 /// «Для підтримувачів»: what a supporter sees in place of the offer (the owner's decisions of
 /// 2026-12-06), reached from the library's badge, its «…» menu and Settings' first section. The
-/// thanks with the badge; the experimental features in this build, each with its own switch (with
-/// none, one calm line); «Запропонувати функцію», an email from the person's own mail app; the
-/// roadmap. docs/dev/support-purchase.md.
+/// thanks with the badge of the highest tier they have; the experimental features in this build,
+/// each with its own switch (with none, one calm line); «Запропонувати функцію», an email from the
+/// person's own mail app; the roadmap; the support tiers, theirs marked, the others to buy
+/// (2026-12-11), with «Відновити покупки». docs/dev/support-purchase.md.
 struct SupportersSection: View {
+    @Environment(SupportStore.self) private var store
     /// No mail account and no mail app: the address shows, with a copy button.
     @State private var showsAddress = false
     @State private var copied = false
@@ -79,14 +81,33 @@ struct SupportersSection: View {
                 }
                 .groupedListRow()
             }
+
+            Section {
+                SupportTiers(style: .list)
+                if SupportStatus.shows(store) {
+                    SupportStatus()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                RestorePurchasesButton()
+                    .groupedListRow()
+            } header: {
+                ListSectionHeader(Text(SupportL10n.tiersTitle))
+            } footer: {
+                Text(SupportL10n.tiersNote)
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
+            }
         }
         .groupedListStyle()
     }
 
-    /// The thanks with the badge, as the card the purchase showed before.
+    /// The thanks with the badge of the highest tier, as the card the purchase showed before.
     private var thanks: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            SupporterBadge()
+            if let tier = store.highestTier {
+                SupporterBadge(tier: tier)
+            }
             Text(SupportL10n.thanksTitle)
                 .font(Typography.title3)
                 .foregroundStyle(.token(.fgPrimary))

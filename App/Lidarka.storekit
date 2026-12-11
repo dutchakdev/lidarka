@@ -15,23 +15,83 @@
   ],
   "products" : [
     {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6A3D5E11",
+      "localizations" : [
+        {
+          "description" : "Tip + early access to on-device AI",
+          "displayName" : "Patron",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Підтримка й ранній доступ до AI на пристрої",
+          "displayName" : "Патрон",
+          "locale" : "uk"
+        }
+      ],
+      "productID" : "com.dutchakdev.lidarka.patron",
+      "referenceName" : "Patron (lifetime)",
+      "type" : "NonConsumable"
+    },
+    {
       "displayPrice" : "4.99",
       "familyShareable" : false,
       "internalID" : "6A3D5E10",
       "localizations" : [
         {
           "description" : "Tip + early access to on-device AI",
-          "displayName" : "Support Lidarka",
+          "displayName" : "Supporter",
           "locale" : "en_US"
         },
         {
           "description" : "Підтримка й ранній доступ до AI на пристрої",
-          "displayName" : "Підтримати Lidarka",
+          "displayName" : "Підтримувач",
           "locale" : "uk"
         }
       ],
       "productID" : "com.dutchakdev.lidarka.supporter",
       "referenceName" : "Supporter (lifetime)",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "6A3D5E12",
+      "localizations" : [
+        {
+          "description" : "Tip + early access to on-device AI",
+          "displayName" : "Hero",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Підтримка й ранній доступ до AI на пристрої",
+          "displayName" : "Герой",
+          "locale" : "uk"
+        }
+      ],
+      "productID" : "com.dutchakdev.lidarka.hero",
+      "referenceName" : "Hero (lifetime)",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "99.00",
+      "familyShareable" : false,
+      "internalID" : "6A3D5E13",
+      "localizations" : [
+        {
+          "description" : "Tip + early access to on-device AI",
+          "displayName" : "Magnate",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Підтримка й ранній доступ до AI на пристрої",
+          "displayName" : "Магнат",
+          "locale" : "uk"
+        }
+      ],
+      "productID" : "com.dutchakdev.lidarka.magnate",
+      "referenceName" : "Magnate (lifetime)",
       "type" : "NonConsumable"
     }
   ],
