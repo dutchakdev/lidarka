@@ -6,6 +6,19 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [0.16.0] - 2026-12-11
+
+### Added
+
+- **release:** sync the App Store listing to App Store Connect (d889a22)
+
+### Fixed
+
+- **ai:** the AI cleanup sheet is as tall as its content (3e566dd)
+- **release:** read an app price schedule without manual prices as unset (64d99ca)
+- **release:** leave Korea's GRAC classification number out of the age rating answers (56cd2f2)
+- **release:** put iPhone 6.9-inch screenshots in APP_IPHONE_67, the API's only slot for them (cd02717)
+
 ## [0.15.0] - 2026-12-07
 
 ### Added
