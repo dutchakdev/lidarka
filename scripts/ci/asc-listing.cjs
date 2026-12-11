@@ -729,7 +729,19 @@ async function syncPurchase(c, app, iap, found, reference, screens, allTerritori
     if (d.keys.length === 0) c.same(`purchase ${x.locale}`, `${show(x.name)}, ${show(x.description)}`);
     else {
       const attributes = Object.fromEntries(d.keys.map((k) => [k, want[k]]));
-      await c.change(`purchase ${x.locale}`, d.text, () => c.api("PATCH", `/v1/inAppPurchaseLocalizations/${have.id}`, { data: { type: "inAppPurchaseLocalizations", id: have.id, attributes } }));
+      // App Store Connect may refuse a new name for a purchase in its current state (HTTP 409,
+      // UNMODIFIABLE): then the description still goes, and the name is the owner's to change in the web UI.
+      await c.change(`purchase ${x.locale}`, d.text, async () => {
+        try {
+          return await c.api("PATCH", `/v1/inAppPurchaseLocalizations/${have.id}`, { data: { type: "inAppPurchaseLocalizations", id: have.id, attributes } });
+        } catch (error) {
+          if (error.status !== 409 || !/UNMODIFIABLE/.test(error.message) || !("name" in attributes)) throw error;
+          const rest = Object.fromEntries(Object.entries(attributes).filter(([k]) => k !== "name"));
+          if (Object.keys(rest).length) await c.api("PATCH", `/v1/inAppPurchaseLocalizations/${have.id}`, { data: { type: "inAppPurchaseLocalizations", id: have.id, attributes: rest } });
+          c.todo.push(`purchase ${iap.productId} ${x.locale}: App Store Connect does not let the API rename it now: rename ${show(have.attributes.name)} → ${show(want.name)} in the web UI (In-App Purchases › the purchase › Localization)`);
+          return undefined;
+        }
+      });
     }
   }
 
