@@ -362,6 +362,12 @@ flowchart LR
 | S-AI-3 | On-device AI: "space" branch of "AI cleanup" — people, moving objects, flat walls/floor/ceiling, small holes and debris in room scans | across 3–5 real rooms, people and debris are gone, walls are flat, and furniture, baseboards, windows, and doors stay intact; recording ARKit mesh costs ≤ 10% frame rate; zero weights. **Status:** 2026-12-06 synthetic — person 98–99%, furniture 0%, wall RMS 4.9 → 0.7 mm, holes 3 / 3; next — iPhone lab ([report](spikes/s-ai-3-space-cleanup.md)) |
 | S-AI | On-device AI for v1.x: object segmentation and mesh completion (candidate models, licenses, weight delivery) on A14 and A19 | cleanup ≤ 10 s without losing detail; license permits App Store; weights kept outside the app bundle budget |
 
+### Ideas for later
+
+| Idea | Notes to settle first |
+|---|---|
+| **Hall of Fame** (owner, 2026-12-11): supporters listed in credits in Settings, each with their tier mark (PATRON ♥ … MAGNATE ♥); a place in it is for life, like the purchase | Local-first, no backend: the list has to come from the owner, not from the app. Opt-in only (a supporter sends the name to show, from the app's mail composer, as "Suggest a feature" does); the owner checks the purchase and adds the name to a list that ships with an update or is read from the website (a static file: no data collected, P3). Moderation of names; removal on request. |
+
 ### Process
 
 Major features follow the chain: **spec → plan → implementation → review → release**.
