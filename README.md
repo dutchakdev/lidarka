@@ -57,6 +57,7 @@
 | [Dev: Screenshots](docs/dev/screenshots.md) | screenshot mode (fixture, routes), UI tests, `screens` job (iPhone + iPad, uk/en, light/dark), App Store sizes |
 | [Release 1.0 Plan](docs/release/1.0-plan.md) | remaining work for 1.0: engineering (AI cleanup, printing, review), owner tasks, G1/G2 gates and AI threshold |
 | [App Store Release](docs/release/app-store.md) | en/uk listing, privacy (privacy manifest, nutrition label), App Review notes, submission checklist |
+| [TestFlight Public Beta](docs/release/testflight-beta.md) | public beta of 1.0 through TestFlight: Test Information, Beta App Review, the "Public beta" group and public link, submitting an App Store candidate build |
 | [Dev: Website](docs/dev/website.md) | static website on GitHub Pages (`site/`, en/uk/es/zh): home, privacy, support; deployment and base URL |
 | [Spike S1 · Object Capture](docs/spikes/s1-object-capture.md) | on-device lab, test protocol, results |
 | [Spike S2 · Metal TSDF](docs/spikes/s2-metal-tsdf.md) | Quick LiDAR on device: frame rates, finalization, dimensional error, memory; protocol and results table |
