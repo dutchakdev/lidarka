@@ -280,14 +280,14 @@ Steps that stay manual because the API does not support them or they are owner d
 
 ## ASC status
 
-As of 2026-12-08, **with-AI** variant, screenshots from `screens` run `20261207T221002Z-16997142` (commit `3e566dd`): `run listing apply` made 21 changes, and the follow-up `run listing plan` reported `0 change(s) to make`.
+As of 2026-12-11, **with-AI** variant, screenshots from `screens` run `20261211T193911Z-11933006` (the four support tiers): `run listing apply` created Patron, Hero and Magnate and updated the texts; the follow-up `run listing plan` leaves 3 changes the API is refused (below). The App Store build is `1.0.0 (202612112120)`, tag `build/202612112120`.
 
 | Area | Status |
 |---|---|
 | App Information | Name, Subtitle, Privacy Policy URL — `en-US` and `uk` (`uk` added); Graphics & Design + Utilities; Content Rights: no third-party content; age rating questionnaire — 25 answers None / No |
 | Version | `1.0.0` (renamed from auto-created `"1.0"`), Prepare for Submission, Manual release, © 2026 Roman Dutchak; Description, Keywords, Promotional Text, Support and Marketing URLs — `en-US` and `uk`; App Review notes ("with AI"), Sign-in required: No |
 | Pricing and availability | Free; 172 territories plus new ones: **excluding China mainland** (requires ICP filing and Security Assessment unavailable to us), **Russia, and Belarus** (owner decision); configured 2026-12-08 in web UI. Mac (Apple silicon) and Apple Vision Pro **disabled**: without LiDAR they only offer viewing, and we do not test on them |
-| In-app purchase `com.dutchakdev.lidarka.supporter` | Non-Consumable, Ready to Submit; $4.99 (USA); Display Name and Description for `en-US` and `uk`; all territories; review screenshot `iphone69-en-light-support.png`; Family Sharing off. **Since 2026-12-11 one of four tiers:** `.patron`, `.hero`, `.magnate` are not in ASC yet, and the existing one gets the new Display Name (`Supporter`), review note and screenshot — the next `run listing apply` creates and fills them ([tiers](#in-app-purchases-the-support-tiers)) |
+| In-app purchases (four tiers) | Non-Consumable, Family Sharing off, all territories, `en-US` and `uk`, review screenshot `iphone69-en-light-support.png`: Patron `.patron` $0.99, Supporter `.supporter` $4.99 (Ready to Submit since 2026-12-07), Hero `.hero` $9.99, Magnate `.magnate` $99.00. The API may not rename `.supporter` ("Support Lidarka" → "Supporter", uk "Підтримати Lidarka" → "Підтримувач") or replace its review screenshot in its state (HTTP 409): owner steps in the web UI |
 | Screenshots | 7 per locale: iPhone 6.9″ (`APP_IPHONE_67`) and iPad 13″ (`APP_IPAD_PRO_3GEN_129`), `en-US` and `uk`, all `COMPLETE` |
 | App Privacy | **Data Not Collected**, published 2026-12-08 (in web UI) |
 | App Review Information | owner contact (name, phone, `lidarka@aws.ci`) saved 2026-12-08 in web UI; not in the repository |
