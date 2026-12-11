@@ -10,6 +10,7 @@ conventional commits since the previous release; the TestFlight builds of a vers
 
 ### Added
 
+- **support:** four support tiers, Patron, Supporter, Hero and Magnate, with the same thanks and the badge of the highest tier (5c24a74; added after the v1.0.0 tag, before the App Store build: that build is tagged `build/<N>` "App Store 1.0.0 (<N>)")
 - **release:** TestFlight public beta synced to App Store Connect by the beta job (cd5e38c)
 - **remote:** run beta plan, apply and submit on the build Mac (4920b71)
 
