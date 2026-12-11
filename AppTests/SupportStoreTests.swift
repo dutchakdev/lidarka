@@ -315,11 +315,28 @@ struct SupportStoreTests {
     @Test func restoreFindsAPurchaseFromElsewhere() async throws {
         let store = try await preparedStore()
         #expect(!store.isSupporter)
-        // Bought on another device: this store has not looked since.
-        _ = try await buyOutsideTheApp()
+        // Bought on another device (two tiers): this store has not looked since. The StoreKit Test
+        // session files the transactions a moment after buyProduct returns, as the App Store would
+        // before AppStore.sync() returns: wait for them, then restore.
+        _ = try await buyOutsideTheApp(.patron)
+        _ = try await buyOutsideTheApp(.hero)
+        let ids = [SupportProduct.id(.patron), SupportProduct.id(.hero)]
+        let filed = try await bounded("currentEntitlements") { () async -> Bool in
+            for _ in 0..<50 {
+                var found: Set<String> = []
+                for await entitlement in Transaction.currentEntitlements {
+                    if case .verified(let transaction) = entitlement { found.insert(transaction.productID) }
+                }
+                if ids.allSatisfy(found.contains) { return true }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            return false
+        }
+        try #require(filed, "the purchases never reached the entitlements")
         try await bounded("restore") { await store.restore { } }
         #expect(store.activity == .idle)
-        #expect(store.isSupporter)
+        #expect(store.ownedTiers == [.patron, .hero])
+        #expect(store.entry == .supporter(.hero))
         #expect(!store.restoreFoundNothing)
     }
 
