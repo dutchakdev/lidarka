@@ -376,7 +376,8 @@ async function submit(c, b, number, how) {
 
   // The group, then the submission.
   say(`group "${b.group.name}"`);
-  const member = (await c.all(`/v1/builds/${build.id}/betaGroups?limit=50`)).data.some((g) => g.id === group.id);
+  // A build's betaGroups can't be read (HTTP 403, CREATE and DELETE only): the group's builds can.
+  const member = (await c.all(`/v1/betaGroups/${group.id}/builds?fields[builds]=version&limit=200`)).data.some((x) => x.id === build.id);
   if (member) c.same(`${label} in "${b.group.name}"`);
   else {
     await c.change(`add ${label} to "${b.group.name}"`, "", () => c.api("POST", `/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: "builds", id: build.id }] }));

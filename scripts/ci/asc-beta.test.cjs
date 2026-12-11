@@ -204,7 +204,8 @@ function fakeConnect(bundleId, { refuseLinkUntilApproved = false } = {}) {
     ["GET", /^\/v1\/builds\/(\w+)\/betaBuildLocalizations/, (b, m) => ok(db.buildLocs.filter((x) => x.build === m[1]))],
     ["POST", /^\/v1\/betaBuildLocalizations$/, (b) => { const x = { id: newId(), build: b.data.relationships.build.data.id, attributes: { ...b.data.attributes } }; db.buildLocs.push(x); return ok(x); }],
     ["PATCH", /^\/v1\/betaBuildLocalizations\/(\w+)$/, (b, m) => { const x = db.buildLocs.find((i) => i.id === m[1]); Object.assign(x.attributes, b.data.attributes); return ok(x); }],
-    ["GET", /^\/v1\/builds\/(\w+)\/betaGroups/, (b, m) => ok(db.groups.filter((g) => db.members.get(g.id)?.has(m[1])))],
+    // As App Store Connect: a build's betaGroups relationship is CREATE and DELETE only.
+    ["GET", /^\/v1\/builds\/(\w+)\/betaGroups/, () => { throw Object.assign(new Error("GET /v1/builds/…/betaGroups → HTTP 403: FORBIDDEN_ERROR"), { status: 403 }); }],
     ["POST", /^\/v1\/betaAppReviewSubmissions$/, (b) => {
       const id = b.data.relationships.build.data.id;
       const s = { id: newId(), build: id, attributes: { betaReviewState: "WAITING_FOR_REVIEW" } };
