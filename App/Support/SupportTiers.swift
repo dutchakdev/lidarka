@@ -115,7 +115,7 @@ struct SupportTierRow: View {
             }
             .buttonStyle(.secondary(size: .compact, isLoading: isPurchasing))
             .disabled(isDisabled)
-            .accessibilityLabel(Text(SupportL10n.name(tier)) + Text(verbatim: ", \(price)"))
+            .accessibilityLabel(Text(verbatim: "\(String(localized: SupportL10n.name(tier))), \(price)"))
             .accessibilityIdentifier(SupportTiers.buyIdentifier(tier))
         }
     }
@@ -130,7 +130,8 @@ private struct OwnedTierAccessibility: ViewModifier {
         if isOwned {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(SupportL10n.name(tier)) + Text(verbatim: ", ") + Text(SupportL10n.owned))
+                .accessibilityLabel(
+                    Text(verbatim: "\(String(localized: SupportL10n.name(tier))), \(String(localized: SupportL10n.owned))"))
         } else {
             content
         }
