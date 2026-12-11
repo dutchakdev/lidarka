@@ -144,7 +144,7 @@ Overall 3D scanning market: **$4.8B (2026, GMI)** / **$7.75B (2025, Technavio)**
 | Gap (Evidence) | Our Answer |
 |---|---|
 | Export paywall (Polycam, Qlone, Hackaday case) | **All formats free, no watermarks, no limits** |
-| Subscription fatigue (3d Scanner App, Polycam) | **Completely free and source-available** — no subscriptions, no IAP, no ads |
+| Subscription fatigue (3d Scanner App, Polycam) | **Completely free and source-available** — no subscriptions, nothing behind a paywall, no ads; only optional one-time support purchases |
 | No polished open-source scanner on the App Store | The first product-grade public-source scanner: design, localization, docs, stable releases |
 | Lost scans, disappearing platforms | **Local-first:** raw frames + poses preserved, reprocessing, backup to Files/iCloud, "Raw data" bundle export |
 | 8–18 hr cloud queues | Everything on-device; cloud only optional in the future |
@@ -156,9 +156,46 @@ Overall 3D scanning market: **$4.8B (2026, GMI)** / **$7.75B (2025, Technavio)**
 | Dependency on Apple APIs (iPhone 17 Pro bugs, RoomPlan) | Own fallback pipeline (LiDAR TSDF/mesh) + Raw data for reprocessing |
 | Printing requires manual prep (Prusa) | **Print Prep:** watertight, flat base, scale in mm, wall-thickness check, 3MF/STL → Bambu/Prusa |
 
+## Head-to-Head at 1.0 Launch — Voxelio and Reality Proof
+
+> Snapshot as of **2026-12-12**, from the Ukrainian App Store pages (prices in USD as shown there; they differ slightly from the US figures in Segment 1). Both apps are by the same developer, Lagodish Tech.
+
+**Voxelio** is the closest direct competitor: local-first, no required account, LiDAR + splats. **Reality Proof** is a different product: it proves a capture is authentic (App Attest, SHA-256, a public verification link). The 3D model is secondary there, so it competes for a different job and is listed only for completeness.
+
+| | **Lidarka 1.0** | **Voxelio** 2.0.2 | **Reality Proof** |
+|---|---|---|---|
+| Job | LiDAR scan → model for printing, AR, 3D | 3D scans, Gaussian splats, floor plans, datasets for desktop | Proof that a capture is real |
+| Pricing | Everything free, no limits; four one-time support purchases $0.99 / 4.99 / 9.99 / 99 | Free + Pro $3.99 / 9.99 / 99.99 (apparently subscriptions), lifetime $179.99 | Subscription $11.99/mo or $99.99/yr |
+| Free limits | none | weekly scan limit, watermark on floor plans and video | not stated |
+| Privacy label | **Data Not Collected** | **tracking** (purchases, identifiers, usage); linked email, name, photos/video, "Surroundings"; analytics | precise location, identifiers, analytics |
+| Account | none | optional sign-in | not stated |
+| Capture modes | Object, Quick LiDAR, Area | Object, rooms (RoomPlan), point cloud, **splats**, **camera-only (no LiDAR)**, MultiCam | photo/video, RoomPlan, Object Capture |
+| Export | USDZ, OBJ, STL, 3MF, GLB, PLY; raw data for COLMAP / Nerfstudio | splats (PLY, SPZ, SOG, SPLAT), RoomPlan USDZ/JSON, **2D plan + DXF**, datasets (Nerfstudio, COLMAP, Postshot) | verification link, QR |
+| Print readiness | mesh check and closing, STL/3MF | not mentioned | — |
+| AI | on-device cleanup: cut out the object, remove clutter | not mentioned | — |
+| Mac | no (1.x) | Voxelio Studio, transfer over Nearby | — |
+| Devices | iOS 26+, LiDAR only (non-LiDAR: view, import, export) | iOS 18+, Mac, Vision Pro; works without LiDAR | iOS 18.6+, iPhone only |
+| Languages | en, uk | 12 | en |
+| Size | ~10 MB | 248 MB | 4.5 MB |
+| Source | public on GitHub | closed | closed |
+
+**Where we lead Voxelio:** privacy (Data Not Collected vs tracking — a strong argument for an app that films people's homes); free without limits or watermarks, and a one-time thank-you instead of a subscription or a $180 lifetime; print-ready mesh and on-device AI cleanup; 10 MB vs 248 MB; public source.
+
+**Where Voxelio leads:**
+1. **Gaussian splats and camera-only capture** — the current trend, and it works on every iPhone, not only Pro models. Ours: v2.
+2. **Floor plans (RoomPlan, DXF).** Ours: the Room mode, planned for 1.x.
+3. **12 languages vs 2** — the cheapest gap to close.
+4. **Device reach:** iOS 18+ and no LiDAR required vs iOS 26+ with LiDAR.
+5. **A Mac companion already exists.** Ours is planned.
+
+**Decisions after 1.0:**
+- **First:** localize the app and the App Store listing to at least es, zh-Hans, de, fr, ja, pt, pl. The site already has es and zh; every new language adds App Store search queries.
+- **Listing:** say "no tracking, no limits, no watermarks" more plainly — that is our difference.
+- **Roadmap:** raise the Room mode with floor-plan export (DXF); keep splats and camera-only capture in v2.
+
 ## Sources
 
-**Consumer:** [Polycam App Store](https://apps.apple.com/us/app/polycam-3d-scanner-lidar-360/id1532482376) · [poly.cam/pricing](https://poly.cam/pricing) · [Polycam Space Mode 2026](https://poly.cam/press-release/space-mode-access-expanded-2026) · [Scaniverse App Store](https://apps.apple.com/us/app/scaniverse-3d-scanner/id1541433223) · [nianticspatial.com/pricing](https://nianticspatial.com/pricing) · [Niantic LGM](https://www.nianticspatial.com/blog/largegeospatialmodel) · [KIRI App Store](https://apps.apple.com/us/app/kiri-engine-3d-scanner-lidar/id1577127142) · [kiriengine.app/pricing](https://www.kiriengine.app/pricing) · [RealityScan App Store](https://apps.apple.com/us/app/realityscan-mobile/id1584832280) · [RealityScan EULA](https://www.realityscan.com/eula-mobile) · [3d Scanner App](https://apps.apple.com/us/app/3d-scanner-app/id1419913995) · [Abound/Metascan](https://apps.apple.com/us/app/metascan-3d-scanner/id1472387724) · [Qlone](https://apps.apple.com/us/app/qlone-3d-scanner/id1229460906) · [Heges](https://apps.apple.com/us/app/heges-3d-scanner/id1382310112) · [Record3D](https://apps.apple.com/us/app/record3d-3d-videos/id1477716895) · [Reality Composer](https://apps.apple.com/us/app/reality-composer/id1462358802) · [Voxelio](https://apps.apple.com/us/app/voxelio-3d-lidar-scanner/id6764829442) · [Scantic](https://apps.apple.com/us/app/scantic/id6795293934) · [Luma (radiancefields)](https://radiancefields.com/luma-ai)
+**Consumer:** [Polycam App Store](https://apps.apple.com/us/app/polycam-3d-scanner-lidar-360/id1532482376) · [poly.cam/pricing](https://poly.cam/pricing) · [Polycam Space Mode 2026](https://poly.cam/press-release/space-mode-access-expanded-2026) · [Scaniverse App Store](https://apps.apple.com/us/app/scaniverse-3d-scanner/id1541433223) · [nianticspatial.com/pricing](https://nianticspatial.com/pricing) · [Niantic LGM](https://www.nianticspatial.com/blog/largegeospatialmodel) · [KIRI App Store](https://apps.apple.com/us/app/kiri-engine-3d-scanner-lidar/id1577127142) · [kiriengine.app/pricing](https://www.kiriengine.app/pricing) · [RealityScan App Store](https://apps.apple.com/us/app/realityscan-mobile/id1584832280) · [RealityScan EULA](https://www.realityscan.com/eula-mobile) · [3d Scanner App](https://apps.apple.com/us/app/3d-scanner-app/id1419913995) · [Abound/Metascan](https://apps.apple.com/us/app/metascan-3d-scanner/id1472387724) · [Qlone](https://apps.apple.com/us/app/qlone-3d-scanner/id1229460906) · [Heges](https://apps.apple.com/us/app/heges-3d-scanner/id1382310112) · [Record3D](https://apps.apple.com/us/app/record3d-3d-videos/id1477716895) · [Reality Composer](https://apps.apple.com/us/app/reality-composer/id1462358802) · [Voxelio](https://apps.apple.com/us/app/voxelio-3d-lidar-scanner/id6764829442) · [Voxelio (UA)](https://apps.apple.com/ua/app/voxelio-3d-lidar-scanner/id6764829442) · [Reality Proof (UA)](https://apps.apple.com/ua/app/reality-proof-3d-scanner/id6771166803) · [Scantic](https://apps.apple.com/us/app/scantic/id6795293934) · [Luma (radiancefields)](https://radiancefields.com/luma-ai)
 
 **Pro:** [SiteScape](https://apps.apple.com/app/id1524700432) · [Twindo/Canvas](https://www.prnewswire.com/news-releases/canvas-is-now-twindo-ushering-in-a-new-standard-for-spatial-intelligence-302679486.html) · [magicplan](https://apps.apple.com/us/app/magicplan/id427424432) · [Dot3D](https://apps.apple.com/us/app/dot3d-lidar-3d-scanning/id1641016966) · [PIX4Dcatch](https://apps.apple.com/us/app/pix4dcatch/id1511483044) · [Matterport plans](https://matterport.com/plans) · [RoomScan Pro](https://apps.apple.com/us/app/-/id1504050801) · [BeaverPlot](https://apps.apple.com/app/beaverplot/id6759852722) · [BIM Scanner](https://apps.apple.com/app/id6740094405) · [Recon-3D](https://apps.apple.com/us/app/recon-3d/id1594797748)
 
