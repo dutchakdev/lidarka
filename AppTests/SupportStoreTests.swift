@@ -97,7 +97,33 @@ struct SupportStoreTests {
         session = try SKTestSession(contentsOf: Self.configuration)
         session.resetToDefaultState()
         session.disableDialogs = true
+        // The session's settings are process-wide: an Ask to Buy test before this one must not leave
+        // purchases pending here.
+        session.askToBuyEnabled = false
         session.clearTransactions()
+    }
+
+    /// What the session holds, for a failure's message: each transaction's product and state.
+    func sessionTransactions() -> String {
+        session.allTransactions()
+            .map { "\($0.productIdentifier) state \($0.state.rawValue)" }
+            .joined(separator: "; ")
+    }
+
+    /// Waits (up to 5 s) until these tiers are in `Transaction.currentEntitlements`.
+    func entitlementsHold(_ tiers: [SupportTier]) async throws -> Bool {
+        let ids = tiers.map { SupportProduct.id($0) }
+        return try await bounded("currentEntitlements") { () async -> Bool in
+            for _ in 0..<50 {
+                var found: Set<String> = []
+                for await entitlement in Transaction.currentEntitlements {
+                    if case .verified(let transaction) = entitlement { found.insert(transaction.productID) }
+                }
+                if ids.allSatisfy(found.contains) { return true }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            return false
+        }
     }
 
     /// A store that read the entitlements and loaded the products, without the launch listener, with
@@ -197,6 +223,7 @@ struct SupportStoreTests {
         store.start()
         _ = try await buyOutsideTheApp(.supporter)
         let magnate = try await buyOutsideTheApp(.magnate)
+        try #require(try await entitlementsHold([.supporter, .magnate]), "not in the entitlements: \(sessionTransactions())")
         #expect(await eventually { store.ownedTiers == [.supporter, .magnate] })
         #expect(store.entry == .supporter(.magnate))
 
@@ -315,24 +342,10 @@ struct SupportStoreTests {
     @Test func restoreFindsAPurchaseFromElsewhere() async throws {
         let store = try await preparedStore()
         #expect(!store.isSupporter)
-        // Bought on another device (two tiers): this store has not looked since. The StoreKit Test
-        // session files the transactions a moment after buyProduct returns, as the App Store would
-        // before AppStore.sync() returns: wait for them, then restore.
+        // Bought on another device (two tiers): this store has not looked since.
         _ = try await buyOutsideTheApp(.patron)
         _ = try await buyOutsideTheApp(.hero)
-        let ids = [SupportProduct.id(.patron), SupportProduct.id(.hero)]
-        let filed = try await bounded("currentEntitlements") { () async -> Bool in
-            for _ in 0..<50 {
-                var found: Set<String> = []
-                for await entitlement in Transaction.currentEntitlements {
-                    if case .verified(let transaction) = entitlement { found.insert(transaction.productID) }
-                }
-                if ids.allSatisfy(found.contains) { return true }
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            return false
-        }
-        try #require(filed, "the purchases never reached the entitlements")
+        try #require(try await entitlementsHold([.patron, .hero]), "not in the entitlements: \(sessionTransactions())")
         try await bounded("restore") { await store.restore { } }
         #expect(store.activity == .idle)
         #expect(store.ownedTiers == [.patron, .hero])
