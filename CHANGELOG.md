@@ -6,6 +6,21 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [1.0.0] - 2026-12-11
+
+### Added
+
+- **release:** TestFlight public beta synced to App Store Connect by the beta job (cd5e38c)
+- **remote:** run beta plan, apply and submit on the build Mac (4920b71)
+
+### Changed
+
+- **ci:** let the App Store Connect client print under its caller's name (c2e4010)
+
+### Fixed
+
+- **release:** send the beta review notes with the contact in one request (9837f5a)
+
 ## [0.16.0] - 2026-12-11
 
 ### Added
