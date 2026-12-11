@@ -162,7 +162,12 @@ function fakeConnect(bundleId, { refuseLinkUntilApproved = false } = {}) {
     ["POST", /^\/v1\/betaAppLocalizations$/, (b) => { const x = { id: newId(), attributes: { ...b.data.attributes } }; db.locs.push(x); return ok(x); }],
     ["PATCH", /^\/v1\/betaAppLocalizations\/(\w+)$/, (b, m) => { const x = db.locs.find((i) => i.id === m[1]); Object.assign(x.attributes, b.data.attributes); return ok(x); }],
     ["GET", /^\/v1\/apps\/app\/betaAppReviewDetail$/, () => ok(db.review)],
-    ["PATCH", /^\/v1\/betaAppReviewDetails\/brd$/, (b) => (Object.assign(db.review.attributes, b.data.attributes), ok(db.review))],
+    // As App Store Connect: a PATCH without the whole contact is HTTP 409.
+    ["PATCH", /^\/v1\/betaAppReviewDetails\/brd$/, (b) => {
+      const a = b.data.attributes;
+      if (!["contactFirstName", "contactLastName", "contactPhone", "contactEmail"].every((k) => a[k])) throw Object.assign(new Error("PATCH /v1/betaAppReviewDetails/brd → HTTP 409: ENTITY_ERROR.ATTRIBUTE.REQUIRED"), { status: 409 });
+      return (Object.assign(db.review.attributes, a), ok(db.review));
+    }],
     ["GET", /^\/v1\/apps\/app\/appStoreVersions/, () => ok(db.versions)],
     ["GET", /^\/v1\/appStoreVersions\/v\/appStoreReviewDetail$/, () => { if (!db.storeReview) throw notFound(); return ok(db.storeReview); }],
     ["GET", /^\/v1\/apps\/app\/betaGroups/, () => ok(db.groups)],
@@ -260,7 +265,7 @@ test("plan reads only; apply makes App Store Connect match; then plan finds noth
   assert.ok(r.c.changes >= 5, r.out);
   assert.match(r.out, /~ would en-US: add the locale/);
   assert.match(r.out, /~ would uk: add the locale/);
-  assert.match(r.out, /~ would contact: <empty> <empty>, phone <empty>, email <empty> → R… D…, phone \+380…047, email …@example\.com \(from the App Store version 1\.0\.0\)/);
+  assert.match(r.out, /~ would notes, sign-in and contact: notes <empty> → .*; contact <empty> <empty>, phone <empty>, email <empty> → R… D…, phone \+380…047, email …@example\.com \(from the App Store version 1\.0\.0\)/);
   assert.match(r.out, /~ would create the group "Public beta"/);
   assert.deepEqual(secrets(r.out), [], "the contact is never printed whole");
 

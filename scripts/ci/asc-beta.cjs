@@ -261,25 +261,30 @@ async function sync(c, b) {
   if (!review) throw new Error("App Store Connect gave no Beta App Review information for the app");
   const wantReview = { notes: b.review.notes, demoAccountRequired: b.review.demoAccountRequired };
   const d = Connect.diff(review.attributes, wantReview);
-  if (d.keys.length === 0) c.same("notes and sign-in", `notes (${chars(b.review.notes)} characters), sign-in required: no`);
-  else {
-    const attributes = Object.fromEntries(d.keys.map((k) => [k, wantReview[k]]));
-    await c.change("notes and sign-in", d.text, () => c.api("PATCH", `/v1/betaAppReviewDetails/${review.id}`, { data: { type: "betaAppReviewDetails", id: review.id, attributes } }));
-  }
-  // The contact: the App Store version's, never the repository's.
+  // The contact: the App Store version's, never the repository's. App Store Connect takes a PATCH of
+  // this resource only with the whole contact in it, so notes and contact go in one request.
   const versions = (await c.all(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=50`)).data;
   const version = versions.find((v) => EDITABLE_VERSION.includes(versionState(v))) ?? null;
   const source = version ? await c.maybe(`/v1/appStoreVersions/${version.id}/appStoreReviewDetail`) : null;
   const from = source?.attributes ?? {};
   const have = review.attributes ?? {};
   const complete = (a) => CONTACT.every((k) => typeof a[k] === "string" && a[k].trim() !== "");
-  if (!complete(from)) {
-    if (complete(have)) c.same("contact", `${maskContact(have)} (kept: no complete App Review contact on an editable App Store version to copy)`);
-    else c.todo.push("beta contact: empty, and no editable App Store version has its App Review contact filled in: fill it in there (ASC › version › App Review Information), then run beta apply");
-  } else if (CONTACT.every((k) => same(have[k], from[k]))) c.same("contact", `${maskContact(have)} (as the App Store version ${version.attributes.versionString})`);
-  else {
-    const attributes = Object.fromEntries(CONTACT.map((k) => [k, from[k]]));
-    await c.change("contact", `${maskContact(have)} → ${maskContact(from)} (from the App Store version ${version.attributes.versionString})`, () =>
+  const contactOf = (a) => Object.fromEntries(CONTACT.map((k) => [k, a[k]]));
+  const contact = complete(from) ? contactOf(from) : complete(have) ? contactOf(have) : null;
+  const contactChanges = complete(from) && !CONTACT.every((k) => same(have[k], from[k]));
+  if (!contact) {
+    c.todo.push("beta contact: empty, and no editable App Store version has its App Review contact filled in: fill it in there (ASC › version › App Review Information), then run beta apply");
+    if (d.keys.length) c.todo.push(`beta notes and sign-in: not sent (App Store Connect needs the contact in the same request): ${d.text}`);
+  } else if (d.keys.length === 0 && !contactChanges) {
+    c.same("notes and sign-in", `notes (${chars(b.review.notes)} characters), sign-in required: no`);
+    c.same("contact", `${maskContact(have)}${complete(from) ? ` (as the App Store version ${version.attributes.versionString})` : " (kept: no complete App Review contact on an editable App Store version to copy)"}`);
+  } else {
+    const attributes = { ...Object.fromEntries(d.keys.map((k) => [k, wantReview[k]])), ...contact };
+    const parts = [];
+    if (d.keys.length) parts.push(d.text);
+    if (contactChanges) parts.push(`contact ${maskContact(have)} → ${maskContact(from)} (from the App Store version ${version.attributes.versionString})`);
+    else parts.push(`contact ${maskContact(have)} (unchanged)`);
+    await c.change("notes, sign-in and contact", parts.join("; "), () =>
       c.api("PATCH", `/v1/betaAppReviewDetails/${review.id}`, { data: { type: "betaAppReviewDetails", id: review.id, attributes } }),
     );
   }
