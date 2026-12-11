@@ -1,4 +1,4 @@
-# Shared setup for the Mac jobs (build.sh, test.sh, screens.sh, testflight.sh, listing.sh). Sourced, never run.
+# Shared setup for the Mac jobs (build.sh, test.sh, screens.sh, testflight.sh, listing.sh, beta.sh). Sourced, never run.
 # shellcheck shell=bash source-path=SCRIPTDIR
 # The jobs run in a checkout's root on a Mac with the pinned Xcode (config/xcode-version),
 # XcodeGen and Node: locally, or on a build Mac through scripts/remote-xcode (docs/dev/remote-builds.md).
@@ -110,7 +110,7 @@ lk_generate() {
   fi
 }
 
-# lk_asc_env: the App Store Connect key for testflight.sh and listing.sh: ASC_KEY_ID, ASC_ISSUER_ID,
+# lk_asc_env: the App Store Connect key for testflight.sh, listing.sh and beta.sh: ASC_KEY_ID, ASC_ISSUER_ID,
 # ASC_KEY_PATH; when any is unset, $LK_ASC_ENV_FILE is sourced (default ~/.appstoreconnect/lidarka.env,
 # on the build Mac only). They stay shell variables, out of every child's environment (a job hands
 # them over per command), and lk_mask hides each of them in output.

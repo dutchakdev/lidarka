@@ -1,0 +1,31 @@
+{
+  "$comment": "The TestFlight public beta of Lidarka 1.0, the single source for App Store Connect's TestFlight pages (docs/release/testflight-beta.md). scripts/ci/asc-beta.cjs syncs it (plan / apply) and submits one App Store candidate build for Beta App Review (submit). A value given as a file name is read from config/app-store/. `variant` is the release scope the texts are written for: it must be the code's (ReleaseScope.current.aiProcessing). Limits and forbidden words: scripts/ci/asc-beta.test.cjs. The App Review contact (name, phone, email) is never here: apply copies it from the App Store version's App Review Information in App Store Connect.",
+  "variant": "ai",
+  "locales": {
+    "en-US": {
+      "description": "testflight/en-US/description.txt",
+      "feedbackEmail": "lidarka@aws.ci",
+      "marketingUrl": "https://dutchakdev.github.io/lidarka/",
+      "privacyPolicyUrl": "https://dutchakdev.github.io/lidarka/privacy/",
+      "whatsNew": "testflight/en-US/whats-new.txt"
+    },
+    "uk": {
+      "description": "testflight/uk/description.txt",
+      "feedbackEmail": "lidarka@aws.ci",
+      "marketingUrl": "https://dutchakdev.github.io/lidarka/uk/",
+      "privacyPolicyUrl": "https://dutchakdev.github.io/lidarka/uk/privacy/",
+      "whatsNew": "testflight/uk/whats-new.txt"
+    }
+  },
+  "review": {
+    "demoAccountRequired": false,
+    "notes": "testflight/review-notes.txt"
+  },
+  "group": {
+    "name": "Public beta",
+    "publicLinkEnabled": true,
+    "publicLinkLimitEnabled": true,
+    "publicLinkLimit": 10000,
+    "feedbackEnabled": true
+  }
+}

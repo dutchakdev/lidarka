@@ -1,0 +1,22 @@
+Lidarka turns an iPhone or iPad with LiDAR into a 3D scanner. Walk around an object and the app guides every pass, then builds a textured 3D model right on your device.
+
+This is the public beta of Lidarka 1.0. Some things may still change before the App Store release, and your feedback shapes it: take a screenshot in the app to send feedback through TestFlight, or write to lidarka@aws.ci.
+
+WHAT IS IN 1.0
+• Object: a guided capture for small and medium things, with passes, flipping and live coverage
+• Quick LiDAR: a live mesh that grows as you walk, for furniture, people, cars and rooms; the model is ready seconds after you stop
+• Area: sculptures, corners of a room, anything you can't put on a table
+• Processing on your device: reconstruction runs on the iPhone or iPad itself, can continue in the background and picks up after an interruption
+• Viewer and editing: orbit the model, see its real size, crop, remove the floor, set the scale; the original always stays
+• Export USDZ, OBJ, STL, 3MF, GLB and PLY, with presets for 3D printing, AR and web, games and raw data
+• AR: place the model in your room
+• Import USDZ, OBJ, GLB, PLY and STL models from Files and AirDrop
+
+EARLY ACCESS FOR SUPPORTERS
+Every core feature is free. The optional "Support Lidarka" purchase gives early access to experimental features, starting with on-device AI cleanup: one action cleans a Quick LiDAR scan. For an object it keeps the object and removes the table, the room and hands; for a room it removes people and small holes. It runs on the Neural Engine, offline, and the original stays. In TestFlight the purchase goes through Apple's sandbox: you are not charged, so try it freely.
+
+PRIVATE
+No account, no cloud, no analytics. Scans stay on your device unless you export or share them.
+
+DEVICES
+Scanning needs LiDAR: iPhone 12 Pro and later Pro models, iPad Pro 2020 and later (Object and Area need iPad Pro 2021 or later). On other iPhones and iPads Lidarka imports, views, edits and exports models and shows them in AR; "Try the viewer" in the empty library adds a sample model.
