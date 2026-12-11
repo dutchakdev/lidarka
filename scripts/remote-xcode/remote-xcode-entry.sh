@@ -8,10 +8,13 @@
 #
 # sshd puts the client's command in SSH_ORIGINAL_COMMAND. Only these are accepted, each matched whole:
 #   probe                       one JSON line: the probe remote-xcode-choose.cjs reads
-#   run build|test|test-full|screens|appstore-check <sha>  <sha> 40 lowercase hex digits, already pushed
+#   run build|test|test-full|screens|appstore-check|beta-plan|beta-apply <sha>  <sha> 40 lowercase hex
+#                               digits, already pushed
 #   run testflight|appstore <sha> <n>  with the build number the dispatcher reserved (12 digits)
 #   run listing-plan|listing-apply <sha> <variant>:<run-id>  the App Store listing: <variant> ai, noai
 #                               or auto (the code's), <run-id> the screens run whose PNGs it uses
+#   run beta-submit|beta-submit-dry <sha> <n>  the TestFlight public beta: build <n> (12 digits),
+#                               which the dispatcher checked is an App Store candidate
 #   stop <run-id>               <run-id> as `run` printed it: <UTC yyyymmddThhmmssZ>-<number>
 #   fetch screens <run-id>      the PNGs of an ended `screens` run, as a tar on stdout (below)
 #   git-receive-pack '~/lk-build/lidarka'  (or 'lk-build/lidarka', as `git push <mac>:lk-build/lidarka`
@@ -411,8 +414,8 @@ lk_entry_fetch() {
 
 lk_entry_main() {
   local command="${SSH_ORIGINAL_COMMAND:-}" re_run re_tf re_listing re_stop re_fetch
-  re_run='^run (build|test|test-full|screens|appstore-check) ([0-9a-f]{40})$'
-  re_tf='^run (testflight|appstore) ([0-9a-f]{40}) ([0-9]{12})$'
+  re_run='^run (build|test|test-full|screens|appstore-check|beta-plan|beta-apply) ([0-9a-f]{40})$'
+  re_tf='^run (testflight|appstore|beta-submit|beta-submit-dry) ([0-9a-f]{40}) ([0-9]{12})$'
   re_listing='^run (listing-plan|listing-apply) ([0-9a-f]{40}) ((ai|noai|auto):[0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   re_stop='^stop ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'
   re_fetch='^fetch screens ([0-9]{8}T[0-9]{6}Z-[0-9]{1,10})$'

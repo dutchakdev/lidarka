@@ -8,7 +8,7 @@ Lidarka follows [semver](https://semver.org/). The version lives in a single fil
 | Build number (`CFBundleVersion`) | reserved by the dispatcher; latest in `~/.lk-build/testflight-last-build` | `remote-xcode.sh run testflight` ([remote builds](remote-builds.md)) |
 | Changelog | `CHANGELOG.md`, one section per version | `release.sh` |
 | Release | annotated tag `vX.Y.Z` on commit `chore(release): vX.Y.Z` | `release.sh` |
-| TestFlight build | annotated tag `build/<N>`, message `TestFlight <version> (<N>)` | `remote-xcode.sh` after VALID |
+| TestFlight build | annotated tag `build/<N>`, message `TestFlight <version> (<N>)`; an App Store candidate's: `App Store <version> (<N>)` | `remote-xcode.sh` after VALID |
 
 All tags are local. Only the owner publishes them (`git push`); scripts never push anything.
 
@@ -96,7 +96,7 @@ Internal tools (`App/Internal`: component gallery, labs, screenshot mode) are co
 | `appstore` (`testflight.sh --appstore`, `LK_APPSTORE=1`) | empty | excluded |
 | manual `xcodegen generate`, without the variable | empty | Debug only (`#if DEBUG \|\| LIDARKA_INTERNAL`) |
 
-An App Store build is `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore` or `release.sh --appstore`. It follows the exact same pipeline as TestFlight (build number, archive, upload, VALID, `build/<N>` tag), and likewise submits nothing for review. The owner chooses which build to submit for review in App Store Connect. Three safeguards, each halting before upload:
+An App Store build is `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore` or `release.sh --appstore`. It follows the exact same pipeline as TestFlight (build number, archive, upload, VALID, `build/<N>` tag, here with the message `App Store <version> (<N>)`), and likewise submits nothing for review. Such a build is also the only one the [TestFlight public beta](../release/testflight-beta.md) takes (`run beta submit <N>`). The owner chooses which build to submit for review in App Store Connect. Three safeguards, each halting before upload:
 
 1. **On Linux, before touching a Mac.** The dispatcher inspects the commit's `project.yml` (`scripts/release/internal-scan.cjs --spec`). If `LIDARKA_INTERNAL` appears outside a comment, the run is rejected with exit 1. No build number is spent.
 2. **Generated project.** After `xcodegen generate`, `common.sh` searches `project.pbxproj` for `LIDARKA_INTERNAL`. If found — `App Store build refused`, nothing is built.
@@ -150,7 +150,7 @@ Copy, questionnaires, pricing, in-app purchase, and screenshots for App Store Co
 - **Each entry** has the form `- **scope:** subject (hash)`. The subject is taken verbatim from the commit in English. The hash is abbreviated: `git show <hash>` displays the change.
 - **“Maintenance release: no user-facing changes.”** — a forced release with no user-facing commits.
 - **No “Unreleased” section:** sections are generated at release time. Run `release.sh --dry-run` to see what will go into the next release.
-- **Builds for a version:** `git tag -n1 -l 'build/*'` lists lines like `build/<N>  TestFlight <version> (<N>)`. To get a build's commit: `git rev-list -n1 build/<N>`.
+- **Builds for a version:** `git tag -n1 -l 'build/*'` lists lines like `build/<N>  TestFlight <version> (<N>)` (`App Store <version> (<N>)` for a build made with `--appstore`; tags made before 2026-12-11 say `TestFlight` for both). To get a build's commit: `git rev-list -n1 build/<N>`.
 - Section prose may be edited in a regular commit. Do not alter the version heading or date.
 
 **0.1.0 backfill.** Tag `v0.1.0` sits on `79097ff` — the commit of TestFlight build `202612051437`. Tag `build/202612051332` sits on `edf3f16`, and `build/202612051437` sits on `79097ff`. The sha ↔ build-number mapping was recovered from `build/remote/*-testflight.log`, since `~/.lk-build/history.tsv` does not record shas. Commits after `79097ff` (scan bundle, settings keys, etc.) go into the next release.
