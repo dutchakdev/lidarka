@@ -13,7 +13,7 @@ WHAT IS IN 1.0
 • Import USDZ, OBJ, GLB, PLY and STL models from Files and AirDrop
 
 EARLY ACCESS FOR SUPPORTERS
-Every core feature is free. The optional "Support Lidarka" purchase gives early access to experimental features, starting with on-device AI cleanup: one action cleans a Quick LiDAR scan. For an object it keeps the object and removes the table, the room and hands; for a room it removes people and small holes. It runs on the Neural Engine, offline, and the original stays. In TestFlight the purchase goes through Apple's sandbox: you are not charged, so try it freely.
+Every core feature is free. The optional support purchase, in one of four tiers with the same thanks (Patron, Supporter, Hero, Magnate; the badge shows your tier), gives early access to experimental features, starting with on-device AI cleanup: one action cleans a Quick LiDAR scan. For an object it keeps the object and removes the table, the room and hands; for a room it removes people and small holes. It runs on the Neural Engine, offline, and the original stays. In TestFlight the purchases go through Apple's sandbox: you are not charged, so try them freely.
 
 PRIVATE
 No account, no cloud, no analytics. Scans stay on your device unless you export or share them.
