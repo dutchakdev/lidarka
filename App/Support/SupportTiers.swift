@@ -42,7 +42,10 @@ struct SupportTiers: View {
             .background(.token(.bgElevated), in: .rect(cornerRadius: Radius.card))
         case .list:
             ForEach(shown) { tier in
-                row(tier).groupedListRow()
+                row(tier)
+                    // The separator under the row from its leading edge, not from the «Yours» label's title.
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                    .groupedListRow()
             }
         }
     }
