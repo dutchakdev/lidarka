@@ -103,35 +103,6 @@ struct SupportStoreTests {
         session.clearTransactions()
     }
 
-    /// What the session holds, for a failure's message: each transaction's product and state.
-    func sessionTransactions() -> String {
-        session.allTransactions()
-            .map { "\($0.productIdentifier) state \($0.state.rawValue)" }
-            .joined(separator: "; ")
-    }
-
-    /// Waits (up to 5 s) until these tiers are in `Transaction.currentEntitlements`. A purchase made
-    /// with `SKTestSession.buyProduct` stays unfinished, as one from another device does until the
-    /// app's listener sees it, and StoreKit Test may leave it out of the entitlements until then:
-    /// each round finishes the unfinished ones first, as `SupportStore.prepare()` and `restore()` do.
-    func entitlementsHold(_ tiers: [SupportTier]) async throws -> Bool {
-        let ids = tiers.map { SupportProduct.id($0) }
-        return try await bounded("currentEntitlements") { () async -> Bool in
-            for _ in 0..<50 {
-                for await leftover in Transaction.unfinished {
-                    if case .verified(let transaction) = leftover { await transaction.finish() }
-                }
-                var found: Set<String> = []
-                for await entitlement in Transaction.currentEntitlements {
-                    if case .verified(let transaction) = entitlement { found.insert(transaction.productID) }
-                }
-                if ids.allSatisfy(found.contains) { return true }
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            return false
-        }
-    }
-
     /// A store that read the entitlements and loaded the products, without the launch listener, with
     /// its own UserDefaults.
     func preparedStore(
@@ -223,18 +194,20 @@ struct SupportStoreTests {
         #expect(relaunched.entry == .supporter(.hero))
     }
 
-    /// A refund takes back the tier refunded, and only it.
+    /// A refund takes back the tier refunded, and only it. The tiers are bought through the app:
+    /// with StoreKit Test (Xcode 27.2) a second `SKTestSession.buyProduct` doesn't reliably reach
+    /// `Transaction.currentEntitlements`, while purchases through `Product.purchase` do.
     @Test func aRefundTakesBackOnlyThatTier() async throws {
         let store = try await preparedStore()
+        try #require(store.products.count == SupportTier.allCases.count)
         store.start()
-        _ = try await buyOutsideTheApp(.supporter)
-        let magnate = try await buyOutsideTheApp(.magnate)
-        try #require(try await entitlementsHold([.supporter, .magnate]), "not in the entitlements: \(sessionTransactions())")
-        try await bounded("refreshEntitlements()") { await store.refreshEntitlements() }
-        #expect(await eventually { store.ownedTiers == [.supporter, .magnate] })
+        try await purchase(store, .supporter)
+        try await purchase(store, .magnate)
+        #expect(store.ownedTiers == [.supporter, .magnate])
         #expect(store.entry == .supporter(.magnate))
 
-        try session.refundTransaction(identifier: .init(magnate.id))
+        let magnate = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id(.magnate) })
+        try session.refundTransaction(identifier: .init(magnate.identifier))
         #expect(await eventually { store.ownedTiers == [.supporter] })
         #expect(store.entry == .supporter(.supporter))
         #expect(store.unlocks(.aiRefinement))
@@ -349,10 +322,12 @@ struct SupportStoreTests {
     @Test func restoreFindsAPurchaseFromElsewhere() async throws {
         let store = try await preparedStore()
         #expect(!store.isSupporter)
-        // Bought on another device (two tiers): this store has not looked since.
-        _ = try await buyOutsideTheApp(.patron)
-        _ = try await buyOutsideTheApp(.hero)
-        try #require(try await entitlementsHold([.patron, .hero]), "not in the entitlements: \(sessionTransactions())")
+        // Two tiers bought elsewhere (another device, here another store): this one has not looked since.
+        let elsewhere = try await preparedStore()
+        try #require(elsewhere.products.count == SupportTier.allCases.count)
+        try await purchase(elsewhere, .patron)
+        try await purchase(elsewhere, .hero)
+        #expect(!store.isSupporter)
         try await bounded("restore") { await store.restore { } }
         #expect(store.activity == .idle)
         #expect(store.ownedTiers == [.patron, .hero])
