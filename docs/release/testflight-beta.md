@@ -64,5 +64,5 @@ A separate, explicit step, run **only with the owner's OK**: once Beta App Revie
 
 ## State
 
-2026-12-11: `beta apply` set the test information (en-US, uk), the Beta App Review information (notes, no sign-in, the contact from the App Store version) and the external group "Public beta" with its public link on (limit 10 000): **https://testflight.apple.com/join/kSC23vV6**. No build is submitted yet; the link serves a build only after Beta App Review approves one.
+2026-12-11: `beta apply` set the test information (en-US, uk), the Beta App Review information (notes, no sign-in, the contact from the App Store version) and the external group "Public beta" with its public link on (limit 10 000): **https://testflight.apple.com/join/kSC23vV6**. On 2026-12-11 `beta submit 202612112120` put build 1.0.0 (202612112120) in the group and submitted it: Beta App Review `WAITING_FOR_REVIEW`. The link serves it once approved.
 

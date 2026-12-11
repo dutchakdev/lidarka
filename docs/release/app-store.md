@@ -291,6 +291,7 @@ As of 2026-12-11, **with-AI** variant, screenshots from `screens` run `20261211T
 | Screenshots | 7 per locale: iPhone 6.9″ (`APP_IPHONE_67`) and iPad 13″ (`APP_IPAD_PRO_3GEN_129`), `en-US` and `uk`, all `COMPLETE` |
 | App Privacy | **Data Not Collected**, published 2026-12-08 (in web UI) |
 | App Review Information | owner contact (name, phone, `lidarka@aws.ci`) saved 2026-12-08 in web UI; not in the repository |
-| Remaining (owner only) | Paid Applications Agreement (Processing: bank review takes up to 24 h; W-8BEN **Active** since 2026-12-08, US–Ukraine tax treaty Art. 12(2), 10%); DSA: trader (sole proprietor / FOP), contact details entered but submission errored (likely rate limit), retry; attach build; attach the four IAPs on version page; AI cleanup screen recording; Submit ([in order](#owner--in-order)) |
+| Business (2026-12-11) | Paid Apps Agreement **Active**, bank **Active**, W-8BEN **Active** (US–Ukraine treaty Art. 12(2), 10%); DSA: trader (sole proprietor / FOP), **In Review** at Apple for the 27 EU countries |
+| Remaining (owner only) | on the 1.0.0 page: Build `1.0.0 (202612112120)`, the four purchases, Submit for Review; then Release. The `.supporter` purchase's name and review screenshot in the web UI (the API is refused). The AI screen recording is not attached: the review notes offer it on request |
 
 `APP_IPHONE_DUO` (iPhone Duo) is not required for 1.0: per [Apple's screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/), those screenshots become mandatory in April 2027 for apps built with the iOS 27.1+ SDK. The API already recognizes the type, while `screens` does not capture frames for it yet — add them before moving to the newer SDK.
