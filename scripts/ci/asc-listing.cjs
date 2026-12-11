@@ -815,7 +815,16 @@ async function syncPurchase(c, app, iap, found, reference, screens, allTerritori
     if (have && have.attributes.sourceFileChecksum === file.md5 && state === "COMPLETE") c.same("purchase review screenshot", iap.reviewScreenshot);
     else {
       await c.change("purchase review screenshot", `${have ? `${show(have.attributes.fileName)} (${state})` : "<none>"} → ${iap.reviewScreenshot}`, async () => {
-        if (have) await c.api("DELETE", `/v1/inAppPurchaseAppStoreReviewScreenshots/${have.id}`);
+        if (have) {
+          try {
+            await c.api("DELETE", `/v1/inAppPurchaseAppStoreReviewScreenshots/${have.id}`);
+          } catch (error) {
+            // A purchase's review screenshot can be locked in its state (HTTP 409, MEDIA_ASSET_DELETE_NOT_ALLOWED).
+            if (error.status !== 409 || !/DELETE_NOT_ALLOWED/.test(error.message)) throw error;
+            c.todo.push(`purchase ${iap.productId}: App Store Connect does not let the API replace its review screenshot now: upload ${iap.reviewScreenshot} (from the screens run) in the web UI (In-App Purchases › the purchase › Review Information)`);
+            return;
+          }
+        }
         const id = await c.upload("inAppPurchaseAppStoreReviewScreenshots", { inAppPurchaseV2: { data: { type: "inAppPurchases", id: pid } } }, iap.reviewScreenshot, file);
         await c.complete("inAppPurchaseAppStoreReviewScreenshots", [id]);
       });
