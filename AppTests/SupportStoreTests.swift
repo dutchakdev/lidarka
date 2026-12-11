@@ -110,11 +110,17 @@ struct SupportStoreTests {
             .joined(separator: "; ")
     }
 
-    /// Waits (up to 5 s) until these tiers are in `Transaction.currentEntitlements`.
+    /// Waits (up to 5 s) until these tiers are in `Transaction.currentEntitlements`. A purchase made
+    /// with `SKTestSession.buyProduct` stays unfinished, as one from another device does until the
+    /// app's listener sees it, and StoreKit Test may leave it out of the entitlements until then:
+    /// each round finishes the unfinished ones first, as `SupportStore.prepare()` and `restore()` do.
     func entitlementsHold(_ tiers: [SupportTier]) async throws -> Bool {
         let ids = tiers.map { SupportProduct.id($0) }
         return try await bounded("currentEntitlements") { () async -> Bool in
             for _ in 0..<50 {
+                for await leftover in Transaction.unfinished {
+                    if case .verified(let transaction) = leftover { await transaction.finish() }
+                }
                 var found: Set<String> = []
                 for await entitlement in Transaction.currentEntitlements {
                     if case .verified(let transaction) = entitlement { found.insert(transaction.productID) }
@@ -224,6 +230,7 @@ struct SupportStoreTests {
         _ = try await buyOutsideTheApp(.supporter)
         let magnate = try await buyOutsideTheApp(.magnate)
         try #require(try await entitlementsHold([.supporter, .magnate]), "not in the entitlements: \(sessionTransactions())")
+        try await bounded("refreshEntitlements()") { await store.refreshEntitlements() }
         #expect(await eventually { store.ownedTiers == [.supporter, .magnate] })
         #expect(store.entry == .supporter(.magnate))
 

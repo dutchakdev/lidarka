@@ -296,13 +296,17 @@ final class SupportStore {
         }
     }
 
-    /// «Відновити покупки»: `AppStore.sync()` (it may ask to sign in), then the entitlements.
+    /// «Відновити покупки»: `AppStore.sync()` (it may ask to sign in), then whatever it brought that
+    /// is still unfinished is finished, then the entitlements: every tier the Apple Account bought.
     func restore(using sync: Sync = { try await AppStore.sync() }) async {
         guard activity != .purchasing, activity != .restoring else { return }
         activity = .restoring
         restoreFoundNothing = false
         do {
             try await sync()
+            for await leftover in Transaction.unfinished {
+                await finish(leftover)
+            }
             await refreshEntitlements()
             activity = .idle
             restoreFoundNothing = !isSupporter
