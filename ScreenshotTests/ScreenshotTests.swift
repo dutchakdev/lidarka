@@ -62,7 +62,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
     @MainActor func testOnboarding3() { shoot(.onboarding3) }
     @MainActor func testLimited() { shoot(.limited) }
-    // A supporter (`-LKScreenshotSupporter yes`): the SUPPORTER ♥ badge, Settings' thanks, «Для
+    // A supporter (`-LKScreenshotSupporter yes`, Patron and Hero): the HERO ♥ badge, Settings' thanks, «Для
     // підтримувачів» and the roadmap. Design review only: the App Store set stays the non-supporter one.
     @MainActor func testLibrarySupporter() { shoot(.library, supporter: true) }
     @MainActor func testSettingsSupporter() { shoot(.settings, supporter: true) }
@@ -143,12 +143,14 @@ final class ScreenshotTests: XCTestCase {
                 XCTFail("\(name): the app did not come to the foreground")
                 return
             }
-            if route == .support, !supporter, !Self.priceButton(in: app).waitForExistence(timeout: 20) {
+            if route == .support, !supporter {
                 // Shot anyway: the picture shows what came instead (the «unavailable» banner, the thanks).
-                XCTFail("\(name): no «Support · <price>» button (SupportStore.showScreenshotOffer)")
+                for tier in Self.tiers where !Self.priceButton(tier, in: app).waitForExistence(timeout: 20) {
+                    XCTFail("\(name): no price button for the \(tier) tier (SupportStore.showScreenshotOffer)")
+                }
             }
             if route == .library, supporter, !Self.supporterBadge(in: app).waitForExistence(timeout: 20) {
-                XCTFail("\(name): no SUPPORTER ♥ badge in the library's header")
+                XCTFail("\(name): no supporter's badge in the library's header")
             }
             if route == .support, supporter, !Self.suggestButton(in: app).waitForExistence(timeout: 20) {
                 XCTFail("\(name): no «Suggest a feature» in the supporters' section")
@@ -174,17 +176,19 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The offer's «Support · $4.99» / «Підтримати · 4,99 $»: the only button with the middle dot,
-    /// whatever the language and the price.
+    /// The support tiers, cheapest first.
+    static let tiers = SupportTier.allCases.map(\.rawValue)
+
+    /// A tier's price button on the offer: `SupportTiers.buyIdentifier`, whatever the language and the price.
     @MainActor
-    private static func priceButton(in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " · ")).firstMatch
+    private static func priceButton(_ tier: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons["support.buy.\(tier)"]
     }
 
-    /// The library header's badge: its VoiceOver label, «Lidarka supporter, thank you» / «Підтримувач Lidarka, дякуємо».
+    /// The library header's badge: `SupporterHeaderBadge.identifier`, whatever the tier and the language.
     @MainActor
     private static func supporterBadge(in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Lidarka supporter", "Підтримувач Lidarka")).firstMatch
+        app.buttons["support.badge"]
     }
 
     /// An element whose label starts with this, in English or Ukrainian: a text, or a row that

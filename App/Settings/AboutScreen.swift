@@ -74,7 +74,7 @@ struct AboutScreen: View {
 
             // Sheet 16's «Підтримати проєкт» card: now the voluntary supporter purchase.
             Section {
-                SupportRow(isSupporter: support?.isSupporter == true, showsDetail: true)
+                SupportRow(tier: support?.highestTier, showsDetail: true)
             }
         }
         .groupedListStyle()

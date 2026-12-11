@@ -1,9 +1,11 @@
 import Foundation
+import ScanCore
 
 /// The copy of the voluntary supporter purchase: the Support screen, its rows in Settings and About,
 /// the library's one prompt, the supporters' section and its roadmap (docs/dev/support-purchase.md).
-/// Source `en`, `uk` in the String Catalog table `Support` (App/Support/Support.xcstrings). The price
-/// is never here: it comes from StoreKit.
+/// Source `en`, `uk` in the String Catalog table `Support` (App/Support/Support.xcstrings). The prices
+/// are never here: they come from StoreKit. The badges («HERO ♥») are not either: they read the same
+/// in every language (`SupportTier.badge`).
 ///
 /// Add a string here, to `all` and to the catalog: SupportStringsTests fail otherwise.
 enum SupportL10n {
@@ -23,8 +25,26 @@ enum SupportL10n {
             "Lidarka is free for everyone, and it stays that way. Every core feature works without buying anything. If Lidarka is useful to you, a one-time contribution helps the project grow: new scan modes, AI tools to clean up and complete models.",
             table: "Support")
     }
-    static func supportFor(_ price: String) -> LocalizedStringResource {
-        LocalizedStringResource("Support · \(price)", table: "Support")
+    // The four tiers (the owner's decision of 2026-12-11): the same thanks, a different badge
+    static var tiersTitle: LocalizedStringResource { LocalizedStringResource("Support tiers", table: "Support") }
+    static var tiersNote: LocalizedStringResource {
+        LocalizedStringResource(
+            "Every tier gets the same thanks. Your badge shows the highest tier you have.", table: "Support")
+    }
+    /// A tier the person has, in place of its price.
+    static var owned: LocalizedStringResource { LocalizedStringResource("Yours", table: "Support") }
+    static var patron: LocalizedStringResource { LocalizedStringResource("Patron", table: "Support") }
+    static var supporter: LocalizedStringResource { LocalizedStringResource("Supporter", table: "Support") }
+    static var hero: LocalizedStringResource { LocalizedStringResource("Hero", table: "Support") }
+    static var magnate: LocalizedStringResource { LocalizedStringResource("Magnate", table: "Support") }
+
+    static func name(_ tier: SupportTier) -> LocalizedStringResource {
+        switch tier {
+        case .patron: patron
+        case .supporter: supporter
+        case .hero: hero
+        case .magnate: magnate
+        }
     }
     static var restore: LocalizedStringResource { LocalizedStringResource("Restore purchases", table: "Support") }
     static var smallPrint: LocalizedStringResource {
@@ -73,16 +93,32 @@ enum SupportL10n {
     }
 
     // The supporter's badge (the library's header) and Settings' first section
-    /// The same in every language: the badge reads «SUPPORTER ♥» in English and Ukrainian.
-    static var badge: LocalizedStringResource { LocalizedStringResource("SUPPORTER ♥", table: "Support") }
-    /// VoiceOver's name for the badge.
-    static var badgeLabel: LocalizedStringResource {
+    /// VoiceOver's name for the badge of each tier.
+    static var patronLabel: LocalizedStringResource {
+        LocalizedStringResource("Lidarka patron, thank you", table: "Support")
+    }
+    static var supporterLabel: LocalizedStringResource {
         LocalizedStringResource("Lidarka supporter, thank you", table: "Support")
+    }
+    static var heroLabel: LocalizedStringResource {
+        LocalizedStringResource("Lidarka hero, thank you", table: "Support")
+    }
+    static var magnateLabel: LocalizedStringResource {
+        LocalizedStringResource("Lidarka magnate, thank you", table: "Support")
+    }
+
+    static func badgeLabel(_ tier: SupportTier) -> LocalizedStringResource {
+        switch tier {
+        case .patron: patronLabel
+        case .supporter: supporterLabel
+        case .hero: heroLabel
+        case .magnate: magnateLabel
+        }
     }
     static var badgeHint: LocalizedStringResource {
         LocalizedStringResource("Opens For supporters", table: "Support")
     }
-    /// Settings, after the badge: «SUPPORTER ♥ · Дякуємо за підтримку».
+    /// Settings, after the badge: «HERO ♥ · Дякуємо за підтримку».
     static var thanksForSupport: LocalizedStringResource {
         LocalizedStringResource("Thank you for your support", table: "Support")
     }
@@ -130,15 +166,17 @@ enum SupportL10n {
     /// Every resource above, functions with sample arguments: the tests walk this list.
     static var all: [LocalizedStringResource] {
         [
-            supportProject, youSupport, aboutDetail, pitch, supportFor("4,99 $"), restore, smallPrint, supportersSee,
+            supportProject, youSupport, aboutDetail, pitch, tiersTitle, tiersNote, owned, patron, supporter, hero,
+            magnate, restore, smallPrint, supportersSee,
             loadingPrice, unavailableTitle, unavailableMessage, tryAgain, pendingTitle, pendingMessage, thanksTitle,
             thanksMessage, purchaseFailedTitle, checkConnection, unverifiedTitle, unverifiedMessage, restoreFailedTitle,
-            nothingToRestore, badge, badgeLabel, badgeHint, thanksForSupport, forSupporters, experimentalFeatures,
+            nothingToRestore, patronLabel, supporterLabel, heroLabel, magnateLabel, badgeHint, thanksForSupport, forSupporters, experimentalFeatures,
             experimentalAppearHere, suggestFeature, suggestFeatureDetail, writeTo, copyAddress, addressCopied,
             mailSubject, mailPrompt, roadmap, roadmapNote, stageNow, stageNext, stageLater, promptTitle, learnMore,
         ]
     }
 
-    /// Resources that read the same in English and Ukrainian on purpose.
-    static var sameInEveryLanguage: [LocalizedStringResource] { [badge] }
+    /// Resources that read the same in English and Ukrainian on purpose: none (the badges, which do,
+    /// are `SupportTier.badge`, outside the catalog).
+    static var sameInEveryLanguage: [LocalizedStringResource] { [] }
 }

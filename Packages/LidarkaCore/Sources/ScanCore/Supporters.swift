@@ -7,7 +7,7 @@ import Foundation
 extension SupportEntry {
     /// The supporters' section, the roadmap and «Запропонувати функцію»: supporters only. Everyone
     /// else sees the offer, with one line saying what supporters see.
-    public var showsSupportersSection: Bool { self == .supporter }
+    public var showsSupportersSection: Bool { tier != nil }
 }
 
 extension PremiumFeature {

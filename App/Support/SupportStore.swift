@@ -3,42 +3,64 @@ import Observation
 import ScanCore
 import StoreKit
 
-/// The one in-app purchase: a lifetime, voluntary supporter contribution. A non-consumable whose id
-/// is the app's bundle id + `.supporter` (`com.dutchakdev.lidarka.supporter`), so a fork with its own
-/// `LK_BUNDLE_ID` (config/app-ids.conf) gets its own product without code changes.
+/// The in-app purchases: four lifetime, voluntary support tiers (`SupportTier`). Non-consumables
+/// whose ids are the app's bundle id + `.<tier>` (`com.dutchakdev.lidarka.patron`, `.supporter`,
+/// `.hero`, `.magnate`), so a fork with its own `LK_BUNDLE_ID` (config/app-ids.conf) gets its own
+/// products without code changes.
 enum SupportProduct {
-    static let suffix = ".supporter"
     /// The official build's bundle id: a fallback for a bundle without one (never in the app).
     static let officialBundleID = "com.dutchakdev.lidarka"
 
-    static func id(bundleID: String?) -> String {
-        guard let bundleID, !bundleID.isEmpty else { return officialBundleID + suffix }
-        return bundleID + suffix
+    static func id(_ tier: SupportTier, bundleID: String? = Bundle.main.bundleIdentifier) -> String {
+        tier.productID(bundleID: base(bundleID))
     }
 
-    static var id: String { id(bundleID: Bundle.main.bundleIdentifier) }
+    /// Every tier's product id for this bundle.
+    static func ids(bundleID: String? = Bundle.main.bundleIdentifier) -> [SupportTier: String] {
+        Dictionary(uniqueKeysWithValues: SupportTier.allCases.map { ($0, id($0, bundleID: bundleID)) })
+    }
+
+    private static func base(_ bundleID: String?) -> String {
+        guard let bundleID, !bundleID.isEmpty else { return officialBundleID }
+        return bundleID
+    }
 }
 
-/// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchase, nothing else.
-/// `isSupporter` drives the SUPPORTER ♥ badge and the supporters' section with its roadmap (`entry`)
-/// and the library's prompt; `unlocks(_:)` and `isActive(_:)` are the gate an experimental
-/// `PremiumFeature` will read. No network code of our own and no receipt server: StoreKit verifies
+/// The supporter status (docs/dev/support-purchase.md): the StoreKit 2 purchases, nothing else.
+/// `ownedTiers` are the tiers in the current entitlements; `isSupporter` (any tier) drives the
+/// supporters' section with its roadmap and the library's prompt, `entry` the badge of the highest
+/// tier owned; `unlocks(_:)` and `isActive(_:)` are the gate an experimental `PremiumFeature` reads.
+/// Every tier is the same gate. No network code of our own and no receipt server: StoreKit verifies
 /// transactions on the device.
 ///
 /// `start()` runs at launch: it listens to `Transaction.updates` (Ask to Buy approvals, purchases on
 /// another device, refunds, and an App Store offer code redeemed in the App Store app), finishes
-/// leftovers, reads `Transaction.currentEntitlements` and loads the product. `hasPurchase` always
-/// comes from the current entitlements, which leave out refunded and revoked transactions.
+/// leftovers, reads `Transaction.currentEntitlements` and loads the products. `ownedTiers` always
+/// comes from the current entitlements, which leave out refunded and revoked transactions, so a
+/// refund takes back only the tier refunded.
 @MainActor
 @Observable
 final class SupportStore {
-    /// The product as the screen shows it.
+    /// One tier as the screen offers it: its price as the App Store shows it, `Product.displayPrice`.
+    struct TierOffer: Equatable, Identifiable, Sendable {
+        let tier: SupportTier
+        let price: String
+        var id: SupportTier { tier }
+    }
+
+    /// The products as the screen shows them.
     enum Offer: Equatable {
         case loading
-        /// No network, or the product isn't set up in App Store Connect yet: a calm message.
+        /// No network, or no tier is set up in App Store Connect yet: a calm message.
         case unavailable
-        /// The product is loaded (`product`): its price as the App Store shows it, `Product.displayPrice`.
-        case available(price: String)
+        /// The tiers that loaded (`products`), cheapest first: a tier that didn't load is left out.
+        case available([TierOffer])
+
+        /// A tier's price, while it is offered.
+        func price(_ tier: SupportTier) -> String? {
+            guard case .available(let tiers) = self else { return nil }
+            return tiers.first { $0.tier == tier }?.price
+        }
     }
 
     /// What the store is doing for the person.
@@ -50,8 +72,8 @@ final class SupportStore {
     }
 
     enum Failure: Equatable {
-        /// The purchase threw (network, App Store refused, not allowed on the device).
-        case purchase
+        /// Buying this tier threw (network, App Store refused, not allowed on the device).
+        case purchase(SupportTier)
         /// StoreKit returned a transaction that doesn't verify.
         case unverified
         case restore
@@ -63,15 +85,20 @@ final class SupportStore {
     /// `AppStore.sync()`: only after an explicit tap on «Відновити покупки».
     typealias Sync = @MainActor () async throws -> Void
 
-    let productID: String
+    /// Each tier's product id (`SupportProduct.ids`).
+    let productIDs: [SupportTier: String]
     private(set) var offer: Offer = .loading
-    /// The loaded product, while the offer is `available`.
-    private(set) var product: Product?
-    /// The purchase is in the current entitlements (verified, not refunded or revoked).
-    private(set) var hasPurchase = false
+    /// The loaded products, by tier: the tiers of the `available` offer.
+    private(set) var products: [SupportTier: Product] = [:]
+    /// The tiers in the current entitlements (verified, not refunded or revoked).
+    private(set) var ownedTiers: Set<SupportTier> = []
+    /// The tier being bought, while `activity` is `purchasing`.
+    private(set) var purchasingTier: SupportTier?
 
-    /// The purchase: the only way to support Lidarka.
-    var isSupporter: Bool { hasPurchase }
+    /// Any tier: the purchases are the only way to support Lidarka.
+    var isSupporter: Bool { !ownedTiers.isEmpty }
+    /// The tier the badge names.
+    var highestTier: SupportTier? { SupportTier.highest(of: ownedTiers) }
     /// The entitlements have been read once: until then the app doesn't know, and doesn't offer.
     private(set) var hasCheckedEntitlements = false
     private(set) var activity: Activity = .idle
@@ -84,8 +111,8 @@ final class SupportStore {
     /// it any more; `init` deletes it so it doesn't linger on devices that had one.
     static let retiredRedeemedCodeKey = "support.redeemedCode"
 
-    init(productID: String = SupportProduct.id, defaults: UserDefaults = .standard) {
-        self.productID = productID
+    init(productIDs: [SupportTier: String] = SupportProduct.ids(), defaults: UserDefaults = .standard) {
+        self.productIDs = productIDs
         defaults.removeObject(forKey: Self.retiredRedeemedCodeKey)
     }
 
@@ -93,12 +120,17 @@ final class SupportStore {
         listener?.cancel()
     }
 
-    /// The library may show its prompt: the product is there and the person isn't a supporter.
-    var canOffer: Bool { hasCheckedEntitlements && !isSupporter && product != nil }
+    /// The library may show its prompt: a tier is there to buy and the person isn't a supporter.
+    var canOffer: Bool { hasCheckedEntitlements && !isSupporter && !products.isEmpty }
 
     /// How the library's menu and header and Settings' first section show support: the offer, or
-    /// the supporter's SUPPORTER ♥ badge and thanks.
-    var entry: SupportEntry { SupportEntry(isSupporter: isSupporter) }
+    /// the badge of the highest tier owned and the thanks.
+    var entry: SupportEntry { SupportEntry(owned: ownedTiers) }
+
+    /// The tier a transaction's product id names; nil for a product that is none of ours.
+    func tier(for productID: String) -> SupportTier? {
+        productIDs.first { $0.value == productID }?.key
+    }
 
     /// Lidarka Premium's gate: a `PremiumFeature` works for supporters only (AI cleanup:
     /// `AICleanupAvailability`; docs/dev/support-purchase.md).
@@ -129,23 +161,32 @@ final class SupportStore {
         Task { await prepare() }
     }
 
-    /// Finishes leftovers from a run that ended mid-purchase, reads the entitlements, loads the product.
+    /// Finishes leftovers from a run that ended mid-purchase, reads the entitlements, loads the products.
     func prepare() async {
         for await leftover in Transaction.unfinished {
             await finish(leftover)
         }
         await refreshEntitlements()
-        await loadProduct()
+        await loadProducts()
     }
 
-    func loadProduct() async {
-        product = nil
+    /// Every tier in one request; a tier App Store Connect doesn't have yet is left out of the offer.
+    func loadProducts() async {
+        products = [:]
         offer = .loading
         do {
-            let products = try await Product.products(for: [productID])
-            product = products.first { $0.id == productID }
-            offer = product.map { Offer.available(price: $0.displayPrice) } ?? .unavailable
-            if product == nil { Log.support.warning("support_product_unavailable", "", ["found": .int(products.count)]) }
+            let loaded = try await Product.products(for: SupportTier.allCases.compactMap { productIDs[$0] })
+            var found: [SupportTier: Product] = [:]
+            for product in loaded {
+                if let tier = self.tier(for: product.id) { found[tier] = product }
+            }
+            products = found
+            let tiers = SupportTier.allCases.compactMap { tier in found[tier].map { TierOffer(tier: tier, price: $0.displayPrice) } }
+            offer = tiers.isEmpty ? .unavailable : .available(tiers)
+            if found.count < SupportTier.allCases.count {
+                let missing = SupportTier.allCases.filter { found[$0] == nil }.map(\.rawValue).joined(separator: ",")
+                Log.support.warning("support_product_unavailable", "", ["found": .int(found.count), "missing": .string(missing)])
+            }
         } catch {
             Log.support.warning("support_product_unavailable", "", ["error": .string(Log.describe(error))])
             offer = .unavailable
@@ -154,38 +195,39 @@ final class SupportStore {
 
     #if DEBUG || LIDARKA_INTERNAL
     /// Screenshot mode only (`ScreenshotFixture.launch`, docs/dev/screenshots.md): the support
-    /// screen as a person who hasn't supported yet sees it, with the fixture's price, so the
-    /// In-App Purchase's review screenshot is reproducible. Called instead of `start()`: StoreKit
-    /// is never asked. There is no product, so the button buys nothing and the library never offers.
-    func showScreenshotOffer(price: String) {
-        hasPurchase = false
+    /// screen as a person who hasn't supported yet sees it, with the fixture's prices, so the
+    /// In-App Purchases' review screenshot is reproducible. Called instead of `start()`: StoreKit
+    /// is never asked. There are no products, so the buttons buy nothing and the library never offers.
+    func showScreenshotOffer(prices: [SupportTier: String]) {
+        ownedTiers = []
         hasCheckedEntitlements = true
         activity = .idle
-        product = nil
-        offer = .available(price: price)
+        purchasingTier = nil
+        products = [:]
+        offer = .available(SupportTier.allCases.compactMap { tier in prices[tier].map { TierOffer(tier: tier, price: $0) } })
     }
 
-    /// Screenshot mode only (`-LKScreenshotSupporter yes`): a supporter, as after a purchase, so the
-    /// library's SUPPORTER ♥ badge, Settings' thanks and the support screen's thank-you state can be
-    /// shot. StoreKit is never asked; nothing is stored.
-    func showScreenshotSupporter(price: String) {
-        showScreenshotOffer(price: price)
-        hasPurchase = true
+    /// Screenshot mode only (`-LKScreenshotSupporter yes`): a supporter owning these tiers, as after
+    /// the purchases, so the library's badge, Settings' thanks and «Для підтримувачів» with its tiers
+    /// can be shot. StoreKit is never asked; nothing is stored.
+    func showScreenshotSupporter(owned: Set<SupportTier>, prices: [SupportTier: String]) {
+        showScreenshotOffer(prices: prices)
+        ownedTiers = owned
     }
     #endif
 
-    /// `hasPurchase` from the current entitlements: verified, this product, not revoked.
+    /// `ownedTiers` from the current entitlements: verified, one of the tiers, not revoked.
     func refreshEntitlements() async {
-        var supporter = false
+        var owned: Set<SupportTier> = []
         for await entitlement in Transaction.currentEntitlements {
-            if case .verified(let transaction) = entitlement, transaction.productID == productID,
-               transaction.revocationDate == nil {
-                supporter = true
+            if case .verified(let transaction) = entitlement, transaction.revocationDate == nil,
+               let tier = self.tier(for: transaction.productID) {
+                owned.insert(tier)
             }
         }
-        hasPurchase = supporter
+        ownedTiers = owned
         hasCheckedEntitlements = true
-        if supporter, activity == .pending || activity == .restoring {
+        if !owned.isEmpty, activity == .pending || activity == .restoring {
             activity = .idle
         }
     }
@@ -210,20 +252,25 @@ final class SupportStore {
 
     // MARK: Actions
 
-    func purchase(using purchase: Purchase) async {
-        guard let product, activity != .purchasing, activity != .restoring else { return }
+    /// Buys one tier. A tier already owned is not bought again.
+    func purchase(_ tier: SupportTier, using purchase: Purchase) async {
+        guard let product = products[tier], !ownedTiers.contains(tier), activity != .purchasing, activity != .restoring
+        else { return }
         activity = .purchasing
+        purchasingTier = tier
         restoreFoundNothing = false
+        defer { purchasingTier = nil }
         do {
             switch try await purchase(product) {
             case .success(.verified(let transaction)):
                 await transaction.finish()
                 await refreshEntitlements()
                 // The entitlements may lag the purchase by a moment; the verified transaction is enough.
-                if transaction.productID == productID, transaction.revocationDate == nil {
-                    hasPurchase = true
+                if let bought = self.tier(for: transaction.productID), transaction.revocationDate == nil {
+                    ownedTiers.insert(bought)
                 }
-                Log.support.notice("support_purchase", "", ["result": "success", "supporter": .bool(hasPurchase)])
+                Log.support.notice(
+                    "support_purchase", "", ["result": "success", "tier": .string(tier.rawValue), "supporter": .bool(isSupporter)])
                 activity = .idle
             case .success(.unverified(let transaction, _)):
                 await transaction.finish()
@@ -245,7 +292,7 @@ final class SupportStore {
             } else {
                 Log.support.error("support_purchase", error: error, ["result": "failed"])
             }
-            activity = Self.isCancellation(error) ? .idle : .failed(.purchase)
+            activity = Self.isCancellation(error) ? .idle : .failed(.purchase(tier))
         }
     }
 
@@ -258,8 +305,8 @@ final class SupportStore {
             try await sync()
             await refreshEntitlements()
             activity = .idle
-            restoreFoundNothing = !hasPurchase
-            Log.support.info("support_restore", "", ["result": "success", "supporter": .bool(hasPurchase)])
+            restoreFoundNothing = !isSupporter
+            Log.support.info("support_restore", "", ["result": "success", "tiers": .int(ownedTiers.count)])
         } catch {
             if Self.isCancellation(error) {
                 Log.support.info("support_restore", "", ["result": "cancelled"])

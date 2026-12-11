@@ -5,8 +5,10 @@ import Testing
 @Suite("Supporters' section: who sees it, the experimental switches")
 struct SupportersSectionTests {
     @Test func onlyASupporterSeesTheSection() {
-        #expect(!SupportEntry(isSupporter: false).showsSupportersSection)
-        #expect(SupportEntry(isSupporter: true).showsSupportersSection)
+        #expect(!SupportEntry(owned: []).showsSupportersSection)
+        for tier in SupportTier.allCases {
+            #expect(SupportEntry(owned: [tier]).showsSupportersSection, "\(tier)")
+        }
     }
 
     @Test func anExperimentalFeatureRunsForASupporterWhoTurnedItOnOnceItShips() {

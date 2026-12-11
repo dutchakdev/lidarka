@@ -98,13 +98,14 @@ struct LibraryScreen: View {
                     }
                     .accessibilityLabel(Text("Settings"))
                 }
-                // A supporter's SUPPORTER ♥ badge under the title, inline or large, whichever the bar shows.
-                if supportEntry.showsBadge {
+                // A supporter's badge (their highest tier, HERO ♥) under the title, inline or large,
+                // whichever the bar shows.
+                if let tier = supportEntry.tier {
                     ToolbarItem(placement: .subtitle) {
-                        SupporterHeaderBadge { path.append(.support) }
+                        SupporterHeaderBadge(tier: tier) { path.append(.support) }
                     }
                     ToolbarItem(placement: .largeSubtitle) {
-                        SupporterHeaderBadge { path.append(.support) }
+                        SupporterHeaderBadge(tier: tier) { path.append(.support) }
                     }
                 }
             }
@@ -171,7 +172,7 @@ struct LibraryScreen: View {
         }
     }
 
-    /// The offer, or a supporter's SUPPORTER ♥ badge and thanks (the store is absent only in previews).
+    /// The offer, or a supporter's badge and thanks (the store is absent only in previews).
     private var supportEntry: SupportEntry {
         support?.entry ?? .offer
     }

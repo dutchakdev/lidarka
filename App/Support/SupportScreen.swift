@@ -3,15 +3,15 @@ import ScanCore
 import StoreKit
 import SwiftUI
 
-/// «Підтримати проєкт»: the voluntary supporter purchase, pushed from Settings' first section (S23),
-/// About (S25), the library's «…» menu, its SUPPORTER ♥ badge and its prompt. Built like sheet 16: an
-/// elevated card with the promise and one line on what supporters see, the primary button with the
-/// price from StoreKit (never hard-coded), «Відновити покупки», the small print. Monochrome: colour
-/// only on a failure. A supporter sees «Для підтримувачів» instead (`SupportersSection`).
-/// docs/dev/support-purchase.md.
+/// «Підтримати проєкт»: the voluntary support tiers, pushed from Settings' first section (S23),
+/// About (S25), the library's «…» menu, its badge and its prompt. Built like sheet 16: an elevated
+/// card with the promise and the one line on what supporters get (the same for every tier), then the
+/// four tiers in a card, each with its price from StoreKit (never hard-coded), the line saying every
+/// tier gets the same thanks and the badge names the highest, «Відновити покупки», the small print.
+/// Monochrome: colour only on a failure. A supporter sees «Для підтримувачів» instead
+/// (`SupportersSection`), with the tiers to buy a higher one. docs/dev/support-purchase.md.
 struct SupportScreen: View {
     @Environment(SupportStore.self) private var store
-    @Environment(\.purchase) private var purchaseAction
 
     var body: some View {
         Group {
@@ -26,10 +26,10 @@ struct SupportScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             // Opening the screen is a quiet retry after «no network» at launch.
-            if store.offer == .unavailable { await store.loadProduct() }
+            if store.offer == .unavailable { await store.loadProducts() }
         }
-        .onChange(of: store.isSupporter) { _, supporter in
-            if supporter { Announcer.post(String(localized: SupportL10n.thanksTitle)) }
+        .onChange(of: store.ownedTiers) { before, after in
+            if after.count > before.count { Announcer.post(String(localized: SupportL10n.thanksTitle)) }
         }
     }
 
@@ -38,16 +38,13 @@ struct SupportScreen: View {
             VStack(alignment: .leading, spacing: Spacing.x6) {
                 card
                 VStack(alignment: .leading, spacing: Spacing.x3) {
+                    ListSectionHeader(Text(SupportL10n.tiersTitle))
                     offer
-                    status
-                    Button {
-                        Task { await store.restore() }
-                    } label: {
-                        Text(SupportL10n.restore)
-                    }
-                    .buttonStyle(.text)
-                    .frame(maxWidth: .infinity)
-                    .disabled(store.activity == .purchasing || store.activity == .restoring)
+                    Text(SupportL10n.tiersNote)
+                        .font(Typography.footnote)
+                        .foregroundStyle(.token(.fgSecondary))
+                    SupportStatus()
+                    RestorePurchasesButton()
                 }
                 Text(SupportL10n.smallPrint)
                     .font(Typography.footnote)
@@ -98,73 +95,30 @@ struct SupportScreen: View {
                 .info, title: Text(SupportL10n.unavailableTitle), message: Text(SupportL10n.unavailableMessage),
                 systemImage: "bag", actionTitle: Text(SupportL10n.tryAgain)
             ) {
-                Task { await store.loadProduct() }
+                Task { await store.loadProducts() }
             }
-        case .available(let price):
-            if store.activity == .pending {
-                Banner(
-                    .info, title: Text(SupportL10n.pendingTitle), message: Text(SupportL10n.pendingMessage),
-                    systemImage: "hourglass")
-            } else {
-                Button {
-                    buy()
-                } label: {
-                    Text(SupportL10n.supportFor(price))
-                }
-                .buttonStyle(.primary(isLoading: store.activity == .purchasing))
-                .disabled(store.activity == .restoring)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var status: some View {
-        switch store.activity {
-        case .failed(.purchase):
-            Banner(
-                .danger, title: Text(SupportL10n.purchaseFailedTitle), message: Text(SupportL10n.checkConnection),
-                actionTitle: Text(SupportL10n.tryAgain), action: { buy() })
-        case .failed(.unverified):
-            Banner(
-                .danger, title: Text(SupportL10n.unverifiedTitle), message: Text(SupportL10n.unverifiedMessage),
-                onClose: { store.dismissFailure() })
-        case .failed(.restore):
-            Banner(
-                .danger, title: Text(SupportL10n.restoreFailedTitle), message: Text(SupportL10n.checkConnection),
-                actionTitle: Text(SupportL10n.tryAgain)
-            ) {
-                Task { await store.restore() }
-            }
-        default:
-            if store.restoreFoundNothing {
-                Banner(.info, title: Text(SupportL10n.nothingToRestore), systemImage: "arrow.clockwise")
-            }
-        }
-    }
-
-    private func buy() {
-        let purchaseAction = purchaseAction
-        Task {
-            await store.purchase { product in try await purchaseAction(product, options: []) }
+        case .available:
+            SupportTiers(style: .card)
         }
     }
 }
 
 /// The row that opens `SupportScreen`: Settings' first section (S23) and About (S25). A supporter
-/// sees the thanks; in Settings, with the SUPPORTER ♥ badge.
+/// sees the thanks; in Settings, with the badge of their highest tier.
 struct SupportRow: View {
-    let isSupporter: Bool
+    /// The highest tier the person has; nil for someone who hasn't supported.
+    let tier: SupportTier?
     /// Settings and About explain the purchase under its title.
     var showsDetail = false
-    /// Settings: a supporter's row reads «SUPPORTER ♥ · Дякуємо за підтримку».
+    /// Settings: a supporter's row reads «HERO ♥ · Дякуємо за підтримку».
     var showsBadge = false
 
     var body: some View {
         NavigationLink(value: LibraryRoute.support) {
             Label {
-                if isSupporter, showsBadge {
-                    badgeThanks
-                } else if isSupporter {
+                if let tier, showsBadge {
+                    badgeThanks(tier)
+                } else if tier != nil {
                     Text(SupportL10n.youSupport)
                 } else if showsDetail {
                     VStack(alignment: .leading, spacing: Spacing.x1) {
@@ -177,26 +131,26 @@ struct SupportRow: View {
                     Text(SupportL10n.supportProject)
                 }
             } icon: {
-                Image(systemName: isSupporter ? "heart.fill" : "heart")
+                Image(systemName: tier != nil ? "heart.fill" : "heart")
             }
         }
         .groupedListRow()
     }
 
     /// The badge, then the thanks; stacked when the text is too large for one line.
-    private var badgeThanks: some View {
+    private func badgeThanks(_ tier: SupportTier) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Spacing.x2) {
-                SupporterBadge()
+                SupporterBadge(tier: tier)
                 Text(SupportL10n.thanksForSupport).font(Typography.headline).lineLimit(1)
             }
             VStack(alignment: .leading, spacing: Spacing.x1) {
-                SupporterBadge()
+                SupporterBadge(tier: tier)
                 Text(SupportL10n.thanksForSupport).font(Typography.headline)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(SupportL10n.badgeLabel))
+        .accessibilityLabel(Text(SupportL10n.badgeLabel(tier)))
     }
 }
 

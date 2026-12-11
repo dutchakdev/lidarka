@@ -83,27 +83,26 @@
       "ai": ["library", "viewer", "ai-supporter", "export", "details", "versions-supporter", "processing"]
     }
   },
-  "inAppPurchase": {
-    "productId": "com.dutchakdev.lidarka.supporter",
+  "inAppPurchases": {
+    "$comment": "The four support tiers (docs/dev/support-purchase.md): non-consumables with the same thanks, cheapest first; the product id is <bundle id>.<tier>, the first one (.supporter) already in App Store Connect. What is above `products` is the same for every tier. customerPrice: the USA price point's customer price exactly (scripts/ci/asc-listing.cjs finds the point with it).",
     "type": "NON_CONSUMABLE",
-    "referenceName": "Supporter (lifetime)",
     "familySharable": false,
-    "price": { "territory": "USA", "customerPrice": "4.99" },
     "allTerritories": true,
+    "priceTerritory": "USA",
     "reviewScreenshot": { "noai": "iphone69-en-light-support-noai.png", "ai": "iphone69-en-light-support.png" },
     "reviewNote": {
-      "noai": "Optional support. Every core feature of the app is free. Supporters see a roadmap screen and a Suggest a feature link that opens an email in their own mail app.",
-      "ai": "Optional support. Every core feature of the app is free. As a thank-you, supporters get early access to experimental features; in this version that is On-device AI processing, which runs entirely on the device. Supporters also see a roadmap and a Suggest a feature link (an email from their own mail app)."
+      "noai": "Optional support in four tiers with the same thanks for each: Patron, Supporter, Hero and Magnate, from the lowest price to the highest. Every core feature of the app is free. Any tier makes the person a supporter: they see a roadmap screen and a Suggest a feature link that opens an email in their own mail app. The only difference between the tiers is the name on the small supporter badge (the highest tier the person owns). Tiers can be combined; Restore Purchases restores every one.",
+      "ai": "Optional support in four tiers with the same thanks for each: Patron, Supporter, Hero and Magnate, from the lowest price to the highest. Every core feature of the app is free. As a thank-you, any tier gives early access to experimental features; in this version that is On-device AI processing, which runs entirely on the device. Supporters also see a roadmap and a Suggest a feature link (an email from their own mail app). The only difference between the tiers is the name on the small supporter badge (the highest tier the person owns). Tiers can be combined; Restore Purchases restores every one."
     },
-    "localizations": {
-      "en-US": {
-        "name": "Support Lidarka",
-        "description": { "noai": "Support, roadmap and feature suggestions", "ai": "Tip + early access to on-device AI" }
-      },
-      "uk": {
-        "name": "Підтримати Lidarka",
-        "description": { "noai": "Підтримка, родмап і пропозиції функцій", "ai": "Підтримка й ранній доступ до AI на пристрої" }
-      }
-    }
+    "description": {
+      "en-US": { "noai": "Support, roadmap and feature suggestions", "ai": "Tip + early access to on-device AI" },
+      "uk": { "noai": "Підтримка, родмап і пропозиції функцій", "ai": "Підтримка й ранній доступ до AI на пристрої" }
+    },
+    "products": [
+      { "tier": "patron", "productId": "com.dutchakdev.lidarka.patron", "referenceName": "Patron (lifetime)", "customerPrice": "0.99", "name": { "en-US": "Patron", "uk": "Патрон" } },
+      { "tier": "supporter", "productId": "com.dutchakdev.lidarka.supporter", "referenceName": "Supporter (lifetime)", "customerPrice": "4.99", "name": { "en-US": "Supporter", "uk": "Підтримувач" } },
+      { "tier": "hero", "productId": "com.dutchakdev.lidarka.hero", "referenceName": "Hero (lifetime)", "customerPrice": "9.99", "name": { "en-US": "Hero", "uk": "Герой" } },
+      { "tier": "magnate", "productId": "com.dutchakdev.lidarka.magnate", "referenceName": "Magnate (lifetime)", "customerPrice": "99.00", "name": { "en-US": "Magnate", "uk": "Магнат" } }
+    ]
   }
 }

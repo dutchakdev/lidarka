@@ -6,22 +6,23 @@ import Synchronization
 import Testing
 @testable import Lidarka
 
-@Suite("Supporter product id")
+@Suite("Support tiers' product ids")
 struct SupportProductTests {
-    @Test func followsTheBundleID() {
-        #expect(SupportProduct.id == "com.dutchakdev.lidarka.supporter")
-        #expect(SupportProduct.id(bundleID: "org.example.fork") == "org.example.fork.supporter")
-        #expect(SupportProduct.id(bundleID: nil) == "com.dutchakdev.lidarka.supporter")
-        #expect(SupportProduct.id(bundleID: "") == "com.dutchakdev.lidarka.supporter")
+    @Test func followTheBundleID() {
+        #expect(SupportProduct.id(.supporter) == "com.dutchakdev.lidarka.supporter")
+        #expect(SupportProduct.id(.hero, bundleID: "org.example.fork") == "org.example.fork.hero")
+        #expect(SupportProduct.id(.patron, bundleID: nil) == "com.dutchakdev.lidarka.patron")
+        #expect(SupportProduct.id(.magnate, bundleID: "") == "com.dutchakdev.lidarka.magnate")
+        #expect(SupportProduct.ids().count == SupportTier.allCases.count)
+        #expect(Set(SupportProduct.ids().values).count == SupportTier.allCases.count)
     }
 
-    @Test func theStoreKitConfigurationSellsIt() throws {
+    @Test func theStoreKitConfigurationSellsTheFourTiers() throws {
         let data = try Data(contentsOf: SupportStoreTests.configuration)
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let products = try #require(object["products"] as? [[String: Any]])
-        #expect(products.count == 1)
-        #expect(products.first?["productID"] as? String == SupportProduct.id)
-        #expect(products.first?["type"] as? String == "NonConsumable")
+        #expect(products.compactMap { $0["productID"] as? String } == SupportTier.allCases.map { SupportProduct.id($0) })
+        #expect(products.allSatisfy { $0["type"] as? String == "NonConsumable" })
         #expect((object["subscriptionGroups"] as? [Any])?.isEmpty == true)
     }
 }
@@ -72,8 +73,8 @@ func bounded<T: Sendable>(
     }
 }
 
-/// The store against a local StoreKit Test session (`App/Lidarka.storekit`): purchase, cancel, Ask to
-/// Buy, refund, restore, an unavailable product. Serialized: the session is process-wide. Every
+/// The store against a local StoreKit Test session (`App/Lidarka.storekit`): the four tiers, purchase,
+/// an upgrade, cancel, Ask to Buy, refund of one tier, restore, an unavailable product. Serialized: the session is process-wide. Every
 /// StoreKit call is `bounded` and every wait for `Transaction.updates` is a bounded poll, so no test
 /// can hang the run; the suite also has a time limit. `AppStore.sync()` itself is never called here
 /// (it may ask to sign in): restore runs with a stand-in sync, the real one is checked in TestFlight.
@@ -99,12 +100,12 @@ struct SupportStoreTests {
         session.clearTransactions()
     }
 
-    /// A store that read the entitlements and loaded the product, without the launch listener, with
+    /// A store that read the entitlements and loaded the products, without the launch listener, with
     /// its own UserDefaults.
     func preparedStore(
-        productID: String = SupportProduct.id, defaults: UserDefaults = SupportStoreTests.isolatedDefaults()
+        productIDs: [SupportTier: String] = SupportProduct.ids(), defaults: UserDefaults = SupportStoreTests.isolatedDefaults()
     ) async throws -> SupportStore {
-        let store = SupportStore(productID: productID, defaults: defaults)
+        let store = SupportStore(productIDs: productIDs, defaults: defaults)
         try await bounded("prepare()") { await store.prepare() }
         return store
     }
@@ -118,25 +119,36 @@ struct SupportStoreTests {
         return condition()
     }
 
-    func purchase(_ store: SupportStore) async throws {
+    func purchase(_ store: SupportStore, _ tier: SupportTier = .supporter) async throws {
         try await bounded("purchase") {
-            await store.purchase { product in try await product.purchase() }
+            await store.purchase(tier) { product in try await product.purchase() }
         }
     }
 
-    func buyOutsideTheApp() async throws -> Transaction {
+    func buyOutsideTheApp(_ tier: SupportTier = .supporter) async throws -> Transaction {
         let session = session
         return try await bounded("SKTestSession.buyProduct") {
-            try await session.buyProduct(identifier: SupportProduct.id)
+            try await session.buyProduct(identifier: SupportProduct.id(tier))
         }
     }
 
-    @Test func loadsTheProductWithItsPrice() async throws {
+    @Test func loadsTheFourTiersWithTheirPrices() async throws {
         let store = try await preparedStore()
-        let product = try #require(store.product, "no product: the StoreKit Test session is not active")
-        #expect(product.id == SupportProduct.id)
-        #expect(product.type == .nonConsumable)
-        #expect(product.displayPrice.contains("4.99") || product.displayPrice.contains("4,99"))
+        try #require(store.products.count == SupportTier.allCases.count, "not every tier: is the StoreKit Test session active?")
+        for tier in SupportTier.allCases {
+            let product = try #require(store.products[tier])
+            #expect(product.id == SupportProduct.id(tier))
+            #expect(product.type == .nonConsumable)
+        }
+        guard case .available(let offers) = store.offer else {
+            Issue.record("the offer is \(store.offer)")
+            return
+        }
+        #expect(offers.map(\.tier) == SupportTier.allCases)
+        let price = try #require(store.offer.price(.supporter))
+        #expect(price.contains("4.99") || price.contains("4,99"))
+        let hero = try #require(store.offer.price(.hero))
+        #expect(hero.contains("9.99") || hero.contains("9,99"))
         #expect(store.hasCheckedEntitlements)
         #expect(!store.isSupporter)
         #expect(store.canOffer)
@@ -144,21 +156,61 @@ struct SupportStoreTests {
 
     @Test func aPurchaseMakesASupporter() async throws {
         let store = try await preparedStore()
-        try #require(store.product != nil)
+        try #require(store.products[.supporter] != nil)
         try await purchase(store)
         #expect(store.activity == .idle)
         #expect(store.isSupporter)
+        #expect(store.ownedTiers == [.supporter])
+        #expect(store.entry == .supporter(.supporter))
         #expect(!store.canOffer)
         // A new launch sees it in the entitlements.
         let relaunched = try await preparedStore()
         #expect(relaunched.isSupporter)
+        #expect(relaunched.ownedTiers == [.supporter])
+    }
+
+    /// Any tier is the same thanks; a higher one changes only the badge, and both stay owned.
+    @Test func eachTierMakesASupporterAndAHigherOneNamesTheBadge() async throws {
+        let store = try await preparedStore()
+        try #require(store.products.count == SupportTier.allCases.count)
+        try await purchase(store, .patron)
+        #expect(store.ownedTiers == [.patron])
+        #expect(store.entry == .supporter(.patron))
+        #expect(store.unlocks(.aiRefinement))
+        try await purchase(store, .hero)
+        #expect(store.ownedTiers == [.patron, .hero])
+        #expect(store.highestTier == .hero)
+        #expect(store.entry == .supporter(.hero))
+        // A tier already owned is not bought again.
+        await store.purchase(.hero) { _ in
+            Issue.record("an owned tier is not bought again")
+            throw CancellationError()
+        }
+        let relaunched = try await preparedStore()
+        #expect(relaunched.ownedTiers == [.patron, .hero])
+        #expect(relaunched.entry == .supporter(.hero))
+    }
+
+    /// A refund takes back the tier refunded, and only it.
+    @Test func aRefundTakesBackOnlyThatTier() async throws {
+        let store = try await preparedStore()
+        store.start()
+        _ = try await buyOutsideTheApp(.supporter)
+        let magnate = try await buyOutsideTheApp(.magnate)
+        #expect(await eventually { store.ownedTiers == [.supporter, .magnate] })
+        #expect(store.entry == .supporter(.magnate))
+
+        try session.refundTransaction(identifier: .init(magnate.id))
+        #expect(await eventually { store.ownedTiers == [.supporter] })
+        #expect(store.entry == .supporter(.supporter))
+        #expect(store.unlocks(.aiRefinement))
     }
 
     /// The supporters' gate: the purchase unlocks the experimental features and shows the badge and
     /// the supporters' section; a refund takes them back. No feature reads the gate yet.
     @Test func thePurchaseIsThePremiumGate() async throws {
         let store = try await preparedStore()
-        try #require(store.product != nil)
+        try #require(store.products[.supporter] != nil)
         #expect(store.entry == .offer)
         #expect(!store.entry.showsSupportersSection)
         #expect(PremiumFeature.allCases.allSatisfy { !store.unlocks($0) })
@@ -166,7 +218,7 @@ struct SupportStoreTests {
         store.start()
         let transaction = try await buyOutsideTheApp()
         #expect(await eventually { store.isSupporter })
-        #expect(store.entry == .supporter)
+        #expect(store.entry == .supporter(.supporter))
         #expect(store.entry.showsSupportersSection)
         #expect(PremiumFeature.allCases.allSatisfy { store.unlocks($0) })
 
@@ -179,36 +231,36 @@ struct SupportStoreTests {
 
     @Test func cancellingChangesNothing() async throws {
         let store = try await preparedStore()
-        try #require(store.product != nil)
-        await store.purchase { _ in .userCancelled }
+        try #require(store.products[.supporter] != nil)
+        await store.purchase(.supporter) { _ in .userCancelled }
         #expect(store.activity == .idle)
         #expect(!store.isSupporter)
-        await store.purchase { _ in throw StoreKitError.userCancelled }
+        await store.purchase(.supporter) { _ in throw StoreKitError.userCancelled }
         #expect(store.activity == .idle)
         #expect(!store.isSupporter)
     }
 
     @Test func aFailedPurchaseCanBeRetried() async throws {
         let store = try await preparedStore()
-        try #require(store.product != nil)
-        await store.purchase { _ in throw StoreKitError.networkError(URLError(.notConnectedToInternet)) }
-        #expect(store.activity == .failed(.purchase))
+        try #require(store.products[.hero] != nil)
+        await store.purchase(.hero) { _ in throw StoreKitError.networkError(URLError(.notConnectedToInternet)) }
+        #expect(store.activity == .failed(.purchase(.hero)))
         #expect(!store.isSupporter)
-        try await purchase(store)
+        try await purchase(store, .hero)
         #expect(store.activity == .idle)
-        #expect(store.isSupporter)
+        #expect(store.ownedTiers == [.hero])
     }
 
     @Test func askToBuyWaitsForApprovalThenThanks() async throws {
         session.askToBuyEnabled = true
         let store = try await preparedStore()
-        try #require(store.product != nil)
+        try #require(store.products[.supporter] != nil)
         store.start()
         try await purchase(store)
         #expect(store.activity == .pending)
         #expect(!store.isSupporter)
 
-        let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id })
+        let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id(.supporter) })
         try session.approveAskToBuyTransaction(identifier: .init(pending.identifier))
         #expect(await eventually { store.isSupporter })
         #expect(store.activity == .idle)
@@ -217,10 +269,10 @@ struct SupportStoreTests {
     @Test func aDeclinedAskToBuyStaysPending() async throws {
         session.askToBuyEnabled = true
         let store = try await preparedStore()
-        try #require(store.product != nil)
+        try #require(store.products[.supporter] != nil)
         try await purchase(store)
         #expect(store.activity == .pending)
-        let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id })
+        let pending = try #require(session.allTransactions().first { $0.productIdentifier == SupportProduct.id(.supporter) })
         try session.declineAskToBuyTransaction(identifier: .init(pending.identifier))
         try await bounded("refreshEntitlements()") { await store.refreshEntitlements() }
         #expect(!store.isSupporter)
@@ -246,7 +298,7 @@ struct SupportStoreTests {
         _ = try await buyOutsideTheApp()
         let launched = try await preparedStore()
         #expect(launched.isSupporter)
-        #expect(launched.entry == .supporter)
+        #expect(launched.entry == .supporter(.supporter))
     }
 
     /// The supporter codes of v0.6–v0.7 are gone: the stored one is deleted at launch and counts
@@ -290,10 +342,24 @@ struct SupportStoreTests {
         #expect(!store.restoreFoundNothing)
     }
 
-    @Test func aMissingProductIsUnavailableAndNeverOffered() async throws {
-        let store = try await preparedStore(productID: "com.dutchakdev.lidarka.missing")
+    @Test func missingProductsAreUnavailableAndNeverOffered() async throws {
+        let store = try await preparedStore(productIDs: SupportProduct.ids(bundleID: "com.dutchakdev.lidarka.missing"))
         #expect(store.offer == .unavailable)
         #expect(!store.canOffer)
+    }
+
+    /// A tier App Store Connect doesn't have yet is left out; the others are offered.
+    @Test func aMissingTierIsLeftOut() async throws {
+        var ids = SupportProduct.ids()
+        ids[.magnate] = "com.dutchakdev.lidarka.missing"
+        let store = try await preparedStore(productIDs: ids)
+        guard case .available(let offers) = store.offer else {
+            Issue.record("the offer is \(store.offer)")
+            return
+        }
+        #expect(offers.map(\.tier) == [.patron, .supporter, .hero])
+        #expect(store.offer.price(.magnate) == nil)
+        #expect(store.canOffer)
     }
 
     @Test func noNetworkIsUnavailableThenLoadsOnRetry() async throws {
@@ -305,8 +371,8 @@ struct SupportStoreTests {
         #expect(store.offer == .unavailable)
         #expect(!store.canOffer)
         try await bounded("setSimulatedError(nil)") { try await session.setSimulatedError(nil, forAPI: .loadProducts) }
-        try await bounded("loadProduct()") { await store.loadProduct() }
-        #expect(store.product != nil)
+        try await bounded("loadProducts()") { await store.loadProducts() }
+        #expect(store.products.count == SupportTier.allCases.count)
         #expect(store.canOffer)
     }
 }
