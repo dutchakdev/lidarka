@@ -4,6 +4,8 @@ Everything required to ship Lidarka on the App Store: listing copy, App Store Co
 
 **Single source of truth for the listing — `config/app-store/`**: `config/app-store/listing.json` (short fields, URLs, categories, age rating questionnaire, pricing, in-app purchase, screenshot order) and companion text files (descriptions, App Review notes). Copy lives only there; this document explains the rationale without duplicating it. The [`listing`](#syncing-with-asc-the-listing-task) task syncs it into ASC.
 
+**Public beta before the release — [TestFlight public beta](testflight-beta.md):** Guideline 2.2 keeps betas off the App Store, so the beta of 1.0 is TestFlight external testing with a public link. Its texts live in `config/app-store/testflight.json`; the `beta` task (`run beta plan | apply`, then `run beta submit <N>` with the owner's OK) syncs them and submits one App Store candidate build for Beta App Review.
+
 ```mermaid
 flowchart LR
   C["run testflight --appstore --check<br/>App Store path without upload"] --> R["release.sh major --appstore<br/>v1.0.0 + tag + VALID build"]
@@ -14,7 +16,7 @@ flowchart LR
   S --> P["Manual release<br/>after approval"]
 ```
 
-Only the owner submits and releases, in the ASC web UI. Repository scripts never submit anything for review; only the `listing` task mutates metadata, and strictly for the fields defined in `config/app-store/`.
+Only the owner submits and releases, in the ASC web UI. Repository scripts never submit anything for App Review; only the `listing` and `beta` tasks change metadata, and strictly for the fields defined in `config/app-store/`. The one submission a script makes is Beta App Review for TestFlight (`run beta submit <N>`), run only with the owner's OK ([TestFlight public beta](testflight-beta.md)).
 
 ## Syncing with ASC: the `listing` task
 
@@ -259,7 +261,7 @@ Steps that stay manual because the API does not support them or they are owner d
 2. **ASC › Business:** Paid Applications Agreement signed; banking and tax details active. Web UI only; without this, the purchase cannot be sold and will not pass review.
 3. **ASC › App Privacy:** Data Not Collected → **Publish**. The App Privacy questionnaire is not exposed via the API.
 4. **O1 · iPhone test protocol** on a TestFlight build with R1–R3 → **G1** (core flows) and **G2** (AI threshold) → decide "with AI" vs "without AI". Switching to "without AI" in code is one line: `aiProcessing: false` in `ReleaseScope.current` (`Packages/LidarkaCore/Sources/ScanCore/ReleaseScope.swift`), together with the two tests pinning it (`DeviceCapabilitiesTests`, `ReleaseScopeTextTests`) and the purchase `description` in `App/Lidarka.storekit`; then run `run listing apply` (it picks up the variant from code and uses the `-noai` shots from the same `screens` run). Test the purchase in TestFlight (sandbox) and limited mode on a non-LiDAR device (or in Simulator).
-5. **Release candidate:** on the release commit, run `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` → `OK`; then `bash scripts/release/release.sh major --appstore` → `v1.0.0`, build `VALID`, tag `build/<N>`.
+5. **Release candidate:** on the release commit, run `bash scripts/remote-xcode/remote-xcode.sh run testflight --appstore --check` → `OK`; then `bash scripts/release/release.sh major --appstore` → `v1.0.0`, build `VALID`, tag `build/<N>`. **Public beta** of that candidate (optional, before or alongside review): `run beta apply`, then `run beta submit <N> --dry-run` and, with the owner's OK, `run beta submit <N>` ([TestFlight public beta](testflight-beta.md)).
 6. **ASC › version 1.0.0:**
    - **Build** — specifically the candidate build tagged `build/<N>`, never a TestFlight build with internal tools (the `listing` task does not attach builds);
    - **In-App Purchases** → attach `"Support Lidarka"` (the first IAP goes to review alongside the version);

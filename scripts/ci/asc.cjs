@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// A minimal App Store Connect API client for the TestFlight job and the listing job.
+// A minimal App Store Connect API client for the TestFlight, listing and beta jobs.
 //   node scripts/ci/asc.cjs app-id <bundle-id>           the record's Apple ID; exit 3 when there is none
 //   node scripts/ci/asc.cjs wait <app-id> <build> [<s>]  waits until the build is VALID (exit 0),
 //                                                        INVALID/FAILED (1) or the time is up (3)
-// As a module (scripts/ci/asc-listing.cjs): request(method, path, body) and transient(error).
+// As a module (scripts/ci/asc-listing.cjs, asc-beta.cjs): request(method, path, body) and transient(error).
 // The key comes from the environment only: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (the .p8
 // file). The token is an ES256 JWT valid for 15 minutes, made per request. No value of the key is
 // ever printed; errors name the method, the path without its query, Apple's status and messages.

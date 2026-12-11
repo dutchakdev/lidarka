@@ -28,7 +28,8 @@
 # 3. Each queued run, oldest first, is claimed (<id>.job renamed <id>.run) and run:
 #    - refused (exit 75) when it was queued over 120 s ago: nobody waits for it;
 #    - refused (exit 2) when its job file is not a job, a sha, a time and the job's argument (one
-#      12-digit build number for testflight and appstore, <variant>:<screens run id> for listing-*,
+#      12-digit build number for testflight, appstore and beta-submit*, <variant>:<screens run id>
+#      for listing-*,
 #      none for the others);
 #    - the job is `/bin/bash remote-xcode-runner.sh --job <id> <job> <sha> [<n>]`, in a process group
 #      of its own, without the lock's descriptor, stdout and stderr to <id>.log. It does NOTHING until
@@ -52,6 +53,11 @@
 #          listing-plan / listing-apply  bash scripts/ci/listing.sh plan|apply [--variant ai|noai]
 #                      --screens ~/lk-build/screens/<run-id> (refused when that is not a real
 #                      directory): the App Store listing into App Store Connect, never submitted
+#          beta-plan / beta-apply  bash scripts/ci/beta.sh plan|apply: the TestFlight public beta
+#                      (Test Information, Beta App Review information, the group), never submitted
+#          beta-submit / beta-submit-dry  bash scripts/ci/beta.sh submit <N>
+#                      --yes-this-is-an-appstore-build [--dry-run]: build N into "Public beta" and
+#                      Beta App Review (the dispatcher checked N is an App Store candidate)
 #    - <id>.stop (the entry's stop, or its lost connection) stops it: TERM to its process group, KILL
 #      after 10 s, checked gone. The run's exit is then 130.
 #    - THE FINALIZE PHASE, under the lock, with signals held until it ends: what is left of the job's
@@ -132,6 +138,7 @@ say() { echo "remote-xcode-runner: $*"; }
 lk_valid_job() {
   case "$1" in
     build | test | test-full | screens | testflight | appstore | appstore-check | listing-plan | listing-apply) return 0 ;;
+    beta-plan | beta-apply | beta-submit | beta-submit-dry) return 0 ;;
   esac
   return 1
 }
@@ -405,11 +412,11 @@ lk_step() {
   "$@"
 }
 
-# lk_valid_build <job> <n> <more>: the argument the job carries: testflight and appstore one 12-digit
-# build number, listing-* one <variant>:<screens run id>, the others none.
+# lk_valid_build <job> <n> <more>: the argument the job carries: testflight, appstore and beta-submit*
+# one 12-digit build number, listing-* one <variant>:<screens run id>, the others none.
 lk_valid_build() {
   case "$1" in
-    testflight | appstore) [[ $2 =~ $LK_RE_BUILD ]] && [ -z "$3" ] ;;
+    testflight | appstore | beta-submit | beta-submit-dry) [[ $2 =~ $LK_RE_BUILD ]] && [ -z "$3" ] ;;
     listing-plan | listing-apply) [[ $2 =~ $LK_RE_LISTING ]] && [ -z "$3" ] ;;
     *) [ -z "$2" ] && [ -z "$3" ] ;;
   esac
@@ -466,6 +473,11 @@ lk_job() {
         lk_step bash scripts/ci/listing.sh "$mode" --variant "$variant" --screens "$shots"
       fi
       ;;
+    beta-plan) lk_step bash scripts/ci/beta.sh plan ;;
+    beta-apply) lk_step bash scripts/ci/beta.sh apply ;;
+    # The dispatcher checked the build is an App Store candidate (this clone has no tags to tell).
+    beta-submit) lk_step bash scripts/ci/beta.sh submit "$build" --yes-this-is-an-appstore-build ;;
+    beta-submit-dry) lk_step bash scripts/ci/beta.sh submit "$build" --yes-this-is-an-appstore-build --dry-run ;;
     *) return 2 ;;
   esac
 }

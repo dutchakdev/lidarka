@@ -6,6 +6,8 @@
 #   bash scripts/remote-xcode/remote-xcode.sh choose <job> [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh run <job> [--full | --appstore [--check]] [--sha <sha>] [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh run listing [plan | apply] [--variant ai|noai] [--screens <run-id>] [--sha <sha>] [--host <host>]
+#   bash scripts/remote-xcode/remote-xcode.sh run beta [plan | apply] [--sha <sha>] [--host <host>]
+#   bash scripts/remote-xcode/remote-xcode.sh run beta submit <build> [--dry-run] [--yes-this-is-an-appstore-build] [--sha <sha>] [--host <host>]
 #   bash scripts/remote-xcode/remote-xcode.sh stop <host> <run-id>
 #   bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>
 # Jobs (run on the Mac in the build clone's root, see remote-xcode-runner.sh):
@@ -29,7 +31,18 @@
 #               (ReleaseScope). --screens: the screens run whose pictures go to App Store Connect,
 #               still on that Mac (the newest three are kept); default the newest run in
 #               build/screens/ here. No TestFlight lock, no build number, no tag.
-# test-full, appstore, appstore-check and listing-* need a Mac whose entry and runner know them
+#   beta-plan, beta-apply  bash scripts/ci/beta.sh plan|apply (also `run beta [plan | apply]`, plan by
+#               default): the TestFlight public beta (config/app-store/testflight.json) into App Store
+#               Connect; plan only reads, apply never submits (docs/release/testflight-beta.md).
+#   beta-submit, beta-submit-dry  bash scripts/ci/beta.sh submit <build> --yes-this-is-an-appstore-build
+#               [--dry-run] (also `run beta submit <build> [--dry-run]`): that build (12 digits) into
+#               the group "Public beta", submitted for Beta App Review; --dry-run only reads. Refused
+#               here, before any Mac, unless `node scripts/ci/asc-beta.cjs candidate <build>` says it
+#               is an App Store candidate (its tag build/<N> says "App Store …", or a
+#               build/remote/*-appstore.log made it); --yes-this-is-an-appstore-build here answers for
+#               a build nothing here knows, never for one tagged "TestFlight …". The Mac's clone has no
+#               tags, so it always gets the flag. No TestFlight lock, no build number, no tag.
+# test-full, appstore, appstore-check, listing-* and beta-* need a Mac whose entry and runner know them
 # (remote-xcode-install.sh from this checkout); an older one refuses them (exit 2) and runs nothing.
 # Hosts, per clone (git config is shared by every worktree of the clone and never committed):
 #   git config lidarka.remote.hosts   "<ssh alias> …"   the build Macs, space-separated, in tie order
@@ -75,9 +88,10 @@
 #      then, with the run's id known, it asks the Mac once to stop the run). On success it appends
 #      `host\tjob\tseconds` to ${LK_BUILD_HOME:-~/.lk-build}/history.tsv (a row that cannot be written
 #      is a warning). A testflight job that ends 0 with `testflight: OK: build <N>` (VALID) gets a
-#      local annotated tag `build/<N>` on the shipped commit, "TestFlight <version> (<N>)", the version
-#      from the job's `testflight: archived` line (docs/dev/releasing.md). Never pushed; a tag that
-#      cannot be made is a warning.
+#      local annotated tag `build/<N>` on the shipped commit, "TestFlight <version> (<N>)" (an appstore
+#      job's: "App Store <version> (<N>)", which `run beta submit` looks for), the version from the
+#      job's `testflight: archived` line (docs/dev/releasing.md). Never pushed; a tag that cannot be
+#      made is a warning.
 #   7. A screens job that ran (any exit but 69, 71, 75 and 255: a failed run's pictures show why)
 #      is fetched as `fetch` does, into build/screens/<run-id>/; a fetch that fails is a warning
 #      (the PNGs stay on the Mac for the newest three runs).
@@ -141,7 +155,7 @@ lk_hosts_ok() {
 lk_usage() {
   local hosts
   hosts="$(IFS='|'; echo "${LK_HOSTS[*]}")"
-  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--full | --appstore [--check]] [--sha <sha>] [--host $hosts] | run listing [plan | apply] [--variant ai|noai] [--screens <run-id>] [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
+  echo "remote-xcode: usage: remote-xcode.sh probe | choose <job> [--host $hosts] | run <job> [--full | --appstore [--check]] [--sha <sha>] [--host $hosts] | run listing [plan | apply] [--variant ai|noai] [--screens <run-id>] [--sha <sha>] [--host $hosts] | run beta [plan | apply | submit <build> [--dry-run] [--yes-this-is-an-appstore-build]] [--sha <sha>] [--host $hosts] | stop <host> <run-id> | fetch <host> <run-id>" >&2
 }
 
 # The dispatcher's ssh options, before the host: `ssh "${LK_SSH_OPTS[@]}" <host> <command…>`.
@@ -166,7 +180,8 @@ LK_DEFERRED=""
 # A testflight run's reserved build number.
 LK_TF_BUILD=""
 LK_BUILD_RE='^[0-9]{12}$'
-# A listing run's one argument for the Mac: <variant>:<screens run id> (variant ai, noai or auto).
+# A listing run's one argument for the Mac: <variant>:<screens run id> (variant ai, noai or auto); a
+# beta submit's: its build number.
 LK_RUN_ARG=""
 LK_XCODE_RE='^[0-9]+(\.[0-9]+){0,2}$'
 
@@ -477,10 +492,11 @@ lk_testflight_summary() {
   lk_say_file "$LK_REMOTE_TMP/testflight"
 }
 
-# lk_tf_tag <repo> <sha>: a VALID TestFlight build's tag, build/<N> on <sha> (header, run 6). It
-# never fails the run.
+# lk_tf_tag <repo> <sha> <job>: a VALID TestFlight build's tag, build/<N> on <sha> (header, run 6):
+# "TestFlight <version> (<N>)", or "App Store <version> (<N>)" for an appstore job. It never fails the
+# run.
 lk_tf_tag() {
-  local repo="$1" sha="$2" tag="build/$LK_TF_BUILD" version
+  local repo="$1" sha="$2" job="$3" tag="build/$LK_TF_BUILD" version kind=TestFlight
   if ! grep -qx "testflight: OK: build $LK_TF_BUILD" "$LK_RUN_STREAM" 7>&- 8>&-; then
     lk_say "remote-xcode: warning: the run did not report build $LK_TF_BUILD VALID: no tag $tag"
     return 0
@@ -490,8 +506,9 @@ lk_tf_tag() {
     lk_say "remote-xcode: warning: no archived version for build $LK_TF_BUILD in the run's output: no tag $tag"
     return 0
   fi
-  if git -C "$repo" tag -a -m "TestFlight $version ($LK_TF_BUILD)" "$tag" "$sha" >"$LK_REMOTE_TMP/tag.out" 2>&1 7>&- 8>&-; then
-    lk_say "remote-xcode: tagged $sha as $tag: TestFlight $version ($LK_TF_BUILD) (local; not pushed)"
+  if [ "$job" = appstore ]; then kind="App Store"; fi
+  if git -C "$repo" tag -a -m "$kind $version ($LK_TF_BUILD)" "$tag" "$sha" >"$LK_REMOTE_TMP/tag.out" 2>&1 7>&- 8>&-; then
+    lk_say "remote-xcode: tagged $sha as $tag: $kind $version ($LK_TF_BUILD) (local; not pushed)"
   else
     lk_say_file "$LK_REMOTE_TMP/tag.out"
     lk_say "remote-xcode: warning: the tag $tag could not be made"
@@ -521,7 +538,7 @@ lk_check_summary() {
 # lk_remote_run <job> [--full | --appstore [--check]] [--sha <sha>] [--host <host>]: see the header.
 lk_remote_run() {
   local job="" sha="" host="" with_host="" repo resolved dirty pin rc=0 started seconds re_hex='^[0-9a-fA-F]{4,40}$'
-  local variant="" screens="" newest
+  local variant="" screens="" newest yes=""
   if [ $# -lt 1 ]; then
     lk_usage
     return 2
@@ -535,6 +552,25 @@ lk_remote_run() {
       plan | apply)
         job="listing-$1"
         shift
+        ;;
+    esac
+  fi
+  # `beta [plan | apply | submit <build>]`: beta-plan (the default), beta-apply or beta-submit.
+  if [ "$job" = beta ]; then
+    job=beta-plan
+    case "${1:-}" in
+      plan | apply)
+        job="beta-$1"
+        shift
+        ;;
+      submit)
+        if [ $# -lt 2 ] || ! [[ $2 =~ $LK_BUILD_RE ]]; then
+          echo "remote-xcode: beta submit: <build> is the build number, 12 digits (as tag build/<N> names it)" >&2
+          return 2
+        fi
+        job=beta-submit
+        LK_RUN_ARG="$2"
+        shift 2
         ;;
     esac
   fi
@@ -559,6 +595,14 @@ lk_remote_run() {
           screens="$2"
         fi
         shift 2
+        ;;
+      --dry-run | --yes-this-is-an-appstore-build)
+        if [ "${job%-dry}" != beta-submit ]; then
+          echo "remote-xcode: --dry-run and --yes-this-is-an-appstore-build go with beta submit only" >&2
+          return 2
+        fi
+        if [ "$1" = --dry-run ]; then job=beta-submit-dry; else yes=1; fi
+        shift
         ;;
       --full | --appstore | --check)
         # A job's variant: test --full is test-full, testflight --appstore is appstore, and
@@ -615,6 +659,18 @@ lk_remote_run() {
       echo "remote-xcode: listing: screenshots of screens run $screens (the newest in build/screens/)" >&2
     fi
     LK_RUN_ARG="${variant:-auto}:$screens"
+  fi
+  # A beta submission takes an App Store candidate only: checked here, where the tags and the
+  # dispatcher's logs are (header); the Mac then gets the flag.
+  if [ "${job%-dry}" = beta-submit ]; then
+    if [ -z "$LK_RUN_ARG" ]; then
+      lk_usage
+      return 2
+    fi
+    if ! node "$LK_REMOTE_ROOT/scripts/ci/asc-beta.cjs" candidate "$LK_RUN_ARG" ${yes:+--yes-this-is-an-appstore-build} >&2; then
+      echo "remote-xcode: refused: build $LK_RUN_ARG is not known here as an App Store candidate (above): nothing ran" >&2
+      return 1
+    fi
   fi
   if ! repo="$(git -C "$LK_REMOTE_SCRIPTS" rev-parse --show-toplevel 2>/dev/null)"; then
     echo "remote-xcode: run: this script is not in a git checkout" >&2
@@ -762,7 +818,7 @@ lk_remote_run() {
     esac
   fi
   if [ "$rc" = 0 ]; then lk_history_add "$LK_RUN_HOST" "$job" "$seconds" || true; fi
-  if lk_tf_job "$job" && [ "$rc" = 0 ]; then lk_tf_tag "$repo" "$sha" || true; fi
+  if lk_tf_job "$job" && [ "$rc" = 0 ]; then lk_tf_tag "$repo" "$sha" "$job" || true; fi
   return "$rc"
 }
 

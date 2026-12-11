@@ -1,0 +1,7 @@
+Public beta of Lidarka 1.0. Please try:
+• a scan in each mode your device has (Object, Quick LiDAR, Area), and how long processing takes
+• the viewer, editing, and export to the format you use (USDZ, OBJ, STL, 3MF, GLB, PLY)
+• AR, and importing a model from Files
+• the "Support Lidarka" purchase (not charged in TestFlight), then AI cleanup on a Quick LiDAR scan
+No LiDAR? Tap "Try the viewer" in the empty library.
+Feedback: take a screenshot in the app, or write to lidarka@aws.ci.

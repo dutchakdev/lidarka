@@ -93,7 +93,7 @@ test("choose: tie order without history, the fastest with it, an override keeps 
   const none = choose([], [], { job: "build" }, cfg);
   assert.equal(none.error, "no eligible Mac");
   assert.deepEqual(none.reasons, { desk: "unreachable", lap: "unreachable" });
-  assert.deepEqual(JOBS, ["build", "test", "test-full", "screens", "testflight", "appstore", "appstore-check", "listing-plan", "listing-apply"]);
+  assert.deepEqual(JOBS, ["build", "test", "test-full", "screens", "testflight", "appstore", "appstore-check", "listing-plan", "listing-apply", "beta-plan", "beta-apply", "beta-submit", "beta-submit-dry"]);
   // A variant times apart from its job: the full test run takes longer than the default one.
   const timed = [ready("lap"), ready("desk")];
   const rows = ["lap\ttest\t900", "desk\ttest\t1800", "lap\ttest-full\t3000", "desk\ttest-full\t2000"];

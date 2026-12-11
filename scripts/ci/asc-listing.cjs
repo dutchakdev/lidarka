@@ -254,12 +254,16 @@ function show(v) {
 }
 
 class Connect {
-  /** `asc`: the API client (scripts/ci/asc.cjs; the tests pass a fake one). */
-  constructor(apply, asc = require("./asc.cjs")) {
+  /**
+   * `asc`: the API client (scripts/ci/asc.cjs; the tests pass a fake one). `name`: the prefix of every
+   * line it prints (scripts/ci/asc-beta.cjs passes its own).
+   */
+  constructor(apply, asc = require("./asc.cjs"), name = "asc-listing") {
     this.apply = apply;
     this.changes = 0;
     this.todo = [];
     this.asc = asc;
+    this.say = (line) => process.stdout.write(`${name}: ${line}\n`);
   }
 
   async api(method, p, body) {
@@ -270,7 +274,7 @@ class Connect {
       } catch (error) {
         const again = method === "POST" ? error.status === 429 : this.asc.transient(error);
         if (!again || attempt > RETRIES) throw error;
-        say(`${error.message}; trying again in ${backoff(attempt) / 1000} s (${attempt}/${RETRIES})`);
+        this.say(`${error.message}; trying again in ${backoff(attempt) / 1000} s (${attempt}/${RETRIES})`);
         await sleep(backoff(attempt));
       }
     }
@@ -312,13 +316,13 @@ class Connect {
   }
 
   same(label, detail = "") {
-    say(`  = ${label}${detail ? `: ${detail}` : ""}`);
+    this.say(`  = ${label}${detail ? `: ${detail}` : ""}`);
   }
 
   /** One change: printed always, made only by apply. */
   async change(label, detail, fn) {
     this.changes += 1;
-    say(`  ${this.apply ? "~ " : "~ would "}${label}${detail ? `: ${detail}` : ""}`);
+    this.say(`  ${this.apply ? "~ " : "~ would "}${label}${detail ? `: ${detail}` : ""}`);
     if (this.apply) return fn();
     return undefined;
   }
@@ -350,12 +354,12 @@ class Connect {
         if (!failure) break;
         const again = failure.status === undefined || failure.status === 429 || failure.status >= 500;
         if (!again || attempt > RETRIES) throw failure;
-        say(`${failure.message}; trying again in ${backoff(attempt) / 1000} s (${attempt}/${RETRIES})`);
+        this.say(`${failure.message}; trying again in ${backoff(attempt) / 1000} s (${attempt}/${RETRIES})`);
         await sleep(backoff(attempt));
       }
     }
     await this.api("PATCH", `/v1/${kind}/${id}`, { data: { type: kind, id, attributes: { uploaded: true, sourceFileChecksum: file.md5 } } });
-    say(`    uploaded ${name} (${Math.round(file.bytes.length / 1024)} KiB, MD5 ${file.md5})`);
+    this.say(`    uploaded ${name} (${Math.round(file.bytes.length / 1024)} KiB, MD5 ${file.md5})`);
     return id;
   }
 
@@ -377,7 +381,7 @@ class Connect {
       if (Date.now() > deadline) throw new Error(`${kind}: ${left.size} not COMPLETE after 10 minutes`);
       await sleep(this.asc.poll ?? 3000);
     }
-    if (ids.length) say(`    ${ids.length} COMPLETE`);
+    if (ids.length) this.say(`    ${ids.length} COMPLETE`);
   }
 }
 
@@ -821,7 +825,7 @@ async function main(argv) {
   return 0;
 }
 
-module.exports = { LIMITS, FORBIDDEN, Connect, defaultVariant, loadListing, problems, pngSize, readScreens, sync };
+module.exports = { LIMITS, FORBIDDEN, PLACEHOLDER, EDITABLE_VERSION, Connect, bundleId, chars, defaultVariant, loadListing, problems, pngSize, readScreens, same, show, sync, versionState };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(
