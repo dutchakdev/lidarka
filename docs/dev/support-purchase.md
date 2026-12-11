@@ -81,6 +81,7 @@ stateDiagram-v2
 - **The `Transaction.updates` listener** starts in `LidarkaApp.init`. It receives Ask to Buy approvals, purchases made on other devices, refunds, and revocations.
 - **App Store Offer Codes are an owner-only option, not a promoted flow.** If the owner ever gifts someone an offer code for a tier (e.g. `com.dutchakdev.lidarka.supporter`) (App Store Connect › In-App Purchases › Offer Codes) and the recipient redeems it in the App Store app, it behaves like any other purchase: it arrives via `Transaction.updates` or `currentEntitlements` and grants supporter status without any in-app code UI.
 - **`finish()`** is called immediately for every transaction: there is nothing to deliver asynchronously. Unverified transactions are also finished, but do not grant supporter status.
+- **"Restore purchases"** calls `AppStore.sync()` (only on tap), finishes whatever it brought that is still unfinished, then reads the entitlements: every tier the Apple Account bought comes back.
 - **Prices** always come from `Product.displayPrice` and are never hardcoded. The sole exception is screenshot mode in internal builds, where StoreKit is not called and the price comes from the fixture ([screenshots](screenshots.md#routes--lkscreenshotroute)).
 - **Unavailable products** (offline, or no tier created in App Store Connect yet) display a calm "Support isn't available right now" message. The prompt banner does not appear in that state. A single missing tier is left out; the others are offered.
 
