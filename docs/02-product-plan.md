@@ -367,7 +367,37 @@ flowchart LR
 | Idea | Notes to settle first |
 |---|---|
 | **Hall of Fame** (owner, 2026-12-11): supporters listed in credits in Settings, each with their tier mark (PATRON ♥ … MAGNATE ♥); a place in it is for life, like the purchase | Local-first, no backend: the list has to come from the owner, not from the app. Opt-in only (a supporter sends the name to show, from the app's mail composer, as "Suggest a feature" does); the owner checks the purchase and adds the name to a list that ships with an update or is read from the website (a static file: no data collected, P3). Moderation of names; removal on request. |
-| **Quick plan** (owner, 2026-12-14): rough out a room layout in minutes and take it away as 3D or CAD; proposed as the core of the **Room** mode | One editable plan (walls, doors, windows, heights), two ways in: a RoomPlan scan, or drawing by hand, which needs no LiDAR and so also gives Tier C devices something to make. Later, a third: a draft from an existing scan (`SpacePlanes` already finds its walls). Edit by dragging walls and typing a tape reading. 3D is built from the plan and goes out through the existing writers; DXF for CAD needs a new one; IFC/RVT stay out until v2. Each dimension is marked measured, inferred, or assumed (a scan does not see an outer wall's thickness). To settle: RoomPlan's error on current iOS (§10), slanted walls and several rooms, furniture or only the shell. Method notes: [lidar-to-cad](https://github.com/Bochyn/lidar-to-cad) (held-out tape checks, wall distance as a median over patches). |
+| **Quick plan** (owner, 2026-12-14): rough out a room layout in minutes and take it away as 3D or CAD; proposed as the core of the **Room** mode | [Quick plan](#quick-plan) below. |
+| **Scale by two points** (2026-12-14): tap two points on the model and type the real distance | Already in the design (S17), but the app scales only by the overall size along X, Y, or Z, which is awkward for a room or a part standing at an angle. Small, independent of the Room mode: the first candidate after 1.0. |
+| **Tape checks** (2026-12-14): "Check accuracy → Calibrate scale" (S18) with readings held out | Some tape readings set the scale, the others only check it; the scale changes only if the checks get better. A single bad spot (drift) is shown as such and not "fixed" by scaling the whole scan. Goes with scale by two points. |
+| **Honest accuracy report** (2026-12-14): two numbers instead of one | Today's `accuracyMillimetres` is how closely the model follows the LiDAR data, so camera drift does not show in it. The report (§6) has to keep it apart from the error against real measurements, which only tape checks give. |
+| **Wall-to-wall distance** (2026-12-14) for Measure and Room | Split the two facing walls into patches of about 200 mm, take the median of the distances between facing patches, and show the spread: steadier than two points placed by finger. |
+| **Room capture tips** (2026-12-14) | Finish the loop at the door you started from; capture partitions from both sides; tape a long distance in each of the two directions. |
+
+#### Quick plan
+
+One editable plan; 3D and CAD are built from it. Nothing is decided yet beyond the idea: a spec comes first.
+
+```mermaid
+flowchart LR
+    W["Walk the room<br/>RoomPlan, LiDAR"] --> P["Editable plan<br/>walls · doors · windows · height"]
+    H["Draw by hand<br/>no LiDAR"] --> P
+    S["Existing scan<br/>later"] -.-> P
+    P --> D["DXF<br/>CAD"]
+    P --> M["USDZ · OBJ · GLB · STL<br/>3D"]
+```
+
+1. **Rough out.** Walk the room and RoomPlan finds walls, doors, and windows, or draw by hand. Drawing needs no LiDAR, so Tier C devices get something to make, not only view, import, and export.
+2. **Correct.** Drag a wall, type a tape reading, move a door or a window.
+3. **Take away.** DXF needs a new writer; the 3D formats go through the existing ones.
+
+- **Proposed first version:** one room, walls at any angle, doors, windows, ceiling height; no furniture. Start with the walk, then drawing by hand in the same editor.
+- **Later:** several rooms; a draft from an existing scan (`SpacePlanes` already finds its walls). IFC/RVT stay out until v2.
+- **Every dimension is marked** measured, inferred, or assumed, in the plan and in the DXF: a scan does not see an outer wall's thickness.
+- **Check first:** RoomPlan under-measures by 4–6″ on iOS 26.4 (§10). Measure 2–3 rooms with a tape on the owner's iPhone; if the error is still there, typing tape readings becomes a required step.
+- **Open question:** which way in matters most to the owner, the walk or drawing by hand.
+
+The tape checks, wall distances, dimension marks, and capture tips come from a review of [lidar-to-cad](https://github.com/Bochyn/lidar-to-cad) (MIT): its method is useful, its code is not (one rectangular room, boxes only).
 
 ### Process
 
