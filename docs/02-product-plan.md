@@ -367,6 +367,7 @@ flowchart LR
 | Idea | Notes to settle first |
 |---|---|
 | **Hall of Fame** (owner, 2026-12-11): supporters listed in credits in Settings, each with their tier mark (PATRON ♥ … MAGNATE ♥); a place in it is for life, like the purchase | Local-first, no backend: the list has to come from the owner, not from the app. Opt-in only (a supporter sends the name to show, from the app's mail composer, as "Suggest a feature" does); the owner checks the purchase and adds the name to a list that ships with an update or is read from the website (a static file: no data collected, P3). Moderation of names; removal on request. |
+| **Quick plan** (owner, 2026-12-14): rough out a room layout in minutes and take it away as 3D or CAD; proposed as the core of the **Room** mode | One editable plan (walls, doors, windows, heights), two ways in: a RoomPlan scan, or drawing by hand, which needs no LiDAR and so also gives Tier C devices something to make. Later, a third: a draft from an existing scan (`SpacePlanes` already finds its walls). Edit by dragging walls and typing a tape reading. 3D is built from the plan and goes out through the existing writers; DXF for CAD needs a new one; IFC/RVT stay out until v2. Each dimension is marked measured, inferred, or assumed (a scan does not see an outer wall's thickness). To settle: RoomPlan's error on current iOS (§10), slanted walls and several rooms, furniture or only the shell. Method notes: [lidar-to-cad](https://github.com/Bochyn/lidar-to-cad) (held-out tape checks, wall distance as a median over patches). |
 
 ### Process
 
