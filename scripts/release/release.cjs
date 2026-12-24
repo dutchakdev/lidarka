@@ -229,6 +229,20 @@ function cliPlan(requested, date, sectionFile) {
   process.stdout.write(`${last} ${current} ${result.next ?? "-"} ${result.level} ${result.auto} ${commits.length}\n`);
 }
 
+/** Whether `sha` is a release or adds nothing to one: a build for TestFlight carries a version of its own. */
+function cliReleased(sha) {
+  if (!/^[0-9a-f]{40}$/.test(sha)) fail("not a full commit id");
+  const current = git(["show", `${sha}:VERSION`]).replace(/\n$/, "");
+  const last = latestTag(git(["tag", "--list", "v*", "--merged", sha]).split("\n"));
+  if (!last || last.slice(1) !== current) fail(`VERSION says ${JSON.stringify(current)}, the last release tag is ${last ?? "missing"}`);
+  const commits = readCommits(`${last}..${sha}`);
+  const { next } = plan(current, commits, "auto");
+  if (next) {
+    fail(`${sha.slice(0, 7)} has changes that ${last} doesn't: they call for ${next}. Cut the release first: bash scripts/release/release.sh`);
+  }
+  process.stdout.write(`release: ${sha.slice(0, 7)} is version ${current}\n`);
+}
+
 function cliWrite(version, sectionFile) {
   if (!VERSION.test(version)) fail(`not a MAJOR.MINOR.PATCH version: ${version}`);
   const section = readFileSync(sectionFile, "utf8");
@@ -248,8 +262,9 @@ if (require.main === module) {
   try {
     if (command === "plan" && args.length === 3) cliPlan(...args);
     else if (command === "write" && args.length === 2) cliWrite(...args);
+    else if (command === "released" && args.length === 1) cliReleased(...args);
     else {
-      process.stderr.write("usage: release.cjs plan <auto|major|minor|patch> <YYYY-MM-DD> <section-file> | write <version> <section-file>\n");
+      process.stderr.write("usage: release.cjs plan <auto|major|minor|patch> <YYYY-MM-DD> <section-file> | write <version> <section-file> | released <commit>\n");
       process.exit(2);
     }
   } catch (error) {

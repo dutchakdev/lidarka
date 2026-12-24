@@ -62,3 +62,25 @@ test("--testflight and --appstore name the build that follows the release; one o
   assert.equal(release(dir, "--dry-run").stdout.includes("would then run"), false);
   assert.equal(fs.readFileSync(path.join(dir, "VERSION"), "utf8"), "0.1.0\n");
 });
+
+test("a build for TestFlight needs a release: unreleased changes are refused, docs after it are not", () => {
+  const dir = repo();
+  const run = (file, ...args) => spawnSync(file, args, { cwd: dir, env, encoding: "utf8" });
+  const head = () => run("git", "rev-parse", "HEAD").stdout.trim();
+  const released = (sha) => run("node", "scripts/release/release.cjs", "released", sha);
+
+  const early = released(head());
+  assert.equal(early.status, 1);
+  assert.match(early.stderr, /has changes that v0\.1\.0 doesn't: they call for 0\.2\.0\. Cut the release first/);
+
+  assert.equal(release(dir).status, 0);
+  const version = released(head());
+  assert.equal(version.status, 0, version.stderr);
+  assert.match(version.stdout, /is version 0\.2\.0/);
+
+  fs.writeFileSync(path.join(dir, "notes.txt"), "x\n");
+  run("git", "add", "notes.txt");
+  run("git", "commit", "--quiet", "-m", "docs: notes");
+  assert.equal(released(head()).status, 0);
+  assert.equal(released("HEAD").status, 1, "a full id only");
+});

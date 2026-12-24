@@ -33,7 +33,7 @@ The release bump is the highest level among commits since the last `v*` tag. Mer
 - **Three numbers only.** `CFBundleShortVersionString` accepts up to three dot-separated integers, with no `-beta` or `-rc`. That is why `VERSION` has no suffixes. Our pre-release channel is TestFlight.
 - **Version increases after every App Store release.** Once a version is released, App Store Connect rejects any new build with that version: the next build must carry a higher version. Therefore, cut a release (`release.sh`) before submitting for review, and move on to the new version afterward.
 - **Monotonic build numbers.** The dispatcher allocates a number strictly greater than both the current UTC minute (`YYYYMMDDHHmm`) and the last issued number. Build numbers are independent of version and are never reused, even after a failed run.
-- **TestFlight builds can share a version:** `0.2.0 (202612061010)`, `0.2.0 (202612061130)`. There can be as many TestFlight builds between releases as needed. A new version is needed whenever there is something worth naming, and always before submitting to the App Store.
+- **Every TestFlight build has a version of its own.** Whatever a tester gets with something new in it is a new version: cut the release first (`release.sh --testflight` or `--appstore` does both). The dispatcher refuses a `testflight` or `appstore` job for a commit with `feat`, `fix`, `perf` or breaking changes that no release has (`release.cjs released <commit>`), before it touches a Mac. Two builds share a version only when nothing in the app changed: a retry, or the same code with and without the internal tools.
 
 ## How the version reaches the build
 
@@ -81,10 +81,12 @@ flowchart LR
   T -->|--testflight| D["remote-xcode.sh run testflight<br/>reserves build number N"]
   D --> M["Mac: archive<br/>MARKETING_VERSION = VERSION, build N<br/>Info.plist check → upload"]
   M -->|VALID| B["tag build/N on commit<br/>TestFlight X.Y.Z (N)"]
-  D2["remote-xcode.sh run testflight<br/>between releases"] --> M
+  D2["remote-xcode.sh run testflight<br/>directly"] --> U{"changes no<br/>release has?"}
+  U -->|yes| X4["refused on Linux:<br/>release.sh first"]
+  U -->|no| M
 ```
 
-A TestFlight build between releases (`remote-xcode.sh run testflight` directly) carries the current `VERSION` and likewise receives a `build/<N>` tag.
+A build started directly (`remote-xcode.sh run testflight`) takes the released commit, or one with only docs, tests and the like on top; it carries the current `VERSION` and likewise receives a `build/<N>` tag.
 
 ## App Store build
 

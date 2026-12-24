@@ -20,6 +20,8 @@
 #               without the internal tools (also `run testflight --appstore`). Refused here, before
 #               any Mac, when the commit's project.yml names LIDARKA_INTERNAL outside a comment
 #               (scripts/release/internal-scan.cjs --spec). Otherwise as testflight: lock, number, tag.
+#               testflight and appstore are refused here too when the commit has a feat, fix, perf or
+#               breaking change that no release has (scripts/release/release.cjs released).
 #   appstore-check  bash scripts/ci/testflight.sh --appstore --check (also `run testflight --appstore
 #               --check`): the App Store path up to the upload and no further: archive, its checks,
 #               an .ipa exported on the Mac and checked, NOTHING uploaded. Refused here as appstore is;
@@ -686,6 +688,12 @@ lk_remote_run() {
   if lk_appstore_job "$job" && ! git -C "$repo" show "$sha:project.yml" 2>/dev/null |
     node "$LK_REMOTE_ROOT/scripts/release/internal-scan.cjs" --spec - >&2; then
     echo "remote-xcode: refused: an App Store build of this commit would carry the internal tools (project.yml above): nothing ran" >&2
+    return 1
+  fi
+  # Every build for TestFlight carries a version of its own (docs/dev/releasing.md): one with changes
+  # that no release has would go out under the last release's number.
+  if lk_tf_job "$job" && ! (cd "$repo" && node "$LK_REMOTE_ROOT/scripts/release/release.cjs" released "$sha") >&2; then
+    echo "remote-xcode: refused: this commit is not a release (above): nothing ran" >&2
     return 1
   fi
   dirty="$(git --no-optional-locks -C "$repo" status --porcelain --untracked-files=normal)"
