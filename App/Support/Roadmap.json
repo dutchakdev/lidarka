@@ -12,6 +12,16 @@
     },
     {
       "title": {
+        "en": "Models from photos and plans",
+        "uk": "Моделі з фото і плани"
+      },
+      "detail": {
+        "en": "A model out of ordinary photos, from any camera or drone. Its real size from two points and a tape. A drawing of any model from above, the front and the side, as PDF, PNG or DXF.",
+        "uk": "Модель зі звичайних фото, з будь-якої камери чи дрона. Справжній розмір за двома точками й рулеткою. Креслення будь-якої моделі зверху, спереду й збоку: PDF, PNG або DXF."
+      }
+    },
+    {
+      "title": {
         "en": "AI cleanup, early access",
         "uk": "AI-обробка, ранній доступ"
       },

@@ -258,12 +258,23 @@ public enum MeshEdit: Equatable, Sendable, Codable {
     case cut(Plane)
     /// Uniform scale about the pivot (S17 «Масштаб»: one dimension set, the rest follow).
     case scale(factor: Float, pivot: SIMD3<Float>)
+    /// Turned about the pivot (S17 «Вирівняти»: the floor made level, or a quarter turn).
+    case rotate(Rotation, pivot: SIMD3<Float>)
 
     public func apply(to mesh: TriangleMesh) -> TriangleMesh {
         switch self {
         case .crop(let box): mesh.cropped(to: box)
         case .cut(let plane): mesh.clipped(keeping: plane)
         case .scale(let factor, let pivot): mesh.scaled(by: factor, about: pivot)
+        case .rotate(let rotation, let pivot): mesh.rotated(by: rotation, about: pivot)
+        }
+    }
+
+    /// The model gets another size or stands another way: a view of it has to frame it again.
+    public var changesFraming: Bool {
+        switch self {
+        case .crop, .cut: false
+        case .scale, .rotate: true
         }
     }
 }
@@ -295,6 +306,19 @@ public struct EditHistory: Equatable, Sendable {
 
     public mutating func redo() {
         if canRedo { cursor += 1 }
+    }
+
+    /// All the applied scales together.
+    public var scaleFactor: Float {
+        applied.reduce(1) { product, edit in
+            if case .scale(let factor, _) = edit { return product * factor }
+            return product
+        }
+    }
+
+    /// The person gave the model a real size.
+    public var setsScale: Bool {
+        applied.contains { if case .scale = $0 { true } else { false } }
     }
 
     public func apply(to source: TriangleMesh) -> TriangleMesh {

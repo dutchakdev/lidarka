@@ -10,6 +10,8 @@ struct ReconstructionRequest: Equatable, Sendable {
     var checkpoint: URL
     var output: URL
     var objectMasking: Bool
+    /// Photos of a place: keep everything they show, not only what sits in the middle.
+    var ignoresBoundingBox = false
     /// `capture/`, for engines that read more than the images (Quick LiDAR's depth and poses).
     var capture: URL? = nil
     /// The scan's name, for the model's metadata.
@@ -69,6 +71,7 @@ struct PhotogrammetryEngine: ReconstructionEngine {
         // that starts again after an interruption picks up from there.
         configuration.checkpointDirectory = request.checkpoint
         configuration.isObjectMaskingEnabled = request.objectMasking
+        configuration.ignoreBoundingBox = request.ignoresBoundingBox
 
         let session: PhotogrammetrySession
         do {

@@ -1023,6 +1023,16 @@
         }
       }
     },
+    "From photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Із фото"
+          }
+        }
+      }
+    },
     "Full": {
       "localizations": {
         "uk": {
@@ -1569,6 +1579,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пауза: пристрій нагрівся"
+          }
+        }
+      }
+    },
+    "Photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        }
+      }
+    },
+    "Photos to 3D unsupported": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D із фото не підтримується"
           }
         }
       }
@@ -2479,6 +2509,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Цей пристрій не збирає моделі."
+          }
+        }
+      }
+    },
+    "This device can't turn photos into a model.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій не може зібрати модель із фото."
           }
         }
       }

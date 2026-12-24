@@ -24,9 +24,11 @@
 ## What it does
 
 - **Three capture modes:** Object (things on a table), Quick LiDAR (furniture, cars, whole rooms, live mesh as you walk), Area (reliefs, murals, facades and other large surfaces).
+- **Models from photos:** pick photos from any camera or drone and the device builds the model itself (photogrammetry), where iOS allows it ([details](docs/dev/processing.md#from-photos)).
+- **Plans:** any model from above, the front or the side, cut at any height, with dimensions; PDF to scale, PNG, DXF for CAD ([details](docs/dev/viewer-export.md#plan)).
 - **Free without limits:** every mode, every export, unlimited models; no subscriptions, sign-in, ads, or watermarks. An optional one-time in-app purchase in one of four tiers (Patron $0.99, Supporter $4.99, Hero $9.99, Magnate $99) supports the project. Every tier gets the same thanks: a badge with the highest tier owned (`SUPPORTER ♥`, `HERO ♥` …), the roadmap, "Suggest a feature" and early access to experimental features: in 1.0 that is on-device **AI cleanup**, which cuts out an object or cleans up a room, offline ([ai-cleanup](docs/dev/ai-cleanup.md)). We don't sell features; we thank supporters with them ([support-purchase](docs/dev/support-purchase.md#for-supporters)).
 - **Local-first:** processing runs on the device; no account, no analytics, nothing uploaded.
-- **Edit and export:** crop, floor removal, scale, print-ready closed meshes; USDZ · OBJ · STL · 3MF · GLB · PLY, plus raw data (COLMAP / Nerfstudio); place models in AR.
+- **Edit and export:** crop, floor removal, leveling by three points, scale by two points and a tape reading, print-ready closed meshes; USDZ · OBJ · STL · 3MF · GLB · PLY, plus raw data (COLMAP / Nerfstudio); place models in AR.
 - **Native and fast:** Swift 6 · SwiftUI · RealityKit · ARKit · Metal · Vision.
 - **All LiDAR devices:** iPhone 12 Pro and newer, iPad Pro 2020 and newer (iOS/iPadOS 26+). Without LiDAR the app opens in a limited mode: view, import, export, AR.
 

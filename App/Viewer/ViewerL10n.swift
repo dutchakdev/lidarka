@@ -255,6 +255,58 @@ enum ViewerL10n {
         LocalizedStringResource("Simplifying meshes for export, welding vertices, thinning point clouds", table: "Viewer")
     }
 
+    // A model without a real size (from photos)
+    static var sizeNotSet: LocalizedStringResource { LocalizedStringResource("Size not set", table: "Viewer") }
+    static var sizeNotSetValue: LocalizedStringResource { LocalizedStringResource("Not set", table: "Viewer") }
+    static var setSize: LocalizedStringResource { LocalizedStringResource("Set the size", table: "Viewer") }
+    static var arNoSizeMessage: LocalizedStringResource {
+        LocalizedStringResource("Photos don't tell how big a thing is, so AR would show it at a random size. Set one real distance first.", table: "Viewer")
+    }
+    static var exportNoSizeNote: LocalizedStringResource {
+        LocalizedStringResource("The size isn't set: the files have the right shape, but not the right size. Set it in Edit → Scale.", table: "Viewer")
+    }
+
+    // Editing: align, and scale by two points (S17, S18)
+    static var toolAlign: LocalizedStringResource { LocalizedStringResource("Align", table: "Viewer") }
+    static var alignGuide: LocalizedStringResource {
+        LocalizedStringResource("Tap three points on the floor or the table, far apart", table: "Viewer")
+    }
+    static var makeLevel: LocalizedStringResource { LocalizedStringResource("Make level", table: "Viewer") }
+    static var quarterTurn: LocalizedStringResource { LocalizedStringResource("Turn by 90°", table: "Viewer") }
+    static func quarterTurnAbout(_ axis: String) -> LocalizedStringResource {
+        LocalizedStringResource("Turn by 90° about \(axis)", table: "Viewer")
+    }
+    static func pointsPlaced(_ count: Int, _ limit: Int) -> LocalizedStringResource {
+        LocalizedStringResource("\(count) of \(limit) points placed", table: "Viewer")
+    }
+    static var clearPoints: LocalizedStringResource { LocalizedStringResource("Clear the points", table: "Viewer") }
+    static var pointsOnALineTitle: LocalizedStringResource {
+        LocalizedStringResource("The points are on one line", table: "Viewer")
+    }
+    static var pointsOnALineMessage: LocalizedStringResource {
+        LocalizedStringResource("Three points in a row don't show where the floor is. Place them like the corners of a triangle.", table: "Viewer")
+    }
+    static var scaleMethod: LocalizedStringResource { LocalizedStringResource("How to set the size", table: "Viewer") }
+    static var scaleByPoints: LocalizedStringResource { LocalizedStringResource("Two points", table: "Viewer") }
+    static var scaleBySize: LocalizedStringResource { LocalizedStringResource("Whole model", table: "Viewer") }
+    static var markFirstPoint: LocalizedStringResource {
+        LocalizedStringResource("Tap the first point on the model", table: "Viewer")
+    }
+    static var markSecondPoint: LocalizedStringResource {
+        LocalizedStringResource("Now the second one: you need to know the distance between them", table: "Viewer")
+    }
+    static var enterRealDistance: LocalizedStringResource {
+        LocalizedStringResource("Enter the real distance between the points", table: "Viewer")
+    }
+    static func distanceOnModel(_ length: String) -> LocalizedStringResource {
+        LocalizedStringResource("On the model: \(length)", table: "Viewer")
+    }
+    static var realDistance: LocalizedStringResource { LocalizedStringResource("Real distance", table: "Viewer") }
+    /// The model's distance against a tape's: «−0,8 мм · 0,6 %».
+    static func tapeDifference(_ length: String, _ share: String) -> LocalizedStringResource {
+        LocalizedStringResource("Difference \(length) · \(share)", table: "Viewer")
+    }
+
     /// Every resource above, functions with sample arguments: the tests walk this list.
     static var all: [LocalizedStringResource] {
         [
@@ -278,6 +330,10 @@ enum ViewerL10n {
             unsupportedFeatureMessage("car.glb", "Draco"), unreadableFileMessage("chair.obj"),
             importFailedMessage("chair.obj"), tryTheViewer, demoName, emptyModelsMessage, thirdPartyLicenses,
             libraries, licensesIntro, meshoptimizerUse,
+            sizeNotSet, sizeNotSetValue, setSize, arNoSizeMessage, exportNoSizeNote, toolAlign, alignGuide, makeLevel,
+            quarterTurn, quarterTurnAbout("X"), pointsPlaced(1, 2), clearPoints, pointsOnALineTitle,
+            pointsOnALineMessage, scaleMethod, scaleByPoints, scaleBySize, markFirstPoint, markSecondPoint,
+            enterRealDistance, distanceOnModel("144,2 мм"), realDistance, tapeDifference("−0,8 мм", "0,6 %"),
         ]
     }
 }
@@ -295,7 +351,15 @@ extension ViewerL10n {
         switch tool {
         case .crop: toolCrop
         case .floor: toolFloor
+        case .align: toolAlign
         case .scale: toolScale
+        }
+    }
+
+    static func title(of method: EditModel.ScaleMethod) -> LocalizedStringResource {
+        switch method {
+        case .points: scaleByPoints
+        case .size: scaleBySize
         }
     }
 

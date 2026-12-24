@@ -40,6 +40,7 @@ struct LibraryScreen: View {
     @State private var details: DetailsTarget?
     @State private var imports = ImportModel()
     @State private var isImporting = false
+    @State private var isPickingPhotos = false
     @State private var renaming: LibraryScan?
     @State private var deleting: LibraryScan?
     @State private var showsCompatibleDevices = false
@@ -81,13 +82,19 @@ struct LibraryScreen: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isImporting = true
+                    // «Модель із фото» is here on every device: where it can't run, its sheet says why.
+                    Menu {
+                        Button { isImporting = true } label: {
+                            Label { Text(ViewerL10n.importModel) } icon: { Image(systemName: "square.and.arrow.down") }
+                        }
+                        .disabled(imports.isBusy)
+                        Button { isPickingPhotos = true } label: {
+                            Label { Text(PhotosL10n.fromPhotos) } icon: { Image(systemName: CaptureMode.photos.symbol) }
+                        }
                     } label: {
-                        Image(systemName: "square.and.arrow.down")
+                        Image(systemName: "plus")
                     }
-                    .disabled(imports.isBusy)
-                    .accessibilityLabel(Text(ViewerL10n.importModel))
+                    .accessibilityLabel(Text(PhotosL10n.addModel))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     LibraryMoreMenu(entry: supportEntry) { path.append(.support) }
@@ -151,6 +158,13 @@ struct LibraryScreen: View {
         .sheet(isPresented: $showsCompatibleDevices) {
             CompatibleDevicesSheet()
         }
+        .sheet(isPresented: $isPickingPhotos) {
+            PhotoImportSheet(onCreated: { _ in
+                isPickingPhotos = false
+                // The queue starts it (`RootView`); its card shows the progress.
+                Task { await model.refresh() }
+            }, samples: start.photos ?? [])
+        }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: ModelFileFormat.pickerTypes) { result in
             if case .success(let url) = result {
                 startImport(url)
@@ -163,6 +177,7 @@ struct LibraryScreen: View {
         }
         .scanEditPrompts(renaming: $renaming, deleting: $deleting)
         .task {
+            if start.photos != nil { isPickingPhotos = true }
             await start()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -400,14 +415,14 @@ struct LibraryScreen: View {
                 title: Text("Make your first scan"),
                 message: Text("Put an object on a table and walk around it. About 5 minutes.")
             ) {
-                emptyActions(LibraryEmptyAction.offered(canScan: true))
+                emptyActions(LibraryEmptyAction.offered(canScan: true, photos: probe.capabilities.supportsPhotogrammetry))
             }
         } else {
             EmptyState(
                 title: Text("Your models will be here"),
                 message: Text(ViewerL10n.emptyModelsMessage)
             ) {
-                emptyActions(LibraryEmptyAction.offered(canScan: false))
+                emptyActions(LibraryEmptyAction.offered(canScan: false, photos: probe.capabilities.supportsPhotogrammetry))
             }
         }
     }
@@ -418,6 +433,9 @@ struct LibraryScreen: View {
                 switch action {
                 case .importModel:
                     Button { isImporting = true } label: { Text(ViewerL10n.importModel) }
+                        .buttonStyle(.secondary)
+                case .fromPhotos:
+                    Button { isPickingPhotos = true } label: { Text(PhotosL10n.fromPhotos) }
                         .buttonStyle(.secondary)
                 case .tryTheViewer:
                     Button(action: addDemo) { Text(ViewerL10n.tryTheViewer) }
@@ -459,7 +477,7 @@ struct LibraryScreen: View {
         case .thirdPartyLicenses: ThirdPartyLicensesScreen()
         case .viewer(let id): ModelViewerScreen(
             id: id, opensExport: start.export == id, aiCleanup: start.aiCleanup?.scan == id ? start.aiCleanup : nil,
-            turntable: start.turntable)
+            opensPlan: start.plan == id, scaleMarks: start.scale == id ? start.scaleMarks : nil, turntable: start.turntable)
         case .processing: ProcessingScreen { isCapturing = true }
         case .support: SupportScreen()
         case .roadmap: RoadmapScreen()
@@ -470,13 +488,15 @@ struct LibraryScreen: View {
 /// What an empty library offers (S04; S27 on a device without LiDAR). Every device gets the demo
 /// vase («Спробуй переглядач»): App Review often runs on a device without LiDAR, and the demo is how it
 /// reaches the viewer, editing, export and AR there (docs/release/app-store.md, notes for App Review).
-/// Without LiDAR, import comes first.
+/// Without LiDAR, import comes first. «Модель із фото» where the device can make one; elsewhere it stays
+/// in the toolbar's «+», which says why it can't.
 enum LibraryEmptyAction: Hashable, CaseIterable {
     case importModel
+    case fromPhotos
     case tryTheViewer
 
-    static func offered(canScan: Bool) -> [LibraryEmptyAction] {
-        canScan ? [.tryTheViewer] : [.importModel, .tryTheViewer]
+    static func offered(canScan: Bool, photos: Bool) -> [LibraryEmptyAction] {
+        (canScan ? [] : [.importModel]) + (photos ? [.fromPhotos] : []) + [.tryTheViewer]
     }
 }
 

@@ -21,7 +21,7 @@ bash scripts/remote-xcode/remote-xcode.sh fetch <host> <run-id>  # fetch again (
 bash scripts/ci/screens.sh                                       # directly on Mac: build/screens/<UTC>/
 ```
 
-The job takes ~50 min on the build Mac (M2, 8 GB): 190 app launches at ~11 s each, plus building and booting the simulators. The `test` job does not run UI tests: they live exclusively in their own `LidarkaScreenshots` scheme. Dispatcher details are in [remote builds](remote-builds.md).
+The job takes ~60 min on the build Mac (M2, 8 GB): 226 app launches at ~11 s each, plus building and booting the simulators. The `test` job does not run UI tests: they live exclusively in their own `LidarkaScreenshots` scheme. Dispatcher details are in [remote builds](remote-builds.md).
 
 In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with arguments (Edit Scheme → Arguments):
 
@@ -39,9 +39,9 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 
 | `<device>` | Simulator | Resolution | Shots |
 |---|---|---|---|
-| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (12 screens + 4 supporter + 2 AI) × uk/en × light/dark = 72, plus 7 `-noai` × uk/en = 14: 86 total |
-| `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 86 |
-| `ipad13-landscape` | same iPad in landscape | 2752 × 2064 | 18 (uk, light only, without `-noai`: for layout review) |
+| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (16 screens + 4 supporter + 2 AI) × uk/en × light/dark = 88, plus 7 `-noai` × uk/en = 14: 102 total |
+| `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 102 |
+| `ipad13-landscape` | same iPad in landscape | 2752 × 2064 | 22 (uk, light only, without `-noai`: for layout review) |
 
 `screens.sh` checks each PNG's dimensions (from its header) and total count (AI shots are all-or-nothing: a build without AI cleanup skips them); `sizes.tsv` is written to the run folder. Any mismatch exits with code 1, while keeping the PNGs for inspection. The status bar is pinned: 9:41, full Wi-Fi and cellular bars, 100% battery.
 
@@ -52,6 +52,10 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 | `library` | S04 Library (pp. 3–5) | 8 scans: processing 42%, ready, "Raw data only", error, imported; processing banner |
 | `details` | S05 Details (p. 6) | Details sheet for the ceramic vase over Library |
 | `viewer` | S16 Viewer (p. 13) | ceramic vase, stationary (no turntable rotation) |
+| `plan` | Plan (p. 19) | "Living room" from above, cut at 1.2 m |
+| `scale` | S17 Edit (p. 14) | "Scale" on the ceramic vase with two points marked |
+| `photos` | "3D from photos" | a dozen photos picked, ready to start |
+| `unsized` | S16 Viewer | a model from photos: "Size not set" and "Set size" |
 | `export` | S20 Export (p. 15) | Export sheet over the ceramic vase viewer |
 | `settings` | S23 Settings (p. 16) | |
 | `about` | S25 About (p. 16) | |

@@ -43,10 +43,15 @@ public struct ProcessingJobSpec: Equatable, Sendable {
     public var thumbnailURL: URL?
     /// `capture/`: Quick LiDAR keeps its depth and poses in `capture/lidar` (FusionCore's format).
     public var captureURL: URL
+    /// What the photos show (`.photos` only).
+    public var photoSubject: PhotoSubject?
 
-    /// Object Capture's object masking keeps the object and drops the table; an area has no
-    /// object to keep (spike S1).
-    public var usesObjectMasking: Bool { mode != .area }
+    /// Object Capture's object masking keeps the object and drops the table; an area, or photos of
+    /// a place, have no object to keep (spike S1).
+    public var usesObjectMasking: Bool { mode != .area && photoSubject != .place }
+
+    /// Photos of a place: everything they show is wanted, not only what sits in the middle.
+    public var ignoresBoundingBox: Bool { mode == .photos && photoSubject == .place }
 }
 
 public enum ProcessingError: Error, Equatable, Sendable {
@@ -58,6 +63,11 @@ extension ModelEntry {
     /// `oc-reduced-ios27`: Object Capture, detail `.reduced`, on iOS 27.
     public static func onDevicePipelineVersion(systemMajorVersion: Int) -> String {
         "oc-reduced-ios\(systemMajorVersion)"
+    }
+
+    /// `photos-reduced-ios27`: the person's own photos, detail `.reduced`, on iOS 27.
+    public static func photosPipelineVersion(systemMajorVersion: Int) -> String {
+        "photos-reduced-ios\(systemMajorVersion)"
     }
 }
 
@@ -88,23 +98,28 @@ extension ScanLibrary {
             imagesURL: bundle.imagesURL, checkpointURL: bundle.checkpointURL,
             outputPath: path, outputURL: output,
             thumbnailURL: fileManager.fileExists(atPath: bundle.thumbnailURL.path) ? bundle.thumbnailURL : nil,
-            captureURL: bundle.captureURL)
+            captureURL: bundle.captureURL, photoSubject: manifest.photoSubject)
     }
 
     /// Success: the model joins the manifest (newest last), `status = .ready`, the failure goes. A
     /// version chosen in the details stops being current: the new reconstruction is shown.
-    /// `pipelineVersion` names the engine that made it; nil means Object Capture on this system.
+    /// `pipelineVersion` names the engine that made it; nil means Object Capture on this system (for
+    /// photos: photogrammetry). A model from photos has no real size yet (`ModelScale.unknown`).
     @discardableResult
     public func completeProcessing(
         _ id: UUID, modelPath: String, metrics: ProcessedModelMetrics, systemMajorVersion: Int,
         pipelineVersion: String? = nil, now: Date = Date(), fileManager: FileManager = .default
     ) throws -> ScanManifest {
         try changeQueued(id, fileManager: fileManager) { manifest in
+            let isPhotos = manifest.mode == .photos
+            let system = isPhotos
+                ? ModelEntry.photosPipelineVersion(systemMajorVersion: systemMajorVersion)
+                : ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion)
             manifest.models.append(ModelEntry(
-                path: modelPath, quality: .onDevice,
-                pipelineVersion: pipelineVersion ?? ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion),
+                path: modelPath, quality: .onDevice, pipelineVersion: pipelineVersion ?? system,
                 createdAt: now, triangles: metrics.triangles, dimensionsMillimetres: metrics.dimensionsMillimetres,
-                accuracyMillimetres: metrics.accuracyMillimetres, textureSize: metrics.largestTextureSide))
+                accuracyMillimetres: metrics.accuracyMillimetres, textureSize: metrics.largestTextureSide,
+                scale: isPhotos ? .unknown : nil))
             manifest.currentModelPath = nil
             manifest.status = .ready
             manifest.failure = nil

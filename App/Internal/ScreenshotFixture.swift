@@ -48,6 +48,17 @@ enum ScreenshotFixture {
         case ai
         /// «Синій диван»'s details at «Версії моделі»: the original and the AI version, current.
         case versions
+        /// «План» of «Вітальня» from above, cut at 1.2 m.
+        case plan
+        /// The editor's «Масштаб» on the vase with two points marked.
+        case scale
+        /// «3D із фото» with a dozen photos picked.
+        case photos
+        /// The viewer of a model from photos whose size isn't set (`FixtureLibrary.fromPhotos`).
+        case unsized
+
+        /// The library has a model from photos too (only here).
+        var showsPhotoModel: Bool { self == .unsized }
 
         /// The library has «Синій диван» too (only here: the other screens stay as they were).
         var showsAICleanup: Bool { self == .ai || self == .versions }
@@ -155,6 +166,14 @@ enum ScreenshotFixture {
             try FixtureLibrary.seed(
                 in: scans, scans: limited ? FixtureLibrary.limited : FixtureLibrary.full, device: device,
                 language: FixtureLibrary.Language.current)
+            if request.route.showsPhotoModel {
+                try FixtureLibrary.seed(
+                    in: scans, scans: [FixtureLibrary.fromPhotos], device: device, language: FixtureLibrary.Language.current)
+            }
+            if request.route == .photos {
+                opening.photos = try FixtureLibrary.photoSamples(
+                    in: root.appending(path: "Photos", directoryHint: .isDirectory))
+            }
             if request.route.showsAICleanup {
                 let run = try FixtureAICleanup.seed(in: scans, device: device, language: FixtureLibrary.Language.current)
                 // Only a supporter can have run it; someone else sees the early access.
@@ -194,6 +213,15 @@ enum ScreenshotFixture {
             start.details = FixtureAICleanup.sofaID
             start.detailsShowsVersions = true
         case .processing: start.path = [.processing]
+        case .plan:
+            start.path = [.viewer(FixtureLibrary.roomID)]
+            start.plan = FixtureLibrary.roomID
+        case .scale:
+            start.path = [.viewer(vase)]
+            start.scale = vase
+            start.scaleMarks = FixtureLibrary.vaseMarks
+        case .photos: break  // `launch` adds the pictures
+        case .unsized: start.path = [.viewer(FixtureLibrary.fromPhotos.id)]
         case .onboarding1, .onboarding2, .onboarding3: start.onboardingPage = route.onboardingPage ?? 0
         }
         return start

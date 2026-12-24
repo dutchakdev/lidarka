@@ -78,6 +78,7 @@ extension CaptureMode {
         case .quickLidar: "Quick LiDAR"
         case .area: "Area"
         case .room: "Room"
+        case .photos: "From photos"
         }
     }
 
@@ -87,6 +88,7 @@ extension CaptureMode {
         case .quickLidar: "dot.radiowaves.left.and.right"
         case .area: "square.dashed"
         case .room: "house"
+        case .photos: "photo.on.rectangle.angled"
         }
     }
 }
@@ -99,6 +101,7 @@ extension ModeAvailability {
         case .unavailable(.noLiDAR): "Needs LiDAR"
         case .unavailable(.noRoomPlan): "RoomPlan unsupported"
         case .unavailable(.noObjectCapture): "Object Capture unsupported"
+        case .unavailable(.noPhotogrammetry): "Photos to 3D unsupported"
         case .unavailable(.notInRelease): "Not in this version"
         }
     }
@@ -135,6 +138,7 @@ extension ModeAvailability {
         case .unavailable(.noLiDAR): Text("Needs LiDAR")
         case .unavailable(.noRoomPlan): Text("This device doesn't support RoomPlan.")
         case .unavailable(.noObjectCapture): Text("This device doesn't support Object Capture.")
+        case .unavailable(.noPhotogrammetry): Text("This device can't turn photos into a model.")
         // Never listed (`ReleaseScope.listedModes`).
         case .unavailable(.notInRelease): nil
         }

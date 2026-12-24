@@ -116,6 +116,16 @@ final class OrbitCamera {
         pose = home
     }
 
+    /// Frames a model that changed its size or turned, looking from where the camera already is.
+    func reframe(min lower: SIMD3<Float>, max upper: SIMD3<Float>, aspect: Float) {
+        let (yaw, pitch) = (pose.yaw, pose.pitch)
+        frame(min: lower, max: upper, aspect: aspect)
+        var next = pose
+        next.yaw = yaw
+        next.pitch = pitch
+        pose = next
+    }
+
     func orbit(by translation: CGSize) {
         stopAnimation()
         var next = pose

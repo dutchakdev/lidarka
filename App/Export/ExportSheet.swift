@@ -61,6 +61,9 @@ struct ExportSheet: View {
         }
     }
 
+    /// False for a model from photos until its scale is set: no «1:1, мм».
+    private var hasRealSize: Bool { viewer.facts.hasRealSize }
+
     private var showsAdvanced: Bool { model?.showsAdvanced == true }
 
     /// «Експорт» with the close button, or «Розширено» with the button that folds it back.
@@ -184,6 +187,9 @@ struct ExportSheet: View {
 
     @ViewBuilder
     private func notes(_ model: ExportModel) -> some View {
+        if !hasRealSize, model.preset != .rawData || model.isCustomFormat {
+            note(ViewerL10n.exportNoSizeNote)
+        }
         if model.isPointCloud {
             note(ViewerL10n.pointCloudFormatsNote)
         }
@@ -310,7 +316,7 @@ struct ExportSheet: View {
 
     /// «1:1, мм»: the model keeps its real size, in the file's unit.
     private func unitLabel(_ model: ExportModel) -> String? {
-        guard model.preset != .rawData || model.isCustomFormat else { return nil }
+        guard model.preset != .rawData || model.isCustomFormat, hasRealSize else { return nil }
         let unit = model.fixedUnit ?? model.options.unit
         return "1:1, " + UnitsSetting(stored: unit.rawValue).symbol
     }

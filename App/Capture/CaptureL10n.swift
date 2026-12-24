@@ -291,7 +291,8 @@ extension CaptureL10n {
         switch mode {
         case .area: modeArea
         case .quickLidar: modeQuickLidar
-        case .object, .room: modeObject
+        // Photos are never captured here (`CaptureModes`).
+        case .object, .room, .photos: modeObject
         }
     }
 
@@ -299,7 +300,7 @@ extension CaptureL10n {
         switch mode {
         case .area: modeAreaSummary
         case .quickLidar: modeQuickLidarSummary
-        case .object, .room: modeObjectSummary
+        case .object, .room, .photos: modeObjectSummary
         }
     }
 

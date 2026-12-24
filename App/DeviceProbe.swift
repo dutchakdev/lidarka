@@ -30,7 +30,8 @@ struct DeviceProbe: Equatable, Sendable {
                 hasLiDAR: ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh),
                 supportsObjectCapture: objectCaptureSupported(),
                 supportsRoomPlan: roomPlanSupported(),
-                supportsNativeSplatRendering: nativeSplatRenderingSupported()
+                supportsNativeSplatRendering: nativeSplatRenderingSupported(),
+                supportsPhotogrammetry: photogrammetrySupported()
             )
         )
     }
@@ -41,6 +42,17 @@ struct DeviceProbe: Equatable, Sendable {
         return false
         #else
         return ObjectCaptureSession.isSupported
+        #endif
+    }
+
+    /// Photos can become a model here («Із фото»). Asked apart from Object Capture: Apple names the same
+    /// devices for both today.
+    @MainActor
+    private static func photogrammetrySupported() -> Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return PhotogrammetrySession.isSupported
         #endif
     }
 

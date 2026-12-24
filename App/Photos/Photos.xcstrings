@@ -1,0 +1,442 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld photos": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos skipped: picked twice or impossible to read": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photo skipped: picked twice or impossible to read"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos skipped: picked twice or impossible to read"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото пропущено: вибране двічі або не читається"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото пропущено: вибрані двічі або не читаються"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото пропущено: вибрані двічі або не читаються"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld фото пропущено: вибрані двічі або не читаються"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "3D from photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D із фото"
+          }
+        }
+      }
+    },
+    "A facade, a room, a plot of land. Everything in the photos is kept, the sky too: crop it afterwards.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фасад, кімната, ділянка. Лишається все, що є на фото, навіть небо: потім його можна обрізати."
+          }
+        }
+      }
+    },
+    "Add %lld more photos to start": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %lld more photo to start"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %lld more photos to start"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Щоб почати, додай ще %lld фото"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Щоб почати, додай ще %lld фото"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Щоб почати, додай ще %lld фото"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Щоб почати, додай ще %lld фото"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add a model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати модель"
+          }
+        }
+      }
+    },
+    "Add more photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати ще фото"
+          }
+        }
+      }
+    },
+    "Any camera or drone will do. The photos stay on the device.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підійде будь-яка камера чи дрон. Фото лишаються на пристрої."
+          }
+        }
+      }
+    },
+    "Check free space and try again. The photos you picked are untouched.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевір вільне місце й спробуй знову. Вибрані фото лишилися як були."
+          }
+        }
+      }
+    },
+    "Choose photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрати фото"
+          }
+        }
+      }
+    },
+    "Couldn't create the model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося створити модель"
+          }
+        }
+      }
+    },
+    "Create model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Створити модель"
+          }
+        }
+      }
+    },
+    "Each photo repeats about two thirds of the one before.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кожне фото на дві третини повторює попереднє."
+          }
+        }
+      }
+    },
+    "Enough photos for a model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото для моделі вистачає"
+          }
+        }
+      }
+    },
+    "Enough to start. 20 or more give a better model.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для початку вистачить. Із 20 і більше модель буде кращою."
+          }
+        }
+      }
+    },
+    "Even light, no flash. Glass, mirrors and plain white walls come out badly.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рівне світло, без спалаху. Скло, дзеркала й голі білі стіни виходять погано."
+          }
+        }
+      }
+    },
+    "From Files": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Із Файлів"
+          }
+        }
+      }
+    },
+    "How to take the photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як фотографувати"
+          }
+        }
+      }
+    },
+    "Measure one distance with a tape: photos alone give no size, you set it afterwards.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виміряй рулеткою одну відстань: самі фото розміру не дають, його задають потім."
+          }
+        }
+      }
+    },
+    "Model from photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель із фото"
+          }
+        }
+      }
+    },
+    "Object": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет"
+          }
+        }
+      }
+    },
+    "One thing, photographed all round. The background is removed.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одна річ, знята з усіх боків. Тло прибирається."
+          }
+        }
+      }
+    },
+    "Photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        }
+      }
+    },
+    "Place": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Місце"
+          }
+        }
+      }
+    },
+    "Reading the photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читаю фото"
+          }
+        }
+      }
+    },
+    "Remove all": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрати всі"
+          }
+        }
+      }
+    },
+    "The photos are processed on the device itself, and iOS offers that only on some models with LiDAR. You can still import, view, edit and export models here.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото обробляє сам пристрій, а iOS дає це лише на деяких моделях із LiDAR. Імпорт, перегляд, редагування й експорт моделей тут працюють."
+          }
+        }
+      }
+    },
+    "This device can't turn photos into a model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій не збирає модель із фото"
+          }
+        }
+      }
+    },
+    "This device takes up to %lld photos: the rest were left out": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій бере до %lld фото: решту не додано"
+          }
+        }
+      }
+    },
+    "Walk round an object at two or three heights; walk along a building.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет обійди навколо на двох-трьох висотах, уздовж будівлі пройдися."
+          }
+        }
+      }
+    },
+    "What is in the photos?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що на фото?"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

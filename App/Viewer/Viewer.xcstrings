@@ -71,6 +71,16 @@
         }
       }
     },
+    "%lld of %lld points placed": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поставлено точок: %lld з %lld"
+          }
+        }
+      }
+    },
     "%lld textures": {
       "localizations": {
         "en": {
@@ -195,6 +205,16 @@
         }
       }
     },
+    "Align": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вирівняти"
+          }
+        }
+      }
+    },
     "Apply": {
       "localizations": {
         "uk": {
@@ -301,6 +321,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Глина"
+          }
+        }
+      }
+    },
+    "Clear the points": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прибрати точки"
           }
         }
       }
@@ -445,6 +475,16 @@
         }
       }
     },
+    "Difference %@ · %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Різниця %@ · %@"
+          }
+        }
+      }
+    },
     "Discard": {
       "localizations": {
         "uk": {
@@ -501,6 +541,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Редагувати"
+          }
+        }
+      }
+    },
+    "Enter the real distance between the points": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введи справжню відстань між точками"
           }
         }
       }
@@ -635,6 +685,16 @@
         }
       }
     },
+    "How to set the size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як задати розмір"
+          }
+        }
+      }
+    },
     "Import a model": {
       "localizations": {
         "uk": {
@@ -711,6 +771,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Власний код Lidarka — за ліцензією PolyForm Perimeter 1.0.1; бібліотеки нижче зберігають власні ліцензії."
+          }
+        }
+      }
+    },
+    "Make level": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поставити рівно"
           }
         }
       }
@@ -825,6 +895,16 @@
         }
       }
     },
+    "Not set": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не задано"
+          }
+        }
+      }
+    },
     "Not supported yet": {
       "localizations": {
         "uk": {
@@ -845,12 +925,32 @@
         }
       }
     },
+    "Now the second one: you need to know the distance between them": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тепер другої: відстань між ними треба знати"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Гаразд"
+          }
+        }
+      }
+    },
+    "On the model: %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На моделі: %@"
           }
         }
       }
@@ -895,12 +995,32 @@
         }
       }
     },
+    "Photos don't tell how big a thing is, so AR would show it at a random size. Set one real distance first.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Із фото не видно, якого розміру предмет, тож в AR він буде випадкового розміру. Спершу задай одну справжню відстань."
+          }
+        }
+      }
+    },
     "Preparing the files": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Готуємо файли"
+          }
+        }
+      }
+    },
+    "Real distance": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справжня відстань"
           }
         }
       }
@@ -1025,6 +1145,16 @@
         }
       }
     },
+    "Set the size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Задати розмір"
+          }
+        }
+      }
+    },
     "Share": {
       "localizations": {
         "uk": {
@@ -1075,12 +1205,42 @@
         }
       }
     },
+    "Size not set": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір не задано"
+          }
+        }
+      }
+    },
     "Swipe up or down to turn the model.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Проведи вгору або вниз, щоб повернути модель."
+          }
+        }
+      }
+    },
+    "Tap the first point on the model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкнися першої точки на моделі"
+          }
+        }
+      }
+    },
+    "Tap three points on the floor or the table, far apart": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торкнися трьох точок на підлозі чи столі, подалі одна від одної"
           }
         }
       }
@@ -1175,6 +1335,26 @@
         }
       }
     },
+    "The points are on one line": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Точки на одній лінії"
+          }
+        }
+      }
+    },
+    "The size isn't set: the files have the right shape, but not the right size. Set it in Edit → Scale.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір не задано: форма у файлах правильна, а розмір ні. Задай його в «Редагувати → Масштаб»."
+          }
+        }
+      }
+    },
     "Third-party licenses": {
       "localizations": {
         "uk": {
@@ -1201,6 +1381,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Цю модель не прочитати для експорту, а сирих даних уже немає."
+          }
+        }
+      }
+    },
+    "Three points in a row don't show where the floor is. Place them like the corners of a triangle.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Три точки в ряд не показують, де підлога. Постав їх трикутником."
           }
         }
       }
@@ -1235,6 +1425,36 @@
         }
       }
     },
+    "Turn by 90°": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернути на 90°"
+          }
+        }
+      }
+    },
+    "Turn by 90° about %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернути на 90° навколо %@"
+          }
+        }
+      }
+    },
+    "Two points": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дві точки"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "uk": {
@@ -1261,6 +1481,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вісь «вгору»"
+          }
+        }
+      }
+    },
+    "Whole model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уся модель"
           }
         }
       }

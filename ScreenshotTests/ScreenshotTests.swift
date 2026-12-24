@@ -20,12 +20,14 @@ final class ScreenshotTests: XCTestCase {
         case library, details, viewer, export, settings, about, support, roadmap, processing
         case onboarding1, onboarding2, onboarding3, limited
         case ai, versions
+        case plan, scale, photos, unsized
 
         /// The least time to let the screen settle: the viewer loads a model, the export sheet
         /// waits for it, then slides up; the AI sheet too; the versions scroll into view.
         var settle: TimeInterval {
             switch self {
-            case .viewer: 4
+            case .viewer, .unsized, .photos: 4
+            case .plan, .scale: 6
             case .export, .ai: 5
             case .details: 2.5
             case .versions: 3
@@ -62,6 +64,10 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testOnboarding2() { shoot(.onboarding2) }
     @MainActor func testOnboarding3() { shoot(.onboarding3) }
     @MainActor func testLimited() { shoot(.limited) }
+    @MainActor func testPlan() { shoot(.plan) }
+    @MainActor func testScale() { shoot(.scale) }
+    @MainActor func testPhotos() { shoot(.photos) }
+    @MainActor func testUnsized() { shoot(.unsized) }
     // A supporter (`-LKScreenshotSupporter yes`, Patron and Hero): the HERO ♥ badge, Settings' thanks, «Для
     // підтримувачів» and the roadmap. Design review only: the App Store set stays the non-supporter one.
     @MainActor func testLibrarySupporter() { shoot(.library, supporter: true) }

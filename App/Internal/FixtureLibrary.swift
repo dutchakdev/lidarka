@@ -37,11 +37,46 @@ enum FixtureLibrary {
         var accuracy: Double?
         var failure: String?
         var origin: ScanOrigin?
+        /// Whether the model's size is real (a model from photos: unknown).
+        var scale: ModelScale?
 
         func name(_ language: Language) -> String { language == .uk ? uk : en }
     }
 
     static let vaseID = UUID(uuidString: "5C4E0001-0000-4000-8000-00000000F1A5")!
+
+    static let roomID = id(4)
+
+    /// A model from photos, its size not set yet.
+    static let fromPhotos = Scan(
+        id: id(10), uk: "Стіл із кав'ярні", en: "Café table", mode: .photos, status: .ready, age: 40 * 60, frames: 64,
+        frameBytes: 3_100_000, passes: 1, object: .gardenTable, model: .onDevice, scale: .unknown)
+
+    /// The points of the `scale` route in the editor's first view: the vase's neck and foot, on its
+    /// axis, where it is at any shape of the screen.
+    static let vaseMarks = [CGPoint(x: 0.5, y: 0.41), CGPoint(x: 0.5, y: 0.6)]
+
+    /// A table photographed from a dozen sides: the `photos` route's picks.
+    static func photoSamples(in folder: URL) throws -> [URL] {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let names = (0..<12).map { "photo-\($0).jpg" }
+        let made = try FixtureAssets().cached(names) {
+            try names.indices.map { index in
+                // 29° apart: at 30° a table looks the same from two opposite sides, and the same
+                // picture twice is skipped.
+                let view = FixtureRenderer.View(yaw: Float(index) * 29, pitch: index % 2 == 0 ? 12 : 38, height: 0.7, width: 0.7)
+                let object: FixtureObject = .gardenTable
+                guard let picture = ImageCoding.cgImage(FixtureRenderer.render(object.parts(), view: view, style: .shaded)),
+                      let data = ImageCoding.encode(picture, as: .jpeg) else { throw CocoaError(.fileWriteUnknown) }
+                return data
+            }
+        }
+        return try zip(names, made).map { name, data in
+            let url = folder.appending(path: name)
+            try data.write(to: url)
+            return url
+        }
+    }
 
     private static func id(_ n: Int) -> UUID {
         UUID(uuidString: String(format: "5C4E%04X-0000-4000-8000-00000000F1A5", n))!
@@ -132,7 +167,7 @@ enum FixtureLibrary {
                 path: path, quality: quality, pipelineVersion: pipeline(of: scan, device: device),
                 createdAt: created.addingTimeInterval(18 * 60), triangles: model.triangles,
                 dimensionsMillimetres: model.dimensions, accuracyMillimetres: scan.accuracy,
-                textureSize: model.textureSize)
+                textureSize: model.textureSize, scale: scan.scale)
             try model.data.write(to: bundle.url(of: entry))
             manifest.models = [entry]
             try bundle.write(manifest)
@@ -147,6 +182,7 @@ enum FixtureLibrary {
         default:
             if scan.mode == .quickLidar { return "lidar-tsdf-1" }
             let major = Int(device.systemVersion.split(separator: ".").first ?? "") ?? 27
+            if scan.mode == .photos { return ModelEntry.photosPipelineVersion(systemMajorVersion: major) }
             return ModelEntry.onDevicePipelineVersion(systemMajorVersion: major)
         }
     }

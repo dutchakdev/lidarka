@@ -183,7 +183,7 @@ Overall 3D scanning market: **$4.8B (2026, GMI)** / **$7.75B (2025, Technavio)**
 
 **Where Voxelio leads:**
 1. **Gaussian splats and camera-only capture** — the current trend, and it works on every iPhone, not only Pro models. Ours: v2.
-2. **Floor plans (RoomPlan, DXF).** Ours: the Room mode, planned for 1.x.
+2. **Floor plans (RoomPlan, DXF).** Ours: 1.1 draws a plan of any model with a cut, dimensions, PDF to scale and DXF ([spec](specs/2026-12-24-photos-and-plans.md)); walls, doors and windows as objects come with the Room mode in 1.x.
 3. **12 languages vs 2** — the cheapest gap to close.
 4. **Device reach:** iOS 18+ and no LiDAR required vs iOS 26+ with LiDAR.
 5. **A Mac companion already exists.** Ours is planned.

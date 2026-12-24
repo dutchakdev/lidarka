@@ -60,6 +60,8 @@ flowchart LR
 | `Packages/LidarkaAI` | On-device AI on top of Apple's built-in models (Vision), Apple platforms only: `ObjectSegmenter`, `PersonSegmenter`, `ObjectCleanupRunner` and `SpaceCleanupRunner` (both cancellable), `AICleanupRunner` — single Vision pass, routing, object or space cleanup, and room-free texture ([ai-cleanup](ai-cleanup.md)); the algorithms themselves (`ObjectCleanup`, `SpaceCleanup`, `CutOutTexture`) live in `FusionCore` |
 | `App/Diagnostics/` | On-device log (`Log`, `DiagnosticsSink`), MetricKit, Quick LiDAR flight recorder, **Report for the developer** ([diagnostics](diagnostics.md)) |
 | `Packages/LidarkaCore/Sources/ScanCore/Diagnostics*.swift`, `Sources/lidarka-replay` | Log format, rotation, ZIP plan and short report; LiDAR recording replay on Linux |
+| `App/Photos/` | "3D from photos": picking, copying, the queued scan ([processing](processing.md#from-photos)) |
+| `App/Plan/` | "Plan": drawing of a model from three sides, PDF, PNG, DXF ([viewer-export](viewer-export.md#plan)) |
 | `App/Processing/` | On-device processing queue (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, notifications, S15, and toolbar ring ([processing](processing.md)) |
 
 ## Screens and navigation
@@ -71,9 +73,11 @@ flowchart TD
   Root -->|yes| LIB["S04 Library<br/>(S27 without LiDAR)"]
   LIB -->|tap: ready scan| VW["S16 Viewer"]
   VW --> ED["S17 Edit (full screen)"]
+  VW --> PLN["Plan (top · front · side)"] --> ED
   VW --> EX["S20 Export (sheet)"]
   VW --> AR["S21 AR Quick Look"]
   LIB -->|Import · Open in Lidarka| IMP["S28 Import"] --> VW
+  LIB -->|"+ › Model from photos"| PHO["3D from photos (sheet)"] --> PRC
   LIB -->|tap: other · long-press › Details| DET["S05 Details (sheet)"]
   LIB -->|Scan| CAP["CaptureFlowView<br/>(full screen)"]
   LIB -->|gear| SET["S23 Settings"]
@@ -100,7 +104,7 @@ flowchart TD
 - **Viewer** is `LibraryRoute.viewer(id)` in the same stack (system back button, edge swipe). Import and demo set the path to `[.viewer(id)]` upon completion.
 - **Sheets:** details (`DetailsTarget`), “Compatible devices”, export. **Full screen:** capture, onboarding opened from Settings, editor.
 - **Report for the developer** — `LibraryRoute.developerReport`, a row in Settings after **About** ([diagnostics](diagnostics.md#report-for-the-developer)).
-- **Library toolbar:** queue ring (while processing), “Import”, “…” (`LibraryMoreMenu`: **Support the project**, followed by appearance — Automatic · Light · Dark; replacing the sun icon from sheet 3), and the gear icon. Supporters see the badge of their highest support tier (**HERO ♥** …) under the “Scans” title; tapping it opens **For supporters** ([support-purchase](support-purchase.md#for-supporters)).
+- **Library toolbar:** queue ring (while processing), “+” (**Import a model** · **Model from photos**, on every device), “…” (`LibraryMoreMenu`: **Support the project**, followed by appearance — Automatic · Light · Dark; replacing the sun icon from sheet 3), and the gear icon. Supporters see the badge of their highest support tier (**HERO ♥** …) under the “Scans” title; tapping it opens **For supporters** ([support-purchase](support-purchase.md#for-supporters)).
 - **Internal tools** (component gallery, Object Capture lab, developer report) — wrench menu in the library toolbar, Debug and TestFlight only (`LIDARKA_INTERNAL`); hidden in [screenshot mode](screenshots.md). App Store builds compile without them and fail if they are present ([releasing](releasing.md#app-store-build)).
 
 ## Release scope: `ReleaseScope`

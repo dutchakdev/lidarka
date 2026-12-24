@@ -183,7 +183,9 @@ struct ScanDetailsSheet: View {
             row(Text("Mode"), value: Text(manifest.mode.title))
             row(Text("Date"), value: Text(verbatim: ScanFormat.longDate(manifest.createdAt)))
             row(Text("Device"), value: Text(verbatim: "\(manifest.device.model) · iOS \(manifest.device.systemVersion)"))
-            if let passes = manifest.capture?.passes {
+            if manifest.mode == .photos {
+                row(Text("Photos"), value: Text(verbatim: ScanFormat.count(item.frames)))
+            } else if let passes = manifest.capture?.passes {
                 row(Text("Frames · passes"), value: Text(verbatim: "\(ScanFormat.count(item.frames)) · \(passes)"))
             } else {
                 row(Text("Frames"), value: Text(verbatim: ScanFormat.count(item.frames)))
@@ -195,7 +197,10 @@ struct ScanDetailsSheet: View {
 
     private func modelSection(_ entry: ModelEntry, mode: CaptureMode) -> some View {
         Section {
-            if let size = entry.dimensionsMillimetres {
+            if !entry.hasRealSize {
+                row(Text("Size"), value: Text(ViewerL10n.sizeNotSetValue))
+                    .id(Self.modelRow)
+            } else if let size = entry.dimensionsMillimetres {
                 row(Text("Size"), value: Text(verbatim: ScanFormat.dimensions(size, units: UnitsSetting(stored: units))))
                     .id(Self.modelRow)
             }

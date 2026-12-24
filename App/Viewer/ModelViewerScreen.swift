@@ -4,7 +4,8 @@ import ScanCore
 import SwiftUI
 
 /// S16 · the model viewer (sheet 13): the model full screen on the dark stage, orbit / pinch / pan,
-/// «Текстура · Глина · Сітка», the info chip, «скинути вид» and the bar «Редагувати · AR · Експорт».
+/// «Текстура · Глина · Сітка», the info chip, «скинути вид» and the bar «Редагувати · План · AR ·
+/// Експорт». A model of unknown size (from photos) says so and offers «Задати розмір».
 /// With AI cleanup in the release, «AI-обробка» joins the bar (`AICleanupAvailability`): early access
 /// for someone who hasn't supported, the run for a supporter (`AICleanupSheet`). «Виміряти», «Друк»
 /// and «Точність» come later. Pushed on the library's stack, so the system back button and the swipe
@@ -16,6 +17,10 @@ struct ModelViewerScreen: View {
     /// Opens «AI-обробка» as soon as the model shows, with its finished run if given (the screenshot
     /// mode's AI screen). Nothing opens when this release or this person has no AI cleanup.
     var aiCleanup: AICleanupStart?
+    /// Opens the plan, or the editor's «Масштаб» with these points marked, as soon as the model shows
+    /// (the screenshot mode's plan and scale screens).
+    var opensPlan = false
+    var scaleMarks: [CGPoint]?
     /// The first-open turntable; off for a still screenshot.
     var turntable = true
 
@@ -32,7 +37,9 @@ struct ModelViewerScreen: View {
     @State private var renaming: LibraryScan?
     @State private var deleting: LibraryScan?
     @State private var showsDetails = false
-    @State private var isEditing = false
+    /// The editor is open, starting with this tool.
+    @State private var editing: EditModel.Tool?
+    @State private var showsPlan = false
     @State private var isExporting = false
     @State private var showsARHint = false
     @State private var didTurntable = false
@@ -69,7 +76,8 @@ struct ModelViewerScreen: View {
             await model.load()
         }
         .onDisappear {
-            model?.close()
+            // «План» is pushed on top and draws this model.
+            if !showsPlan { model?.close() }
         }
         .onChange(of: model?.phase) { _, phase in
             guard phase == .ready, !didTurntable else { return }
@@ -77,6 +85,8 @@ struct ModelViewerScreen: View {
             if turntable, !reduceMotion { model?.camera.turntable() }
             if let model { Announcer.post(String(localized: summary(model))) }
             if opensExport, model?.item != nil { isExporting = true }
+            if opensPlan, model?.canPlan == true { showsPlan = true }
+            if scaleMarks != nil, model?.canEdit == true { editing = .scale }
             if aiCleanup != nil, model?.item != nil, aiText != nil, aiAvailability.showsAction {
                 let cleanup = openAI()
                 #if DEBUG || LIDARKA_INTERNAL
@@ -105,10 +115,10 @@ struct ModelViewerScreen: View {
                 ExportSheet(item: item, viewer: model)
             }
         }
-        .fullScreenCover(isPresented: $isEditing) {
+        .fullScreenCover(item: $editing) { tool in
             if let model, let item = model.item {
-                EditScreen(item: item, viewer: model) { saved in
-                    isEditing = false
+                EditScreen(item: item, viewer: model, tool: tool, marks: scaleMarks ?? []) { saved in
+                    editing = nil
                     if saved {
                         Task {
                             await model.load()
@@ -141,21 +151,31 @@ struct ModelViewerScreen: View {
         .navigationDestination(isPresented: $showsSupport) {
             SupportScreen()
         }
-        .alert(Text(ViewerL10n.arHintTitle), isPresented: $showsARHint) {
+        .navigationDestination(isPresented: $showsPlan) {
+            if let model {
+                PlanScreen(viewer: model)
+            }
+        }
+        .alert(Text(hasRealSize ? ViewerL10n.arHintTitle : ViewerL10n.sizeNotSet), isPresented: $showsARHint) {
+            if !hasRealSize {
+                Button { editing = .scale } label: { Text(ViewerL10n.setSize) }
+            }
             Button {
-                arHintShown = true
+                if hasRealSize { arHintShown = true }
                 openAR()
             } label: {
                 Text(ViewerL10n.openAR)
             }
             Button(role: .cancel) {} label: { Text(ViewerL10n.cancel) }
         } message: {
-            Text(ViewerL10n.arHintMessage)
+            Text(hasRealSize ? ViewerL10n.arHintMessage : ViewerL10n.arNoSizeMessage)
         }
         .scanEditPrompts(renaming: $renaming, deleting: $deleting) { dismiss() }
     }
 
     private var units: UnitsSetting { UnitsSetting(stored: unitsSetting) }
+
+    private var hasRealSize: Bool { model?.facts.hasRealSize != false }
 
     private var currentItem: LibraryScan? {
         library.item(id) ?? model?.item
@@ -234,8 +254,16 @@ struct ModelViewerScreen: View {
                     .padding(.top, Spacing.x2)
                 Spacer(minLength: 0)
                 HStack(alignment: .bottom, spacing: Spacing.x3) {
-                    InfoChip(facts: model.facts, units: units, isExpanded: Binding(
-                        get: { model.isInfoExpanded }, set: { model.isInfoExpanded = $0 }))
+                    VStack(alignment: .leading, spacing: Spacing.x2) {
+                        if !model.facts.hasRealSize, model.canEdit {
+                            Button { editing = .scale } label: {
+                                Label { Text(ViewerL10n.setSize) } icon: { Image(systemName: "ruler") }
+                            }
+                            .buttonStyle(GlassCapsuleButtonStyle())
+                        }
+                        InfoChip(facts: model.facts, units: units, isExpanded: Binding(
+                            get: { model.isInfoExpanded }, set: { model.isInfoExpanded = $0 }))
+                    }
                     Spacer(minLength: 0)
                     Button {
                         model.camera.reset(animated: !reduceMotion)
@@ -269,10 +297,13 @@ struct ModelViewerScreen: View {
             ActionBarItem(
                 id: "edit", title: Text(ViewerL10n.edit), systemImage: "crop", isEnabled: model.canEdit
             ) {
-                isEditing = true
+                editing = .crop
+            },
+            ActionBarItem(id: "plan", title: Text(PlanL10n.plan), systemImage: "ruler", isEnabled: model.canPlan) {
+                showsPlan = true
             },
             ActionBarItem(id: "ar", title: Text(verbatim: "AR"), systemImage: "arkit", isEnabled: model.canShowAR) {
-                if arHintShown { openAR() } else { showsARHint = true }
+                if arHintShown, hasRealSize { openAR() } else { showsARHint = true }
             },
         ]
         if let aiText, aiAvailability.showsAction {
@@ -366,12 +397,13 @@ struct ModelViewerScreen: View {
 
     private func summary(_ model: ViewerModel) -> LocalizedStringResource {
         let name = currentItem?.manifest.name ?? ""
-        let size = model.facts.dimensionsMillimetres.map { ScanFormat.dimensions($0, units: units) } ?? ""
+        let size = model.facts.dimensionsMillimetres.map { ScanFormat.dimensions($0, units: units) }
+            ?? (model.facts.hasRealSize ? "" : String(localized: ViewerL10n.sizeNotSet))
         return ViewerL10n.viewportSummary(name, size, String(localized: ViewerL10n.title(of: model.mode, pointCloud: model.isPointCloud)))
     }
 }
 
-/// The info chip (sheet 13): the size in the chosen units over «248 тис. ▲ · 86 МБ · ±2 мм»; for
+/// The info chip (sheet 13): the size in the chosen units («Розмір не задано» without a real one) over «248 тис. ▲ · 86 МБ · ±2 мм»; for
 /// Quick LiDAR, «Відповідність LiDAR ±4 мм» on a line below instead. A tap folds it to the size alone.
 struct InfoChip: View {
     let facts: ModelFacts
@@ -387,6 +419,10 @@ struct InfoChip: View {
             VStack(alignment: .leading, spacing: Spacing.x1) {
                 if let size = facts.dimensionsMillimetres {
                     Text(verbatim: ScanFormat.dimensions(size, units: units))
+                        .font(Typography.subheadlineEmphasized)
+                        .foregroundStyle(.token(.fgPrimary))
+                } else if !facts.hasRealSize {
+                    Text(ViewerL10n.sizeNotSet)
                         .font(Typography.subheadlineEmphasized)
                         .foregroundStyle(.token(.fgPrimary))
                 }

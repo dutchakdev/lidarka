@@ -6,9 +6,31 @@ How a scan becomes a model on iPhone or iPad (MVP step 4). Decisions and scope b
 
 - **The queue consists of scans with `processing` status.** The queue invents no state of its own — it reads scan manifests. FIFO order and launch counters are persisted in the journal at `Application Support/Processing/journal.json`. If the journal is deleted, the queue rebuilds from manifests.
 - **One job at a time.** `PhotogrammetrySession` runs at `.reduced` detail. Input is `capture/images`, `checkpointDirectory` is `capture/checkpoint`. Output writes to `models/on-device.usdz` (or `on-device-2.usdz` if the name is taken). For `Area` mode, object masking is disabled.
+- **Models from photos** (`photos` mode) go through the same queue: `capture/images` holds the picked photos instead of captured frames ([below](#from-photos)).
 - **The result** is added to the manifest as `ModelEntry(quality: on-device, pipelineVersion: oc-reduced-ios<major>)` with triangle count, dimensions in mm, and largest texture dimension. Status becomes `ready`.
 - **Quick LiDAR** normally arrives already with a model (`ready`). It enters the queue only after "Reprocess" in the library. If on-device finalization failed, the scan remains `captured` with failure `quick-lidar-finalize-failed`, and "Process" puts it in the queue. `ProcessingRunner` then hands it to `LidarReplayEngine`, which fuses `capture/lidar` from scratch on the CPU and writes the model using the same code as finalization (`pipelineVersion` `lidar-tsdf-1`).
 - **Nothing is lost.** On cancellation, error, or pause, raw frames remain untouched and any incomplete model file is deleted.
+
+## From photos
+
+"+" in the library → **Model from photos**: a model out of ordinary photos (photogrammetry), taken with any camera or drone.
+
+```mermaid
+flowchart LR
+  PK["Photos picker · Files<br/>(a folder too)"] --> IN["PhotoIntake<br/>copies, skips repeats<br/>and what is no picture"]
+  IN --> SC["scan, mode photos<br/>capture/images/photo-NNNN"]
+  SC --> Q["queue → PhotogrammetrySession"]
+  Q --> M["model, scale: unknown<br/>“Size not set”"]
+  M --> E["Align · Scale<br/>in the editor"]
+```
+
+- **Object or Place.** "Object" masks the background out. "Place" (a facade, a room, a plot of land) turns masking off and sets `ignoreBoundingBox`, so everything in the photos is kept, the sky too: crop it afterwards.
+- **How many.** At least 10; 20 or more give a better model; at most `PhotogrammetrySession.limits.maximumNumberOfInputImages`, which is up to the device.
+- **Which devices.** Only where `PhotogrammetrySession.isSupported`, asked at run time. The menu item is there on every device; where iOS can't do it, the sheet and "Device capabilities" say so.
+- **No size.** Photos alone don't tell how big a thing is: `ModelEntry.scale` is `unknown` until two points are given a real distance ([viewer-export](viewer-export.md#editing-a-new-version-not-an-overwrite)).
+- **Privacy.** The system picker needs no access to the library; the app gets only what was picked, copies it into the scan under names of its own and uploads nothing.
+
+Code: `App/Photos/` (sheet, intake, strings), `ScanCore/PhotoSet.swift` (counts, file types, names). `PhotogrammetrySession` reads only `.heic`, `.jpg`, `.jpeg` and `.png` from a folder, so HEIF is renamed and TIFF and DNG (ProRAW) become JPEG with their metadata. Spec: [2026-12-24-photos-and-plans](../specs/2026-12-24-photos-and-plans.md).
 
 ## States
 
@@ -171,6 +193,7 @@ A corrupted journal or one from a newer schema version is treated as empty; the 
 | What | Where | Command |
 |---|---|---|
 | Journal, pauses, codes, ETA, announcements, manifest transitions, USDZ | `Packages/LidarkaCore/Tests/ScanCoreTests/Processing*Tests.swift`, `USDZArchiveTests.swift` | `scripts/swift-linux.sh test` |
+| Photos to 3D: picking, repeats, limits, the queued scan | `Packages/LidarkaCore/Tests/ScanCoreTests/PhotoSetTests.swift`, `AppTests/PhotoImportTests.swift` | both commands |
 | Runner with fake engine: FIFO, failures, cancellation, thermals, Low Power Mode, background, post-launch recovery, idle timer; `unsupported` on Simulator | `AppTests/ProcessingRunnerTests.swift`, `AppTests/IdleTimerGuardTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 
 **On-device verification** (Simulator cannot exercise these):
@@ -180,4 +203,5 @@ A corrupted journal or one from a newer schema version is treated as empty; the 
 3. Stop the task from the Live Activity: the scan stays queued and resumes from its checkpoint once the app is reopened.
 4. Kill the app during foreground processing: on relaunch, `"Resumed from N%"` appears.
 5. Enable Low Power Mode: job pauses with `"Continue anyway"`.
-6. Logs: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — check whether the system granted the task and whether GPU was included.
+6. From photos: 50, 100 and 200 photos of an object; a facade and a room as "Place": time, memory, heat. Set the size by two points, then compare another distance with a tape.
+7. Logs: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — check whether the system granted the task and whether GPU was included.

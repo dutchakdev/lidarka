@@ -61,18 +61,18 @@ struct SupportersTests {
             #expect(!en.items(stage).isEmpty, "\(stage)")
             #expect(en.items(stage).map(\.id) == uk.items(stage).map(\.id), "\(stage)")
         }
-        // The content of docs/02-product-plan.md (2026-12-06), with AI cleanup in this release.
-        #expect(en.items(.now).map(\.title) == ["Lidarka 1.0", "AI cleanup, early access"])
+        // The content of docs/02-product-plan.md (2026-12-24), with AI cleanup in this release.
+        #expect(en.items(.now).map(\.title) == ["Lidarka 1.0", "Models from photos and plans", "AI cleanup, early access"])
         #expect(en.items(.next).map(\.title) == ["Rooms", "Measure", "Mac companion"])
         #expect(en.items(.later).map(\.title) == ["AI tools for models"])
-        #expect(uk.items(.now).map(\.title) == ["Lidarka 1.0", "AI-обробка, ранній доступ"])
+        #expect(uk.items(.now).map(\.title) == ["Lidarka 1.0", "Моделі з фото і плани", "AI-обробка, ранній доступ"])
 
         // A release without it: the plan says it is being tested.
         let off = ReleaseScope(roomMode: false, macApp: false, aiProcessing: false)
         let enOff = try #require(RoadmapScreen.bundled(language: "en", scope: off))
         let ukOff = try #require(RoadmapScreen.bundled(language: "uk", scope: off))
-        #expect(enOff.items(.now).map(\.title) == ["Lidarka 1.0", "On-device AI, experimental"])
-        #expect(ukOff.items(.now).map(\.title) == ["Lidarka 1.0", "AI на пристрої, експериментально"])
+        #expect(enOff.items(.now).map(\.title) == ["Lidarka 1.0", "Models from photos and plans", "On-device AI, experimental"])
+        #expect(ukOff.items(.now).map(\.title) == ["Lidarka 1.0", "Моделі з фото і плани", "AI на пристрої, експериментально"])
         #expect(enOff.items(.now).map(\.id) == ukOff.items(.now).map(\.id))
     }
 

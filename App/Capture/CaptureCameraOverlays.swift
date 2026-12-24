@@ -331,7 +331,7 @@ struct CaptureModeCard: View {
         switch mode {
         case .area: ["tree", "leaf", "square.split.2x2"]
         case .quickLidar: ["sofa", "figure.stand", "car"]
-        case .object, .room: ["mug", "cube", "paintbrush.pointed"]
+        case .object, .room, .photos: ["mug", "cube", "paintbrush.pointed"]
         }
     }
 }

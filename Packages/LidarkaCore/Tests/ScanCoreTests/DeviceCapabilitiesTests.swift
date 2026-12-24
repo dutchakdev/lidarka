@@ -32,7 +32,7 @@ struct DeviceCapabilitiesTests {
     /// cleanup is in while its iPhone gate holds (docs/release/1.0-plan.md, G2).
     @Test func thisReleaseHasNoRoomsAndNoMacApp() {
         #expect(ReleaseScope.current == ReleaseScope(roomMode: false, macApp: false, aiProcessing: true))
-        #expect(ReleaseScope.current.listedModes == [.object, .quickLidar, .area])
+        #expect(ReleaseScope.current.listedModes == [.object, .quickLidar, .area, .photos])
         #expect(ReleaseScope.everything.listedModes == CaptureMode.allCases)
         #expect(Self.iPhoneProWithLiDAR.availability(of: .room) == .unavailable(.notInRelease))
         #expect(Self.iPadPro2020.availability(of: .object) == .unavailable(.noObjectCapture))
@@ -88,7 +88,7 @@ struct DeviceCapabilitiesTests {
     }
 
     @Test func limitedTierCapturesNothing() {
-        for mode in CaptureMode.allCases {
+        for mode in CaptureMode.allCases where mode != .photos {
             #expect(Self.iPhoneWithoutLiDAR.availability(of: mode) == .unavailable(.noLiDAR))
             #expect(Self.iPhoneWithoutLiDAR.availability(of: mode, in: .everything) == .unavailable(.noLiDAR))
         }

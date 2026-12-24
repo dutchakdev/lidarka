@@ -16,6 +16,14 @@ struct AppStart: Equatable {
     var export: UUID?
     /// The viewer of this scan opens «AI-обробка» as soon as its model is shown.
     var aiCleanup: AICleanupStart?
+    /// The viewer of this scan opens «План» as soon as its model is shown.
+    var plan: UUID?
+    /// The viewer of this scan opens the editor's «Масштаб» with points marked at these places (shares
+    /// of the view's width and height).
+    var scale: UUID?
+    var scaleMarks: [CGPoint] = []
+    /// «Модель із фото» is open at launch, with these photos picked.
+    var photos: [URL]?
     /// The viewer turns the model once when it first shows it (S16); a still start for screenshots.
     var turntable = true
 }

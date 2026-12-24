@@ -29,7 +29,8 @@ struct AppReviewTests {
         #expect(Self.noLiDAR.tier == .limited)
         for mode in ReleaseScope.current.listedModes {
             let availability = Self.noLiDAR.availability(of: mode)
-            #expect(availability == .unavailable(.noLiDAR), "\(mode)")
+            // Photos need no LiDAR, only a device iOS reconstructs on: this one isn't.
+            #expect(availability == .unavailable(mode == .photos ? .noPhotogrammetry : .noLiDAR), "\(mode)")
             #expect(availability.explanation != nil, "\(mode)")
         }
         // What the device can do instead, in plain words, in both languages.
@@ -42,8 +43,8 @@ struct AppReviewTests {
 
     /// The empty library offers the demo on every device; without LiDAR, import first.
     @Test func everyEmptyLibraryOffersTheDemo() {
-        #expect(LibraryEmptyAction.offered(canScan: false) == [.importModel, .tryTheViewer])
-        #expect(LibraryEmptyAction.offered(canScan: true) == [.tryTheViewer])
+        #expect(LibraryEmptyAction.offered(canScan: false, photos: false) == [.importModel, .tryTheViewer])
+        #expect(LibraryEmptyAction.offered(canScan: true, photos: true) == [.fromPhotos, .tryTheViewer])
         #expect(Self.uk(ViewerL10n.tryTheViewer) == "Спробуй переглядач")
     }
 

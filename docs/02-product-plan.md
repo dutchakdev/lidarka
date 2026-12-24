@@ -41,6 +41,7 @@ We don't compete on price, because ours is zero. Anyone who wants to support the
 | **Object** (primary) | objects 5 cm – 1 m | RealityKit Object Capture: guided capture, flip passes for the bottom, LiDAR scale | on-device `.reduced` → optionally Mac `.full/.raw` |
 | **Quick LiDAR** | large objects, furniture, people, cars, scenes; **fallback for all LiDAR devices** | custom Metal pipeline: ARKit depth + poses → TSDF fusion → mesh → texture baked from keyframes | on-device, real-time |
 | **Area** | terrain, tree trunks, walls, surface patches | Object Capture area mode (no bounding box) | same as Object |
+| **From photos** (1.1) | things and places photographed with any camera or drone, old shots | photogrammetry: `PhotogrammetrySession` on picked photos; size set by two points | on-device `.reduced`, only where iOS supports it |
 | **Room** | rooms, apartment, floor plan | RoomPlan (parametric) + parallel LiDAR mesh and frames in the same `ARSession` | on-device |
 | **Splat** (v2) | photorealistic scenes for viewing and sharing | frames + poses → 3DGS training (Metal) | on-device or on Mac |
 | **TrueDepth** (later) | faces, small objects up close | front-facing depth camera | on-device |
@@ -92,6 +93,13 @@ All LiDAR hardware supports iOS/iPadOS 26: iPhone 12 Pro+ and iPad Pro 2020+. iO
 - **Bundled demo model** (≤ 2 MB): so users can immediately try the Viewer and Export, including on non-LiDAR devices and during App Review.
 - **Localization:** UK + EN. **Accessibility:** VoiceOver, Dynamic Type, haptics.
 
+### 1.1 — photos, real size, plans
+- **Model from photos** (photogrammetry), an object or a place, on the device.
+- **Scale by two points** and a tape reading; **align** by three points on the floor.
+- **Plan** of any model: top, front, side, cut, dimensions; PDF to scale, PNG, DXF.
+
+Spec: [2026-12-24-photos-and-plans](specs/2026-12-24-photos-and-plans.md).
+
 ### Post-1.0
 - **Room:** RoomPlan + textured mesh, floor plan (PNG/PDF/DXF), dimensions.
 - **Area:** area mode.
@@ -111,7 +119,7 @@ All LiDAR hardware supports iOS/iPadOS 26: iPhone 12 Pro+ and iPad Pro 2020+. iO
 ### v2
 - **Splat mode:** 3DGS training on-device (Metal; PocketGS research shows ~4 min on iPhone 15) and on Mac. Export to SPZ / PLY / glTF `KHR_gaussian_splatting`.
 - **Hybrid:** splat + mesh from a single pass.
-- **Photo mode for Tier C** (iPhones without LiDAR): scale by reference.
+- **Photo mode for Tier C** (iPhones without LiDAR): photos to 3D shipped in 1.1 only where `PhotogrammetrySession` runs; elsewhere it needs a pipeline of our own.
 - **TrueDepth mode.**
 - visionOS viewer (same RealityKit code).
 
@@ -368,7 +376,7 @@ flowchart LR
 |---|---|
 | **Hall of Fame** (owner, 2026-12-11): supporters listed in credits in Settings, each with their tier mark (PATRON ♥ … MAGNATE ♥); a place in it is for life, like the purchase | Local-first, no backend: the list has to come from the owner, not from the app. Opt-in only (a supporter sends the name to show, from the app's mail composer, as "Suggest a feature" does); the owner checks the purchase and adds the name to a list that ships with an update or is read from the website (a static file: no data collected, P3). Moderation of names; removal on request. |
 | **Quick plan** (owner, 2026-12-14): rough out a room layout in minutes and take it away as 3D or CAD; proposed as the core of the **Room** mode | [Quick plan](#quick-plan) below. |
-| **Scale by two points** (2026-12-14): tap two points on the model and type the real distance | Already in the design (S17), but the app scales only by the overall size along X, Y, or Z, which is awkward for a room or a part standing at an angle. Small, independent of the Room mode: the first candidate after 1.0. |
+| **Scale by two points** (2026-12-14): tap two points on the model and type the real distance | ✅ Built for 1.1 ([spec](specs/2026-12-24-photos-and-plans.md)). |
 | **Tape checks** (2026-12-14): "Check accuracy → Calibrate scale" (S18) with readings held out | Some tape readings set the scale, the others only check it; the scale changes only if the checks get better. A single bad spot (drift) is shown as such and not "fixed" by scaling the whole scan. Goes with scale by two points. |
 | **Honest accuracy report** (2026-12-14): two numbers instead of one | Today's `accuracyMillimetres` is how closely the model follows the LiDAR data, so camera drift does not show in it. The report (§6) has to keep it apart from the error against real measurements, which only tape checks give. |
 | **Wall-to-wall distance** (2026-12-14) for Measure and Room | Split the two facing walls into patches of about 200 mm, take the median of the distances between facing patches, and show the spread: steadier than two points placed by finger. |
@@ -389,7 +397,7 @@ flowchart LR
 
 1. **Rough out.** Walk the room and RoomPlan finds walls, doors, and windows, or draw by hand. Drawing needs no LiDAR, so Tier C devices get something to make, not only view, import, and export.
 2. **Correct.** Drag a wall, type a tape reading, move a door or a window.
-3. **Take away.** DXF needs a new writer; the 3D formats go through the existing ones.
+3. **Take away.** DXF goes through the writer made for plans in 1.1 (`DXFWriter`), the 3D formats through the existing ones.
 
 - **Proposed first version:** one room, walls at any angle, doors, windows, ceiling height; no furniture. Start with the walk, then drawing by hand in the same editor.
 - **Later:** several rooms; a draft from an existing scan (`SpacePlanes` already finds its walls). IFC/RVT stay out until v2.

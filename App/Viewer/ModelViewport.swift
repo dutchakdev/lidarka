@@ -33,9 +33,10 @@ final class ViewerScene {
         fitClipping(to: visual.bounds)
     }
 
-    /// Moves the shadow to the model's new floor (after an edit).
+    /// Moves the shadow to the model's new floor (after an edit), and the clipping planes to its size.
     func updateShadow() async {
         guard let visual else { return }
+        fitClipping(to: visual.bounds)
         stage.children.first { $0.name == "shadow" }?.removeFromParent()
         if let plane = await SceneFactory.contactShadow(under: visual.bounds) {
             stage.addChild(plane)
@@ -57,13 +58,15 @@ final class ViewerScene {
 
 /// The 3D view: RealityKit with a virtual camera that `OrbitCamera` drives, under UIKit gestures
 /// (one finger orbits, two fingers pan, pinch zooms, double tap focuses the point under the
-/// finger). VoiceOver reads `accessibilitySummary` and can turn, zoom and reset.
+/// finger, a tap goes to `onTap`). VoiceOver reads `accessibilitySummary` and can turn, zoom and reset.
 struct ModelViewport: View {
     let scene: ViewerScene
     let camera: OrbitCamera
     let accessibilitySummary: Text
     /// The point on the model under a screen point, for the double tap; nil = reset the view.
     var hitTest: ((CGPoint) -> SIMD3<Float>?)?
+    /// A single tap (view coordinates): the editor marks points with it. nil = taps do nothing.
+    var onTap: ((CGPoint) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -74,13 +77,13 @@ struct ModelViewport: View {
                 content.add(scene.root)
             }
             .overlay {
-                OrbitGestureView(camera: camera) { point in
+                OrbitGestureView(camera: camera, onDoubleTap: { point in
                     if let target = hitTest?(point) {
                         camera.focus(on: target, animated: !reduceMotion)
                     } else {
                         camera.reset(animated: !reduceMotion)
                     }
-                }
+                }, onTap: onTap)
             }
             .onAppear {
                 camera.viewSize = proxy.size
@@ -111,9 +114,10 @@ struct ModelViewport: View {
 private struct OrbitGestureView: UIViewRepresentable {
     let camera: OrbitCamera
     let onDoubleTap: (CGPoint) -> Void
+    let onTap: ((CGPoint) -> Void)?
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(camera: camera, onDoubleTap: onDoubleTap)
+        Coordinator(camera: camera, onDoubleTap: onDoubleTap, onTap: onTap)
     }
 
     func makeUIView(context: Context) -> TouchView {
@@ -130,7 +134,11 @@ private struct OrbitGestureView: UIViewRepresentable {
         let pinch = UIPinchGestureRecognizer(target: coordinator, action: #selector(Coordinator.pinch(_:)))
         let doubleTap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.doubleTap(_:)))
         doubleTap.numberOfTapsRequired = 2
-        for recognizer in [orbit, pan, pinch, doubleTap] as [UIGestureRecognizer] {
+        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tap(_:)))
+        tap.require(toFail: doubleTap)
+        tap.isEnabled = onTap != nil
+        coordinator.tapRecognizer = tap
+        for recognizer in [orbit, pan, pinch, doubleTap, tap] as [UIGestureRecognizer] {
             recognizer.delegate = coordinator
             view.addGestureRecognizer(recognizer)
         }
@@ -140,6 +148,8 @@ private struct OrbitGestureView: UIViewRepresentable {
     func updateUIView(_ view: TouchView, context: Context) {
         context.coordinator.camera = camera
         context.coordinator.onDoubleTap = onDoubleTap
+        context.coordinator.onTap = onTap
+        context.coordinator.tapRecognizer?.isEnabled = onTap != nil
     }
 
     final class TouchView: UIView {
@@ -155,11 +165,14 @@ private struct OrbitGestureView: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var camera: OrbitCamera
         var onDoubleTap: (CGPoint) -> Void
+        var onTap: ((CGPoint) -> Void)?
+        weak var tapRecognizer: UITapGestureRecognizer?
         private var lastScale: CGFloat = 1
 
-        init(camera: OrbitCamera, onDoubleTap: @escaping (CGPoint) -> Void) {
+        init(camera: OrbitCamera, onDoubleTap: @escaping (CGPoint) -> Void, onTap: ((CGPoint) -> Void)?) {
             self.camera = camera
             self.onDoubleTap = onDoubleTap
+            self.onTap = onTap
         }
 
         @objc func orbit(_ recognizer: UIPanGestureRecognizer) {
@@ -188,6 +201,10 @@ private struct OrbitGestureView: UIViewRepresentable {
 
         @objc func doubleTap(_ recognizer: UITapGestureRecognizer) {
             onDoubleTap(recognizer.location(in: recognizer.view))
+        }
+
+        @objc func tap(_ recognizer: UITapGestureRecognizer) {
+            onTap?(recognizer.location(in: recognizer.view))
         }
 
         func gestureRecognizer(

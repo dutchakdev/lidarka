@@ -40,6 +40,9 @@ struct ScreenshotFixtureTests {
             == ScreenshotFixture.Request(appearance: .dark, route: .support))
         #expect(ScreenshotFixture.start(for: .processing).path == [.processing])
         #expect(ScreenshotFixture.start(for: .onboarding3).onboardingPage == 2)
+        #expect(ScreenshotFixture.start(for: .plan).plan == FixtureLibrary.roomID)
+        #expect(ScreenshotFixture.start(for: .scale).scale == vase && ScreenshotFixture.start(for: .scale).scaleMarks.count == 2)
+        #expect(ScreenshotFixture.start(for: .unsized).path == [.viewer(FixtureLibrary.fromPhotos.id)])
         let turning = ScreenshotFixture.Route.allCases.filter { ScreenshotFixture.start(for: $0).turntable }
         #expect(turning.isEmpty)
     }

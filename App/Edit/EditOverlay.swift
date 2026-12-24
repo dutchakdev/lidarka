@@ -54,7 +54,9 @@ enum CropFace: String, CaseIterable, Identifiable {
 
 /// What the editor draws over the model (sheet 14): the crop box (hidden edges dashed) with a
 /// handle on each face turned to the camera — a grip in the axis colour, an arrow, the axis letter
-/// on a disc, dragged along its axis — or the floor plane. Orbiting brings the other faces round.
+/// on a disc, dragged along its axis — or the floor plane, or the points marked for «Вирівняти» and
+/// «Масштаб» (S18: two points, the line between them and its length). Orbiting brings the other faces
+/// round.
 /// Positions come from the same projection as the RealityKit camera, so they sit on the model.
 struct EditOverlay: View {
     let model: EditModel
@@ -77,6 +79,19 @@ struct EditOverlay: View {
                     handle(face, projection: projection)
                 }
             }
+            if let distance = model.pointDistance, model.hasRealSize, drawing.points.count == 2 {
+                let (a, b) = (drawing.points[0], drawing.points[1])
+                Text(verbatim: ViewerFormat.length(millimetres: distance, units: units, extraDigits: 1))
+                    .font(Typography.headline.monospacedDigit())
+                    .foregroundStyle(.token(.fgPrimary))
+                    .padding(.horizontal, Spacing.x3)
+                    .padding(.vertical, Spacing.x2)
+                    .glassPanel(in: .capsule)
+                    .fixedSize()
+                    .position(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - Spacing.x8)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -91,12 +106,17 @@ struct EditOverlay: View {
         /// From the face's grip to its badge.
         var arrows: [(from: CGPoint, to: CGPoint, color: Color)] = []
         var floor: [CGPoint] = []
+        /// Marked points, joined in order; three make a filled triangle.
+        var points: [CGPoint] = []
         var lineColor = Color(.fgPrimary, theme: .capture)
         var floorColor = Color(.axisY, theme: .capture)
+        var pointColor = Color(.accent, theme: .capture)
+        var coreColor = Color(.bgCapture, theme: .capture)
 
         static let badgeRadius: CGFloat = 12
         static let gripLength: CGFloat = 22
         static let gripWidth: CGFloat = 9
+        static let pointRadius: CGFloat = 7
 
         func draw(in context: inout GraphicsContext) {
             var solid = Path()
@@ -144,6 +164,29 @@ struct EditOverlay: View {
                 context.fill(plane, with: .color(floorColor.opacity(0.28)))
                 context.stroke(plane, with: .color(floorColor), lineWidth: 1.5)
             }
+            drawPoints(in: &context)
+        }
+
+        /// The marks: discs in the accent with a dark core, so they read on light and dark models.
+        private func drawPoints(in context: inout GraphicsContext) {
+            if points.count > 1 {
+                var line = Path()
+                line.addLines(points)
+                if points.count == 3 {
+                    line.closeSubpath()
+                    context.fill(line, with: .color(floorColor.opacity(0.28)))
+                }
+                context.stroke(line, with: .color(coreColor.opacity(0.6)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                context.stroke(line, with: .color(lineColor), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+            for point in points {
+                let disc = { (radius: CGFloat) in
+                    Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2))
+                }
+                context.fill(disc(Self.pointRadius + 2), with: .color(coreColor))
+                context.fill(disc(Self.pointRadius), with: .color(pointColor))
+                context.fill(disc(2), with: .color(coreColor))
+            }
         }
     }
 
@@ -175,6 +218,10 @@ struct EditOverlay: View {
                 SIMD3(bounds.max.x + margin.x, y, bounds.max.z + margin.z),
                 SIMD3(bounds.min.x - margin.x, y, bounds.max.z + margin.z),
             ].compactMap { projection.project($0) }
+        case .align:
+            drawing.points = model.points.compactMap { projection.project($0) }
+        case .scale where model.scaleMethod == .points:
+            drawing.points = model.points.compactMap { projection.project($0) }
         case .scale:
             drawing.edges = edges(of: model.bounds, projection: projection)
             drawing.dashed = true
@@ -220,8 +267,8 @@ struct EditOverlay: View {
                 .gesture(drag(face, projection: projection))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(ViewerL10n.title(of: face)))
-                .accessibilityValue(Text(verbatim: ViewerFormat.length(
-                    millimetres: Double(box.size[face.axis.rawValue]) * 1_000, units: units)))
+                .accessibilityValue(Text(verbatim: model.measure(
+                    box.size[face.axis.rawValue], of: model.bounds.size[face.axis.rawValue], units: units)))
                 .accessibilityHint(Text(ViewerL10n.cropHandleHint))
                 .accessibilityAdjustableAction { direction in
                     let step = max(model.bounds.size[face.axis.rawValue] * 0.05, 0.001)

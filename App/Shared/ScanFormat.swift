@@ -101,13 +101,14 @@ extension CaptureMode {
         return self == .quickLidar ? .lidarAgreement : nil
     }
 
-    /// The library's filter chips (sheet 3): Об'єкти · Великі · Ділянки · Приміщення.
+    /// The library's filter chips (sheet 3): Об'єкти · Великі · Ділянки · Приміщення · Із фото.
     var filterTitle: LocalizedStringResource {
         switch self {
         case .object: "Objects"
         case .quickLidar: "Large"
         case .area: "Areas"
         case .room: "Rooms"
+        case .photos: "From photos"
         }
     }
 }

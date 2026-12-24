@@ -8,6 +8,9 @@ public struct DeviceCapabilities: Equatable, Sendable {
     public var supportsObjectCapture: Bool
     /// `RoomCaptureSession.isSupported`.
     public var supportsRoomPlan: Bool
+    /// `PhotogrammetrySession.isSupported`: photos can become a model here. Apple ties it to the
+    /// same devices as Object Capture; asked separately, so the app follows if that changes.
+    public var supportsPhotogrammetry: Bool
     /// RealityKit's native Gaussian splat rendering (iOS 27, Apple7 GPU family or newer).
     public var supportsNativeSplatRendering: Bool
 
@@ -15,12 +18,14 @@ public struct DeviceCapabilities: Equatable, Sendable {
         hasLiDAR: Bool,
         supportsObjectCapture: Bool,
         supportsRoomPlan: Bool,
-        supportsNativeSplatRendering: Bool
+        supportsNativeSplatRendering: Bool,
+        supportsPhotogrammetry: Bool? = nil
     ) {
         self.hasLiDAR = hasLiDAR
         self.supportsObjectCapture = supportsObjectCapture
         self.supportsRoomPlan = supportsRoomPlan
         self.supportsNativeSplatRendering = supportsNativeSplatRendering
+        self.supportsPhotogrammetry = supportsPhotogrammetry ?? supportsObjectCapture
     }
 
     /// The device tier (product plan §5).
@@ -31,8 +36,12 @@ public struct DeviceCapabilities: Equatable, Sendable {
 
     /// Whether a capture mode can be used on this device, and how, in this release (`ReleaseScope`).
     public func availability(of mode: CaptureMode, in scope: ReleaseScope = .current) -> ModeAvailability {
+        // Photos come from any camera: the device only has to reconstruct them.
+        if mode == .photos { return supportsPhotogrammetry ? .available : .unavailable(.noPhotogrammetry) }
         guard hasLiDAR else { return .unavailable(.noLiDAR) }
         switch mode {
+        case .photos:
+            return .available
         case .quickLidar:
             return .available
         case .object, .area:
@@ -70,6 +79,8 @@ public enum ModeAvailability: Equatable, Sendable {
         case noRoomPlan = "no-roomplan"
         /// LiDAR without Object Capture (A12Z) while there is no Mac app to process its captures.
         case noObjectCapture = "no-object-capture"
+        /// The device can't turn photos into a model (`PhotogrammetrySession`).
+        case noPhotogrammetry = "no-photogrammetry"
         /// The mode is not in this release (`ReleaseScope`): it is never listed.
         case notInRelease = "not-in-release"
     }

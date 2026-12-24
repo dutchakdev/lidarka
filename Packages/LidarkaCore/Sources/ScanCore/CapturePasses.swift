@@ -183,7 +183,7 @@ public enum CaptureProgress {
         switch mode {
         case .object:
             return nil
-        case .area, .quickLidar, .room:
+        case .area, .quickLidar, .room, .photos:
             guard maximumShots > 0 else { return 0 }
             return min(max(Double(totalShots) / Double(maximumShots), 0), 1)
         }

@@ -1,6 +1,6 @@
 # Viewer, Edit, Export, AR, and Import (MVP step 5)
 
-How screens S16 (Viewer), S17 (basic editing), S20 (Export), S21 (AR), S28 (Import), and S25 ("Third-party licenses") work. Design decisions and the implementation plan are in the [spec](../specs/2026-12-05-viewer-export.md). File formats and presets are covered in [export-formats.md](export-formats.md), and mesh operations in [mesh-editing.md](mesh-editing.md).
+How screens S16 (Viewer), S17 (editing), "Plan", S20 (Export), S21 (AR), S28 (Import), and S25 ("Third-party licenses") work. Design decisions and the implementation plan are in the [spec](../specs/2026-12-05-viewer-export.md). File formats and presets are covered in [export-formats.md](export-formats.md), and mesh operations in [mesh-editing.md](mesh-editing.md).
 
 ## Screens
 
@@ -12,6 +12,9 @@ flowchart TD
   IMP --> V
   DEMO --> V
   V -->|Edit| E["S17 Edit<br/>(full screen)"]
+  V -->|Plan| PL["Plan<br/>(push)"]
+  PL -->|"Calibration: two points"| E
+  PL -->|"Export plan"| SH
   V -->|AR| AR["S21 AR Quick Look<br/>true scale"]
   V -->|Export| X["S20 Export (sheet)"]
   V -->|"… › Details"| DET["S05 Details (sheet)"]
@@ -23,8 +26,9 @@ flowchart TD
 
 | Screen | Capabilities | Code |
 |---|---|---|
-| **S16 Viewer** | Orbit (1 finger), zoom (pinch), pan (2 fingers), double-tap focuses on the hit point on the model (or resets the view outside the model), "Reset view" button, turntable animation on entry (disabled with Reduce Motion). Display modes: "Texture" / "Clay" / "Wireframe"; for point clouds — "Colours" / "Clay". Info chip: dimensions in the user's units, expanding on tap to triangle (or point) count, file size, and for Quick LiDAR a dedicated line "Matches LiDAR within ±N mm" (see [app-structure](app-structure.md#matches-lidar)). Toolbar: "Edit", "AR", "Export". Title is the scan name; subtitle is the quality ("Maximum · Mac", "Imported · OBJ", "Demo", plus "edited" after an edit). "…" menu: rename, details, delete | `App/Viewer/` |
-| **S17 Edit** | "Crop": bounding box (occluded edges dashed) with handles on camera-facing faces: an axis-colored grip bar, arrow, and X/Y/Z disc label. Drag along the axis or adjust via VoiceOver (±5%); rotate the model to reach opposite faces. "Floor": automatic detection (`FloorDetector`), cut-height slider, "Remove floor". "Scale": axis + new size, scaling the other axes proportionally. Undo / redo. "Done" saves a **new** model version while keeping the original intact | `App/Edit/` |
+| **S16 Viewer** | Orbit (1 finger), zoom (pinch), pan (2 fingers), double-tap focuses on the hit point on the model (or resets the view outside the model), "Reset view" button, turntable animation on entry (disabled with Reduce Motion). Display modes: "Texture" / "Clay" / "Wireframe"; for point clouds — "Colours" / "Clay". Info chip: dimensions in the user's units, expanding on tap to triangle (or point) count, file size, and for Quick LiDAR a dedicated line "Matches LiDAR within ±N mm" (see [app-structure](app-structure.md#matches-lidar)). Without a real size (a model from photos) the chip reads "Size not set" and a "Set size" button above it opens the editor's "Scale". Toolbar: "Edit", "Plan", "AR", "Export". Title is the scan name; subtitle is the quality ("Maximum · Mac", "Imported · OBJ", "Demo", plus "edited" after an edit). "…" menu: rename, details, delete | `App/Viewer/` |
+| **S17 Edit** | "Crop": bounding box (occluded edges dashed) with handles on camera-facing faces: an axis-colored grip bar, arrow, and X/Y/Z disc label. Drag along the axis or adjust via VoiceOver (±5%); rotate the model to reach opposite faces. "Floor": automatic detection (`FloorDetector`), cut-height slider, "Remove floor". "Align": tap three points on the floor and it becomes level, or turn the model by 90°. "Scale": tap two points and enter the distance a tape shows between them (the distance on screen doubles as a ruler), or "Whole model": axis + new size; the other axes follow proportionally. Undo / redo. "Done" saves a **new** model version while keeping the original intact | `App/Edit/` |
+| **Plan** | A drawing of any mesh from above, the front or the side: the outline, the overall dimensions, the model's own picture (on/off). "Cut" draws a section at a chosen height: a storey opens cut at 1.2 m, and a cut line that closes round a room adds the floor area. PDF on A4 to a standard scale, PNG, DXF ([below](#plan)) | `App/Plan/` |
 | **S20 Export** | Two pages in one sheet. **"Export"**: four presets in a 2 × 2 grid (initial selection from `export.preset`), full-width "Raw data" card, "Advanced ⌄" row, size summary at the bottom ("USDZ 18.4 MB · GLB 16.9 MB", "1:1, mm"), "Share" button, and folder button → "Files" (individual files). **"Advanced"**: format, detail slider with live "N ▲ · M MB", texture 1K/2K/4K/Orig. (disabled when the format carries no texture), units, up axis, center at origin, filename with extension; "Share · N MB" at the bottom; "⌄" in the header returns to presets. Sharing OBJ bundles OBJ + MTL + texture into a single ZIP. "Raw data" streams frames into a ZIP with progress. "3D printing" repairs a copy for STL and 3MF and displays one status line: `"The model is closed and ready to print."` or `"N holes left — the slicer may not print it"` with a hint ([export-formats § Print](export-formats.md#printing-watertight-model-printrepair)) | `App/Export/` |
 | **S21 AR** | AR Quick Look with `allowsContentScaling = false` (model locked to true scale). Before first launch, shows a "True scale" hint. Available for USDZ meshes | `App/Viewer/ARQuickLook.swift` |
 | **S28 Import** | USDZ, OBJ (standalone or ZIP with MTL and textures), GLB, PLY (mesh or point cloud), STL. Progress card showing format and texture count; error card ("Format not supported", "No model in the archive", "Not supported yet: Draco", "Couldn't read the file"). Opens Viewer automatically after import | `App/Import/` |
@@ -44,6 +48,8 @@ flowchart LR
   O -->|Model I/O| TM
   G -->|"MeshCore readers"| TM
   TM -->|"SceneFactory: MeshDescriptor"| RK
+  TM --> PM["PlanMaker<br/>ModelPlan"]
+  PM -->|"PlanSheet · DXFWriter"| PF["PDF · PNG · DXF"]
   RK --> VP["ModelViewport<br/>RealityView · orbit camera"]
   TM --> ED["EditModel<br/>MeshEdit + EditHistory"]
   ED -->|"USDZWriter → addModel"| NEW["models/&lt;quality&gt;-N.usdz<br/>pipelineVersion …+edit"]
@@ -96,7 +102,7 @@ sequenceDiagram
   participant E as EditModel
   participant H as EditHistory
   participant L as ScanLibrary
-  U->>E: crop / floor / scale
+  U->>E: crop / floor / align / scale
   E->>H: push(MeshEdit)
   E->>E: history.apply(to: source).compacted() — background
   U->>E: Undo / Redo
@@ -110,10 +116,42 @@ sequenceDiagram
 - The source mesh is never mutated: every edit replays from the original mesh.
 - Any cut that leaves no geometry is rejected and displays `"Nothing would be left"`.
 - The new model becomes the current one (`currentModel` in `scan.json`), so Library, Viewer, and Export pick it up automatically; earlier versions remain available under Details › Model versions ([ai-cleanup](ai-cleanup.md#model-versions)). Dimensions and triangle count are recomputed, and accuracy is multiplied by the scale factor. The `+edit` suffix is appended at most once.
+- **Real size.** `ModelEntry.scale` is `unknown` for a model from photos: nothing in the app shows millimetres for it (viewer, details, export, AR, plan). Scaling by two points or by the whole model's size makes it `reference`; cropping, floor removal and turning keep what it was. LiDAR scans and imports have no `scale` field and count as real, so older manifests read as before.
+- **Points.** A tap casts the ray of `OrbitProjection` onto the mesh (`MeshRaycast`). When all points are placed, another tap moves the nearest one. Three points almost on one line are refused.
+
+## Plan
+
+```mermaid
+flowchart LR
+  M["TriangleMesh"] --> Y["PlanMaker<br/>walls turned square to the sheet"]
+  Y --> R["orthographic picture<br/>+ outline"]
+  Y --> C["cut line<br/>+ floor area"]
+  R --> D["ModelPlan"]
+  C --> D
+  D --> P["PDF · A4, 1:N"]
+  D --> G["PNG · 3000 px"]
+  D --> X["DXF R12 · 1 unit = 1 mm"]
+```
+
+- **Works on any mesh:** a scan, a model from photos, an import. Point clouds have no surface to cut, so "Plan" is disabled for them.
+- **Squared up.** `PlanMaker` finds the walls' main direction and turns the model to it; a round object stays as it is.
+- **Cut.** What is above the cut is gone, the cut line is drawn thick. A model that is as tall as a storey opens cut at 1.2 m from above; without a real size there is no such guess, and the cut is shown in percent.
+- **Floor area** appears only when the cut line closes round at least half of the drawing (the inner face of the walls). An open doorway or a gap in the scan means no number rather than a wrong one.
+- **PDF** picks the largest standard scale that fits A4 (1:1 … 1:10000), in portrait or landscape, and prints it with the name, the view, the date and the dimensions. Print it at 100%.
+- **DXF** has the layers `SECTION`, `OUTLINE` and `DIMENSIONS`. Without a real size the file says `SIZE NOT SET`, the PDF has no scale, and no format states dimensions.
+- **Accuracy** is the model's: a plan of a scan is as good as the scan. The card "Calibration" leads to the two-point scale: measure one long distance with a tape and correct it.
+
+| File | Contents |
+|---|---|
+| `MeshCore/PlanGeometry.swift`, `ModelPlan.swift` | cut lines, outline, squaring up, the orthographic picture |
+| `MeshCore/PlanSheet.swift` | page, margins and scale of the PDF |
+| `MeshCore/DXFWriter.swift` | DXF R12 |
+| `App/Plan/` | screen, drawing (one renderer for the screen, PDF and PNG), files |
 
 ## Strings and accessibility
 
 - All step 5 copy lives in a dedicated `Viewer` String Catalog (`App/Viewer/Viewer.xcstrings`, source `en`, translated to `uk` with plural forms), accessed through `ViewerL10n`. Every new string must be added to `ViewerL10n`, `ViewerL10n.all`, and the catalog, or `ViewerStringsTests` fails.
+- "Plan" and "3D from photos" have their own tables, `Plan` and `Photos`, with `PlanL10n` and `PhotosL10n` (tested by `PlanStringsTests` and `PhotosStringsTests`).
 - The print-readiness status line in the Export sheet has its own `Export` table (`App/Export/Export.xcstrings`, `ExportL10n`, tested by `ExportStringsTests`) following the same convention.
 - **VoiceOver:** the viewport is exposed as a single element with a summary (`"3D model “…” : size, mode"`). It is adjustable (30° rotation steps) and provides custom actions `"Zoom in"`, `"Zoom out"`, and `"Reset view"`. Crop handles are labeled (`"Left side"`, …), announce dimensions, and are adjustable. Import progress uses `updatesFrequently`, and save, import, and export completions post accessibility announcements.
 - **Dynamic Type:** panels and sheets reflow up to AX5. At accessibility text sizes, the Viewer and Editor toolbars (`ActionBar`) show icons only, with labels available via Large Content Viewer.
@@ -126,6 +164,8 @@ sequenceDiagram
 | Readers, edits, floor detection, USDZ, raycast, `uniformScale` | `Packages/LidarkaCore/Tests/MeshCoreTests/` | `scripts/swift-linux.sh test` |
 | `ScanOrigin`, `addScan`, `addModel` | `Packages/LidarkaCore/Tests/ScanCoreTests/` | same as above |
 | Export pipeline on the demo vase, raw data, Model I/O ↔ `USDZWriter`, STL and demo import into a temp library, import error mapping, saving edits, orbit-camera math, license texts | `AppTests/ViewerExportTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
+| Plans: squaring up, cuts, areas, sheet scales, DXF | `Packages/LidarkaCore/Tests/MeshCoreTests/ModelPlanTests.swift` | `scripts/swift-linux.sh test` |
+| "Plan" from a library scan to PDF, PNG and DXF, with and without a real size; two-point scale and align in the editor | `AppTests/PlanTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 | `Viewer` string catalog: en / uk, plural forms, placeholders | `AppTests/ViewerStringsTests.swift` | same as above |
 
 ## Deviations from the design
@@ -134,9 +174,10 @@ Screens are built from `design/lidarka-design-v1.pdf`: sections, order, copy (uk
 
 | Screen (PDF page) | Deviation | Rationale |
 |---|---|---|
-| S16 Viewer (13) | No "Measure" or "Print" buttons and no "Accuracy" display mode | S18, S19, and accuracy maps are outside MVP step 5 (see "Limitations") |
+| S16 Viewer (13) | No "Measure" or "Print" buttons and no "Accuracy" display mode; "Plan" is a fifth action | S18, S19, and accuracy maps are outside MVP step 5 (see "Limitations"). The design draws a plan for the "Room" mode only (sheet 19); here it works for any model |
+| Plan (19) | Top, front and side views, a cut slider and DXF beside the sheet's PNG and PDF; no furniture, doors or windows as objects | drawn from a mesh, not from RoomPlan, so nothing is recognised |
 | S16 Viewer (13) | "Back" uses the system navigation bar button | preserves the edge-swipe back gesture, VoiceOver behavior, and native iOS styling |
-| S17 Edit (14) | Tools are limited to "Crop", "Floor", and "Scale"; "Slice" and "Align" are absent | not included in v1.0 |
+| S17 Edit (14) | No "Slice" tool | "Plan" cuts a drawing; cutting the model itself at an angle is a separate task |
 | S17 Edit (14) | Handles appear only on camera-facing faces. From the design sheet's angle three handles are visible just as drawn; rotate the model to reach the opposite faces | handles on rear faces would overlay the model and intercept drag gestures |
 | S17 Edit (14) | "Done" always saves a new version; there is no "Overwrite" option | prevents losing the original; old versions are removed when the scan is deleted |
 | S17 Edit (14) | Icons: "Floor" uses SF Symbol `mountain.2`, "Scale" uses `arrow.up.left.and.arrow.down.right` (diagonal mirrored relative to the mockup) | SF Symbols lacks exact matches; custom icons are a separate task |
@@ -150,7 +191,7 @@ Screens are built from `design/lidarka-design-v1.pdf`: sections, order, copy (uk
 
 ## Limitations
 
-- **Not in v1.0:** "Measure" (S18), "Print" (S19), "Accuracy" mode, "Plane slice" with a rotation gizmo, "Align", two-point scaling, and three-finger undo.
+- **Not built:** "Measure" (S18) as its own screen, "Print" (S19), "Accuracy" mode, "Plane slice" with a rotation gizmo, and three-finger undo.
 - **"Done" always saves a new version.** There is no "Overwrite" button; older versions are deleted together with the scan.
 - **AR** is available only for USDZ meshes; the button is disabled for point clouds.
 - **ZIP** archives can only be opened through the file picker. "Open in Lidarka" does not register for `.zip`, otherwise Lidarka would appear as an option for every archive on the device.

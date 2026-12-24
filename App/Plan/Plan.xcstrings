@@ -1,0 +1,286 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@, %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Креслення: %@, %@"
+          }
+        }
+      }
+    },
+    "A picture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зображення"
+          }
+        }
+      }
+    },
+    "A4, to scale": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A4, у масштабі"
+          }
+        }
+      }
+    },
+    "Above": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зверху"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад"
+          }
+        }
+      }
+    },
+    "Calibration": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Калібрування"
+          }
+        }
+      }
+    },
+    "Can't draw this model": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося накреслити модель"
+          }
+        }
+      }
+    },
+    "Cut": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розріз"
+          }
+        }
+      }
+    },
+    "Cut %@ from the far side": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розріз за %@ від дальнього краю"
+          }
+        }
+      }
+    },
+    "Cut at a height of %@": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розріз на висоті %@"
+          }
+        }
+      }
+    },
+    "Drawing the plan…": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Креслю план…"
+          }
+        }
+      }
+    },
+    "Export plan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експортувати план"
+          }
+        }
+      }
+    },
+    "For CAD, 1 unit = 1 mm": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для CAD, 1 одиниця = 1 мм"
+          }
+        }
+      }
+    },
+    "Front": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спереду"
+          }
+        }
+      }
+    },
+    "Front view": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид спереду"
+          }
+        }
+      }
+    },
+    "Its file couldn't be read as a mesh.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Її файл не вдалося прочитати як сітку."
+          }
+        }
+      }
+    },
+    "Mark two points, enter the distance between them, and the plan gets real sizes.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Познач дві точки, введи відстань між ними, і на плані з’являться справжні розміри."
+          }
+        }
+      }
+    },
+    "Measure one distance with a tape and we'll correct the scale.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виміряй рулеткою одну відстань, і ми поправимо масштаб."
+          }
+        }
+      }
+    },
+    "Model picture": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зображення моделі"
+          }
+        }
+      }
+    },
+    "Not to scale: size not set": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без масштабу: розмір не задано"
+          }
+        }
+      }
+    },
+    "Nothing of the model is behind this cut. Move it.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За цим розрізом моделі вже немає. Посунь його."
+          }
+        }
+      }
+    },
+    "Plan": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "План"
+          }
+        }
+      }
+    },
+    "Scale 1:%lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Масштаб 1:%lld"
+          }
+        }
+      }
+    },
+    "Side": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збоку"
+          }
+        }
+      }
+    },
+    "Side view": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид збоку"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почати"
+          }
+        }
+      }
+    },
+    "View from": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
+          }
+        }
+      }
+    },
+    "View from above": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид зверху"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

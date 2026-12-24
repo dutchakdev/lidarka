@@ -109,10 +109,10 @@ node -e '
   const path = require("node:path");
   const dir = process.argv[1];
   const sizes = { iphone69: [1320, 2868], ipad13: [2064, 2752] };
-  // As built: 12 screens + 4 supporter screens × uk/en × light/dark, and on the iPad one landscape
+  // As built: 16 screens + 4 supporter screens × uk/en × light/dark, and on the iPad one landscape
   // each; without AI (-noai): 7 screens × uk/en, light. The AI screens (ai, versions: 2 supporter
   // screens, 8 on the iPhone, 10 on the iPad) only when the build has AI cleanup: all or none.
-  const expected = { iphone69: 64 + 14, ipad13: 80 + 14 };
+  const expected = { iphone69: 80 + 14, ipad13: 100 + 14 };
   const expectedAI = { iphone69: 8, ipad13: 10 };
   const isAI = (name) => /-(ai|versions)-supporter\.png$/.test(name);
   const rows = ["name\twidth\theight\tok"];

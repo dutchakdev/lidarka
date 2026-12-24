@@ -7,7 +7,10 @@ import simd
 
 /// What the info chip and VoiceOver say about the model (S16).
 struct ModelFacts: Equatable, Sendable {
+    /// nil without a real size too.
     var dimensionsMillimetres: Dimensions?
+    /// False for a model from photos until its scale is set: no millimetres anywhere.
+    var hasRealSize = true
     var triangles: Int?
     /// For a point cloud instead of triangles.
     var points: Int?
@@ -61,6 +64,8 @@ final class ViewerModel {
     var model: ModelEntry? { item?.availableModel }
     var modelURL: URL? { item?.modelURL }
     var canEdit: Bool { phase == .ready && !isPointCloud && item?.isBusy == false }
+    /// «План» draws any mesh.
+    var canPlan: Bool { phase == .ready && !isPointCloud && item != nil }
     /// AR Quick Look takes the USDZ: every mesh model is one (imports are converted).
     var canShowAR: Bool {
         phase == .ready && !isPointCloud && modelURL.map { ModelFileFormat.detect($0) == .usdz } == true
@@ -190,8 +195,11 @@ final class ViewerModel {
     ) -> ModelFacts {
         var facts = ModelFacts()
         let size = bounds.size
-        facts.dimensionsMillimetres = entry.dimensionsMillimetres
-            ?? Dimensions(x: Double(size.x) * 1_000, y: Double(size.y) * 1_000, z: Double(size.z) * 1_000)
+        facts.hasRealSize = entry.hasRealSize
+        if entry.hasRealSize {
+            facts.dimensionsMillimetres = entry.dimensionsMillimetres
+                ?? Dimensions(x: Double(size.x) * 1_000, y: Double(size.y) * 1_000, z: Double(size.z) * 1_000)
+        }
         switch geometry {
         case .pointCloud(let cloud):
             facts.points = cloud.count

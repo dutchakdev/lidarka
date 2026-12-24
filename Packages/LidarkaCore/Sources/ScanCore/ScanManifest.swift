@@ -32,6 +32,8 @@ public struct ScanManifest: Codable, Equatable, Sendable {
     /// path in `models`. Absent: the newest of the best quality (`currentModel(exists:)`). A new
     /// edit or AI version sets it to itself; a new reconstruction clears it.
     public var currentModelPath: String?
+    /// What the photos of a `.photos` scan show; nil for every other mode.
+    public var photoSubject: PhotoSubject?
 
     public init(
         id: UUID = UUID(),
@@ -44,7 +46,8 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         failure: ScanFailure? = nil,
         models: [ModelEntry] = [],
         origin: ScanOrigin? = nil,
-        currentModelPath: String? = nil
+        currentModelPath: String? = nil,
+        photoSubject: PhotoSubject? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.id = id
@@ -58,11 +61,13 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         self.models = models
         self.origin = origin
         self.currentModelPath = currentModelPath
+        self.photoSubject = photoSubject
     }
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, id, name, createdAt, mode, device, status, capture, failure, models, origin
         case currentModelPath = "currentModel"
+        case photoSubject
     }
 
     public init(from decoder: any Decoder) throws {
@@ -79,6 +84,7 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         models = try container.decodeIfPresent([ModelEntry].self, forKey: .models) ?? []
         origin = try container.decodeIfPresent(ScanOrigin.self, forKey: .origin)
         currentModelPath = try container.decodeIfPresent(String.self, forKey: .currentModelPath)
+        photoSubject = try container.decodeIfPresent(PhotoSubject.self, forKey: .photoSubject)
     }
 
     /// The newest model of the best quality available: `max` over `on-device` over `preview`.
@@ -145,6 +151,8 @@ public enum CaptureMode: String, Codable, Sendable, CaseIterable {
     case quickLidar = "quick-lidar"
     case area
     case room
+    /// Made from photos the person picked (`PhotoSet`), taken with any camera.
+    case photos
 }
 
 /// The device a scan was captured on.
@@ -177,6 +185,11 @@ public struct ModelEntry: Codable, Equatable, Sendable {
     public var accuracyMillimetres: Double?
     /// The largest texture side in pixels (e.g. 4096).
     public var textureSize: Int?
+    /// Whether the model's size is real. nil: it is (LiDAR, or the units of an imported file).
+    public var scale: ModelScale?
+
+    /// The size in millimetres means something: it was measured, or set in the editor.
+    public var hasRealSize: Bool { scale != .unknown }
 
     public init(
         path: String,
@@ -186,7 +199,8 @@ public struct ModelEntry: Codable, Equatable, Sendable {
         triangles: Int? = nil,
         dimensionsMillimetres: Dimensions? = nil,
         accuracyMillimetres: Double? = nil,
-        textureSize: Int? = nil
+        textureSize: Int? = nil,
+        scale: ModelScale? = nil
     ) {
         self.path = path
         self.quality = quality
@@ -196,7 +210,17 @@ public struct ModelEntry: Codable, Equatable, Sendable {
         self.dimensionsMillimetres = dimensionsMillimetres
         self.accuracyMillimetres = accuracyMillimetres
         self.textureSize = textureSize
+        self.scale = scale
     }
+}
+
+/// Where a model's size comes from, when it is not the sensor's or the file's.
+public enum ModelScale: String, Codable, Sendable, CaseIterable {
+    /// Photos alone don't say how big a thing is: the model's shape is right, its size is not, and
+    /// no millimetres are shown for it until the person sets one real distance.
+    case unknown
+    /// Set in the editor from a real distance.
+    case reference
 }
 
 /// A size in millimetres along x, y and z.
