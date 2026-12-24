@@ -89,8 +89,10 @@ public enum GroundAlignment {
         let u = b - a, v = c - a
         let cross = vectorCross(u, v)
         let area = vectorLength(cross)
-        // sin of the angle at `a`, whatever the triangle's size: under ~3° there is no plane to trust.
-        let sides = max(vectorLength(u) * vectorLength(v), vectorLength(u) * vectorLength(c - b))
+        // sin of the triangle's smallest angle, whatever its size and the order of the points: under
+        // ~3° there is no plane to trust.
+        let lengths = [vectorLength(u), vectorLength(v), vectorLength(c - b)].sorted()
+        let sides = lengths[1] * lengths[2]
         guard sides > 0, sides.isFinite, area / sides > 0.05 else { return nil }
         var up = cross / area
         if vectorDot(up, centre - a) < 0 { up = -up }

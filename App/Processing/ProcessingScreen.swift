@@ -154,7 +154,7 @@ struct ProcessingScreen: View {
                             .foregroundStyle(.token(.stateDanger))
                             .accessibilityLabel(Text("Error"))
                     }
-                    Text(code.reason)
+                    Text(code.reason(for: item.manifest.mode))
                         .font(Typography.subheadline)
                         .foregroundStyle(.token(.fgSecondary))
                 }
@@ -162,7 +162,7 @@ struct ProcessingScreen: View {
             }
             .accessibilityElement(children: .combine)
             actions {
-                if code.needsMoreShots, probe.canScan {
+                if code.needsMoreShots, item.manifest.mode != .photos, probe.canScan {
                     Button(action: onCapture) { Text("Add more shots") }
                         .buttonStyle(.primary(size: .compact))
                 }

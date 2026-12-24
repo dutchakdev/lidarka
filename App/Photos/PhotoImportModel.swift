@@ -34,6 +34,7 @@ final class PhotoImportModel {
 
     @ObservationIgnored private let intake: PhotoIntake
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var creation: Task<Void, any Error>?
     /// The next photo's place (`PhotoIntake.Photo.index`): every pick counts, the skipped ones too.
     @ObservationIgnored private var nextIndex = 0
     /// How many photos are read at once: iCloud ones are downloaded.
@@ -77,10 +78,7 @@ final class PhotoImportModel {
         // Access lasts until every file is copied.
         let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
         read(PhotoIntake.images(in: urls), finally: { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }) { url in
-            var coordinationError: NSError?
-            NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { _ in }
-            if let coordinationError { throw coordinationError }
-            return (url, false)
+            (try PhotoIntake.coordinatedCopy(of: url), true)
         }
     }
 
@@ -90,13 +88,11 @@ final class PhotoImportModel {
         _ file: @escaping @Sendable (Source) async throws -> (url: URL, isCopy: Bool)?
     ) {
         guard !isBusy, !sources.isEmpty else { return finally() }
-        let accepted = Array(sources.prefix(max(limit - photos.count, 0)))
-        skipped = Skipped(overLimit: sources.count - accepted.count)
-        guard !accepted.isEmpty else { return finally() }
-        loading = Loading(done: 0, total: accepted.count)
+        skipped = Skipped()
+        loading = Loading(done: 0, total: sources.count)
         let intake = intake
-        let numbered = zip(nextIndex..., accepted).map { (index: $0, source: $1) }
-        nextIndex += accepted.count
+        let numbered = zip(nextIndex..., sources).map { (index: $0, source: $1) }
+        nextIndex += sources.count
         task = Task {
             defer {
                 loading = nil
@@ -104,25 +100,28 @@ final class PhotoImportModel {
             }
             await withTaskGroup(of: PhotoIntake.Outcome?.self) { group in
                 var waiting = numbered[...]
-                func readNext() {
-                    guard let (index, source) = waiting.popFirst() else { return }
-                    group.addTask {
-                        guard !Task.isCancelled, let (url, isCopy) = try? await file(source) else { return nil }
-                        defer { if isCopy { try? FileManager.default.removeItem(at: url) } }
-                        return try? await intake.add(url, index: index, moving: isCopy)
+                var reading = 0
+                while true {
+                    // Photos picked twice take no place: reading goes on until the device's limit is full.
+                    while reading < Self.parallelReads, photos.count + reading < limit, let (index, source) = waiting.popFirst() {
+                        reading += 1
+                        group.addTask {
+                            guard !Task.isCancelled, let (url, isCopy) = try? await file(source) else { return nil }
+                            defer { if isCopy { try? FileManager.default.removeItem(at: url) } }
+                            return try? await intake.add(url, index: index, moving: isCopy)
+                        }
                     }
-                }
-                for _ in 0..<Self.parallelReads { readNext() }
-                while let outcome = await group.next() {
-                    guard !Task.isCancelled else { break }
+                    guard let outcome = await group.next() else { break }
+                    guard !Task.isCancelled else { return }
+                    reading -= 1
                     if case .added(let photo)? = outcome {
                         photos.insert(photo, at: photos.firstIndex { $0.index > photo.index } ?? photos.endIndex)
                     } else {
                         skipped.unusable += 1
                     }
                     loading?.done += 1
-                    readNext()
                 }
+                skipped.overLimit = waiting.count
             }
             Log.importing.info("photos_added", "", [
                 "photos": .int(photos.count), "unusable": .int(skipped.unusable), "over_limit": .int(skipped.overLimit),
@@ -153,7 +152,7 @@ final class PhotoImportModel {
             name: CaptureNaming.defaultName(prefix: String(localized: PhotosL10n.namePrefix), date: now, locale: .current),
             subject: subject, count: photos.count, device: device, now: now)
         let folder = intake.folder
-        try await Task.detached(priority: .userInitiated) {
+        let work = Task.detached(priority: .userInitiated) {
             var files = photos.map { BundleFile(source: $0.url, path: "capture/images/\($0.url.lastPathComponent)") }
             if let first = photos.first, let data = try? Data(contentsOf: first.url, options: .mappedIfSafe),
                let image = ImageCoding.cgImage(from: data, maxPixelSide: 720),
@@ -163,7 +162,9 @@ final class PhotoImportModel {
                 files.append(BundleFile(source: thumbnail, path: "thumbnail.jpg"))
             }
             _ = try library.addScan(manifest, files: files)
-        }.value
+        }
+        creation = work
+        try await work.value
         Log.importing.notice("photos_scan", "", [
             "scan": .string(manifest.id.uuidString), "photos": .int(photos.count), "subject": .string(subject.rawValue),
         ])
@@ -173,10 +174,11 @@ final class PhotoImportModel {
     /// The sheet closed: stops reading and deletes the copies (the scan's own files have moved out).
     func close() {
         task?.cancel()
-        let (task, intake) = (task, intake)
+        let (task, creation, intake) = (task, creation, intake)
         Task {
-            // A photo still being copied would bring the folder back.
+            // A photo still being copied would bring the folder back; one on its way into a scan is needed.
             await task?.value
+            _ = await creation?.result
             await intake.removeAll()
         }
     }

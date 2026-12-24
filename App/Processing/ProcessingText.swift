@@ -40,8 +40,11 @@ extension ReconstructionStage {
 
 extension ProcessingFailureCode {
     /// The person's reason (sheet 12: «Замало кадрів з перекриттям. Доснімемо?»).
-    var reason: LocalizedStringResource {
+    func reason(for mode: CaptureMode) -> LocalizedStringResource {
         switch self {
+        // Nothing to add shots to: the photos were taken elsewhere.
+        case .notEnoughImages where mode == .photos:
+            "The photos overlap too little. Make a new model with more of them."
         case .reconstructionFailed: "Couldn't build a model from these frames."
         case .notEnoughImages: "Not enough overlapping shots. Add more?"
         case .outOfMemory: "This scan needs more memory than the device could give."

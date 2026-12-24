@@ -9,9 +9,10 @@ struct ModelPlanTests {
         try boxes([(low, high)])
     }
 
-    static func boxes(_ boxes: [(SIMD3<Float>, SIMD3<Float>)]) throws -> TriangleMesh {
+    /// The first `rooms` boxes face inwards, as a room is scanned; the rest are things.
+    static func boxes(_ boxes: [(SIMD3<Float>, SIMD3<Float>)], rooms: Int = 0) throws -> TriangleMesh {
         var positions: [SIMD3<Float>] = [], indices: [UInt32] = []
-        for (low, high) in boxes {
+        for (number, (low, high)) in boxes.enumerated() {
             for axis in 0..<3 {
                 for side in [false, true] {
                     let u = (axis + 1) % 3, v = (axis + 2) % 3
@@ -23,7 +24,7 @@ struct ModelPlanTests {
                         p[v] = dv ? high[v] : low[v]
                         positions.append(p)
                     }
-                    let quad: [UInt32] = side ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
+                    let quad: [UInt32] = side != (number < rooms) ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
                     indices += quad.map { start + $0 }
                 }
             }
@@ -86,6 +87,11 @@ struct ModelPlanTests {
             #expect(abs(bounds.size.y - 1) < 1e-3)
             #expect(abs(bounds.min.y) < 1e-3)
         }
+        // A sliver is refused whichever corner is tapped first.
+        let sliver = [SIMD3<Float>(0, 0, 0), [4, 0, 0], [0, 0, 0.1]]
+        for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+            #expect(GroundAlignment.rotation(sliver[order[0]], sliver[order[1]], sliver[order[2]], centre: [0, 1, 0]) == nil)
+        }
         // On one line there is no plane.
         #expect(GroundAlignment.rotation([0, 0, 0], [1, 0, 0], [2, 0, 0.001], centre: [0, 1, 0]) == nil)
         #expect(GroundAlignment.rotation([0, 0, 0], [0, 0, 0], [2, 0, 1], centre: [0, 1, 0]) == nil)
@@ -95,7 +101,7 @@ struct ModelPlanTests {
 
     /// A 4.2 × 3.1 m room, 2.6 m high, with a table; turned 20° as a scan would be.
     static func room(yaw: Float = 0) throws -> TriangleMesh {
-        try boxes([([0, 0, 0], [4.2, 2.6, 3.1]), ([1, 0, 1], [2.2, 0.75, 1.8])])
+        try boxes([([0, 0, 0], [4.2, 2.6, 3.1]), ([1, 0, 1], [2.2, 0.75, 1.8])], rooms: 1)
             .rotated(by: Rotation(axis: [0, 1, 0], angle: yaw), about: .zero)
     }
 
@@ -244,6 +250,7 @@ struct ModelPlanTests {
         for layer in ["SECTION", "OUTLINE", "DIMENSIONS"] { #expect(lines.contains(layer)) }
         // Without a real size: the shape, a note, no numbers to trust.
         let unknown = String(decoding: DXFWriter.write(plan, isMetric: false), as: UTF8.self)
+        #expect(!unknown.contains("1 mm"))
         #expect(unknown.contains("SIZE NOT SET") && !unknown.contains("\r\nTEXT\r\n8\r\nDIMENSIONS\r\n10\r\n2100"))
         // For a look with other tools: LK_WRITE_DXF=<folder>.
         if let folder = ProcessInfo.processInfo.environment["LK_WRITE_DXF"] {
@@ -276,13 +283,57 @@ struct ModelPlanTests {
         #expect(open.section.count == 4)
         #expect(open.room == nil)
 
-        func ring(_ low: Double, _ high: Double) -> PlanLine {
-            PlanLine(points: [[low, low], [high, low], [high, high], [low, high]], isClosed: true)
+        // Thick walls, and in the room a block taller than the cut that fills more than half of it.
+        let block = (SIMD3<Float>(0.5, 0, 0.5), SIMD3<Float>(3.5, 2, 3.5))
+        let thick = try Self.boxes([([0.2, 0, 0.2], [3.8, 2.5, 3.8]), ([0, 0, 0], [4, 2.5, 4]), block], rooms: 1)
+        let plan = try #require(PlanMaker(thick)?.plan(.top, cut: 1.2, pixels: 200))
+        #expect(plan.section.count == 3 && plan.section.allSatisfy(\.isClosed))
+        #expect(plan.section.filter(\.enclosesSpace).count == 1)
+        #expect(abs((plan.room?.area ?? 0) - 12.96) < 1e-3)
+        // The block alone (a cabinet, a car) isn't a room.
+        let alone = try #require(PlanMaker(Self.boxes([block]))?.plan(.top, cut: 1.2, pixels: 200))
+        #expect(alone.section.count == 1 && alone.section[0].isClosed && alone.room == nil)
+        #expect(try #require(PlanMaker(thick.rotated(by: Rotation(axis: [0, 1, 0], angle: 0.5), about: .zero))?
+            .plan(.top, cut: 1.2, pixels: 200)).room != nil)
+    }
+
+    /// Walls scanned as separate patches meet with a seam: the cut goes on over it. A doorway stays.
+    @Test(arguments: [(Float(0.002), true), (0.8, false)])
+    func seamsAreJoinedAndDoorwaysAreNot(_ gap: Float, _ isRoom: Bool) throws {
+        /// A wall of two triangles, facing the room when the walls go round it from (0, 0) to (0, 3).
+        var positions: [SIMD3<Float>] = [], indices: [UInt32] = []
+        func wall(_ a: SIMD2<Float>, _ b: SIMD2<Float>) {
+            let start = UInt32(positions.count)
+            positions += [[a.x, 0, a.y], [b.x, 0, b.y], [b.x, 2.5, b.y], [a.x, 2.5, a.y]]
+            indices += [0, 2, 1, 0, 3, 2].map { start + $0 }
         }
-        var thick = open
-        (thick.width, thick.height) = (4, 4)
-        thick.section = [ring(0, 4), ring(0.2, 3.8), ring(1, 2)]
-        #expect(abs((thick.room?.area ?? 0) - 12.96) < 1e-9)
+        // Each wall stops short of the next corner.
+        wall([0, 0], [0, 3 - gap])
+        wall([0, 3], [4 - gap, 3])
+        wall([4, 3], [4, gap])
+        wall([4, 0], [gap, 0])
+        let plan = try #require(PlanMaker(try TriangleMesh(positions: positions, indices: indices))?.plan(.top, cut: 1.2, pixels: 400))
+        #expect(plan.section.count == (isRoom ? 1 : 4))
+        #expect((plan.room != nil) == isRoom)
+        if isRoom { #expect(abs((plan.room?.area ?? 0) - 12) < 0.05) }
+    }
+
+    @Test func theOutlineFollowsShapesAndHolesAndSkipsSpeckles() throws {
+        let side = 400
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        func fill(_ xs: Range<Int>, _ ys: Range<Int>, _ alpha: UInt8 = 255) {
+            for y in ys { for x in xs { pixels[(y * side + x) * 4 + 3] = alpha } }
+        }
+        // Speckles everywhere below, over them nothing; above, a shape with a hole up to the edges.
+        for y in stride(from: 200, to: side - 2, by: 4) { for x in stride(from: 0, to: side - 2, by: 4) { fill(x..<x + 2, y..<y + 2) } }
+        fill(0..<100, 0..<100)
+        fill(20..<60, 20..<50, 0)
+        // Touches it by a corner only.
+        fill(100..<150, 100..<150)
+        let lines = PixelOutline.lines(of: try #require(RGBAImage(width: side, height: side, pixels: pixels)), minimumPixels: 24)
+            .map { PlanLine(points: $0, isClosed: true) }
+        #expect(lines.map(\.area).sorted() == [1_200, 2_500, 10_000])
+        #expect(lines.allSatisfy { $0.points.count == 4 })
     }
 
     @Test func theCentreOfALine() {

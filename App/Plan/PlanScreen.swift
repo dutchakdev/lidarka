@@ -17,6 +17,7 @@ struct PlanScreen: View {
     @State private var model: PlanModel?
     @State private var isCalibrating = false
     @State private var isExporting = false
+    @State private var exportTask: Task<Void, Never>?
     @State private var failed = false
 
     private var units: UnitsSetting { UnitsSetting(stored: unitsSetting) }
@@ -53,7 +54,15 @@ struct PlanScreen: View {
             self.model = model
             await model.load()
         }
-        .onDisappear { model?.cleanUp() }
+        .onDisappear {
+            // A file still being written goes too, and no share sheet opens over the viewer.
+            let export = exportTask
+            export?.cancel()
+            Task {
+                await export?.value
+                model?.cleanUp()
+            }
+        }
         .fullScreenCover(isPresented: $isCalibrating) {
             if let item = viewer.item {
                 EditScreen(item: item, viewer: viewer, tool: .scale) { saved in
@@ -211,13 +220,13 @@ struct PlanScreen: View {
             }
             HStack(spacing: Spacing.x3) {
                 Button {
-                    Task { await export(model) { FileHandoff.shared.share($0, completion: $1) } }
+                    exportTask = Task { await export(model) { FileHandoff.shared.share($0, completion: $1) } }
                 } label: {
                     Text(PlanL10n.export)
                 }
                 .buttonStyle(.primary(isLoading: isExporting))
                 Button {
-                    Task { await export(model) { FileHandoff.shared.saveToFiles($0, completion: $1) } }
+                    exportTask = Task { await export(model) { FileHandoff.shared.saveToFiles($0, completion: $1) } }
                 } label: {
                     Image(systemName: "folder")
                 }
@@ -241,6 +250,7 @@ struct PlanScreen: View {
         defer { isExporting = false }
         do {
             let url = try await model.export(units: units)
+            guard !Task.isCancelled else { return }
             Log.export.info("plan_written", "", [
                 "format": .string(model.format.rawValue), "side": .string(model.side.rawValue), "cut": .bool(model.cut != nil),
                 "real_size": .bool(model.hasRealSize),
@@ -248,6 +258,7 @@ struct PlanScreen: View {
             handOff([url]) { outcome in
                 if outcome == .saved { Announcer.post(String(localized: ViewerL10n.savedToFiles)) }
             }
+        } catch is CancellationError {
         } catch {
             Log.export.error("plan_failed", error: error, ["format": .string(model.format.rawValue)])
             failed = true

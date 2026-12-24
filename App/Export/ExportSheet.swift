@@ -102,7 +102,7 @@ struct ExportSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x4) {
                 if model.showsAdvanced {
-                    AdvancedExportOptions(model: model)
+                    AdvancedExportOptions(model: model, hasRealSize: hasRealSize)
                     notes(model)
                 } else {
                     presets(model)
@@ -361,6 +361,7 @@ struct ExportSheet: View {
 /// axis, centring, file name. Controls a format fixes are shown with its value and disabled.
 private struct AdvancedExportOptions: View {
     @Bindable var model: ExportModel
+    let hasRealSize: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.x4) {
@@ -402,21 +403,29 @@ private struct AdvancedExportOptions: View {
                 Divider()
                 row(ViewerL10n.units) {
                     let fixed = model.fixedUnit
-                    Menu {
-                        Picker(selection: $model.options.unit) {
-                            ForEach(ExportUnit.allCases, id: \.self) { unit in
-                                Text(verbatim: UnitsSetting(stored: unit.rawValue).symbol).tag(unit)
+                    if !hasRealSize {
+                        // The numbers in the file are the model's own: no unit makes them millimetres.
+                        Text(ViewerL10n.sizeNotSetValue)
+                            .font(Typography.body)
+                            .foregroundStyle(.token(.fgTertiary))
+                            .frame(minHeight: ControlMetrics.touchTarget)
+                    } else {
+                        Menu {
+                            Picker(selection: $model.options.unit) {
+                                ForEach(ExportUnit.allCases, id: \.self) { unit in
+                                    Text(verbatim: UnitsSetting(stored: unit.rawValue).symbol).tag(unit)
+                                }
+                            } label: {
+                                Text(ViewerL10n.units)
                             }
                         } label: {
-                            Text(ViewerL10n.units)
+                            Text(verbatim: UnitsSetting(stored: (fixed ?? model.options.unit).rawValue).symbol)
+                                .font(Typography.body)
+                                .foregroundStyle(.token(fixed == nil ? .fgSecondary : .fgTertiary))
+                                .frame(minHeight: ControlMetrics.touchTarget)
                         }
-                    } label: {
-                        Text(verbatim: UnitsSetting(stored: (fixed ?? model.options.unit).rawValue).symbol)
-                            .font(Typography.body)
-                            .foregroundStyle(.token(fixed == nil ? .fgSecondary : .fgTertiary))
-                            .frame(minHeight: ControlMetrics.touchTarget)
+                        .disabled(fixed != nil)
                     }
-                    .disabled(fixed != nil)
                 }
                 Divider()
                 row(ViewerL10n.upAxis) {

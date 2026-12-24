@@ -82,6 +82,8 @@ struct PhotoImportSheet: View {
             Button { dismiss() } label: { Image(systemName: "xmark") }
                 .buttonStyle(.circleIcon)
                 .accessibilityLabel(Text(ViewerL10n.close))
+                // The photos are on their way into the scan.
+                .disabled(model.isCreating)
         }
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.top, Spacing.x6)

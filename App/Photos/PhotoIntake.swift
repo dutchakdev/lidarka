@@ -74,6 +74,19 @@ actor PhotoIntake {
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// A copy of a file from the Files app, made while its provider holds it still (and has it downloaded).
+    static func coordinatedCopy(of url: URL) throws -> URL {
+        let copy = FileManager.default.temporaryDirectory
+            .appending(path: "picked-\(UUID().uuidString)")
+            .appendingPathExtension(url.pathExtension)
+        var coordinationError: NSError?, copyError: (any Error)?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { file in
+            do { try FileManager.default.copyItem(at: file, to: copy) } catch { copyError = error }
+        }
+        if let error = coordinationError ?? copyError { throw error }
+        return copy
+    }
+
     /// The files behind a pick in Files: folders give the images in them (a drone's or a camera's
     /// folder), by name.
     static func images(in urls: [URL]) -> [URL] {

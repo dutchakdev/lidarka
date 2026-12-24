@@ -28,6 +28,7 @@ flowchart LR
 - **How many.** At least 10; 20 or more give a better model; at most `PhotogrammetrySession.limits.maximumNumberOfInputImages`, which is up to the device.
 - **Which devices.** Only where `PhotogrammetrySession.isSupported`, asked at run time. The menu item is there on every device; where iOS can't do it, the sheet and "Device capabilities" say so.
 - **No size.** Photos alone don't tell how big a thing is: `ModelEntry.scale` is `unknown` until two points are given a real distance ([viewer-export](viewer-export.md#editing-a-new-version-not-an-overwrite)).
+- **When it fails** for too little overlap, the queue says so in terms of photos and offers no camera: there is nothing to add shots to.
 - **Privacy.** The system picker needs no access to the library; the app gets only what was picked, copies it into the scan under names of its own and uploads nothing.
 
 Code: `App/Photos/` (sheet, intake, strings), `ScanCore/PhotoSet.swift` (counts, file types, names). `PhotogrammetrySession` reads only `.heic`, `.jpg`, `.jpeg` and `.png` from a folder, so HEIF is renamed and TIFF and DNG (ProRAW) become JPEG with their metadata. Spec: [2026-12-24-photos-and-plans](../specs/2026-12-24-photos-and-plans.md).

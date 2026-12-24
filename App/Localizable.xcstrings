@@ -2423,6 +2423,16 @@
         }
       }
     },
+    "The photos overlap too little. Make a new model with more of them.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото замало перекриваються. Створи нову модель, додавши більше фото."
+          }
+        }
+      }
+    },
     "The report stays on this device until you share it.": {
       "localizations": {
         "uk": {

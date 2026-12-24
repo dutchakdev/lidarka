@@ -113,12 +113,26 @@ struct PhotoImportTests {
         await model.waitUntilRead()
         #expect(model.photos.count == 11 && model.skipped.overLimit == 3 && model.canCreate)
         await model.removeAll()
+        // Photos picked twice take no place from the others.
+        let some = try Self.pictures(5, in: folder)
+        model.add(files: some + some + (try Self.pictures(9, in: folder, from: 5)))
+        await model.waitUntilRead()
+        #expect(model.photos.count == 11 && model.skipped == PhotoImportModel.Skipped(unusable: 5, overLimit: 3))
+        #expect(model.photos.map(\.index) == model.photos.map(\.index).sorted())
+        await model.removeAll()
         #expect(model.photos.isEmpty && model.readiness == .empty && !model.canCreate)
         // After «Прибрати всі» the same photos can be picked again.
         model.add(files: try Self.pictures(1, in: folder))
         await model.waitUntilRead()
         #expect(model.photos.count == 1)
         model.close()
+    }
+
+    /// Photos taken elsewhere: the app's camera can't add to them.
+    @Test func tooLittleOverlapSpeaksOfPhotos() {
+        let code = ProcessingFailureCode.notEnoughImages
+        #expect(code.reason(for: .photos).key != code.reason(for: .object).key)
+        #expect(ProcessingFailureCode.outOfMemory.reason(for: .photos).key == ProcessingFailureCode.outOfMemory.reason(for: .object).key)
     }
 
     /// The entry is on every device; one that can't reconstruct says so instead of hiding it.

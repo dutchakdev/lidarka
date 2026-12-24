@@ -33,11 +33,11 @@ public struct ModelPlan: Equatable, Sendable {
     /// Transparent where there is no model; `width` × `height` edge to edge.
     public var image: RGBAImage
 
-    /// The cut line that goes round a room: closed, with at least half of the drawing inside. With walls
-    /// that have two faces, the inner one. nil when the cut line has gaps (a doorway, a part not
-    /// scanned) or only goes round furniture: then there is no area to state.
+    /// The cut line that goes round a room: closed, empty inside (the walls' inner faces, not a
+    /// cabinet's or a car's sides), with at least half of the drawing in it. nil when the cut line has
+    /// gaps (a doorway, a part not scanned) or goes round something solid: then there is no area to state.
     public var room: PlanLine? {
-        section.filter { $0.area >= width * height / 2 }.min { $0.area < $1.area }
+        section.filter { $0.enclosesSpace && $0.area >= width * height / 2 }.max { $0.area < $1.area }
     }
 }
 
@@ -136,7 +136,10 @@ public struct PlanMaker: Sendable {
                     .simplified(tolerance: 1.5 * pixel)
             }
         let section = level.map { level in
-            Self.section(points, indices: mesh.indices, level: level, origin: SIMD2(sheet.min.x, sheet.min.y))
+            CutLine.weld(
+                Self.section(points, indices: mesh.indices, level: level, origin: SIMD2(sheet.min.x, sheet.min.y)),
+                tolerance: longest * 0.001)
+                .map(\.planLine)
                 .filter { $0.length > longest * 0.01 }
                 .map { $0.simplified(tolerance: longest * 0.001) }
                 .sorted { $0.length > $1.length }
@@ -168,7 +171,7 @@ public struct PlanMaker: Sendable {
     /// Where the plane `z == level` meets the triangles, joined into lines.
     private static func section(
         _ points: [SIMD3<Float>], indices: [UInt32], level: Float, origin: SIMD2<Float>
-    ) -> [PlanLine] {
+    ) -> [CutLine] {
         /// An edge's crossing always starts from the same end, so the triangles on both sides of the
         /// edge (and the copies of it a UV seam makes) give the same bits, and the ends join exactly.
         func crossing(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> SIMD2<Float> {
@@ -186,10 +189,16 @@ public struct PlanMaker: Sendable {
                 let a = corners[corner], b = corners[(corner + 1) % 3]
                 if (a.z > level) != (b.z > level) { found.append(crossing(a, b)) }
             }
-            if found.count == 2, found[0] != found[1] { ends.append((found[0], found[1])) }
+            guard found.count == 2, found[0] != found[1] else { continue }
+            // The side the triangle faces, the space in front of the surface, goes on the left.
+            let normal = vectorCross(corners[1] - corners[0], corners[2] - corners[0])
+            let along = found[1] - found[0]
+            let isLeft = along.x * normal.y - along.y * normal.x >= 0
+            ends.append(isLeft ? (found[0], found[1]) : (found[1], found[0]))
         }
         return LineChain.join(ends).map { line in
-            PlanLine(points: line.keys.map { SIMD2(Double($0.x), Double($0.y)) }, isClosed: line.isClosed)
+            CutLine(
+                points: line.keys.map { SIMD2(Double($0.x), Double($0.y)) }, isClosed: line.isClosed, along: line.along)
         }
     }
 }
@@ -269,26 +278,46 @@ enum OrthoRasterizer {
 
 /// The boundary of a picture's opaque pixels, along the pixels' edges.
 enum PixelOutline {
-    /// Closed loops in pixel units (y down, from the top-left corner); shapes and holes of fewer than
-    /// `minimumPixels` pixels are left out.
+    /// Closed loops in pixel units (y down, from the top-left corner), corners only; shapes and holes
+    /// of fewer than `minimumPixels` pixels are left out. Pixels that touch by a corner are apart.
+    ///
+    /// Each loop is followed with the opaque side on the right and let go at once when it is too
+    /// small: a noisy scan has a hundred thousand of those.
     static func lines(of image: RGBAImage, minimumPixels: Int) -> [[SIMD2<Double>]] {
         let width = image.width, height = image.height
         func isOpaque(_ x: Int, _ y: Int) -> Bool {
             x >= 0 && y >= 0 && x < width && y < height && image.pixels[(y * width + x) * 4 + 3] > 0
         }
-        var ends: [(SIMD2<Int32>, SIMD2<Int32>)] = []
+        // Every loop has a pixel's upper edge in it, so only those are marked.
+        var isDone = [Bool](repeating: false, count: width * height)
+        var lines: [[SIMD2<Double>]] = []
+        var corners: [SIMD2<Int>] = []
+        // Right, down, left, up.
+        let steps: [SIMD2<Int>] = [SIMD2(1, 0), SIMD2(0, 1), SIMD2(-1, 0), SIMD2(0, -1)]
+        // The pixels ahead of a corner, on the right and on the left of the way.
+        let aheadRight: [SIMD2<Int>] = [SIMD2(0, 0), SIMD2(-1, 0), SIMD2(-1, -1), SIMD2(0, -1)]
+        let aheadLeft: [SIMD2<Int>] = [SIMD2(0, -1), SIMD2(0, 0), SIMD2(-1, 0), SIMD2(-1, -1)]
         for y in 0..<height {
-            for x in 0..<width where isOpaque(x, y) {
-                let (l, t) = (Int32(x), Int32(y))
-                if !isOpaque(x, y - 1) { ends.append((SIMD2(l, t), SIMD2(l + 1, t))) }
-                if !isOpaque(x + 1, y) { ends.append((SIMD2(l + 1, t), SIMD2(l + 1, t + 1))) }
-                if !isOpaque(x, y + 1) { ends.append((SIMD2(l + 1, t + 1), SIMD2(l, t + 1))) }
-                if !isOpaque(x - 1, y) { ends.append((SIMD2(l, t + 1), SIMD2(l, t))) }
+            for x in 0..<width where !isDone[y * width + x] && isOpaque(x, y) && !isOpaque(x, y - 1) {
+                corners.removeAll(keepingCapacity: true)
+                let start = SIMD2(x, y)
+                var place = start, direction = 0
+                repeat {
+                    if direction == 0 { isDone[place.y * width + place.x] = true }
+                    place = place &+ steps[direction]
+                    let right = place &+ aheadRight[direction], left = place &+ aheadLeft[direction]
+                    if !isOpaque(right.x, right.y) {
+                        corners.append(place)
+                        direction = (direction + 1) % 4
+                    } else if isOpaque(left.x, left.y) {
+                        corners.append(place)
+                        direction = (direction + 3) % 4
+                    }
+                } while place != start || direction != 0
+                let line = corners.map { SIMD2(Double($0.x), Double($0.y)) }
+                if PlanLine(points: line, isClosed: true).area >= Double(minimumPixels) { lines.append(line) }
             }
         }
-        return LineChain.join(ends)
-            .filter(\.isClosed)
-            .map { line in line.keys.map { SIMD2(Double($0.x), Double($0.y)) } }
-            .filter { PlanLine(points: $0, isClosed: true).area >= Double(minimumPixels) }
+        return lines
     }
 }

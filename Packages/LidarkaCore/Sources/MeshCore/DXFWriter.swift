@@ -1,7 +1,8 @@
 import Foundation
 
 /// Writes a plan as DXF for CAD: AutoCAD R12 (AC1009) text, which every CAD and laser-cutter tool
-/// reads. One drawing unit is one millimetre; the origin is the sheet's bottom-left corner.
+/// reads. One drawing unit is one millimetre (for a model whose size isn't set: a thousandth of the
+/// model's own unit, which measures nothing); the origin is the sheet's bottom-left corner.
 ///
 /// Layers: `SECTION` (where the cut meets the model), `OUTLINE` (the silhouette), `DIMENSIONS` (the
 /// overall width and height: plain lines and text, so they look the same everywhere).
@@ -10,7 +11,7 @@ public enum DXFWriter {
     /// a note takes their place.
     public static func write(_ plan: ModelPlan, isMetric: Bool = true) -> Data {
         var dxf = Builder()
-        dxf.comment("Lidarka plan, 1 unit = 1 mm")
+        dxf.comment(isMetric ? "Lidarka plan, 1 unit = 1 mm" : "Lidarka plan, size not set, units are arbitrary")
         let width = plan.width * 1_000, height = plan.height * 1_000
         let text = max(max(width, height) * 0.02, 0.5)
         let gap = text * 3

@@ -555,7 +555,7 @@ final class ProcessingRunner {
         }
         if written {
             drainFailed = true
-            let reason = String(localized: code.reason)
+            let reason = String(localized: code.reason(for: spec.mode))
             if !conditions.isForeground {
                 notifier.processingFailed(scan: id, name: spec.name, reason: reason)
             }

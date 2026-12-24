@@ -5,10 +5,14 @@ public struct PlanLine: Equatable, Sendable {
     public var points: [SIMD2<Double>]
     /// The last point joins the first (which is not repeated).
     public var isClosed: Bool
+    /// A cut line round empty space, as the walls of a room are; false round something solid (a
+    /// cabinet, a car, a wall's own thickness) and when it can't be told.
+    public var enclosesSpace: Bool
 
-    public init(points: [SIMD2<Double>], isClosed: Bool) {
+    public init(points: [SIMD2<Double>], isClosed: Bool, enclosesSpace: Bool = false) {
         self.points = points
         self.isClosed = isClosed
+        self.enclosesSpace = enclosesSpace
     }
 
     public var length: Double {
@@ -18,7 +22,10 @@ public struct PlanLine: Equatable, Sendable {
     }
 
     /// The enclosed area in square meters; 0 for an open line.
-    public var area: Double {
+    public var area: Double { abs(signedArea) }
+
+    /// Positive when the points go counterclockwise: the inside is on their left.
+    var signedArea: Double {
         guard isClosed, points.count > 2 else { return 0 }
         var twice = 0.0
         var previous = points[points.count - 1]
@@ -26,7 +33,7 @@ public struct PlanLine: Equatable, Sendable {
             twice += previous.x * point.y - point.x * previous.y
             previous = point
         }
-        return abs(twice) / 2
+        return twice / 2
     }
 
     /// The middle of the enclosed area (of the points, for an open line).
@@ -63,7 +70,7 @@ public struct PlanLine: Equatable, Sendable {
         let first = Self.reduce(Array(points[low...high]), tolerance: tolerance)
         let second = Self.reduce(Array(points[high...]) + Array(points[...low]), tolerance: tolerance)
         let joined = Array(first.dropLast()) + Array(second.dropLast())
-        return joined.count > 2 ? PlanLine(points: joined, isClosed: true) : self
+        return joined.count > 2 ? PlanLine(points: joined, isClosed: true, enclosesSpace: enclosesSpace) : self
     }
 
     private static func farthest(from point: SIMD2<Double>, in points: [SIMD2<Double>]) -> Int {
@@ -108,7 +115,9 @@ func planDistance(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
 /// Joins segments that share an end (exactly the same key) into lines.
 enum LineChain {
     /// `ends` are the two keys of each segment; the result lists keys in order along each line.
-    static func join<Key: Hashable>(_ ends: [(Key, Key)]) -> [(keys: [Key], isClosed: Bool)] {
+    /// `along`: how many of the line's segments it follows from their first key to their second, less
+    /// those it follows backwards.
+    static func join<Key: Hashable>(_ ends: [(Key, Key)]) -> [(keys: [Key], isClosed: Bool, along: Int)] {
         var touching: [Key: [Int]] = [:]
         touching.reserveCapacity(ends.count)
         for (index, end) in ends.enumerated() {
@@ -117,28 +126,110 @@ enum LineChain {
         }
         var used = [Bool](repeating: false, count: ends.count)
 
-        func next(from key: Key) -> Key? {
+        func next(from key: Key) -> (key: Key, along: Int)? {
             guard let segment = touching[key]?.first(where: { !used[$0] }) else { return nil }
             used[segment] = true
-            return ends[segment].0 == key ? ends[segment].1 : ends[segment].0
+            return ends[segment].0 == key ? (ends[segment].1, 1) : (ends[segment].0, -1)
         }
 
-        var lines: [(keys: [Key], isClosed: Bool)] = []
+        var lines: [(keys: [Key], isClosed: Bool, along: Int)] = []
         for start in ends.indices where !used[start] {
             used[start] = true
-            var forward = [ends[start].0, ends[start].1]
-            while forward[forward.count - 1] != forward[0], let key = next(from: forward[forward.count - 1]) {
-                forward.append(key)
+            var forward = [ends[start].0, ends[start].1], along = 1
+            while forward[forward.count - 1] != forward[0], let step = next(from: forward[forward.count - 1]) {
+                forward.append(step.key)
+                along += step.along
             }
             if forward[forward.count - 1] == forward[0] {
                 forward.removeLast()
-                if forward.count > 2 { lines.append((forward, true)) }
+                if forward.count > 2 { lines.append((forward, true, along)) }
                 continue
             }
             var backward: [Key] = []
-            while let key = next(from: backward.last ?? forward[0]) { backward.append(key) }
-            lines.append((backward.reversed() + forward, false))
+            while let step = next(from: backward.last ?? forward[0]) {
+                backward.append(step.key)
+                along -= step.along
+            }
+            lines.append((backward.reversed() + forward, false, along))
         }
         return lines
+    }
+}
+
+/// A cut line while it is put together: `along` as in `LineChain.join`, the segments' space on their
+/// left.
+struct CutLine {
+    var points: [SIMD2<Double>]
+    var isClosed: Bool
+    var along: Int
+
+    var planLine: PlanLine {
+        var line = PlanLine(points: points, isClosed: isClosed)
+        // Most of the line has to agree: a scan has a few triangles facing the wrong way.
+        line.enclosesSpace = isClosed && abs(along) * 2 > points.count && (along > 0) == (line.signedArea > 0)
+        return line
+    }
+
+    private mutating func reverse() {
+        points.reverse()
+        along = -along
+    }
+
+    /// Joins open lines whose ends are within `tolerance`: a scan's surfaces meet with hairline seams,
+    /// a doorway is wider. Nearest ends first along each line.
+    static func weld(_ lines: [CutLine], tolerance: Double) -> [CutLine] {
+        guard tolerance > 0 else { return lines }
+        func cell(_ p: SIMD2<Double>) -> SIMD2<Int> {
+            SIMD2(Int((p.x / tolerance).rounded(.down)), Int((p.y / tolerance).rounded(.down)))
+        }
+        var isLeft = lines.map { !$0.isClosed && $0.points.count > 1 }
+        var ends: [SIMD2<Int>: [(line: Int, atStart: Bool)]] = [:]
+        for index in lines.indices where isLeft[index] {
+            ends[cell(lines[index].points[0]), default: []].append((index, true))
+            ends[cell(lines[index].points[lines[index].points.count - 1]), default: []].append((index, false))
+        }
+        func nearest(_ p: SIMD2<Double>) -> (line: Int, atStart: Bool, distance: Double)? {
+            var best: (line: Int, atStart: Bool, distance: Double)?
+            let middle = cell(p)
+            for dx in -1...1 {
+                for dy in -1...1 {
+                    for end in ends[SIMD2(middle.x + dx, middle.y + dy)] ?? [] where isLeft[end.line] {
+                        let points = lines[end.line].points
+                        let distance = planDistance(p, end.atStart ? points[0] : points[points.count - 1])
+                        if distance <= tolerance, distance < best?.distance ?? .infinity {
+                            best = (end.line, end.atStart, distance)
+                        }
+                    }
+                }
+            }
+            return best
+        }
+
+        var result = lines.filter { $0.isClosed || $0.points.count < 2 }
+        for start in lines.indices where isLeft[start] {
+            isLeft[start] = false
+            var line = lines[start]
+            // From its end, then, turned round, from its start.
+            for _ in 0..<2 where !line.isClosed {
+                while !line.isClosed {
+                    let end = line.points[line.points.count - 1]
+                    let other = nearest(end), own = planDistance(end, line.points[0])
+                    if line.points.count > 2, own <= tolerance, own <= other?.distance ?? .infinity {
+                        line.isClosed = true
+                    } else if let other {
+                        isLeft[other.line] = false
+                        var next = lines[other.line]
+                        if !other.atStart { next.reverse() }
+                        line.points += next.points
+                        line.along += next.along
+                    } else {
+                        break
+                    }
+                }
+                if !line.isClosed { line.reverse() }
+            }
+            result.append(line)
+        }
+        return result
     }
 }

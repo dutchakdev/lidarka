@@ -136,7 +136,7 @@ flowchart LR
 - **Works on any mesh:** a scan, a model from photos, an import. Point clouds have no surface to cut, so "Plan" is disabled for them.
 - **Squared up.** `PlanMaker` finds the walls' main direction and turns the model to it; a round object stays as it is.
 - **Cut.** What is above the cut is gone, the cut line is drawn thick. A model that is as tall as a storey opens cut at 1.2 m from above; without a real size there is no such guess, and the cut is shown in percent.
-- **Floor area** appears only when the cut line closes round at least half of the drawing (the inner face of the walls). An open doorway or a gap in the scan means no number rather than a wrong one.
+- **Floor area** appears only when the cut line closes round empty space and takes in at least half of the drawing: the inner face of the walls, not a cabinet or a car (the side the triangles face tells). Hairline seams between surfaces are joined (up to a thousandth of the drawing); an open doorway or a gap in the scan means no number rather than a wrong one.
 - **PDF** picks the largest standard scale that fits A4 (1:1 … 1:10000), in portrait or landscape, and prints it with the name, the view, the date and the dimensions. Print it at 100%.
 - **DXF** has the layers `SECTION`, `OUTLINE` and `DIMENSIONS`. Without a real size the file says `SIZE NOT SET`, the PDF has no scale, and no format states dimensions.
 - **Accuracy** is the model's: a plan of a scan is as good as the scan. The card "Calibration" leads to the two-point scale: measure one long distance with a tape and correct it.

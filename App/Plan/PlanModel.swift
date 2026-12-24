@@ -37,6 +37,7 @@ final class PlanModel {
     @ObservationIgnored private var maker: PlanMaker?
     @ObservationIgnored private var texture: RGBAImage?
     @ObservationIgnored private var isWanted = false
+    @ObservationIgnored private var drawingTask: Task<Void, Never>?
     @ObservationIgnored private let folder = FileManager.default.temporaryDirectory
         .appending(path: "plan-\(UUID().uuidString)", directoryHint: .isDirectory)
 
@@ -107,7 +108,7 @@ final class PlanModel {
         isWanted = true
         guard !isDrawing, maker != nil else { return }
         isDrawing = true
-        Task {
+        drawingTask = Task {
             while isWanted, let maker {
                 isWanted = false
                 let (side, cut, texture) = (side, cut, texture)
@@ -121,9 +122,9 @@ final class PlanModel {
         }
     }
 
-    /// Tests: waits until the drawing shows the latest choice.
+    /// Waits until the drawing shows the latest side and cut.
     func waitUntilDrawn() async {
-        while isDrawing { try? await Task.sleep(for: .milliseconds(5)) }
+        while isDrawing { await drawingTask?.value }
     }
 
     func drawing(_ plan: ModelPlan, units: UnitsSetting) -> PlanDrawing {
@@ -137,8 +138,11 @@ final class PlanModel {
 
     // MARK: Files
 
-    /// Writes the plan in the chosen format and returns the file.
+    /// Writes the plan in the chosen format and returns the file. A cut still being drawn is waited for:
+    /// the file shows what its title says.
     func export(units: UnitsSetting, now: Date = AppClock.now) async throws -> URL {
+        await waitUntilDrawn()
+        try Task.checkCancellation()
         guard let plan else { throw CocoaError(.fileWriteUnknown) }
         let (format, hasRealSize, folder) = (format, hasRealSize, folder)
         let drawing = drawing(plan, units: units)

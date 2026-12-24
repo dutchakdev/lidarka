@@ -527,4 +527,18 @@ struct ScanLibraryRecoveryTests {
         #expect(!(try fixture.library.item(id).wasRecovered))
         #expect(try fixture.manifest(failedID).failure?.code == "reconstruction-failed")
     }
+
+    /// A bundle the app died while putting together never shows and would only take space.
+    @Test func abandonedStagingGoesAtTheNextLaunch() throws {
+        let fixture = try LibraryFixture()
+        defer { fixture.cleanUp() }
+        let staged = fixture.library.stagingRoot.appendingPathComponent("half.scan/capture/images", isDirectory: true)
+        try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
+        try Data(count: 10).write(to: staged.appendingPathComponent("photo-0001.jpg"))
+        // An import may be running at launch.
+        fixture.library.recoverInterruptedCaptures()
+        #expect(fixture.exists(staged))
+        fixture.library.recoverInterruptedCaptures(now: Date().addingTimeInterval(120))
+        #expect(!fixture.exists(fixture.library.stagingRoot.appendingPathComponent("half.scan")))
+    }
 }

@@ -87,6 +87,20 @@ struct PlanTests {
         #expect(model.cut == PlanMaker.storeyCut)
     }
 
+    /// «Експортувати» right after a change: the file waits for the drawing its title speaks of.
+    @Test func theFileShowsTheLatestCut() async throws {
+        let harness = try await Harness(Self.room())
+        defer { harness.clean() }
+        let model = PlanModel(viewer: harness.viewer)
+        await model.load()
+        await model.waitUntilDrawn()
+        model.side = .front
+        model.format = .pdf
+        let url = try await model.export(units: .centimetres)
+        #expect(url.lastPathComponent.hasSuffix("-plan-front.pdf") && model.plan?.side == .front && !model.isDrawing)
+        model.cleanUp()
+    }
+
     @Test func everyFormatWritesItsFile() async throws {
         let harness = try await Harness(Self.room())
         defer { harness.clean() }
