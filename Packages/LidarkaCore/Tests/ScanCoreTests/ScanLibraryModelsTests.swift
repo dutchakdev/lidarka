@@ -132,6 +132,21 @@ struct ScanLibraryAddTests {
         }
     }
 
+    /// Photos picked for a model are asked for only once: a failed scan gives them back.
+    @Test func whatWasMovedGoesBackWhenAScanFails() throws {
+        let fixture = try LibraryFixture()
+        defer { fixture.cleanUp() }
+        let model = try Self.temporaryFile("m.usdz", bytes: 10)
+        let gone = model.deletingLastPathComponent().appendingPathComponent("gone.jpg")
+        #expect(throws: (any Error).self) {
+            try fixture.library.addScan(Self.importedManifest(), files: [
+                BundleFile(source: model, path: "models/imported.usdz"), BundleFile(source: gone, path: "thumbnail.jpg"),
+            ])
+        }
+        #expect(fixture.exists(model))
+        #expect(try fixture.library.load().items.isEmpty)
+    }
+
     @Test func refusesAnExistingId() throws {
         let fixture = try LibraryFixture()
         defer { fixture.cleanUp() }

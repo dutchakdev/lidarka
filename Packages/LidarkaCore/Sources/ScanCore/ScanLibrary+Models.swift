@@ -28,6 +28,7 @@ extension ScanLibrary {
     /// Adds a finished scan that did not come from a capture (S28 import, the demo): the bundle is
     /// built in a hidden staging folder, files moved in, the manifest written, then the folder is
     /// renamed into place in one step, so a crash never leaves half a scan in the library.
+    /// If it fails, what was moved goes back, so it can be tried again.
     /// `files` are moved; their paths must be safe relative paths (e.g. `models/imported.usdz`,
     /// `thumbnail.jpg`). Every model path in the manifest must be among them.
     @discardableResult
@@ -59,6 +60,10 @@ extension ScanLibrary {
             }
             try fileManager.moveItem(at: staged.root, to: destination.root)
         } catch {
+            for file in files {
+                let target = staged.root.appendingPathComponent(file.path)
+                if fileManager.fileExists(atPath: target.path) { try? fileManager.moveItem(at: target, to: file.source) }
+            }
             try? fileManager.removeItem(at: staged.root)
             throw error
         }
