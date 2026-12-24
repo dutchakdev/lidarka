@@ -6,6 +6,29 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- **support:** four support tiers with the same thanks and a badge of the highest owned (5c24a74)
+- **photos:** models from photos, two-point scale, align, and plans (c15baac)
+- **photos:** a photo camera with slots and hints, real size from LiDAR (b419792)
+
+### Fixed
+
+- **release:** read beta group membership from the group's builds (d3aedbe)
+- **support:** tier rows' VoiceOver labels from resolved strings (867f8e1)
+- **support:** restore finishes what the sync brought before reading the entitlements (b857bc0)
+- **support:** tier rows' separators run from the row's leading edge (8159a26)
+- **release:** a purchase name App Store Connect won't let the API change is the owner's (45a1cb4)
+- **release:** a purchase review screenshot ASC won't let the API replace is the owner's (7986eee)
+- **release:** the review notes offer the AI screen recording on request instead of attaching it (9c01d56)
+- **library:** give the files back when a scan can't be created (cd4e9a0)
+- **units:** English lengths read m and in, not meters and inches (3523dd5)
+- **plan,photos:** floor area only for rooms, whole imports, exports that wait (41efd59)
+- **library:** tell abandoned staging by its launch, not by file dates (21f26e8)
+- **plan:** keep the drawing off the title block's line (7a7d68f)
+
 ## [1.0.0] - 2026-12-11
 
 ### Added
