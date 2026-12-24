@@ -130,7 +130,15 @@ enum UnitsSetting: String, CaseIterable, Identifiable {
 
     /// The unit's short symbol in the reader's language («мм», «mm»).
     var symbol: String {
+        symbol(in: .current)
+    }
+
+    func symbol(in locale: Locale) -> String {
+        // `MeasurementFormatter` spells a lone English unit out («meter», «inches»); the unit's own
+        // symbol is English («m», «in»).
+        guard locale.language.languageCode != .english else { return unit.symbol }
         let formatter = MeasurementFormatter()
+        formatter.locale = locale
         formatter.unitStyle = .medium
         return formatter.string(from: unit)
     }
