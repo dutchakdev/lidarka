@@ -22,7 +22,7 @@ extension ScanLibrary {
     /// without frames the empty bundle is deleted. Unreadable bundles are left alone.
     @discardableResult
     public func recoverInterruptedCaptures(now: Date = Date(), fileManager: FileManager = .default) -> RecoveryReport {
-        removeAbandonedStaging(now: now, fileManager: fileManager)
+        removeAbandonedStaging(fileManager: fileManager)
         var report = RecoveryReport()
         guard let folders = try? bundleFolders(fileManager: fileManager) else { return report }
         for folder in folders {
@@ -44,14 +44,12 @@ extension ScanLibrary {
     }
 
     /// Bundles `addScan` was still putting together when the app died: copies of files the person has
-    /// elsewhere, and no screen shows them or their size. One touched in the last minute may be an
-    /// import running right now.
-    private func removeAbandonedStaging(now: Date, fileManager: FileManager) {
-        let staged = (try? fileManager.contentsOfDirectory(
-            at: stagingRoot, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for folder in staged {
-            let touched = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            if let touched, now.timeIntervalSince(touched) > 60 { try? fileManager.removeItem(at: folder) }
+    /// elsewhere, and no screen shows them or their size. An import running right now is in this
+    /// launch's own folder and stays.
+    private func removeAbandonedStaging(fileManager: FileManager) {
+        let staged = (try? fileManager.contentsOfDirectory(at: stagingFolder, includingPropertiesForKeys: nil)) ?? []
+        for folder in staged where folder.lastPathComponent != stagingRoot.lastPathComponent {
+            try? fileManager.removeItem(at: folder)
         }
     }
 

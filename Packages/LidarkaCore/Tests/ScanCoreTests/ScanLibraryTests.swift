@@ -532,13 +532,20 @@ struct ScanLibraryRecoveryTests {
     @Test func abandonedStagingGoesAtTheNextLaunch() throws {
         let fixture = try LibraryFixture()
         defer { fixture.cleanUp() }
-        let staged = fixture.library.stagingRoot.appendingPathComponent("half.scan/capture/images", isDirectory: true)
-        try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
-        try Data(count: 10).write(to: staged.appendingPathComponent("photo-0001.jpg"))
+        // Version 1.0 staged right in the folder; later ones in a folder of their launch.
+        let abandoned = ["half.scan", "\(UUID().uuidString)/half.scan"].map {
+            fixture.library.stagingFolder.appendingPathComponent($0, isDirectory: true)
+        }
         // An import may be running at launch.
+        let running = fixture.library.stagingRoot.appendingPathComponent("half.scan", isDirectory: true)
+        for bundle in abandoned + [running] {
+            let images = bundle.appendingPathComponent("capture/images", isDirectory: true)
+            try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
+            try Data(count: 10).write(to: images.appendingPathComponent("photo-0001.jpg"))
+        }
         fixture.library.recoverInterruptedCaptures()
-        #expect(fixture.exists(staged))
-        fixture.library.recoverInterruptedCaptures(now: Date().addingTimeInterval(120))
-        #expect(!fixture.exists(fixture.library.stagingRoot.appendingPathComponent("half.scan")))
+        #expect(abandoned.allSatisfy { !fixture.exists($0) })
+        #expect(fixture.exists(running.appendingPathComponent("capture/images/photo-0001.jpg")))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.library.stagingFolder.path).count == 1)
     }
 }

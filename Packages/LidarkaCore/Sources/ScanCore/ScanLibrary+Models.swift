@@ -19,11 +19,18 @@ public enum BundleFileError: Error, Equatable, Sendable {
 }
 
 extension ScanLibrary {
-    /// The hidden folder under the root where a new scan is assembled before it appears.
+    /// The hidden folder under the root where new scans are assembled before they appear.
     /// Hidden folders are skipped by `load()`, so a half-built scan is never listed.
-    var stagingRoot: URL {
+    var stagingFolder: URL {
         root.appendingPathComponent(".staging", isDirectory: true)
     }
+
+    /// This launch's own part of it: whatever is outside was left by a launch that has ended.
+    var stagingRoot: URL {
+        stagingFolder.appendingPathComponent(Self.launch, isDirectory: true)
+    }
+
+    private static let launch = UUID().uuidString
 
     /// Adds a finished scan that did not come from a capture (S28 import, the demo): the bundle is
     /// built in a hidden staging folder, files moved in, the manifest written, then the folder is
