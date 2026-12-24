@@ -526,9 +526,11 @@ final class ProcessingRunner {
         let metrics = inspected
         let major = systemMajorVersion
         let pipeline: String? = spec.mode == .quickLidar ? QuickLidarPolicy.pipelineVersion : nil
+        let unused = diagnostics.invalidSamples + diagnostics.skippedSamples
         let written = await write {
             try $0.completeProcessing(
-                id, modelPath: spec.outputPath, metrics: metrics, systemMajorVersion: major, pipelineVersion: pipeline)
+                id, modelPath: spec.outputPath, metrics: metrics, systemMajorVersion: major, unusedFrames: unused,
+                pipelineVersion: pipeline)
         }
         journal.remove(id)
         Log.processing.notice("job_done", "", [

@@ -54,6 +54,8 @@ enum ScreenshotFixture {
         case scale
         /// «3D із фото» with a dozen photos picked.
         case photos
+        /// Its camera with a dozen slots filled (`FixturePhotoCamera`).
+        case camera
         /// The viewer of a model from photos whose size isn't set (`FixtureLibrary.fromPhotos`).
         case unsized
 
@@ -170,7 +172,7 @@ enum ScreenshotFixture {
                 try FixtureLibrary.seed(
                     in: scans, scans: [FixtureLibrary.fromPhotos], device: device, language: FixtureLibrary.Language.current)
             }
-            if request.route == .photos {
+            if request.route == .photos || request.route == .camera {
                 opening.photos = try FixtureLibrary.photoSamples(
                     in: root.appending(path: "Photos", directoryHint: .isDirectory))
             }
@@ -221,6 +223,7 @@ enum ScreenshotFixture {
             start.scale = vase
             start.scaleMarks = FixtureLibrary.vaseMarks
         case .photos: break  // `launch` adds the pictures
+        case .camera: start.showsPhotoCamera = true
         case .unsized: start.path = [.viewer(FixtureLibrary.fromPhotos.id)]
         case .onboarding1, .onboarding2, .onboarding3: start.onboardingPage = route.onboardingPage ?? 0
         }

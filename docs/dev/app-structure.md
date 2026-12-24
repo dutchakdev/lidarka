@@ -60,7 +60,7 @@ flowchart LR
 | `Packages/LidarkaAI` | On-device AI on top of Apple's built-in models (Vision), Apple platforms only: `ObjectSegmenter`, `PersonSegmenter`, `ObjectCleanupRunner` and `SpaceCleanupRunner` (both cancellable), `AICleanupRunner` — single Vision pass, routing, object or space cleanup, and room-free texture ([ai-cleanup](ai-cleanup.md)); the algorithms themselves (`ObjectCleanup`, `SpaceCleanup`, `CutOutTexture`) live in `FusionCore` |
 | `App/Diagnostics/` | On-device log (`Log`, `DiagnosticsSink`), MetricKit, Quick LiDAR flight recorder, **Report for the developer** ([diagnostics](diagnostics.md)) |
 | `Packages/LidarkaCore/Sources/ScanCore/Diagnostics*.swift`, `Sources/lidarka-replay` | Log format, rotation, ZIP plan and short report; LiDAR recording replay on Linux |
-| `App/Photos/` | "3D from photos": picking, copying, the queued scan ([processing](processing.md#from-photos)) |
+| `App/Photos/` | "3D from photos": the photo camera (`Camera/`), picking, copying, the draft, the queued scan ([processing](processing.md#from-photos)) |
 | `App/Plan/` | "Plan": drawing of a model from three sides, PDF, PNG, DXF ([viewer-export](viewer-export.md#plan)) |
 | `App/Processing/` | On-device processing queue (`ProcessingRunner`), `PhotogrammetrySession`, `BGContinuedProcessingTask`, notifications, S15, and toolbar ring ([processing](processing.md)) |
 
@@ -78,6 +78,7 @@ flowchart TD
   VW --> AR["S21 AR Quick Look"]
   LIB -->|Import · Open in Lidarka| IMP["S28 Import"] --> VW
   LIB -->|"+ › Model from photos"| PHO["3D from photos (sheet)"] --> PRC
+  PHO -->|"Take photos"| PCA["Photo camera<br/>slots and hints"] --> PHO
   LIB -->|tap: other · long-press › Details| DET["S05 Details (sheet)"]
   LIB -->|Scan| CAP["CaptureFlowView<br/>(full screen)"]
   LIB -->|gear| SET["S23 Settings"]

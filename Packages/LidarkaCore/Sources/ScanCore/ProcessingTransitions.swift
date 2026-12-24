@@ -104,14 +104,18 @@ extension ScanLibrary {
     /// Success: the model joins the manifest (newest last), `status = .ready`, the failure goes. A
     /// version chosen in the details stops being current: the new reconstruction is shown.
     /// `pipelineVersion` names the engine that made it; nil means Object Capture on this system (for
-    /// photos: photogrammetry). A model from photos has no real size yet (`ModelScale.unknown`).
+    /// photos: photogrammetry). A model from photos has no real size yet (`ModelScale.unknown`), unless
+    /// the app's camera measured distances with enough of them; `unusedFrames` were turned down.
     @discardableResult
     public func completeProcessing(
-        _ id: UUID, modelPath: String, metrics: ProcessedModelMetrics, systemMajorVersion: Int,
+        _ id: UUID, modelPath: String, metrics: ProcessedModelMetrics, systemMajorVersion: Int, unusedFrames: Int = 0,
         pipelineVersion: String? = nil, now: Date = Date(), fileManager: FileManager = .default
     ) throws -> ScanManifest {
         try changeQueued(id, fileManager: fileManager) { manifest in
             let isPhotos = manifest.mode == .photos
+            let knowsSize = !isPhotos
+                || PhotoSet.knowsSize(
+                    photos: manifest.capture?.frames ?? 0, withDepth: manifest.photosWithDepth ?? 0, unused: unusedFrames)
             let system = isPhotos
                 ? ModelEntry.photosPipelineVersion(systemMajorVersion: systemMajorVersion)
                 : ModelEntry.onDevicePipelineVersion(systemMajorVersion: systemMajorVersion)
@@ -119,7 +123,7 @@ extension ScanLibrary {
                 path: modelPath, quality: .onDevice, pipelineVersion: pipelineVersion ?? system,
                 createdAt: now, triangles: metrics.triangles, dimensionsMillimetres: metrics.dimensionsMillimetres,
                 accuracyMillimetres: metrics.accuracyMillimetres, textureSize: metrics.largestTextureSide,
-                scale: isPhotos ? .unknown : nil))
+                scale: knowsSize ? nil : .unknown))
             manifest.currentModelPath = nil
             manifest.status = .ready
             manifest.failure = nil

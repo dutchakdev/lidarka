@@ -41,7 +41,7 @@ We don't compete on price, because ours is zero. Anyone who wants to support the
 | **Object** (primary) | objects 5 cm – 1 m | RealityKit Object Capture: guided capture, flip passes for the bottom, LiDAR scale | on-device `.reduced` → optionally Mac `.full/.raw` |
 | **Quick LiDAR** | large objects, furniture, people, cars, scenes; **fallback for all LiDAR devices** | custom Metal pipeline: ARKit depth + poses → TSDF fusion → mesh → texture baked from keyframes | on-device, real-time |
 | **Area** | terrain, tree trunks, walls, surface patches | Object Capture area mode (no bounding box) | same as Object |
-| **From photos** (1.1) | things and places photographed with any camera or drone, old shots | photogrammetry: `PhotogrammetrySession` on picked photos; size set by two points | on-device `.reduced`, only where iOS supports it |
+| **From photos** (1.1) | things and places photographed with any camera or drone, old shots | photogrammetry: `PhotogrammetrySession` on photos from the built-in photo camera (slots, hints, real size with LiDAR) or picked ones; size set by two points | on-device `.reduced`, only where iOS supports it |
 | **Room** | rooms, apartment, floor plan | RoomPlan (parametric) + parallel LiDAR mesh and frames in the same `ARSession` | on-device |
 | **Splat** (v2) | photorealistic scenes for viewing and sharing | frames + poses → 3DGS training (Metal) | on-device or on Mac |
 | **TrueDepth** (later) | faces, small objects up close | front-facing depth camera | on-device |
@@ -94,7 +94,7 @@ All LiDAR hardware supports iOS/iPadOS 26: iPhone 12 Pro+ and iPad Pro 2020+. iO
 - **Localization:** UK + EN. **Accessibility:** VoiceOver, Dynamic Type, haptics.
 
 ### 1.1 — photos, real size, plans
-- **Model from photos** (photogrammetry), an object or a place, on the device.
+- **Model from photos** (photogrammetry), an object or a place, on the device; a photo camera with slots and hints.
 - **Scale by two points** and a tape reading; **align** by three points on the floor.
 - **Plan** of any model: top, front, side, cut, dimensions; PDF to scale, PNG, DXF.
 

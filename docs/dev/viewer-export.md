@@ -116,7 +116,7 @@ sequenceDiagram
 - The source mesh is never mutated: every edit replays from the original mesh.
 - Any cut that leaves no geometry is rejected and displays `"Nothing would be left"`.
 - The new model becomes the current one (`currentModel` in `scan.json`), so Library, Viewer, and Export pick it up automatically; earlier versions remain available under Details › Model versions ([ai-cleanup](ai-cleanup.md#model-versions)). Dimensions and triangle count are recomputed, and accuracy is multiplied by the scale factor. The `+edit` suffix is appended at most once.
-- **Real size.** `ModelEntry.scale` is `unknown` for a model from photos: nothing in the app shows millimetres for it (viewer, details, export, AR, plan). Scaling by two points or by the whole model's size makes it `reference`; cropping, floor removal and turning keep what it was. LiDAR scans and imports have no `scale` field and count as real, so older manifests read as before.
+- **Real size.** `ModelEntry.scale` is `unknown` for a model from photos, unless the app's photo camera measured distances with them ([processing](processing.md#from-photos)): nothing in the app shows millimetres for it (viewer, details, export, AR, plan). Scaling by two points or by the whole model's size makes it `reference`; cropping, floor removal and turning keep what it was. LiDAR scans and imports have no `scale` field and count as real, so older manifests read as before.
 - **Points.** A tap casts the ray of `OrbitProjection` onto the mesh (`MeshRaycast`). When all points are placed, another tap moves the nearest one. Three points almost on one line are refused.
 
 ## Plan

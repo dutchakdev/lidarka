@@ -4,24 +4,36 @@ import ScanCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// «Модель із фото» (photogrammetry): photos from the library or Files, taken with any camera, become a
-/// scan in the queue. On a device that can't reconstruct the sheet says so and what works instead: the
-/// entry is there on every device. Not in the design PDF: it follows the export sheet's header and
-/// footer (sheet 15) and the capture tips' rows.
+/// «Модель із фото» (photogrammetry): photos taken here (`PhotoCameraFlow`), or picked from the library or
+/// Files, become a scan in the queue. Unfinished ones wait for the next time. On a device that can't
+/// reconstruct the sheet says so and what works instead: the entry is there on every device. Not in the
+/// design PDF: it follows the export sheet's header and footer (sheet 15) and the capture tips' rows.
 struct PhotoImportSheet: View {
     /// The new scan, already queued.
     let onCreated: (UUID) -> Void
     /// Photos already picked when it opens (the screenshot mode).
-    var samples: [URL] = []
+    private let samples: [URL]
+    /// The camera, open at once with the samples in its slots (the screenshot mode).
+    private let sampleCamera: PhotoCameraEnvironment?
 
     @Environment(LibraryModel.self) private var library
     @Environment(\.deviceProbe) private var probe
     @Environment(\.dismiss) private var dismiss
-    @State private var model = PhotoImportModel()
+    @State private var model: PhotoImportModel
+    @State private var isTakingPhotos = false
+    @State private var asksToKeep = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var isChoosingFiles = false
     @State private var showsCompatibleDevices = false
     @State private var failed = false
+
+    init(onCreated: @escaping (UUID) -> Void, samples: [URL] = [], sampleCamera: PhotoCameraEnvironment? = nil) {
+        self.onCreated = onCreated
+        self.samples = samples
+        self.sampleCamera = sampleCamera
+        _model = State(initialValue: PhotoImportModel(
+            intake: samples.isEmpty ? PhotoIntake(folder: PhotoIntake.draftFolder) : PhotoIntake()))
+    }
 
     private var isSupported: Bool { probe.capabilities.supportsPhotogrammetry }
 
@@ -49,10 +61,25 @@ struct PhotoImportSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(!model.photos.isEmpty || model.isBusy)
-        .task {
-            if !samples.isEmpty, model.photos.isEmpty { model.add(files: samples) }
+        .task { await start() }
+        .onDisappear {
+            // The camera covers the sheet, it doesn't close it.
+            if !isTakingPhotos { model.close(keeping: true) }
         }
-        .onDisappear { model.close() }
+        .fullScreenCover(isPresented: $isTakingPhotos) {
+            PhotoCameraFlow(photos: model, environment: sampleCamera ?? .shared) { isTakingPhotos = false }
+        }
+        .confirmationDialog(Text(PhotosL10n.keepTitle), isPresented: $asksToKeep, titleVisibility: .visible) {
+            Button { dismiss() } label: { Text(PhotosL10n.keepLater) }
+            Button(role: .destructive) {
+                model.close()
+                dismiss()
+            } label: {
+                Text(PhotosL10n.deletePhotos)
+            }
+        } message: {
+            Text(PhotosL10n.keepMessage)
+        }
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             model.add(items)
@@ -79,7 +106,11 @@ struct PhotoImportSheet: View {
                 .foregroundStyle(.token(.fgPrimary))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Button { dismiss() } label: { Image(systemName: "xmark") }
+            Button {
+                if model.photos.isEmpty { dismiss() } else { asksToKeep = true }
+            } label: {
+                Image(systemName: "xmark")
+            }
                 .buttonStyle(.circleIcon)
                 .accessibilityLabel(Text(ViewerL10n.close))
                 // The photos are on their way into the scan.
@@ -111,6 +142,7 @@ struct PhotoImportSheet: View {
                 options: PhotoSubject.allCases.map { .init($0, title: Text(PhotosL10n.title(of: $0))) }
             )
             .accessibilityLabel(Text(PhotosL10n.subject))
+            .disabled(model.isBusy)
             Text(PhotosL10n.detail(of: model.subject))
                 .font(Typography.footnote)
                 .foregroundStyle(.token(.fgSecondary))
@@ -151,31 +183,50 @@ struct PhotoImportSheet: View {
             if model.skipped.overLimit > 0 {
                 note(PhotosL10n.overLimit(model.limit))
             }
-            // The label's closure isn't the main actor's: it gets the text, not the model.
-            let choose = model.photos.isEmpty ? PhotosL10n.choose : PhotosL10n.addMore
+            let isFull = model.photos.count >= model.limit
+            VStack(alignment: .leading, spacing: Spacing.x2) {
+                Button { isTakingPhotos = true } label: {
+                    Label {
+                        Text(model.photos.isEmpty ? PhotosL10n.takePhotos : PhotosL10n.takeMore)
+                    } icon: {
+                        Image(systemName: "camera")
+                    }
+                }
+                .buttonStyle(.secondary)
+                .disabled(model.isBusy || isFull)
+                Text(PhotosL10n.takeDetail)
+                    .font(Typography.footnote)
+                    .foregroundStyle(.token(.fgSecondary))
+            }
             PhotosPicker(
                 selection: $picked, maxSelectionCount: max(model.limit - model.photos.count, 1), selectionBehavior: .ordered,
                 matching: .images, preferredItemEncoding: .current
             ) {
-                Label { Text(choose) } icon: { Image(systemName: "photo.on.rectangle") }
+                Label { Text(PhotosL10n.fromLibrary) } icon: { Image(systemName: "photo.on.rectangle") }
             }
             .buttonStyle(.secondary)
-            .disabled(model.isBusy || model.photos.count >= model.limit)
+            .disabled(model.isBusy || isFull)
             Button { isChoosingFiles = true } label: {
                 Label { Text(PhotosL10n.fromFiles) } icon: { Image(systemName: "folder") }
             }
             .buttonStyle(.secondary)
-            .disabled(model.isBusy || model.photos.count >= model.limit)
+            .disabled(model.isBusy || isFull)
         }
     }
+
+    private static let thumbnailSide = 72.0
 
     private var strip: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: Spacing.x2) {
-                ForEach(model.photos) { PhotoThumbnail(url: $0.url) }
+                ForEach(model.photos) { photo in
+                    PhotoImage(url: photo.url, maxPixelSide: 288)
+                        .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
+                        .clipShape(.rect(cornerRadius: Radius.thumbnail, style: .continuous))
+                }
             }
         }
-        .frame(height: PhotoThumbnail.side)
+        .frame(height: Self.thumbnailSide)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .accessibilityHidden(true)
@@ -210,7 +261,17 @@ struct PhotoImportSheet: View {
         }
     }
 
-    // MARK: Create
+    // MARK: Start and create
+
+    private func start() async {
+        guard !samples.isEmpty else { return await model.restore() }
+        guard model.photos.isEmpty else { return }
+        guard sampleCamera != nil else { return model.add(files: samples) }
+        for (place, sample) in samples.enumerated() {
+            try? await model.addSample(sample, to: .init(level: 0, place: place))
+        }
+        isTakingPhotos = true
+    }
 
     private var footer: some View {
         VStack(spacing: Spacing.x2) {
@@ -239,35 +300,6 @@ struct PhotoImportSheet: View {
         } catch {
             Log.importing.error("photos_scan_failed", error: error)
             failed = true
-        }
-    }
-}
-
-/// One picked photo, decoded small.
-private struct PhotoThumbnail: View {
-    static let side = 72.0
-
-    let url: URL
-    @State private var image: UIImage?
-
-    var body: some View {
-        ZStack {
-            Rectangle().fill(.token(.bgSecondary))
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            }
-        }
-        .frame(width: Self.side, height: Self.side)
-        .clipShape(.rect(cornerRadius: Radius.thumbnail, style: .continuous))
-        .task {
-            let url = url
-            let decoded = await Task.detached(priority: .utility) {
-                (try? Data(contentsOf: url, options: .mappedIfSafe)).flatMap { ImageCoding.cgImage(from: $0, maxPixelSide: 216) }
-                    .map { UIImage(cgImage: $0) }
-            }.value
-            image = decoded
         }
     }
 }

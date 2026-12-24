@@ -125,6 +125,16 @@
         }
       }
     },
+    "A place goes step by step": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Місце — крок за кроком"
+          }
+        }
+      }
+    },
     "Add %lld more photos to start": {
       "localizations": {
         "en": {
@@ -187,16 +197,6 @@
         }
       }
     },
-    "Add more photos": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Додати ще фото"
-          }
-        }
-      }
-    },
     "Any camera or drone will do. The photos stay on the device.": {
       "localizations": {
         "uk": {
@@ -213,16 +213,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Перевір вільне місце й спробуй знову. Вибрані фото лишилися як були."
-          }
-        }
-      }
-    },
-    "Choose photos": {
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вибрати фото"
           }
         }
       }
@@ -247,12 +237,52 @@
         }
       }
     },
+    "Delete and retake": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити й перезняти"
+          }
+        }
+      }
+    },
+    "Delete the photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити фото"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
     "Each photo repeats about two thirds of the one before.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Кожне фото на дві третини повторює попереднє."
+          }
+        }
+      }
+    },
+    "Empty slot %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порожній слот %lld"
           }
         }
       }
@@ -287,12 +317,82 @@
         }
       }
     },
+    "Few details: step aside and shoot": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мало деталей: крок убік і знімай"
+          }
+        }
+      }
+    },
+    "Fit it in the frame and press the button": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет у кадр і натисни кнопку"
+          }
+        }
+      }
+    },
+    "For a facade or a room, take the first photo and move sideways. The next one is taken when it repeats about two thirds of the last.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для фасаду чи кімнати зроби перше фото й рухайся вбік. Наступне зніметься, коли повторить приблизно дві третини попереднього."
+          }
+        }
+      }
+    },
     "From Files": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Із Файлів"
+          }
+        }
+      }
+    },
+    "From the library": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Із галереї"
+          }
+        }
+      }
+    },
+    "Good spot: take the photo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гарне місце: знімай"
+          }
+        }
+      }
+    },
+    "Height %lld of %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Висота %lld з %lld"
+          }
+        }
+      }
+    },
+    "Hold still": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай рівно"
           }
         }
       }
@@ -307,12 +407,62 @@
         }
       }
     },
-    "Measure one distance with a tape: photos alone give no size, you set it afterwards.": {
+    "Keep": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Виміряй рулеткою одну відстань: самі фото розміру не дають, його задають потім."
+            "value": "Залишити"
+          }
+        }
+      }
+    },
+    "Keep the photo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Залишити фото"
+          }
+        }
+      }
+    },
+    "Keep the photos for later?": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Залишити фото на потім?"
+          }
+        }
+      }
+    },
+    "Keep the thing in the middle of the frame and walk to your right. Don't turn the thing itself: every slot is a place you stand at.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай предмет посередині кадру й іди праворуч. Сам предмет не повертай: кожен слот — це місце, де ти стоїш."
+          }
+        }
+      }
+    },
+    "Line up with the photo and press the button": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стань, як на фото, і натисни кнопку"
+          }
+        }
+      }
+    },
+    "Lower the camera": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Опусти камеру нижче"
           }
         }
       }
@@ -323,6 +473,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Модель із фото"
+          }
+        }
+      }
+    },
+    "Move a little further along": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посунься трохи далі"
           }
         }
       }
@@ -347,6 +507,16 @@
         }
       }
     },
+    "Photo %lld": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото %lld"
+          }
+        }
+      }
+    },
     "Photos": {
       "localizations": {
         "uk": {
@@ -367,12 +537,32 @@
         }
       }
     },
+    "Raise the camera and tilt it down": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підніми камеру й нахили вниз"
+          }
+        }
+      }
+    },
     "Reading the photos": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Читаю фото"
+          }
+        }
+      }
+    },
+    "Real size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справжній розмір"
           }
         }
       }
@@ -387,12 +577,122 @@
         }
       }
     },
+    "Slower": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повільніше"
+          }
+        }
+      }
+    },
+    "Start at one edge and press the button": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почни з краю й натисни кнопку"
+          }
+        }
+      }
+    },
+    "Step to the left": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крок ліворуч"
+          }
+        }
+      }
+    },
+    "Step to the right": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крок праворуч"
+          }
+        }
+      }
+    },
+    "Take more photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозняти фото"
+          }
+        }
+      }
+    },
+    "Take photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зняти фото"
+          }
+        }
+      }
+    },
+    "Taken from every side. Press “Done”": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знято з усіх боків. Натисни «Готово»"
+          }
+        }
+      }
+    },
+    "The camera shows where to take each photo from and shoots by itself.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера покаже, звідки знімати кожне фото, і зніме сама."
+          }
+        }
+      }
+    },
+    "The photo wasn't saved, take it again": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото не збереглося, зніми ще раз"
+          }
+        }
+      }
+    },
     "The photos are processed on the device itself, and iOS offers that only on some models with LiDAR. You can still import, view, edit and export models here.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Фото обробляє сам пристрій, а iOS дає це лише на деяких моделях із LiDAR. Імпорт, перегляд, редагування й експорт моделей тут працюють."
+          }
+        }
+      }
+    },
+    "They stay on this device and wait in “3D from photos”.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вони лишаться на пристрої й чекатимуть у «3D із фото»."
+          }
+        }
+      }
+    },
+    "This app's camera measures the size with LiDAR. With other photos, measure one distance with a tape and set the size afterwards.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера застосунку сама міряє розмір через LiDAR. Для інших фото виміряй рулеткою одну відстань, а розмір задай потім."
           }
         }
       }
@@ -407,12 +707,52 @@
         }
       }
     },
+    "This device takes no more photos": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Більше фото пристрій не візьме"
+          }
+        }
+      }
+    },
     "This device takes up to %lld photos: the rest were left out": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Цей пристрій бере до %lld фото: решту не додано"
+          }
+        }
+      }
+    },
+    "Three heights": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Три висоти"
+          }
+        }
+      }
+    },
+    "Too dark: add light": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Темно: додай світла"
+          }
+        }
+      }
+    },
+    "Too far: back to the last photo": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Задалеко: вернись до останнього фото"
           }
         }
       }
@@ -427,12 +767,42 @@
         }
       }
     },
+    "Walk round it": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обходь по колу"
+          }
+        }
+      }
+    },
     "What is in the photos?": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Що на фото?"
+          }
+        }
+      }
+    },
+    "When the first circle is full, raise the camera, tilt it down and go round again.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли перше коло заповниться, підніми камеру, нахили вниз і пройди ще раз."
+          }
+        }
+      }
+    },
+    "With LiDAR every photo also carries distances, so the model comes out in its real size.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "З LiDAR кожне фото має ще й відстані, тому модель виходить у справжньому розмірі."
           }
         }
       }

@@ -6,32 +6,57 @@ How a scan becomes a model on iPhone or iPad (MVP step 4). Decisions and scope b
 
 - **The queue consists of scans with `processing` status.** The queue invents no state of its own — it reads scan manifests. FIFO order and launch counters are persisted in the journal at `Application Support/Processing/journal.json`. If the journal is deleted, the queue rebuilds from manifests.
 - **One job at a time.** `PhotogrammetrySession` runs at `.reduced` detail. Input is `capture/images`, `checkpointDirectory` is `capture/checkpoint`. Output writes to `models/on-device.usdz` (or `on-device-2.usdz` if the name is taken). For `Area` mode, object masking is disabled.
-- **Models from photos** (`photos` mode) go through the same queue: `capture/images` holds the picked photos instead of captured frames ([below](#from-photos)).
+- **Models from photos** (`photos` mode) go through the same queue: `capture/images` holds the taken and picked photos instead of captured frames ([below](#from-photos)).
 - **The result** is added to the manifest as `ModelEntry(quality: on-device, pipelineVersion: oc-reduced-ios<major>)` with triangle count, dimensions in mm, and largest texture dimension. Status becomes `ready`.
 - **Quick LiDAR** normally arrives already with a model (`ready`). It enters the queue only after "Reprocess" in the library. If on-device finalization failed, the scan remains `captured` with failure `quick-lidar-finalize-failed`, and "Process" puts it in the queue. `ProcessingRunner` then hands it to `LidarReplayEngine`, which fuses `capture/lidar` from scratch on the CPU and writes the model using the same code as finalization (`pipelineVersion` `lidar-tsdf-1`).
 - **Nothing is lost.** On cancellation, error, or pause, raw frames remain untouched and any incomplete model file is deleted.
 
 ## From photos
 
-"+" in the library → **Model from photos**: a model out of ordinary photos (photogrammetry), taken with any camera or drone.
+"+" in the library → **Model from photos**: a model out of ordinary photos (photogrammetry), taken with the [app's own camera](#the-photo-camera), any other camera or a drone. The three sources mix freely in one set.
 
 ```mermaid
 flowchart LR
+  CAM["The photo camera<br/>slots, hints, LiDAR distances"] --> IN
   PK["Photos picker · Files<br/>(a folder too)"] --> IN["PhotoIntake<br/>copies, skips repeats<br/>and what is no picture"]
-  IN --> SC["scan, mode photos<br/>capture/images/photo-NNNN"]
+  IN --> D[("draft<br/>until the model is made")]
+  D --> SC["scan, mode photos<br/>capture/images/photo-NNNN"]
   SC --> Q["queue → PhotogrammetrySession"]
-  Q --> M["model, scale: unknown<br/>“Size not set”"]
+  Q -->|"half the photos or more<br/>carry distances"| R["model in its real size"]
+  Q -->|"otherwise"| M["model, scale: unknown<br/>“Size not set”"]
   M --> E["Align · Scale<br/>in the editor"]
 ```
 
 - **Object or Place.** "Object" masks the background out. "Place" (a facade, a room, a plot of land) turns masking off and sets `ignoreBoundingBox`, so everything in the photos is kept, the sky too: crop it afterwards.
 - **How many.** At least 10; 20 or more give a better model; at most `PhotogrammetrySession.limits.maximumNumberOfInputImages`, which is up to the device.
 - **Which devices.** Only where `PhotogrammetrySession.isSupported`, asked at run time. The menu item is there on every device; where iOS can't do it, the sheet and "Device capabilities" say so.
-- **No size.** Photos alone don't tell how big a thing is: `ModelEntry.scale` is `unknown` until two points are given a real distance ([viewer-export](viewer-export.md#editing-a-new-version-not-an-overwrite)).
+- **Size.** Photos alone don't tell how big a thing is: `ModelEntry.scale` is `unknown` until two points are given a real distance ([viewer-export](viewer-export.md#editing-a-new-version-not-an-overwrite)). Photos of the app's camera carry LiDAR's distances; when at least half of the set does (`PhotoSet.knowsSize`, `photosWithDepth` in the manifest), the model comes out in its real size and says so. Photos the reconstruction turned down count against it. Picked photos count too when their depth map is in metres; a portrait's blur map is not.
+- **Unfinished sets wait.** Photos and their list (`draft.json`, `ScanCore/PhotoDraft.swift`) lie in `Application Support/PhotoDraft`, saved after every change and left out of the backup. A photo that is there but not in the list (the app was stopped in between) is kept, without its slot. The sheet opens with them next time, after a crash too; × asks whether to keep or delete them, and making the model empties the folder.
 - **When it fails** for too little overlap, the queue says so in terms of photos and offers no camera: there is nothing to add shots to.
 - **Privacy.** The system picker needs no access to the library; the app gets only what was picked, copies it into the scan under names of its own and uploads nothing.
 
-Code: `App/Photos/` (sheet, intake, strings), `ScanCore/PhotoSet.swift` (counts, file types, names). `PhotogrammetrySession` reads only `.heic`, `.jpg`, `.jpeg` and `.png` from a folder, so HEIF is renamed and TIFF and DNG (ProRAW) become JPEG with their metadata. Spec: [2026-12-24-photos-and-plans](../specs/2026-12-24-photos-and-plans.md).
+### The photo camera
+
+"Take photos" in the sheet opens a camera that says where to stand and shoots by itself. Spec: [2026-12-24-photo-camera](../specs/2026-12-24-photo-camera.md).
+
+```mermaid
+flowchart LR
+  S["LiDAR camera + motion sensors<br/>PhotoCameraSession"] -->|"20 readings a second"| G["PhotoGuide<br/>which slot, which hint,<br/>shoot or not"]
+  G -->|hint| H["chip · arrow · dial · slots"]
+  G -->|"still, sharp, at an empty slot"| T["photo: HEIC + distances"]
+  T --> A["the set, saved at once"]
+  A --> G
+```
+
+- **An object has 34 slots** round it at three heights: 16 low, 12 higher, 6 from above. The person keeps the thing in the middle of the frame and walks round it; the phone's attitude alone tells which slot that is, so there is nothing to set up. The rings round the shutter are those slots seen from above, the person at the bottom.
+- **A place has slots one after another.** The next photo is taken when it repeats 50 to 75% of the last one, measured on small grey copies of the live picture (`PhotoOverlap`). Before a bare wall there is nothing to measure: the hint says so, and the person presses the shutter.
+- **The first photo is the person's**, by the shutter; the rest come by themselves when the phone is still, the picture sharp and the slot empty. "Auto" switches that off; the shutter works anywhere, always.
+- **After a break** (another app, heat, the sheet closed) the sensors count from a new zero. The last photo shows faintly over the picture: stand there, press once, and the slots go on. That press takes no photo.
+- **Tap a taken slot** to look at the photo and take it again.
+- **What is in a photo:** HEIC up to 12 MP from the main lens, no flash, one white balance for the whole set, LiDAR's depth map inside. A photo whose depth map can't be read back is saved without one. Without LiDAR the same camera works, without the size.
+- **When it can't run** (no permission, another app has it, too hot, no space) it says so in the same screens as the capture; photos taken so far stay.
+
+Code: `App/Photos/` (sheet, intake, strings), `App/Photos/Camera/` (session, model, screen), `ScanCore/PhotoGuide.swift` and `PhotoOverlap.swift` (slots, hints, overlap), `ScanCore/PhotoSet.swift` (counts, file types, names, size). `PhotogrammetrySession` reads only `.heic`, `.jpg`, `.jpeg` and `.png` from a folder, so HEIF is renamed and TIFF and DNG (ProRAW) become JPEG with their metadata. Spec of the whole: [2026-12-24-photos-and-plans](../specs/2026-12-24-photos-and-plans.md).
 
 ## States
 
@@ -194,7 +219,8 @@ A corrupted journal or one from a newer schema version is treated as empty; the 
 | What | Where | Command |
 |---|---|---|
 | Journal, pauses, codes, ETA, announcements, manifest transitions, USDZ | `Packages/LidarkaCore/Tests/ScanCoreTests/Processing*Tests.swift`, `USDZArchiveTests.swift` | `scripts/swift-linux.sh test` |
-| Photos to 3D: picking, repeats, limits, the queued scan | `Packages/LidarkaCore/Tests/ScanCoreTests/PhotoSetTests.swift`, `AppTests/PhotoImportTests.swift` | both commands |
+| Photos to 3D: picking, repeats, limits, the queued scan, the draft, the size | `Packages/LidarkaCore/Tests/ScanCoreTests/PhotoSetTests.swift`, `AppTests/PhotoImportTests.swift` | both commands |
+| Photo camera: slots, hints, automatic shots, breaks, overlap; the model over a stand-in camera | `Packages/LidarkaCore/Tests/ScanCoreTests/PhotoGuideTests.swift`, `AppTests/PhotoCameraTests.swift` | both commands |
 | Runner with fake engine: FIFO, failures, cancellation, thermals, Low Power Mode, background, post-launch recovery, idle timer; `unsupported` on Simulator | `AppTests/ProcessingRunnerTests.swift`, `AppTests/IdleTimerGuardTests.swift` | `bash scripts/remote-xcode/remote-xcode.sh run test` |
 
 **On-device verification** (Simulator cannot exercise these):
@@ -205,4 +231,5 @@ A corrupted journal or one from a newer schema version is treated as empty; the 
 4. Kill the app during foreground processing: on relaunch, `"Resumed from N%"` appears.
 5. Enable Low Power Mode: job pauses with `"Continue anyway"`.
 6. From photos: 50, 100 and 200 photos of an object; a facade and a room as "Place": time, memory, heat. Set the size by two points, then compare another distance with a tape.
-7. Logs: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — check whether the system granted the task and whether GPU was included.
+7. The photo camera: all 34 slots round an object without touching the screen; a facade as "Place"; the arrow points the right way; a call and a trip to another app in the middle; the model's size against a tape; heat after 100 photos.
+8. Logs: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — check whether the system granted the task and whether GPU was included.

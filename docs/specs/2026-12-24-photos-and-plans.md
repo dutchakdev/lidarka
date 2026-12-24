@@ -39,7 +39,7 @@ A model from photos has no real size (Apple: *"RealityKit can also create object
 
 ## Not in this step
 
-A guided photo camera, several plans on one sheet, doors and windows as objects, a slice tool with a gizmo, IFC/RVT, splats. The [quick plan](../02-product-plan.md#quick-plan) (RoomPlan or drawing by hand) is still a separate idea.
+~~A guided photo camera~~ (done the same day: [2026-12-24-photo-camera](2026-12-24-photo-camera.md)), several plans on one sheet, doors and windows as objects, a slice tool with a gizmo, IFC/RVT, splats. The [quick plan](../02-product-plan.md#quick-plan) (RoomPlan or drawing by hand) is still a separate idea.
 
 ## To check on a real iPhone
 

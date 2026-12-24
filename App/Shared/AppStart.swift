@@ -24,6 +24,8 @@ struct AppStart: Equatable {
     var scaleMarks: [CGPoint] = []
     /// «Модель із фото» is open at launch, with these photos picked.
     var photos: [URL]?
+    /// Its camera is open too, with these photos in its slots.
+    var showsPhotoCamera = false
     /// The viewer turns the model once when it first shows it (S16); a still start for screenshots.
     var turntable = true
 }

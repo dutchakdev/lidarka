@@ -34,6 +34,9 @@ public struct ScanManifest: Codable, Equatable, Sendable {
     public var currentModelPath: String?
     /// What the photos of a `.photos` scan show; nil for every other mode.
     public var photoSubject: PhotoSubject?
+    /// How many photos of a `.photos` scan carry the distances the app's camera measured (LiDAR): with
+    /// enough of them the model comes out in its real size (`PhotoSet.knowsSize`).
+    public var photosWithDepth: Int?
 
     public init(
         id: UUID = UUID(),
@@ -47,7 +50,8 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         models: [ModelEntry] = [],
         origin: ScanOrigin? = nil,
         currentModelPath: String? = nil,
-        photoSubject: PhotoSubject? = nil
+        photoSubject: PhotoSubject? = nil,
+        photosWithDepth: Int? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.id = id
@@ -62,12 +66,13 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         self.origin = origin
         self.currentModelPath = currentModelPath
         self.photoSubject = photoSubject
+        self.photosWithDepth = photosWithDepth
     }
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, id, name, createdAt, mode, device, status, capture, failure, models, origin
         case currentModelPath = "currentModel"
-        case photoSubject
+        case photoSubject, photosWithDepth
     }
 
     public init(from decoder: any Decoder) throws {
@@ -85,6 +90,7 @@ public struct ScanManifest: Codable, Equatable, Sendable {
         origin = try container.decodeIfPresent(ScanOrigin.self, forKey: .origin)
         currentModelPath = try container.decodeIfPresent(String.self, forKey: .currentModelPath)
         photoSubject = try container.decodeIfPresent(PhotoSubject.self, forKey: .photoSubject)
+        photosWithDepth = try container.decodeIfPresent(Int.self, forKey: .photosWithDepth)
     }
 
     /// The newest model of the best quality available: `max` over `on-device` over `preview`.

@@ -39,9 +39,9 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 
 | `<device>` | Simulator | Resolution | Shots |
 |---|---|---|---|
-| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (16 screens + 4 supporter + 2 AI) × uk/en × light/dark = 88, plus 7 `-noai` × uk/en = 14: 102 total |
-| `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 102 |
-| `ipad13-landscape` | same iPad in landscape | 2752 × 2064 | 22 (uk, light only, without `-noai`: for layout review) |
+| `iphone69` | LK iPhone 18 Pro Max | 1320 × 2868 | (17 screens + 4 supporter + 2 AI) × uk/en × light/dark = 92, plus 7 `-noai` × uk/en = 14: 106 total |
+| `ipad13` | LK iPad Pro 13-inch (M5) | 2064 × 2752 | 106 |
+| `ipad13-landscape` | same iPad in landscape | 2752 × 2064 | 23 (uk, light only, without `-noai`: for layout review) |
 
 `screens.sh` checks each PNG's dimensions (from its header) and total count (AI shots are all-or-nothing: a build without AI cleanup skips them); `sizes.tsv` is written to the run folder. Any mismatch exits with code 1, while keeping the PNGs for inspection. The status bar is pinned: 9:41, full Wi-Fi and cellular bars, 100% battery.
 
@@ -55,6 +55,7 @@ In Xcode: scheme **LidarkaScreenshots** → Test, or launch the app with argumen
 | `plan` | Plan (p. 19) | "Living room" from above, cut at 1.2 m |
 | `scale` | S17 Edit (p. 14) | "Scale" on the ceramic vase with two points marked |
 | `photos` | "3D from photos" | a dozen photos picked, ready to start |
+| `camera` | Photo camera (after pp. 7–8) | the stand-in camera (`FixturePhotoCamera`): a dozen slots taken, "Step to the right" |
 | `unsized` | S16 Viewer | a model from photos: "Size not set" and "Set size" |
 | `export` | S20 Export (p. 15) | Export sheet over the ceramic vase viewer |
 | `settings` | S23 Settings (p. 16) | |

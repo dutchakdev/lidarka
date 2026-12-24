@@ -36,8 +36,7 @@ enum PhotosL10n {
     }
 
     // Picking
-    static var choose: LocalizedStringResource { LocalizedStringResource("Choose photos", table: "Photos") }
-    static var addMore: LocalizedStringResource { LocalizedStringResource("Add more photos", table: "Photos") }
+    static var fromLibrary: LocalizedStringResource { LocalizedStringResource("From the library", table: "Photos") }
     static var fromFiles: LocalizedStringResource { LocalizedStringResource("From Files", table: "Photos") }
     static func count(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource("\(count) photos", table: "Photos")
@@ -68,6 +67,84 @@ enum PhotosL10n {
         LocalizedStringResource("Check free space and try again. The photos you picked are untouched.", table: "Photos")
     }
 
+    // The camera
+    static var takePhotos: LocalizedStringResource { LocalizedStringResource("Take photos", table: "Photos") }
+    static var takeMore: LocalizedStringResource { LocalizedStringResource("Take more photos", table: "Photos") }
+    static var takeDetail: LocalizedStringResource {
+        LocalizedStringResource("The camera shows where to take each photo from and shoots by itself.", table: "Photos")
+    }
+    static var done: LocalizedStringResource { LocalizedStringResource("Done", table: "Photos") }
+    static func level(_ number: Int, of count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("Height \(number) of \(count)", table: "Photos")
+    }
+    static func photo(_ number: Int) -> LocalizedStringResource { LocalizedStringResource("Photo \(number)", table: "Photos") }
+    static func emptySlot(_ number: Int) -> LocalizedStringResource {
+        LocalizedStringResource("Empty slot \(number)", table: "Photos")
+    }
+    static var shotFailed: LocalizedStringResource {
+        LocalizedStringResource("The photo wasn't saved, take it again", table: "Photos")
+    }
+    static var hintStartObject: LocalizedStringResource {
+        LocalizedStringResource("Fit it in the frame and press the button", table: "Photos")
+    }
+    static var hintStartPlace: LocalizedStringResource {
+        LocalizedStringResource("Start at one edge and press the button", table: "Photos")
+    }
+    static var hintAnchor: LocalizedStringResource {
+        LocalizedStringResource("Line up with the photo and press the button", table: "Photos")
+    }
+    static var hintTooDark: LocalizedStringResource { LocalizedStringResource("Too dark: add light", table: "Photos") }
+    static var hintTooFast: LocalizedStringResource { LocalizedStringResource("Slower", table: "Photos") }
+    static var hintHigher: LocalizedStringResource {
+        LocalizedStringResource("Raise the camera and tilt it down", table: "Photos")
+    }
+    static var hintLower: LocalizedStringResource { LocalizedStringResource("Lower the camera", table: "Photos") }
+    static var hintRight: LocalizedStringResource { LocalizedStringResource("Step to the right", table: "Photos") }
+    static var hintLeft: LocalizedStringResource { LocalizedStringResource("Step to the left", table: "Photos") }
+    static var hintHold: LocalizedStringResource { LocalizedStringResource("Hold still", table: "Photos") }
+    static var hintShoot: LocalizedStringResource { LocalizedStringResource("Good spot: take the photo", table: "Photos") }
+    static var hintMoveOn: LocalizedStringResource {
+        LocalizedStringResource("Move a little further along", table: "Photos")
+    }
+    static var hintGoBack: LocalizedStringResource {
+        LocalizedStringResource("Too far: back to the last photo", table: "Photos")
+    }
+    static var hintTooPlain: LocalizedStringResource {
+        LocalizedStringResource("Few details: step aside and shoot", table: "Photos")
+    }
+    static var hintComplete: LocalizedStringResource {
+        LocalizedStringResource("Taken from every side. Press “Done”", table: "Photos")
+    }
+    static var hintFull: LocalizedStringResource {
+        LocalizedStringResource("This device takes no more photos", table: "Photos")
+    }
+    static var retake: LocalizedStringResource { LocalizedStringResource("Delete and retake", table: "Photos") }
+    static var keepPhoto: LocalizedStringResource { LocalizedStringResource("Keep the photo", table: "Photos") }
+    static var keepTitle: LocalizedStringResource { LocalizedStringResource("Keep the photos for later?", table: "Photos") }
+    static var keepMessage: LocalizedStringResource {
+        LocalizedStringResource("They stay on this device and wait in “3D from photos”.", table: "Photos")
+    }
+    static var keepLater: LocalizedStringResource { LocalizedStringResource("Keep", table: "Photos") }
+    static var deletePhotos: LocalizedStringResource { LocalizedStringResource("Delete the photos", table: "Photos") }
+    static var cameraTipAroundTitle: LocalizedStringResource { LocalizedStringResource("Walk round it", table: "Photos") }
+    static var cameraTipAroundMessage: LocalizedStringResource {
+        LocalizedStringResource("Keep the thing in the middle of the frame and walk to your right. Don't turn the thing itself: every slot is a place you stand at.", table: "Photos")
+    }
+    static var cameraTipHeightsTitle: LocalizedStringResource { LocalizedStringResource("Three heights", table: "Photos") }
+    static var cameraTipHeightsMessage: LocalizedStringResource {
+        LocalizedStringResource("When the first circle is full, raise the camera, tilt it down and go round again.", table: "Photos")
+    }
+    static var cameraTipPlaceTitle: LocalizedStringResource {
+        LocalizedStringResource("A place goes step by step", table: "Photos")
+    }
+    static var cameraTipPlaceMessage: LocalizedStringResource {
+        LocalizedStringResource("For a facade or a room, take the first photo and move sideways. The next one is taken when it repeats about two thirds of the last.", table: "Photos")
+    }
+    static var cameraTipSizeTitle: LocalizedStringResource { LocalizedStringResource("Real size", table: "Photos") }
+    static var cameraTipSizeMessage: LocalizedStringResource {
+        LocalizedStringResource("With LiDAR every photo also carries distances, so the model comes out in its real size.", table: "Photos")
+    }
+
     // Tips
     static var tips: LocalizedStringResource { LocalizedStringResource("How to take the photos", table: "Photos") }
     static var tipOverlap: LocalizedStringResource {
@@ -80,16 +157,22 @@ enum PhotosL10n {
         LocalizedStringResource("Even light, no flash. Glass, mirrors and plain white walls come out badly.", table: "Photos")
     }
     static var tipSize: LocalizedStringResource {
-        LocalizedStringResource("Measure one distance with a tape: photos alone give no size, you set it afterwards.", table: "Photos")
+        LocalizedStringResource("This app's camera measures the size with LiDAR. With other photos, measure one distance with a tape and set the size afterwards.", table: "Photos")
     }
 
     /// Every resource above, functions with sample arguments: the tests walk this list.
     static var all: [LocalizedStringResource] {
         [
             fromPhotos, addModel, namePrefix, title, unsupportedTitle, unsupportedMessage, subject, object, place,
-            objectDetail, placeDetail, choose, addMore, fromFiles, count(42), removeAll, reading, tooFew(3), few,
+            objectDetail, placeDetail, fromLibrary, fromFiles, count(42), removeAll, reading, tooFew(3), few,
             good, skipped(2), overLimit(200), create, privacy, failedTitle, failedMessage, tips, tipOverlap,
             tipAround, tipLight, tipSize,
+            takePhotos, takeMore, takeDetail, done, level(2, of: 3), photo(5), emptySlot(5), shotFailed,
+            hintStartObject, hintStartPlace, hintAnchor, hintTooDark, hintTooFast, hintHigher, hintLower, hintRight,
+            hintLeft, hintHold, hintShoot, hintMoveOn, hintGoBack, hintTooPlain, hintComplete, hintFull, retake, keepPhoto,
+            keepTitle, keepMessage, keepLater, deletePhotos, cameraTipAroundTitle, cameraTipAroundMessage,
+            cameraTipHeightsTitle, cameraTipHeightsMessage, cameraTipPlaceTitle, cameraTipPlaceMessage,
+            cameraTipSizeTitle, cameraTipSizeMessage,
         ]
     }
 }
@@ -116,6 +199,26 @@ extension PhotosL10n {
         case .tooFew(let missing): tooFew(missing)
         case .few: few
         case .good: good
+        }
+    }
+
+    /// What the camera asks for. `hold` is a wait with automatic shots, an invitation without.
+    static func hint(_ hint: PhotoHint, for subject: PhotoSubject, isAutomatic: Bool) -> LocalizedStringResource {
+        switch hint {
+        case .start: subject == .object ? hintStartObject : hintStartPlace
+        case .anchor: hintAnchor
+        case .tooDark: hintTooDark
+        case .tooFast: hintTooFast
+        case .higher: hintHigher
+        case .lower: hintLower
+        case .right: hintRight
+        case .left: hintLeft
+        case .hold: isAutomatic ? hintHold : hintShoot
+        case .moveOn: hintMoveOn
+        case .goBack: hintGoBack
+        case .tooPlain: hintTooPlain
+        case .complete: hintComplete
+        case .full: hintFull
         }
     }
 

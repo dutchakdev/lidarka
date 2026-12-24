@@ -24,6 +24,12 @@ struct PhotoSetTests {
         #expect(PhotoSet.fileName(index: 0, fileExtension: "DNG") == "photo-0001.jpg" && PhotoSet.needsConversion(fileExtension: "Tif"))
         #expect(!PhotoSet.needsConversion(fileExtension: "heif"))
         #expect(!PhotoSet.accepts(fileExtension: "mov") && !PhotoSet.accepts(fileExtension: ""))
+        for index in [0, 199, 12_344] {
+            #expect(PhotoSet.index(ofFile: PhotoSet.fileName(index: index, fileExtension: "heic")) == index)
+        }
+        for name in ["thumbnail.jpg", "photo-1.heic", "photo-0000.heic", "photo-0001.HEIC", "photo-0001.heic.jpg", "photo-0001", "draft.json"] {
+            #expect(PhotoSet.index(ofFile: name) == nil, "\(name)")
+        }
     }
 
     /// Photos of a place keep everything; photos of an object drop the background.
@@ -53,6 +59,55 @@ struct PhotoSetTests {
         #expect(model.pipelineVersion == "photos-reduced-ios27")
         #expect(model.scale == .unknown && !model.hasRealSize)
         #expect(try fixture.manifest(manifest.id) == done)
+    }
+
+    /// The app's camera measures distances: with enough of them the model has its real size.
+    @Test(arguments: [(20, 20, true), (20, 10, true), (20, 9, false), (20, 0, false), (0, 0, false)])
+    func distancesGiveTheRealSize(photos: Int, withDepth: Int, isKnown: Bool) throws {
+        #expect(PhotoSet.knowsSize(photos: photos, withDepth: withDepth) == isKnown)
+        // Photos the reconstruction turned down may have been the measured ones.
+        #expect(PhotoSet.knowsSize(photos: photos, withDepth: withDepth, unused: 3) == (withDepth == 20))
+        guard photos > 0 else { return }
+        let fixture = try LibraryFixture()
+        defer { fixture.cleanUp() }
+        let manifest = PhotoSet.manifest(
+            name: "Vase", subject: .object, count: photos, withDepth: withDepth, device: Self.device, now: LibraryFixture.now)
+        let files = try (0..<photos).map { index in
+            let photo = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).heic")
+            try Data(count: 8).write(to: photo)
+            return BundleFile(source: photo, path: "capture/images/" + PhotoSet.fileName(index: index, fileExtension: "heic"))
+        }
+        let bundle = try fixture.library.addScan(manifest, files: files)
+        #expect(try bundle.readManifest().photosWithDepth == (withDepth > 0 ? withDepth : nil))
+        let spec = try fixture.library.prepareProcessing(manifest.id)
+        try Data(count: 64).write(to: spec.outputURL)
+        let done = try fixture.library.completeProcessing(
+            manifest.id, modelPath: spec.outputPath, metrics: ProcessedModelMetrics(extentsMetres: [0.2, 0.3, 0.2]),
+            systemMajorVersion: 27, unusedFrames: 0, now: LibraryFixture.now)
+        #expect(done.models.last?.hasRealSize == isKnown && done.models.last?.scale == (isKnown ? nil : .unknown))
+    }
+
+    /// Photos taken with the app's camera outlive a closed sheet and a crash.
+    @Test func aDraftIsReadBackWithoutLostFiles() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(PhotoDraft.read(from: folder) == nil)
+        let photos = [
+            PhotoDraft.Photo(id: "b", file: "photo-0002.heic", index: 1, shotAs: .object, slot: .init(level: 1, place: 4), hasDepth: true),
+            PhotoDraft.Photo(id: "a", file: "photo-0001.jpg", index: 0),
+            PhotoDraft.Photo(id: "gone", file: "photo-0003.heic", index: 2),
+            PhotoDraft.Photo(id: "outside", file: "../secret.heic", index: 3),
+        ]
+        for photo in photos where photo.id != "gone" {
+            try Data(count: 4).write(to: folder.appendingPathComponent(photo.file))
+        }
+        defer { try? FileManager.default.removeItem(at: folder.appendingPathComponent("../secret.heic")) }
+        try PhotoDraft(subject: .place, photos: photos).write(to: folder)
+        let read = try #require(PhotoDraft.read(from: folder))
+        #expect(read.subject == .place && read.photos == [photos[1], photos[0]])
+        try Data("{".utf8).write(to: folder.appendingPathComponent(PhotoDraft.fileName))
+        #expect(PhotoDraft.read(from: folder) == nil)
     }
 
     @Test func otherModesKeepTheirRealSize() {

@@ -163,7 +163,7 @@ struct LibraryScreen: View {
                 isPickingPhotos = false
                 // The queue starts it (`RootView`); its card shows the progress.
                 Task { await model.refresh() }
-            }, samples: start.photos ?? [])
+            }, samples: start.photos ?? [], sampleCamera: sampleCamera)
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: ModelFileFormat.pickerTypes) { result in
             if case .success(let url) = result {
@@ -382,6 +382,14 @@ struct LibraryScreen: View {
         } else {
             details = DetailsTarget(id: item.id)
         }
+    }
+
+    /// The stand-in camera of the screenshot mode; nil: the device's.
+    private var sampleCamera: PhotoCameraEnvironment? {
+        #if DEBUG || LIDARKA_INTERNAL
+        if start.showsPhotoCamera { return FixturePhotoCamera.environment }
+        #endif
+        return nil
     }
 
     /// S28: imports a model file, then opens it in the viewer.
