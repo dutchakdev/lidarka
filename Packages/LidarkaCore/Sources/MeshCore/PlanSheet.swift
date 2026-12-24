@@ -11,6 +11,8 @@ public struct PlanSheet: Equatable, Sendable {
     public static let dimensionBand = 14.0
     /// The title block at the bottom.
     public static let titleHeight = 18.0
+    /// Between the drawing and the title block's line.
+    public static let titleGap = 5.0
     private static let shortSide = 210.0, longSide = 297.0
 
     public var pageWidth: Double
@@ -49,7 +51,7 @@ public struct PlanSheet: Equatable, Sendable {
     private static func fit(
         _ width: Double, _ height: Double, page: (Double, Double), isMetric: Bool
     ) -> (page: (Double, Double), room: (Double, Double), factor: Double, scale: Int?) {
-        let room = (page.0 - 2 * margin - dimensionBand, page.1 - 2 * margin - dimensionBand - titleHeight)
+        let room = (page.0 - 2 * margin - dimensionBand, page.1 - 2 * margin - dimensionBand - titleGap - titleHeight)
         let largest = min(width > 0 ? room.0 / width : .infinity, height > 0 ? room.1 / height : .infinity)
         // 1:N draws a meter as 1000 / N mm. A hair of tolerance: a drawing exactly as large as the room fits.
         guard isMetric, let scale = standardScales.first(where: { 1_000 / Double($0) <= largest * (1 + 1e-9) }) else {

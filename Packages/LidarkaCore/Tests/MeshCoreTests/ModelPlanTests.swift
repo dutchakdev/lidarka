@@ -368,7 +368,9 @@ struct ModelPlanTests {
             #expect(sheet.left >= PlanSheet.margin - 1e-6)
             #expect(sheet.top >= PlanSheet.margin + PlanSheet.dimensionBand - 1e-6)
             #expect(sheet.left + sheet.width + PlanSheet.dimensionBand <= sheet.pageWidth - PlanSheet.margin + 1e-6)
-            #expect(sheet.top + sheet.height + PlanSheet.titleHeight <= sheet.pageHeight - PlanSheet.margin + 1e-6)
+            #expect(
+                sheet.top + sheet.height + PlanSheet.titleGap + PlanSheet.titleHeight
+                    <= sheet.pageHeight - PlanSheet.margin + 1e-6)
             // Without a real size there is no scale to print, and the drawing fills the page.
             #expect((sheet.scale == nil) == !isMetric)
             if let scale = sheet.scale { #expect(abs(sheet.width * Double(scale) / 1_000 - size.0) < 1e-9) }
