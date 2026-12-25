@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) under
 conventional commits since the previous release; the TestFlight builds of a version are the git tags
 `build/<N>` on its commits.
 
+## [1.2.0] - 2026-12-25
+
+### Added
+
+- **photos:** find the thing in the photos and build it alone (bb0fab5)
+- **photos:** a choice of camera, and hints that keep the thing in the frame (71376b5)
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
