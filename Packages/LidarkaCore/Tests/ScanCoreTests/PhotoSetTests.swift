@@ -14,6 +14,14 @@ struct PhotoSetTests {
         #expect(PhotoSet.readiness(count: count) == expected)
     }
 
+    @Test func aSetOfFilesHasOneName() {
+        let name = PhotoSet.fingerprint(of: ["photo-0001.heic", "photo-0002.heic"])
+        #expect(name == PhotoSet.fingerprint(of: ["photo-0002.heic", "photo-0001.heic"]) && name.count <= 16)
+        #expect(name != PhotoSet.fingerprint(of: ["photo-0001.heic"]) && name != PhotoSet.fingerprint(of: ["photo-0001.heic", "photo-0003.heic"]))
+        // Checked against another FNV-1a.
+        #expect(PhotoSet.fingerprint(of: ["a"]) == "af63dc4c8601ec8c")
+    }
+
     @Test func filesKeepTheirOrderAndLoseTheirNames() {
         #expect(PhotoSet.fileName(index: 0, fileExtension: "HEIC") == "photo-0001.heic")
         #expect(PhotoSet.fileName(index: 199, fileExtension: "jpg") == "photo-0200.jpg")
@@ -49,6 +57,7 @@ struct PhotoSetTests {
         #expect(spec.frames == 1)
         #expect(spec.usesObjectMasking == (subject == .object))
         #expect(spec.ignoresBoundingBox == (subject == .place))
+        #expect(spec.isolatesObject == (subject == .object))
 
         // The model's size is not real, and says so; the pipeline names the photos.
         try Data(count: 64).write(to: spec.outputURL)

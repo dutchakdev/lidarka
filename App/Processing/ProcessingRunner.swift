@@ -374,7 +374,8 @@ final class ProcessingRunner {
         updateActivity(force: true)
         let request = ReconstructionRequest(
             images: spec.imagesURL, checkpoint: spec.checkpointURL, output: spec.outputURL,
-            objectMasking: spec.usesObjectMasking, ignoresBoundingBox: spec.ignoresBoundingBox, capture: spec.captureURL, name: spec.name)
+            objectMasking: spec.usesObjectMasking, ignoresBoundingBox: spec.ignoresBoundingBox,
+            isolatesObject: spec.isolatesObject, capture: spec.captureURL, name: spec.name)
         let result = await engine.reconstruct(request) { [weak self] event in
             await self?.handle(event, for: id)
         }

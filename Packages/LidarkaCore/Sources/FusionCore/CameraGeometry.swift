@@ -97,6 +97,17 @@ public struct RigidTransform: Equatable, Sendable {
     }
 }
 
+extension RigidTransform {
+    /// Whether it is a place at all: a pose from elsewhere may hold infinities, and those trap when they become
+    /// pixels. A thousand kilometres are as bad: their squares overflow.
+    var isUsable: Bool { columnMajor.allSatisfy { abs($0) < 1e6 } }
+}
+
+extension CameraIntrinsics {
+    /// A camera that projects to finite pixels.
+    var isUsable: Bool { fx > 0 && fy > 0 && width > 0 && height > 0 && [fx, fy, cx, cy].allSatisfy { abs($0) < 1e6 } }
+}
+
 /// Pinhole intrinsics in the computer-vision convention: pixel (0, 0) is the centre of the top-left
 /// pixel, x grows right, y grows down (ARKit's `camera.intrinsics` for `capturedImage`).
 public struct CameraIntrinsics: Codable, Equatable, Sendable {
@@ -149,10 +160,12 @@ public struct CameraIntrinsics: Codable, Equatable, Sendable {
     }
 }
 
-/// The pixel a projected point falls in: `floor(x + 0.5)`, the same rounding as the Metal kernels.
+/// The pixel a projected point falls in: `floor(x + 0.5)`, the same rounding as the Metal kernels. A point beside
+/// the camera projects to anywhere, even past what an `Int` holds: that is far out of the picture.
 @inline(__always)
 public func nearestPixel(_ point: SIMD2<Float>) -> SIMD2<Int> {
-    SIMD2(Int((point.x + 0.5).rounded(.down)), Int((point.y + 0.5).rounded(.down)))
+    func pixel(_ x: Float) -> Int { Int(max(-1e9, min(1e9, (x + 0.5).rounded(.down)))) }
+    return SIMD2(pixel(point.x), pixel(point.y))
 }
 
 // MARK: - Vector helpers (Linux has no simd module; internal so they never clash with simd in the app)

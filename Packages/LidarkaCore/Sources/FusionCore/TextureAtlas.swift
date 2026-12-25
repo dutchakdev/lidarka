@@ -166,12 +166,16 @@ public enum TextureAtlas {
         public var diffuses: Bool
         /// Keyframes' gains and seam levelling (`harmonize`); off, the charts keep the pictures' colours.
         public var harmonizesColour: Bool
+        /// What a seam costs, as the surface it is worth per its length (metres): regions join until fewer seams
+        /// no longer pay (`joinRegions`). 0: only the neighbours' vote. For a thing, whose label a seam breaks; a
+        /// room has too many triangles for it.
+        public var seamCost: Float
 
         public init(
             atlasSize: Int = 2048, minViewCosine: Float = 0.25, occlusionTolerance: Float = 0.03,
             maxScale: Float = 1, gutter: Int = 2, fallbackColor: SIMD3<UInt8> = SIMD3(160, 160, 156),
             maxKeyframes: Int = .max, fallbackViewCosine: Float = 0.05, maxFallbackOvershoot: Float = 0.5,
-            minQualityGain: Float = 0.002, diffuses: Bool = true, harmonizesColour: Bool = true
+            minQualityGain: Float = 0.002, diffuses: Bool = true, harmonizesColour: Bool = true, seamCost: Float = 0
         ) {
             self.atlasSize = atlasSize
             self.minViewCosine = minViewCosine
@@ -185,6 +189,7 @@ public enum TextureAtlas {
             self.minQualityGain = minQualityGain
             self.diffuses = diffuses
             self.harmonizesColour = harmonizesColour
+            self.seamCost = seamCost
         }
     }
 
@@ -496,6 +501,13 @@ public enum TextureAtlas {
                 if theirs.score >= own * 0.6 { next[triangle] = popular.keyframe }
             }
             choice = next
+        }
+        if options.seamCost > 0 {
+            joinRegions(
+                &choice, mesh: mesh, areas: geometry.areas,
+                candidates: Candidates(start: candidateStart, keyframe: candidateKeyframe, score: candidateScore, strict: candidateStrict),
+                adjacency: (neighbourStart, neighbours), cost: options.seamCost)
+            for t in 0..<triangleCount where choice[t] >= 0 { strictChoice[t] = candidate(t, choice[t])?.strict ?? strictChoice[t] }
         }
 
         // 5. Charts: connected triangles of one keyframe.

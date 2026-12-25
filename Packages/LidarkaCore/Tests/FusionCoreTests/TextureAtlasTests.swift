@@ -71,6 +71,40 @@ struct TextureAtlasTests {
         #expect(plan.charts.count < mesh.triangleCount / 20)
     }
 
+    /// A flat side two photos see: its left half a little better in the one, its right half in the other.
+    @Test(arguments: [(Float(0.9), 1), (Float(0.3), 2)])
+    func aSideGoesToOnePhotoThatSeesItWell(_ other: Float, _ photos: Int) throws {
+        let side = 10
+        var positions: [SIMD3<Float>] = [], indices: [UInt32] = []
+        for y in 0...side { for x in 0...side { positions.append(SIMD3(Float(x), Float(y), 0) * 0.01) } }
+        for y in 0..<side {
+            for x in 0..<side {
+                let a = UInt32(y * (side + 1) + x), b = a + 1, c = a + UInt32(side) + 1, d = c + 1
+                indices += [a, b, d, a, d, c]
+            }
+        }
+        let mesh = try TriangleMesh(positions: positions, indices: indices)
+        let isLeft = (0..<mesh.triangleCount).map { $0 / 2 % side < side / 2 }
+        var choice = isLeft.map { $0 ? 4 : 7 }
+        TextureAtlas.joinRegions(
+            &choice, mesh: mesh, areas: TextureAtlas.Geometry(mesh).areas,
+            candidates: .init(
+                start: (0...mesh.triangleCount).map { Int32(2 * $0) }, keyframe: isLeft.flatMap { _ in [4, 7] },
+                score: isLeft.flatMap { $0 ? [1, other] : [other, 1] }, strict: isLeft.flatMap { _ in [true, true] }),
+            adjacency: TextureAtlas.triangleAdjacency(mesh), cost: 0.01)
+        #expect(Set(choice).count == photos)
+        // Not worth it: as it was.
+        if photos == 2 { #expect(choice == isLeft.map { $0 ? 4 : 7 }) }
+    }
+
+    @Test func seamsThatCostLeaveFewerCharts() {
+        let (mesh, keyframes, _) = Self.scan()
+        let voted = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024))
+        let joined = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024, seamCost: 0.03))
+        #expect(joined.charts.count * 2 < voted.charts.count && joined.unseenTriangles == voted.unseenTriangles)
+        #expect(joined.charts.reduce(0) { $0 + $1.triangles } + joined.unseenTriangles == mesh.triangleCount)
+    }
+
     @Test func bakedTexelsShowWhatTheCamerasSaw() throws {
         let (mesh, keyframes, images) = Self.scan()
         var plan = TextureAtlas.plan(mesh, keyframes: keyframes, options: .init(atlasSize: 1024))

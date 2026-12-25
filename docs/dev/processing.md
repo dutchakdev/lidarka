@@ -21,19 +21,45 @@ flowchart LR
   PK["Photos picker · Files<br/>(a folder too)"] --> IN["PhotoIntake<br/>copies, skips repeats<br/>and what is no picture"]
   IN --> D[("draft<br/>until the model is made")]
   D --> SC["scan, mode photos<br/>capture/images/photo-NNNN"]
-  SC --> Q["queue → PhotogrammetrySession"]
+  SC --> Q["queue → PhotogrammetrySession<br/>an object: found first, built alone"]
   Q -->|"half the photos or more<br/>carry distances"| R["model in its real size"]
   Q -->|"otherwise"| M["model, scale: unknown<br/>“Size not set”"]
   M --> E["Align · Scale<br/>in the editor"]
 ```
 
-- **Object or Place.** "Object" masks the background out. "Place" (a facade, a room, a plot of land) turns masking off and sets `ignoreBoundingBox`, so everything in the photos is kept, the sky too: crop it afterwards.
+- **Object or Place.** "Object" finds the thing in the photos and builds it alone ([below](#an-object-from-photos)). "Place" (a facade, a room, a plot of land) turns masking off and sets `ignoreBoundingBox`, so everything in the photos is kept, the sky too: crop it afterwards.
 - **How many.** At least 10; 20 or more give a better model; at most `PhotogrammetrySession.limits.maximumNumberOfInputImages`, which is up to the device.
 - **Which devices.** Only where `PhotogrammetrySession.isSupported`, asked at run time. The menu item is there on every device; where iOS can't do it, the sheet and "Device capabilities" say so.
 - **Size.** Photos alone don't tell how big a thing is: `ModelEntry.scale` is `unknown` until two points are given a real distance ([viewer-export](viewer-export.md#editing-a-new-version-not-an-overwrite)). Photos of the app's camera carry LiDAR's distances; when at least half of the set does (`PhotoSet.knowsSize`, `photosWithDepth` in the manifest), the model comes out in its real size and says so. Photos the reconstruction turned down count against it. Picked photos count too when their depth map is in metres; a portrait's blur map is not.
 - **Unfinished sets wait.** Photos and their list (`draft.json`, `ScanCore/PhotoDraft.swift`) lie in `Application Support/PhotoDraft`, saved after every change and left out of the backup. A photo that is there but not in the list (the app was stopped in between) is kept, without its slot. The sheet opens with them next time, after a crash too; × asks whether to keep or delete them, and making the model empties the folder.
 - **When it fails** for too little overlap, the queue says so in terms of photos and offers no camera: there is nothing to add shots to.
 - **Privacy.** The system picker needs no access to the library; the app gets only what was picked, copies it into the scan under names of its own and uploads nothing.
+
+### An object from photos
+
+`PhotogrammetrySession` masks the background itself, but on a small thing on a full table it gives up and models the table: the thing gets crumbs of the 25,000 triangles. So an object is found first and built alone (`ObjectPhotosReconstruction`). Spec and measurements: [2026-12-25-object-from-photos](../specs/2026-12-25-object-from-photos.md).
+
+```mermaid
+flowchart TB
+  P["photos"] --> A["session, no masking:<br/>where each photo was taken + shared points"]
+  A --> V["Vision cuts the thing out of every photo"]
+  V --> F["SubjectFinder: its box, up,<br/>photos that show it elsewhere"]
+  F -->|"some do: once more<br/>without them"| A
+  F -->|"no one thing"| O["one pass with the session's<br/>own masking"]
+  F --> M["the same session: the model in the box"]
+  M --> S["SilhouetteFit: plain surfaces<br/>rebuilt from the outlines"]
+  S -->|"fills the outlines better"| T["photos laid on again<br/>(TextureAtlas) → USDZ"]
+  S -->|"no better"| K["the session's model as it is"]
+```
+
+- **The box** comes from where the cameras look and what Vision cut out. It ends just above what the thing stands on; that plane also says which way is up, so the model stands straight even from photos without a gravity note.
+- **Moved things.** Photos in which the thing stands differently from the rest are left out and counted as unused. Turn it or move it and those photos are lost: walk round it instead.
+- **Plain surfaces** (a bottle, a cap) give photogrammetry nothing to hold on to and come out dented. Their outlines are sharp in every photo, so the surface is rebuilt from those; places with texture stay as photogrammetry made them, hollows stay hollow. The result is taken only when it fills the outlines clearly better.
+- **Labels.** Every side takes its texture from one photo that sees it well, as far as it can: a seam between two photos breaks the words it crosses (`TextureAtlas+Seams.swift`).
+- **When there is no one thing** (a turntable, photos of a room as "Object", fewer than 6 photos with a place), the session works in one pass with its own masking, as before. The flight recorder says which way it went: `object_photos` with its numbers, or `object_photos_plain` with the reason.
+- **Time:** two passes take longer than one; a third is added when photos are left out.
+
+Code: `App/Processing/ObjectPhotosReconstruction.swift`; in `FusionCore` `SubjectFinder.swift` (box, strays), `SilhouetteFit.swift` and `SmoothField.swift` (surface).
 
 ### The photo camera
 
@@ -50,13 +76,15 @@ flowchart LR
 
 - **An object has 34 slots** round it at three heights: 16 low, 12 higher, 6 from above. The person keeps the thing in the middle of the frame and walks round it; the phone's attitude alone tells which slot that is, so there is nothing to set up. The rings round the shutter are those slots seen from above, the person at the bottom.
 - **A place has slots one after another.** The next photo is taken when it repeats 50 to 75% of the last one, measured on small grey copies of the live picture (`PhotoOverlap`). Before a bare wall there is nothing to measure: the hint says so, and the person presses the shutter.
+- **The thing has to be in the picture.** Three times a second Vision looks where it is: beside the middle, too small or too large, the hint says so and automatic shots wait, up to 4 seconds. The focus follows the thing, not what is behind it. As long as Vision doesn't see it (glass, for one), the framing is left to the person.
+- **The choice of camera** is the row over the picture: 0.5×, 1×, 2× and the telephoto, whichever the phone has. An object begins at 2×, where a small thing fills the frame, a place at 1×; the choice is remembered for each. LiDAR measures distances only for the main camera (1× and, where the phone allows it, 2×). The others say that they don't measure the size.
 - **The first photo is the person's**, by the shutter; the rest come by themselves when the phone is still, the picture sharp and the slot empty. "Auto" switches that off; the shutter works anywhere, always.
 - **After a break** (another app, heat, the sheet closed) the sensors count from a new zero. The last photo shows faintly over the picture: stand there, press once, and the slots go on. That press takes no photo.
 - **Tap a taken slot** to look at the photo and take it again.
-- **What is in a photo:** HEIC up to 12 MP from the main lens, no flash, one white balance for the whole set, LiDAR's depth map inside. A photo whose depth map can't be read back is saved without one. Without LiDAR the same camera works, without the size.
+- **What is in a photo:** HEIC up to 12 MP, no flash, 1/100 s at most, one white balance for a camera's whole set, LiDAR's depth map inside. A photo whose depth map can't be read back is saved without one. Without LiDAR the same camera works, without the size.
 - **When it can't run** (no permission, another app has it, too hot, no space) it says so in the same screens as the capture; photos taken so far stay.
 
-Code: `App/Photos/` (sheet, intake, strings), `App/Photos/Camera/` (session, model, screen), `ScanCore/PhotoGuide.swift` and `PhotoOverlap.swift` (slots, hints, overlap), `ScanCore/PhotoSet.swift` (counts, file types, names, size). `PhotogrammetrySession` reads only `.heic`, `.jpg`, `.jpeg` and `.png` from a folder, so HEIF is renamed and TIFF and DNG (ProRAW) become JPEG with their metadata. Spec of the whole: [2026-12-24-photos-and-plans](../specs/2026-12-24-photos-and-plans.md).
+Code: `App/Photos/` (sheet, intake, strings), `App/Photos/Camera/` (session, model, screen), `ScanCore/PhotoGuide.swift`, `PhotoOverlap.swift` and `PhotoLens.swift` (slots, hints, overlap, cameras), `FusionCore/ObjectFraming.swift` (where the thing is), `ScanCore/PhotoSet.swift` (counts, file types, names, size). `PhotogrammetrySession` reads only `.heic`, `.jpg`, `.jpeg` and `.png` from a folder, so HEIF is renamed and TIFF and DNG (ProRAW) become JPEG with their metadata. Spec of the whole: [2026-12-24-photos-and-plans](../specs/2026-12-24-photos-and-plans.md).
 
 ## States
 
@@ -231,5 +259,5 @@ A corrupted journal or one from a newer schema version is treated as empty; the 
 4. Kill the app during foreground processing: on relaunch, `"Resumed from N%"` appears.
 5. Enable Low Power Mode: job pauses with `"Continue anyway"`.
 6. From photos: 50, 100 and 200 photos of an object; a facade and a room as "Place": time, memory, heat. Set the size by two points, then compare another distance with a tape.
-7. The photo camera: all 34 slots round an object without touching the screen; a facade as "Place"; the arrow points the right way; a call and a trip to another app in the middle; the model's size against a tape; heat after 100 photos.
+7. The photo camera: every camera of the row (which carry distances: `photo_lenses`, `photo_camera` in the report); the hints "Come closer", "Step back", "Keep the thing in the middle"; all 34 slots round an object without touching the screen; a facade as "Place"; the arrow points the right way; a call and a trip to another app in the middle; the model's size against a tape; heat after 100 photos.
 8. Logs: Console, subsystem `com.dutchakdev.lidarka`, category `processing` — check whether the system granted the task and whether GPU was included.

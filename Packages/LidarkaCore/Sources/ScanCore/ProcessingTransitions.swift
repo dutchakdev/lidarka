@@ -52,6 +52,9 @@ public struct ProcessingJobSpec: Equatable, Sendable {
 
     /// Photos of a place: everything they show is wanted, not only what sits in the middle.
     public var ignoresBoundingBox: Bool { mode == .photos && photoSubject == .place }
+
+    /// Ordinary photos of a thing: nobody drew a box round it, as Object Capture does, so it is looked for.
+    public var isolatesObject: Bool { mode == .photos && photoSubject != .place }
 }
 
 public enum ProcessingError: Error, Equatable, Sendable {

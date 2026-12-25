@@ -43,7 +43,7 @@ struct ProcessingTransitionsTests {
         try fixture.library.markForReprocessing(id)
         let spec = try fixture.library.prepareProcessing(id)
         #expect(spec.outputPath == "models/on-device-2.usdz")
-        #expect(spec.usesObjectMasking)
+        #expect(spec.usesObjectMasking && !spec.isolatesObject)
     }
 
     @Test func onlyQueuedScansArePrepared() throws {

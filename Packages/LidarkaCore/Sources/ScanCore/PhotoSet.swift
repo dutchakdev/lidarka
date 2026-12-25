@@ -72,6 +72,13 @@ public enum PhotoSet {
         return number - 1
     }
 
+    /// A short name for a set of files, the same on every run (FNV-1a), whatever their order.
+    public static func fingerprint(of names: Set<String>) -> String {
+        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
+        for byte in names.sorted().joined(separator: "/").utf8 { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01B3 }
+        return String(hash, radix: 16)
+    }
+
     /// Whether a model of these photos has its real size. RealityKit takes it from the distances in the
     /// photos ("If your source images contain depth data, RealityKit uses it to calculate the real-world
     /// size"). Checked on macOS 27.2 with a scene of known size: right to 0.1% with distances in all or in
