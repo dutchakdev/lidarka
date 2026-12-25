@@ -1,4 +1,5 @@
 import Foundation
+import ScanCore
 
 /// UserDefaults keys and defaults shared by the screens (Settings writes, capture and library
 /// read). Use with `@AppStorage(AppSettings.Key.autoCapture) var auto = AppSettings.Default.autoCapture`.
@@ -10,6 +11,8 @@ enum AppSettings {
         static let captureTipsDismissed = "capture.tipsDismissed"
         /// Automatic shots while capturing (else the shutter takes each frame).
         static let autoCapture = "capture.auto"
+        /// The camera chosen for photos of a thing or of a place, by its zoom (`PhotoLens.zoom`); none = the app's choice.
+        static func photoLens(_ subject: PhotoSubject) -> String { "photos.lens.\(subject.rawValue)" }
         /// A light haptic per frame taken.
         static let shotHaptics = "capture.shotHaptics"
         /// Audio tones for coverage while capturing.

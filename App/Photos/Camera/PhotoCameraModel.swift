@@ -22,6 +22,10 @@ final class PhotoCameraModel {
     /// How far round the thing the phone is (`PhotoGuide.turn`).
     private(set) var turn = 0.0
     private(set) var isShooting = false
+    /// The camera in use; nil when the phone has no choice to offer.
+    private(set) var lens: PhotoLens?
+    /// Counts the choices: only the last one's answer counts.
+    @ObservationIgnored private var lensChoices = 0
     /// The last photo wasn't saved.
     private(set) var hasFailedShot = false
     private(set) var pauses = CapturePauses()
@@ -49,7 +53,7 @@ final class PhotoCameraModel {
 
     init(
         photos: PhotoImportModel, driver: any PhotoCameraDriving, isAutomatic: Bool = true, shotHaptics: Bool = true,
-        startsAtLastPhoto: Bool = false,
+        startsAtLastPhoto: Bool = false, zoom: Double? = nil,
         announce: @escaping @MainActor (String, Bool) -> Void = { _, _ in },
         now: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime }
     ) {
@@ -66,6 +70,7 @@ final class PhotoCameraModel {
             subject: photos.subject, limit: photos.limit, photos: taken, others: photos.photos.count - taken.count)
         guide.isAutomatic = isAutomatic
         self.guide = guide
+        lens = PhotoLens.first(for: photos.subject, of: driver.lenses, chosen: zoom)
         hint = guide.isFull ? .full : guide.lastSlot == nil ? .start : .anchor
         slot = guide.lastSlot
         turn = guide.turn(of: PhotoReading(heading: nil, tilt: 0)) ?? 0
@@ -98,6 +103,11 @@ final class PhotoCameraModel {
         guard let reason = pauses.screen, reason != .background else { return nil }
         return reason
     }
+
+    var lenses: [PhotoLens] { driver.lenses }
+
+    /// These photos won't know the size, though another camera's would.
+    var losesSize: Bool { lens?.hasDepth == false && lenses.contains(where: \.hasDepth) }
 
     var canShoot: Bool { phase == .running && !guide.isFull && !pauses.isPaused }
 
@@ -150,10 +160,10 @@ final class PhotoCameraModel {
     private func start() {
         phase = .starting
         if guide.subject == .place, let last = guide.lastSlot.flatMap(photo(in:)) { driver.compare(with: last.url) }
-        running = Task { [weak self, driver, measuresOverlap = guide.subject == .place] in
+        running = Task { [weak self, driver, lens, subject = guide.subject] in
             guard !Task.isCancelled else { return }
             do {
-                let readings = try await driver.start(measuresOverlap: measuresOverlap)
+                let readings = try await driver.start(subject, lens: lens)
                 guard !Task.isCancelled else { return }
                 self?.phase = .running
                 for await reading in readings {
@@ -253,6 +263,21 @@ final class PhotoCameraModel {
         guide.remove(photo.id)
         photos.remove(photo.id)
         if guide.subject == .place, let last = guide.lastSlot.flatMap(self.photo(in:)) { driver.compare(with: last.url) }
+    }
+
+    func use(_ lens: PhotoLens) {
+        guard lens != self.lens, lenses.contains(lens) else { return }
+        self.lens = lens
+        // While the camera is still starting it starts with the old one and changes at once.
+        if running != nil {
+            lensChoices += 1
+            Task { [choice = lensChoices] in
+                let used = await driver.use(lens)
+                if choice == lensChoices { self.lens = used }
+            }
+        }
+        emit(.selection)
+        if losesSize { announce(String(localized: PhotosL10n.lensLosesSize), false) }
     }
 
     func setAutomatic(_ isOn: Bool) {

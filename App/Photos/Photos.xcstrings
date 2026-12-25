@@ -207,12 +207,42 @@
         }
       }
     },
+    "Camera %@×": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера %@×"
+          }
+        }
+      }
+    },
     "Check free space and try again. The photos you picked are untouched.": {
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
             "value": "Перевір вільне місце й спробуй знову. Вибрані фото лишилися як були."
+          }
+        }
+      }
+    },
+    "Choose the camera": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибери камеру"
+          }
+        }
+      }
+    },
+    "Come closer": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підійди ближче"
           }
         }
       }
@@ -437,6 +467,16 @@
         }
       }
     },
+    "Keep the thing in the middle": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай предмет посередині"
+          }
+        }
+      }
+    },
     "Keep the thing in the middle of the frame and walk to your right. Don't turn the thing itself: every slot is a place you stand at.": {
       "localizations": {
         "uk": {
@@ -597,6 +637,16 @@
         }
       }
     },
+    "Step back a little": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відійди трохи далі"
+          }
+        }
+      }
+    },
     "Step to the left": {
       "localizations": {
         "uk": {
@@ -677,6 +727,16 @@
         }
       }
     },
+    "The thing should fill most of the frame. 2× suits small things, 1× large ones, 0.5× tight rooms. Take the whole set with one camera.": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет має займати більшу частину кадру. 2× — для дрібного, 1× — для великого, 0,5× — для тісних кімнат. Увесь набір знімай однією камерою."
+          }
+        }
+      }
+    },
     "They stay on this device and wait in “3D from photos”.": {
       "localizations": {
         "uk": {
@@ -693,6 +753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Камера застосунку сама міряє розмір через LiDAR. Для інших фото виміряй рулеткою одну відстань, а розмір задай потім."
+          }
+        }
+      }
+    },
+    "This camera doesn't measure the size": {
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця камера не міряє розмір"
           }
         }
       }

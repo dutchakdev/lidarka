@@ -271,3 +271,102 @@ struct PhotoOverlapTests {
         #expect(LumaGrid(width: 64, height: 48, values: [1]) == nil)
     }
 }
+
+@Suite("Photo camera: the thing in the frame, the lenses")
+struct PhotoFramingTests {
+    @Test(arguments: [
+        (PhotoFraming(offset: 0.1, size: 0.6), nil), (PhotoFraming(offset: 0.6, size: 0.6), .aim),
+        (PhotoFraming(offset: 0.1, size: 0.2), .closer), (PhotoFraming(offset: 0.1, size: 0.97), .farther),
+        // Nearer it would be blurred.
+        (PhotoFraming(offset: 0.1, size: 0.2, isNearest: true), nil),
+        // Off the middle comes first: nearer, it would leave the frame.
+        (PhotoFraming(offset: 0.7, size: 0.2), .aim),
+    ] as [(PhotoFraming, PhotoHint?)])
+    func whatIsWrongWithAFrame(_ framing: PhotoFraming, _ hint: PhotoHint?) {
+        #expect(framing.hint == hint)
+    }
+
+    private static let good = PhotoFraming(offset: 0.1, size: 0.6)
+
+    /// The guide after the first photo, a step on: at an empty slot.
+    private func guide(started framing: PhotoFraming?, _ subject: PhotoSubject = .object) -> PhotoGuide {
+        var guide = PhotoGuide(subject: subject, limit: 100)
+        let first = PhotoReading(heading: 0, tilt: 10, framing: framing)
+        let (takes, slot) = guide.shutter(first, at: 0)
+        #expect(takes)
+        guide.add("first", to: slot)
+        return guide
+    }
+
+    private func advice(_ guide: inout PhotoGuide, _ framing: PhotoFraming?, from start: Double, for seconds: Double) -> [PhotoGuide.Advice] {
+        stride(from: 0, through: seconds, by: 0.1).map { time in
+            guide.update(PhotoReading(heading: 22.5, tilt: 10, framing: framing), at: start + time)
+        }
+    }
+
+    @Test func noPhotoIsTakenOfWhatIsBesideTheThing() {
+        var guide = guide(started: Self.good)
+        // Nothing in the frame, as when the hand sank between two slots.
+        let away = advice(&guide, nil, from: 1, for: 2)
+        #expect(away.allSatisfy { $0.hint == .aim && !$0.shoots })
+        let far = advice(&guide, PhotoFraming(offset: 0, size: 0.2), from: 3.1, for: 0.5)
+        #expect(far.allSatisfy { $0.hint == .closer && !$0.shoots })
+        let back = advice(&guide, Self.good, from: 3.7, for: 0.5)
+        #expect(back.last?.hint == .hold && back.contains { $0.shoots })
+    }
+
+    /// No room to step back, or Vision sees something else: the camera doesn't insist for ever.
+    @Test func aFrameThatStaysWrongIsTakenAfterAll() throws {
+        var guide = guide(started: Self.good)
+        let advice = advice(&guide, PhotoFraming(offset: 0, size: 1), from: 1, for: PhotoGuide.framingPatience + 1)
+        #expect(advice.first?.hint == .farther && advice.last?.hint == .hold)
+        let first = try #require(advice.firstIndex { $0.shoots })
+        #expect(Double(first) * 0.1 >= PhotoGuide.framingPatience - 0.05)
+    }
+
+    @Test func aThingVisionCannotSeeIsThePersonsBusiness() {
+        var glass = guide(started: nil)
+        #expect(advice(&glass, nil, from: 1, for: 0.5).contains { $0.shoots })
+        // Seen a moment after the press: from then on its framing counts.
+        var late = guide(started: nil)
+        #expect(late.update(PhotoReading(heading: 5, tilt: 10, framing: Self.good), at: 1).hint != .aim)
+        #expect(advice(&late, nil, from: 1.1, for: 1).allSatisfy { $0.hint == .aim && !$0.shoots })
+        var place = guide(started: Self.good, .place)
+        let reading = PhotoReading(heading: 22.5, tilt: 10, overlap: 0.6, framing: nil)
+        #expect(place.update(reading, at: 1).hint == .hold)
+    }
+
+    @Test func theFirstFrameIsHelpedToo() {
+        var guide = PhotoGuide(subject: .object, limit: 100)
+        #expect(guide.update(PhotoReading(heading: 0, tilt: 10), at: 0).hint == .start)
+        #expect(guide.update(PhotoReading(heading: 0, tilt: 10, framing: Self.good), at: 0.1).hint == .start)
+        #expect(guide.update(PhotoReading(heading: 0, tilt: 10, framing: PhotoFraming(offset: 0, size: 0.1)), at: 0.2).hint == .closer)
+        // The press takes the photo whatever the hint says.
+        #expect(guide.shutter(PhotoReading(heading: 0, tilt: 10, framing: PhotoFraming(offset: 0, size: 0.1)), at: 0.3).takes)
+    }
+
+    // MARK: Lenses
+
+    /// Factors of the joint camera as iPhones report them.
+    @Test(arguments: [
+        ([2.0, 8.0], 1, [0.5, 1, 4]), ([2.0, 10.0], 1, [0.5, 1, 5]), ([2.0, 6.4], 1, [0.5, 1, 3]), ([2.0], 1, [0.5, 1]),
+        ([2.0], 0, [1, 2]), ([], 0, [1]), ([2.0], 5, []), ([0.0], 1, []),
+    ] as [([Double], Int, [Double])])
+    func lensesAreNamedAsInCamera(_ factors: [Double], _ main: Int, _ zooms: [Double]) {
+        #expect(PhotoLens.zooms(switchingAt: factors, main: main) == zooms)
+    }
+
+    @Test func aThingBeginsAtTwoTimesUnlessThatCostsItsSize() {
+        func row(_ hasDepth: [Double: Bool]) -> [PhotoLens] {
+            hasDepth.map { PhotoLens(zoom: $0.key, hasDepth: $0.value) }.sorted { $0.zoom < $1.zoom }
+        }
+        let pro = row([0.5: false, 1: true, 2: true, 4: false])
+        #expect(PhotoLens.first(for: .object, of: pro)?.zoom == 2 && PhotoLens.first(for: .place, of: pro)?.zoom == 1)
+        #expect(PhotoLens.first(for: .object, of: row([0.5: false, 1: true, 2: false]))?.zoom == 1)
+        #expect(PhotoLens.first(for: .object, of: row([1: false, 2: false]))?.zoom == 2)
+        #expect(PhotoLens.first(for: .object, of: row([1: true]))?.zoom == 1 && PhotoLens.first(for: .object, of: []) == nil)
+        // The person's own choice wins while the phone has it.
+        #expect(PhotoLens.first(for: .object, of: pro, chosen: 0.5)?.zoom == 0.5)
+        #expect(PhotoLens.first(for: .object, of: pro, chosen: 5)?.zoom == 2)
+    }
+}

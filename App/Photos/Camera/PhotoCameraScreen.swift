@@ -67,12 +67,21 @@ private struct PhotoCameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppSettings.Key.autoCapture) private var autoCapture = AppSettings.Default.autoCapture
     @AppStorage(AppSettings.Key.shotHaptics) private var shotHaptics = AppSettings.Default.shotHaptics
+    @AppStorage private var zoom: Double?
+
+    init(photos: PhotoImportModel, environment: PhotoCameraEnvironment, onClose: @escaping () -> Void) {
+        self.photos = photos
+        self.environment = environment
+        self.onClose = onClose
+        _zoom = AppStorage(AppSettings.Key.photoLens(photos.subject))
+    }
 
     var body: some View {
         ZStack {
             Rectangle().fill(.token(.bgCapture)).ignoresSafeArea()
             if let model {
                 PhotoCameraStage(model: model, onClose: onClose)
+                    .onChange(of: model.lens) { _, lens in zoom = lens?.zoom }
             } else if hasNoCamera {
                 InterruptState(.cameraBusy, action: start, onClose: onClose)
             }
@@ -94,7 +103,7 @@ private struct PhotoCameraScreen: View {
         }
         let model = PhotoCameraModel(
             photos: photos, driver: driver, isAutomatic: autoCapture, shotHaptics: shotHaptics,
-            startsAtLastPhoto: environment.startsAtLastPhoto, announce: environment.announce)
+            startsAtLastPhoto: environment.startsAtLastPhoto, zoom: zoom, announce: environment.announce)
         self.model = model
         model.open()
         IdleTimerGuard.shared.hold(.capture)
@@ -159,6 +168,8 @@ struct PhotoCameraStage: View {
         CaptureTipsSheet.Tip(
             id: 2, symbol: "arrow.up.and.down.circle", title: PhotosL10n.cameraTipHeightsTitle,
             message: PhotosL10n.cameraTipHeightsMessage),
+        CaptureTipsSheet.Tip(
+            id: 5, symbol: "camera.aperture", title: PhotosL10n.cameraTipLensTitle, message: PhotosL10n.cameraTipLensMessage),
         CaptureTipsSheet.Tip(
             id: 3, symbol: "building.2", title: PhotosL10n.cameraTipPlaceTitle, message: PhotosL10n.cameraTipPlaceMessage),
         CaptureTipsSheet.Tip(
@@ -225,7 +236,13 @@ struct PhotoCameraStage: View {
             }
             .overlay { PhotoDirection(hint: model.hint) }
             .overlay(alignment: .top) { counters }
-            .overlay(alignment: .bottom) { banner.padding(Spacing.x3) }
+            .overlay(alignment: .bottom) {
+                VStack(spacing: Spacing.x2) {
+                    banner
+                    PhotoLensRow(model: model)
+                }
+                .padding(Spacing.x3)
+            }
             .aspectRatio(isWide ? 4 / 3 : 3 / 4, contentMode: .fit)
             .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -311,7 +328,7 @@ struct PhotoCameraStage: View {
 extension PhotoHint {
     var chipKind: FeedbackChip.Kind {
         switch self {
-        case .tooDark, .tooFast, .goBack, .tooPlain, .full: .warning
+        case .tooDark, .tooFast, .goBack, .tooPlain, .aim, .full: .warning
         default: .info
         }
     }
@@ -326,6 +343,9 @@ extension PhotoHint {
         case .lower: "arrow.down"
         case .right: "arrow.right"
         case .left: "arrow.left"
+        case .aim: "dot.viewfinder"
+        case .closer: "plus.magnifyingglass"
+        case .farther: "minus.magnifyingglass"
         case .hold: "camera.viewfinder"
         case .moveOn: "arrow.left.arrow.right"
         case .goBack: "arrow.uturn.backward"
@@ -363,6 +383,56 @@ private struct PhotoDirection: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+// MARK: - The lenses
+
+/// The phone's cameras in a row over the picture, as Camera has them: «0,5 · 1 · 2× · 4».
+private struct PhotoLensRow: View {
+    let model: PhotoCameraModel
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if model.lenses.count > 1 {
+            VStack(spacing: Spacing.x2) {
+                if model.losesSize {
+                    Text(PhotosL10n.lensLosesSize)
+                        .font(Typography.footnoteEmphasized)
+                        .foregroundStyle(.token(.fgPrimary))
+                        .padding(.horizontal, Spacing.x3)
+                        .padding(.vertical, Spacing.x1)
+                        .captureGlass(in: Capsule())
+                        .transition(.opacity)
+                }
+                HStack(spacing: 0) {
+                    ForEach(model.lenses) { button($0) }
+                }
+                .padding(.horizontal, Spacing.x1)
+                .captureGlass(in: Capsule())
+            }
+            .animation(reduceMotion ? nil : Motion.snappy, value: model.lens)
+        }
+    }
+
+    private func button(_ lens: PhotoLens) -> some View {
+        let isCurrent = lens == model.lens
+        let zoom = lens.zoom.formatted(.number.precision(.fractionLength(0...1)))
+        return Button { model.use(lens) } label: {
+            Text(verbatim: isCurrent ? "\(zoom)×" : zoom)
+                .font(isCurrent ? Typography.subheadlineEmphasized : Typography.footnoteEmphasized)
+                .monospacedDigit()
+                .foregroundStyle(.token(.fgPrimary))
+                .frame(minWidth: ControlMetrics.touchTarget, minHeight: ControlMetrics.touchTarget)
+                .background {
+                    if isCurrent { Circle().fill(.token(.bgSecondary)).padding(Spacing.x1) }
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(PhotosL10n.lens(zoom)))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
 

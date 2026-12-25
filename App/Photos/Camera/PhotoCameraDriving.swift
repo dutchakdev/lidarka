@@ -6,8 +6,13 @@ import SwiftUI
 /// in the screenshot mode. What to do with the readings is `PhotoGuide`'s.
 @MainActor
 protocol PhotoCameraDriving: AnyObject {
+    /// The phone's cameras, widest first; the choice is offered when there are several.
+    var lenses: [PhotoLens] { get }
     /// Starts the camera; the readings come several times a second until `stop()`. Works again after it.
-    func start(measuresOverlap: Bool) async throws -> AsyncStream<PhotoReading>
+    func start(_ subject: PhotoSubject, lens: PhotoLens?) async throws -> AsyncStream<PhotoReading>
+    /// Changes the camera while it runs; a photo being taken comes out first. The one in use afterwards: the
+    /// old one, when the new one doesn't work.
+    func use(_ lens: PhotoLens) async -> PhotoLens
     func stop()
     /// Takes a photo and writes it to `url` (HEIC). True when it carries the distances LiDAR measured.
     func takePhoto(to url: URL) async throws -> Bool

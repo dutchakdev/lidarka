@@ -17,10 +17,22 @@ struct PhotoCameraTests {
         var compared: [URL] = []
         /// The photo being taken doesn't come yet.
         var isHeld = false
+        var lenses = [PhotoLens(zoom: 1, hasDepth: true), PhotoLens(zoom: 2, hasDepth: true), PhotoLens(zoom: 4, hasDepth: false)]
+        /// The cameras asked for, in order.
+        var used: [Double?] = []
         private var readings: AsyncStream<PhotoReading>.Continuation?
 
-        func start(measuresOverlap: Bool) async throws -> AsyncStream<PhotoReading> {
+        /// A camera that doesn't work.
+        var broken: PhotoLens?
+
+        func use(_ lens: PhotoLens) async -> PhotoLens {
+            used.append(lens.zoom)
+            return lens == broken ? lenses[0] : lens
+        }
+
+        func start(_ subject: PhotoSubject, lens: PhotoLens?) async throws -> AsyncStream<PhotoReading> {
             starts += 1
+            used.append(lens?.zoom)
             if let failure { throw failure }
             isRunning = true
             let (stream, continuation) = AsyncStream.makeStream(of: PhotoReading.self)
@@ -54,6 +66,7 @@ struct PhotoCameraTests {
         var photos: PhotoImportModel
         var model: PhotoCameraModel
         var heading = 90.0
+        var framing: PhotoFraming?
         private let clock = Clock()
 
         final class Clock { var time = 100.0 }
@@ -81,7 +94,7 @@ struct PhotoCameraTests {
         func hold(overlap: Double? = nil) async {
             for _ in 0..<10 {
                 clock.time += 0.1
-                model.received(PhotoReading(heading: heading.truncatingRemainder(dividingBy: 360), tilt: 10, overlap: overlap))
+                model.received(PhotoReading(heading: heading.truncatingRemainder(dividingBy: 360), tilt: 10, overlap: overlap, framing: framing))
             }
             await settled()
         }
@@ -376,6 +389,66 @@ struct PhotoCameraTests {
         #expect(PhotoSet.knowsSize(photos: 12, withDepth: 9))
         harness.photos.close(keeping: true)
         await harness.until { harness.files.isEmpty }
+    }
+
+    @Test func theCameraIsThePersonsChoice() async {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+        let (main, close, far) = (harness.camera.lenses[0], harness.camera.lenses[1], harness.camera.lenses[2])
+        #expect(harness.model.lens == close, "a thing begins at 2×")
+        // Chosen before the camera runs: it starts with it.
+        harness.model.use(main)
+        await harness.open()
+        #expect(harness.camera.used == [1])
+        harness.model.use(main)
+        #expect(harness.camera.used == [1], "it is that one already")
+        harness.model.use(far)
+        await harness.until { harness.camera.used == [1, 4] }
+        #expect(harness.model.lens == far && harness.model.losesSize && harness.model.haptic?.haptic == .selection)
+        harness.model.use(PhotoLens(zoom: 8, hasDepth: false))
+        #expect(harness.model.lens == far, "the phone has no such camera")
+        harness.model.use(close)
+        #expect(!harness.model.losesSize)
+        await harness.until { harness.camera.used == [1, 4, 2] }
+        // Back from another app: the same camera.
+        harness.model.scenePhaseChanged(.background)
+        harness.model.scenePhaseChanged(.active)
+        await harness.until { harness.model.phase == .running }
+        #expect(harness.camera.used == [1, 4, 2, 2])
+
+        // One that doesn't work: the row shows the camera in use.
+        harness.camera.broken = far
+        harness.model.use(far)
+        await harness.until { harness.model.lens == main }
+
+        // The next time the choice is remembered; a place begins with the main camera.
+        let again = PhotoCameraModel(photos: harness.photos, driver: harness.camera, zoom: 4)
+        #expect(again.lens == far)
+        let place = Harness(subject: .place)
+        defer { place.cleanUp() }
+        #expect(place.model.lens == main)
+        // Without LiDAR nothing is lost, and nothing is said.
+        place.camera.lenses = [PhotoLens(zoom: 1, hasDepth: false), PhotoLens(zoom: 2, hasDepth: false)]
+        #expect(!PhotoCameraModel(photos: place.photos, driver: place.camera).losesSize)
+    }
+
+    @Test func aPhotoBesideTheThingIsNotTaken() async {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+        await harness.open()
+        harness.framing = PhotoFraming(offset: 0.1, size: 0.6)
+        await harness.hold()
+        await harness.press()
+        harness.step()
+        harness.framing = nil
+        await harness.hold()
+        #expect(harness.model.hint == .aim && harness.photos.photos.count == 1)
+        harness.framing = PhotoFraming(offset: 0.1, size: 0.2)
+        await harness.hold()
+        #expect(harness.model.hint == .closer && harness.photos.photos.count == 1)
+        harness.framing = PhotoFraming(offset: 0.1, size: 0.6)
+        await harness.hold()
+        #expect(harness.photos.photos.count == 2)
     }
 
     @Test func everyHintHasWordsAndASymbol() {

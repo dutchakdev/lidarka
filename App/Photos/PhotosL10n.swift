@@ -101,6 +101,11 @@ enum PhotosL10n {
     static var hintLower: LocalizedStringResource { LocalizedStringResource("Lower the camera", table: "Photos") }
     static var hintRight: LocalizedStringResource { LocalizedStringResource("Step to the right", table: "Photos") }
     static var hintLeft: LocalizedStringResource { LocalizedStringResource("Step to the left", table: "Photos") }
+    static var hintAim: LocalizedStringResource {
+        LocalizedStringResource("Keep the thing in the middle", table: "Photos")
+    }
+    static var hintCloser: LocalizedStringResource { LocalizedStringResource("Come closer", table: "Photos") }
+    static var hintFarther: LocalizedStringResource { LocalizedStringResource("Step back a little", table: "Photos") }
     static var hintHold: LocalizedStringResource { LocalizedStringResource("Hold still", table: "Photos") }
     static var hintShoot: LocalizedStringResource { LocalizedStringResource("Good spot: take the photo", table: "Photos") }
     static var hintMoveOn: LocalizedStringResource {
@@ -118,6 +123,11 @@ enum PhotosL10n {
     static var hintFull: LocalizedStringResource {
         LocalizedStringResource("This device takes no more photos", table: "Photos")
     }
+    /// `zoom`: "0.5", as the button shows it.
+    static func lens(_ zoom: String) -> LocalizedStringResource { LocalizedStringResource("Camera \(zoom)×", table: "Photos") }
+    static var lensLosesSize: LocalizedStringResource {
+        LocalizedStringResource("This camera doesn't measure the size", table: "Photos")
+    }
     static var retake: LocalizedStringResource { LocalizedStringResource("Delete and retake", table: "Photos") }
     static var keepPhoto: LocalizedStringResource { LocalizedStringResource("Keep the photo", table: "Photos") }
     static var keepTitle: LocalizedStringResource { LocalizedStringResource("Keep the photos for later?", table: "Photos") }
@@ -133,6 +143,10 @@ enum PhotosL10n {
     static var cameraTipHeightsTitle: LocalizedStringResource { LocalizedStringResource("Three heights", table: "Photos") }
     static var cameraTipHeightsMessage: LocalizedStringResource {
         LocalizedStringResource("When the first circle is full, raise the camera, tilt it down and go round again.", table: "Photos")
+    }
+    static var cameraTipLensTitle: LocalizedStringResource { LocalizedStringResource("Choose the camera", table: "Photos") }
+    static var cameraTipLensMessage: LocalizedStringResource {
+        LocalizedStringResource("The thing should fill most of the frame. 2× suits small things, 1× large ones, 0.5× tight rooms. Take the whole set with one camera.", table: "Photos")
     }
     static var cameraTipPlaceTitle: LocalizedStringResource {
         LocalizedStringResource("A place goes step by step", table: "Photos")
@@ -169,7 +183,7 @@ enum PhotosL10n {
             tipAround, tipLight, tipSize,
             takePhotos, takeMore, takeDetail, done, level(2, of: 3), photo(5), emptySlot(5), shotFailed,
             hintStartObject, hintStartPlace, hintAnchor, hintTooDark, hintTooFast, hintHigher, hintLower, hintRight,
-            hintLeft, hintHold, hintShoot, hintMoveOn, hintGoBack, hintTooPlain, hintComplete, hintFull, retake, keepPhoto,
+            hintLeft, hintAim, hintCloser, hintFarther, lens("0.5"), lensLosesSize, cameraTipLensTitle, cameraTipLensMessage, hintHold, hintShoot, hintMoveOn, hintGoBack, hintTooPlain, hintComplete, hintFull, retake, keepPhoto,
             keepTitle, keepMessage, keepLater, deletePhotos, cameraTipAroundTitle, cameraTipAroundMessage,
             cameraTipHeightsTitle, cameraTipHeightsMessage, cameraTipPlaceTitle, cameraTipPlaceMessage,
             cameraTipSizeTitle, cameraTipSizeMessage,
@@ -213,6 +227,9 @@ extension PhotosL10n {
         case .lower: hintLower
         case .right: hintRight
         case .left: hintLeft
+        case .aim: hintAim
+        case .closer: hintCloser
+        case .farther: hintFarther
         case .hold: isAutomatic ? hintHold : hintShoot
         case .moveOn: hintMoveOn
         case .goBack: hintGoBack

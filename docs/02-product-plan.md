@@ -100,6 +100,13 @@ All LiDAR hardware supports iOS/iPadOS 26: iPhone 12 Pro+ and iPad Pro 2020+. iO
 
 Spec: [2026-12-24-photos-and-plans](specs/2026-12-24-photos-and-plans.md).
 
+### 1.2 — better objects from photos
+
+- The object is found in the photos and built alone; plain surfaces are rebuilt from the outlines.
+- A choice of camera (0.5×, 1×, 2×, telephoto) in the photo camera, and hints that keep the thing in the frame.
+
+Spec: [2026-12-25-object-from-photos](specs/2026-12-25-object-from-photos.md).
+
 ### Post-1.0
 - **Room:** RoomPlan + textured mesh, floor plan (PNG/PDF/DXF), dimensions.
 - **Area:** area mode.

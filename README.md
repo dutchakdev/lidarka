@@ -24,8 +24,8 @@
 ## What it does
 
 - **Three capture modes:** Object (things on a table), Quick LiDAR (furniture, cars, whole rooms, live mesh as you walk), Area (reliefs, murals, facades and other large surfaces).
-- **Models from photos:** take them with the built-in photo camera, or pick shots from any camera or drone, and the device builds the model itself (photogrammetry), where iOS allows it ([details](docs/dev/processing.md#from-photos)).
-- **A photo camera that guides you:** photo slots all round the thing at three heights, a hint for the next step, shots by themselves; with LiDAR the model comes out in its real size ([details](docs/dev/processing.md#the-photo-camera)).
+- **Models from photos:** take them with the built-in photo camera, or pick shots from any camera or drone, and the device finds the thing in them and builds it alone (photogrammetry), where iOS allows it ([details](docs/dev/processing.md#from-photos)).
+- **A photo camera that guides you:** photo slots all round the thing at three heights, a hint for the next step, a choice of 0.5×, 1×, 2× and telephoto, shots by themselves; with LiDAR the model comes out in its real size ([details](docs/dev/processing.md#the-photo-camera)).
 - **Plans:** any model from above, the front or the side, cut at any height, with dimensions; PDF to scale, PNG, DXF for CAD ([details](docs/dev/viewer-export.md#plan)).
 - **Free without limits:** every mode, every export, unlimited models; no subscriptions, sign-in, ads, or watermarks. An optional one-time in-app purchase in one of four tiers (Patron $0.99, Supporter $4.99, Hero $9.99, Magnate $99) supports the project. Every tier gets the same thanks: a badge with the highest tier owned (`SUPPORTER ♥`, `HERO ♥` …), the roadmap, "Suggest a feature" and early access to experimental features: in 1.0 that is on-device **AI cleanup**, which cuts out an object or cleans up a room, offline ([ai-cleanup](docs/dev/ai-cleanup.md)). We don't sell features; we thank supporters with them ([support-purchase](docs/dev/support-purchase.md#for-supporters)).
 - **Local-first:** processing runs on the device; no account, no analytics, nothing uploaded.

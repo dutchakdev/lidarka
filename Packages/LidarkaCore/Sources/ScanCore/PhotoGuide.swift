@@ -1,5 +1,29 @@
 import Foundation
 
+/// Where in the picture the thing is, as Vision sees it.
+public struct PhotoFraming: Equatable, Sendable {
+    /// How far its middle is from the picture's: 0 in the middle, 1 at an edge.
+    public var offset: Double
+    /// The share of the picture it fills, by its longer side.
+    public var size: Double
+    /// The lens can't focus any nearer.
+    public var isNearest: Bool
+
+    public init(offset: Double, size: Double, isNearest: Bool = false) {
+        self.offset = offset
+        self.size = size
+        self.isNearest = isNearest
+    }
+
+    /// What is wrong with it; nil when the photo will do.
+    public var hint: PhotoHint? {
+        if offset > 0.5 { return .aim }
+        // Smaller, and the model gets few of the photo's pixels; larger, and its edges are cut off.
+        if size < 0.35 { return isNearest ? nil : .closer }
+        return size > 0.92 ? .farther : nil
+    }
+}
+
 /// One reading of the photo camera, taken several times a second. Angles in degrees.
 public struct PhotoReading: Equatable, Sendable {
     /// Where the camera looks, seen from above. It grows as the person walks to their right round the
@@ -18,12 +42,14 @@ public struct PhotoReading: Equatable, Sendable {
     public var overlap: Double?
     /// The view has nothing to compare by (`LumaGrid.isPlain`).
     public var isPlain: Bool
+    /// The thing in the picture (an object); nil when there is none to see.
+    public var framing: PhotoFraming?
     /// The camera takes a photo right now.
     public var isReady: Bool
 
     public init(
         heading: Double?, tilt: Double, turnRate: Double = 0, shake: Double = 0, isSharp: Bool = true, isDark: Bool = false,
-        overlap: Double? = nil, isPlain: Bool = false, isReady: Bool = true
+        overlap: Double? = nil, isPlain: Bool = false, framing: PhotoFraming? = nil, isReady: Bool = true
     ) {
         self.heading = heading
         self.tilt = tilt
@@ -33,6 +59,7 @@ public struct PhotoReading: Equatable, Sendable {
         self.isDark = isDark
         self.overlap = overlap
         self.isPlain = isPlain
+        self.framing = framing
         self.isReady = isReady
     }
 
@@ -62,6 +89,11 @@ public enum PhotoHint: String, Equatable, Sendable, CaseIterable {
     /// A step to the person's right, or left.
     case right
     case left
+    /// The thing isn't in the middle of the picture.
+    case aim
+    /// The thing is too small in the picture, or too large.
+    case closer
+    case farther
     /// This is the spot: keep still.
     case hold
     /// A place: move on, this view is on the last photo.
@@ -125,6 +157,9 @@ public struct PhotoGuide: Equatable, Sendable {
     /// Faster than this blurs whatever the light.
     static let blurringTurn = 50.0
     static let shortestInterval = 0.8
+    /// A framing that stays wrong so long is let be: there may be no room to step back, or Vision takes
+    /// something else for the thing.
+    static let framingPatience = 4.0
     /// How far from a slot's middle still counts, in slots.
     static let tolerance = 0.35
 
@@ -144,6 +179,15 @@ public struct PhotoGuide: Equatable, Sendable {
     private var isStarted = false
     private var steadySince: Double?
     private var lastShot: Double?
+    /// The thing was seen at the first press or well framed since; if never, its framing is the person's business.
+    private var seesThing = false
+    /// The slot whose framing is wrong, and since when.
+    private var misframed: Misframing?
+
+    private struct Misframing: Equatable, Sendable {
+        var slot: Slot
+        var since: Double
+    }
 
     /// `photos`: taken earlier, with their slots. `others`: how many more the model has.
     public init(subject: PhotoSubject, limit: Int, photos: [(id: String, slot: Slot)] = [], others: Int = 0) {
@@ -200,14 +244,21 @@ public struct PhotoGuide: Equatable, Sendable {
         let slot = slot(for: reading)
         guard !isFull else { return Advice(hint: .full, slot: slot) }
         guard isStarted else {
-            return Advice(hint: lastSlot == nil ? .start : .anchor, slot: lastSlot == nil ? slot : lastSlot)
+            guard lastSlot == nil else { return Advice(hint: .anchor, slot: lastSlot) }
+            return Advice(hint: reading.framing?.hint ?? .start, slot: slot)
         }
         if subject == .object, progress >= 1 { return Advice(hint: .complete, slot: slot) }
         if reading.isDark { return Advice(hint: .tooDark, slot: slot) }
         if reading.turnRate > Self.blurringTurn { return Advice(hint: .tooFast, slot: slot) }
 
+        // Vision may need a moment more than the first press gave it.
+        if let framing = reading.framing, framing.hint == nil { seesThing = true }
         let hint = subject == .object ? objectHint(reading, slot: slot) : placeHint(reading)
-        guard hint == .hold else { return Advice(hint: hint, slot: slot) }
+        guard hint == .hold else {
+            misframed = nil
+            return Advice(hint: hint, slot: slot)
+        }
+        if let slot, let framing = framingHint(reading, slot: slot, at: time) { return Advice(hint: framing, slot: slot) }
         let isSteady = steadySince.map { time - $0 >= Self.steadyTime } ?? false
         let isRested = lastShot.map { time - $0 >= Self.shortestInterval } ?? true
         return Advice(
@@ -235,6 +286,16 @@ public struct PhotoGuide: Equatable, Sendable {
         if off > Self.tolerance { return .left }
         if off < -Self.tolerance { return .right }
         return .hold
+    }
+
+    private mutating func framingHint(_ reading: PhotoReading, slot: Slot, at time: Double) -> PhotoHint? {
+        guard subject == .object, seesThing else { return nil }
+        guard let hint = reading.framing.map(\.hint) ?? .aim else {
+            misframed = nil
+            return nil
+        }
+        if misframed?.slot != slot { misframed = Misframing(slot: slot, since: time) }
+        return misframed.map { time - $0.since < Self.framingPatience } ?? true ? hint : nil
     }
 
     private func placeHint(_ reading: PhotoReading) -> PhotoHint {
@@ -294,6 +355,7 @@ public struct PhotoGuide: Equatable, Sendable {
             }
             // Without a heading an object has no slots to stand at: photos are taken by hand.
             isStarted = subject == .place || origin != nil
+            seesThing = reading.framing != nil
             if isAnchoring, isStarted { return (false, nil) }
         }
         lastShot = time
@@ -323,6 +385,7 @@ public struct PhotoGuide: Equatable, Sendable {
         isStarted = false
         origin = nil
         steadySince = nil
+        misframed = nil
     }
 }
 

@@ -10,7 +10,14 @@ final class FixturePhotoCamera: PhotoCameraDriving {
         camera: CameraPermission(status: { .authorized }, request: { true }),
         makeDriver: { FixturePhotoCamera() }, monitorsDevice: false, announce: { _, _ in }, startsAtLastPhoto: true)
 
-    func start(measuresOverlap: Bool) async throws -> AsyncStream<PhotoReading> {
+    let lenses = [
+        PhotoLens(zoom: 0.5, hasDepth: false), PhotoLens(zoom: 1, hasDepth: true), PhotoLens(zoom: 2, hasDepth: true),
+        PhotoLens(zoom: 4, hasDepth: false),
+    ]
+
+    func use(_ lens: PhotoLens) async -> PhotoLens { lens }
+
+    func start(_ subject: PhotoSubject, lens: PhotoLens?) async throws -> AsyncStream<PhotoReading> {
         let step = PhotoGuide.levels[0].step
         return AsyncStream { stream in
             let task = Task {

@@ -2,6 +2,8 @@
 
 > 2026-12-24 · owner's request: besides picking photos, a camera built into the app, with photo slots and hints. Follows the capture screens of [`design/lidarka-design-v1.pdf`](../../design/lidarka-design-v1.pdf), sheets 7 and 8 (X · hint · "?", counters, shutter in the middle). The strip of slots and the dial of heights are new: the PDF has no such screen.
 
+> Changed on 2026-12-25: a choice of camera, framing hints, 1/100 s ([2026-12-25-object-from-photos](2026-12-25-object-from-photos.md)).
+
 ## Why
 
 A model from photos fails for two reasons the app can remove: too little overlap (the person doesn't know where to stand next) and no size (photos don't tell it). A camera that knows where it is and measures distances fixes both.
@@ -44,4 +46,4 @@ The camera itself needs a real iPhone: that the photos carry depth, that the arr
 
 ## Not in this step
 
-Slots at the bottom of an object (turning it over), a bracket of exposures, RAW, ultra-wide.
+Slots at the bottom of an object (turning it over), a bracket of exposures, RAW.
